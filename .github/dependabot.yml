@@ -34,5 +34,10 @@ updates:
     directory: /deploy/compose
     target-branch: develop
     schedule: { interval: weekly }
+    # One Postgres major everywhere (CI, chart, Compose; TS-DEP-111). A major upgrade needs
+    # pg_upgrade and a new data mount layout (18+), so it is an owner decision, not a bump.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     labels: ["type:chore", "area:deploy"]
     commit-message: { prefix: "chore(deps)" }

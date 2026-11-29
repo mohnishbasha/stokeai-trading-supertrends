@@ -1622,6 +1622,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-128 | `unit_ci_kind_e2e_diagnostics_on_failure` | Diagnostics step | S3-T11 | Automated |
 | TS-DEP-129 | `unit_ci_unit_tests_run_network_blocked` | Network namespace ordering and proof (see TS-DEP-046) | S3-T11 | Automated |
 | TS-DEP-130 | `smoke_latest_recommendations_bounded_with_evidence` | At most 3 buys and 2 sells with evidence; skips on 404 or no run until S3-T07/T09 | S3-T11 | Automated (skips until the API exists) |
+| TS-DEP-131 | `unit_dependabot_never_bumps_the_postgres_major` | Compose Postgres stays on the major that CI and the chart pin; majors are an owner decision | fix | Automated |
 
 ### 10.17 Security (TS-SEC)
 

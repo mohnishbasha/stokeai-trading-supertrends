@@ -220,6 +220,16 @@ def test_chart_postgres_digest_matches_ci_and_compose() -> None:
         assert POSTGRES_DIGEST in text
 
 
+def test_dependabot_never_bumps_the_postgres_major() -> None:
+    """TS-DEP-131: Dependabot skips Postgres majors in Compose (a major needs pg_upgrade)."""
+    config = yaml.safe_load((REPO / ".github" / "dependabot.yml").read_text())
+    compose = next(u for u in config["updates"] if u["package-ecosystem"] == "docker-compose")
+    assert {
+        "dependency-name": "postgres",
+        "update-types": ["version-update:semver-major"],
+    } in compose["ignore"]
+
+
 def test_chart_generated_secret_only_with_bundled_postgres() -> None:
     """TS-DEP-112: the chart creates a Secret only when bundled Postgres is on."""
     assert of_kind(render(None), "Secret") == []
