@@ -52,6 +52,18 @@ def one(docs: list[Doc], kind: str, name_part: str = "") -> Doc:
     return found[0]
 
 
+def api_deployment(docs: list[Doc]) -> Doc:
+    return next(d for d in of_kind(docs, "Deployment") if d["metadata"]["name"] == "supertrends")
+
+
+def worker_deployments(docs: list[Doc]) -> list[Doc]:
+    return [d for d in of_kind(docs, "Deployment") if d["metadata"]["name"].endswith("-worker")]
+
+
+def env_of(container: Doc) -> dict[str, str | None]:
+    return {e["name"]: e.get("value") for e in container.get("env", [])}
+
+
 def api_service(docs: list[Doc]) -> Doc:
     return next(d for d in of_kind(docs, "Service") if d["metadata"]["name"] == "supertrends")
 
@@ -142,7 +154,7 @@ def test_chart_postgres_pod_drops_caps_and_forbids_escalation() -> None:
 
 def test_chart_api_deployment_probes_tmp_and_rolling_update() -> None:
     """TS-DEP-106: probes on /healthz and /readyz, /tmp emptyDir, zero-unavailable rollout."""
-    dep = one(render("kind"), "Deployment")
+    dep = api_deployment(render("kind"))
     assert dep["spec"]["strategy"]["rollingUpdate"] == {"maxUnavailable": 0, "maxSurge": 1}
     spec = dep["spec"]["template"]["spec"]
     container = spec["containers"][0]
@@ -159,7 +171,7 @@ def test_chart_api_service_and_allowed_hosts() -> None:
     docs = render("kind")
     svc = api_service(docs)
     assert svc["spec"]["ports"][0]["port"] == 8080
-    container = one(docs, "Deployment")["spec"]["template"]["spec"]["containers"][0]
+    container = api_deployment(docs)["spec"]["template"]["spec"]["containers"][0]
     env = {e["name"]: e.get("value") for e in container["env"]}
     hosts = env["SUPERTRENDS_ALLOWED_HOSTS"].split(",")
     for expected in (
@@ -291,7 +303,7 @@ def test_chart_kind_profile_uses_fixture_provider_and_local_image() -> None:
                 seen += 1
                 assert c["image"].endswith(":9.9.9")
                 assert c["imagePullPolicy"] in ("IfNotPresent", "Never")
-    assert seen >= 3  # API, CronJob, migration Job (and the helm test Pod)
+    assert seen >= 4  # API, worker, CronJob, migration Job (and the helm test Pod)
     cron = one(docs, "CronJob")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
     env = {e["name"]: e.get("value") for e in cron["env"]}
     assert env["SUPERTRENDS_MARKET_PROVIDER"] == "fixture"
@@ -346,3 +358,58 @@ def test_chart_requests_no_gpu() -> None:
         text = json.dumps(render(profile)).lower()
         assert "nvidia.com" not in text
         assert "gpu" not in text
+
+
+@pytest.mark.parametrize("profile", [None, "kind"])
+def test_chart_worker_deployment_executes_queued_runs(profile: str | None) -> None:
+    """TS-DEP-132: one worker Deployment runs `supertrends worker` with the run job's limits."""
+    docs = render(profile)
+    (worker,) = worker_deployments(docs)
+    assert worker["spec"]["replicas"] == 1
+    assert worker["spec"]["strategy"] == {"type": "Recreate"}  # never two executors at once
+    spec = worker["spec"]["template"]["spec"]
+    (container,) = spec["containers"]
+    assert container["args"] == ["worker"]
+    assert "ports" not in container
+    assert env_of(container)["SUPERTRENDS_WORKER_POLL_SECONDS"] == "5"
+    api = api_deployment(docs)["spec"]["template"]["spec"]["containers"][0]
+    assert container["envFrom"] == api["envFrom"]
+    cron = one(docs, "CronJob")["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
+    assert container["resources"]["limits"] == cron["resources"]["limits"]  # ADR-020
+    assert {"name": "tmp", "mountPath": "/tmp"} in container["volumeMounts"]  # noqa: S108
+    labels = worker["spec"]["selector"]["matchLabels"]
+    assert labels["app.kubernetes.io/component"] == "worker"
+
+
+def test_chart_worker_can_be_disabled_and_follows_replica_count() -> None:
+    """TS-DEP-133: `worker.enabled=false` renders no worker; `replicaCount=0` scales it to 0."""
+    assert worker_deployments(render(None, "worker.enabled=false")) == []
+    (worker,) = worker_deployments(render(None, "replicaCount=0"))
+    assert worker["spec"]["replicas"] == 0
+    (worker,) = worker_deployments(render(None, "replicaCount=3"))
+    assert worker["spec"]["replicas"] == 1  # single executor whatever the API replica count
+
+
+def test_chart_kind_profile_seeds_the_fixture_watchlist() -> None:
+    """TS-DEP-134: kind seeds the synthetic watchlist; the default profile keeps the real one."""
+    for docs, expected in ((render("kind"), "config/watchlist.fixture.yaml"), (render(None), None)):
+        for name, spec in pod_specs(docs):
+            if "postgres" in name or name.startswith("Pod/"):
+                continue
+            for c in spec["containers"]:
+                assert env_of(c).get("SUPERTRENDS_WATCHLIST_SEED") == expected, name
+
+
+def test_compose_local_runs_a_hardened_worker_on_the_fixture_watchlist() -> None:
+    """TS-DEP-135: `make up` runs app and worker on the same image, hardened, fixture watchlist."""
+    compose = yaml.safe_load((REPO / "deploy" / "compose" / "docker-compose.local.yml").read_text())
+    app, worker = compose["services"]["app"], compose["services"]["worker"]
+    assert worker["image"] == app["image"]
+    assert worker["command"] == ["worker"]
+    for key in ("read_only", "user", "cap_drop", "security_opt"):
+        assert worker[key] == app[key], key
+    assert worker["depends_on"] == {"migrate": {"condition": "service_completed_successfully"}}
+    for service in (app, worker):
+        env = service["environment"]
+        assert env["SUPERTRENDS_WATCHLIST_SEED"] == "config/watchlist.fixture.yaml"
+        assert env["SUPERTRENDS_DATABASE_URL"] == app["environment"]["SUPERTRENDS_DATABASE_URL"]

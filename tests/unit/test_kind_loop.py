@@ -151,3 +151,23 @@ def test_ci_unit_tests_run_with_outbound_network_blocked_at_the_os_level() -> No
     assert runner["run"].count("unshare") == 1
     assert block < job["steps"].index(runner)
     assert block > step_index(job, "npm --prefix ui run build")
+
+
+def test_ci_kind_e2e_smoke_uses_the_generated_token_without_printing_it() -> None:
+    """TS-DEP-136: kind-e2e reads the chart-generated API token for the smoke write checks."""
+    job = ci_jobs()["kind-e2e"]
+    smoke = job["steps"][step_index(job, "make smoke")]
+    script = smoke["run"]
+    assert "SUPERTRENDS_API_TOKEN" in script
+    assert "kubectl" in script and "secret" in script and "supertrends-credentials" in script
+    assert "::add-mask::" in script  # masked in the log before any later step could echo it
+    assert "echo \"$SUPERTRENDS_API_TOKEN\"" not in script
+
+
+def test_smoke_suite_covers_every_checklist_item_in_order() -> None:
+    """TS-DEP-137: tests/smoke has one test per checklist item 1 to 7 (TEST_PLAN 9.1), and
+    `make smoke` passes the deployed version so check 1 compares it."""
+    source = (REPO / "tests" / "smoke" / "test_smoke.py").read_text()
+    for item in range(1, 8):
+        assert f"def test_smoke_{item}_" in source, item
+    assert "SMOKE_EXPECTED_VERSION=$(VERSION)" in (REPO / "Makefile").read_text()
