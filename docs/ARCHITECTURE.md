@@ -572,13 +572,13 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** No config change, so `scoring.version` stays 2. A flat price series makes `compute_snapshot` raise ZeroDivisionError in `support_resistance` (ATR 0), an S2-T06 indicator defect that is outside this task and is reported to the owner.
 - **Status:** Accepted.
 
-<<<<<<< HEAD
 ### ADR-063: Ripster rules outside the factor score (PRD A-31)
 - **Context:** Factor 12 touches three modules that do not exist yet in S3-T14 (composite and confidence, selection, evidence), and the spec leaves open what happens before the clouds are defined.
 - **Decision:** `scoring/factors/ripster.py` holds the score rules and reads the snapshot's `ripster.pullback` flag (window t-2 to t, ADR-059). `scoring/ripster_rules.py` holds three pure helpers for the later tasks: `confidence_stack_penalty(snapshot, config) -> float`, `selection_bias_gate(snapshot, side, config) -> (passed, reason)`, and `ripster_evidence(snapshot) -> dict`. They read only snapshot paths already declared in `CONFIDENCE_INPUT_PATHS`, `SELECTION_INPUT_PATHS` and the factor's `INPUT_PATHS`. Null core inputs make the factor `missing`; a null 180/200 position makes it `degraded` with `long` 0; the gate fails closed on an undefined bias.
 - **Alternatives rejected:** Putting the rules inside the composite and selection modules (three tasks would each re-derive the Ripster rule text); treating a null 180/200 cloud as `missing` (it would drop the whole factor for tickers with 50 to 199 bars although four of six components are defined).
 - **Consequences:** S3-T05 calls `confidence_stack_penalty`, S3-T06 calls `selection_bias_gate` and records its reason, S3-T08 embeds `ripster_evidence` as the `ripster` block. Helpers are pure and covered by TS-SCR-430 to 433, TS-SEL-150 to 159 and TS-NAR-150 to 154.
-=======
+- **Status:** Accepted.
+
 ### ADR-070: Minimal chart with a bundled Postgres for kind and a migration hook (PRD A-39)
 - **Context:** Sprint 3 needs a deployable loop (`kind-up image kind-load helm-install helm-test smoke`) before the full Sprint 8 chart (NetworkPolicy, ingress, signing). The run orchestrator and recommendations API ship in parallel tasks.
 - **Decision:** `deploy/helm/stokeai-supertrends` holds the API Deployment and Service, the daily-run CronJob (`30 17 * * 1-5`, `America/New_York`, `concurrencyPolicy: Forbid`, `supertrends run daily`), a migration Job as a pre-install/pre-upgrade hook, and a Helm test Pod. Default values expect an existing Secret and an external database; `values-kind.yaml` turns on a bundled Postgres StatefulSet (pinned by digest, the same as CI and Compose) whose Secret and Service are hooks ordered before the migration. The kind profile uses the fixture provider and template narratives, a kind-loaded image, and NodePort 30080 mapped to the host by `deploy/kind/cluster.yaml`. The smoke check on `/api/v1/recommendations/latest` skips until S3-T07 and S3-T09 land.
@@ -591,7 +591,6 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Decision:** The CI unit-test job proves, then uses, a network namespace (`sudo unshare --net`) that has loopback up and no route out: a loopback connection works and `1.1.1.1:443` fails, then `make test` runs inside it as the runner user (`runuser -u $SUDO_USER -p`, environment preserved). Unprivileged `unshare --user` was tried and rejected: ubuntu-24.04 restricts unprivileged user namespaces (AppArmor), so the uid_map write fails.
 - **Alternatives rejected:** iptables with an owner-match group (`sudo -g nonet` is not permitted by the runner sudoers, which allows runas users only); a container with `--network none` (the job needs the host toolchain).
 - **Consequences:** The integration and coverage jobs, which need Postgres, are not blocked. Needs passwordless sudo, which GitHub-hosted runners have; on a runner without it the proof step fails visibly and GD-017 stays open.
->>>>>>> 929d76f8a5c4b87337501db0632ed9b52e390841
 - **Status:** Accepted.
 
 ---
