@@ -585,19 +585,6 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** Adding config keys for the band edges and deduction sizes (changes the S3-T01 schema and the spec's Appendix E); rounding confidence to an integer (the selection compares against 50 and a rounded value could move a candidate across the line); returning a zero composite when everything is missing (a false neutral).
 - **Consequences:** Selection reads `card.display_score`, `card.confidence` and `card.band`; the evidence task reads `contributions`, `weights`, `weight_detail`, `deductions` and `adjustments`. Threshold shifts (fundamentals, market regime) and the market regime classification are not part of this task (S5-T05).
 - **Status:** Accepted pending owner confirmation.
-### ADR-070: Minimal chart with a bundled Postgres for kind and a migration hook (PRD A-39)
-- **Context:** Sprint 3 needs a deployable loop (`kind-up image kind-load helm-install helm-test smoke`) before the full Sprint 8 chart (NetworkPolicy, ingress, signing). The run orchestrator and recommendations API ship in parallel tasks.
-- **Decision:** `deploy/helm/stokeai-supertrends` holds the API Deployment and Service, the daily-run CronJob (`30 17 * * 1-5`, `America/New_York`, `concurrencyPolicy: Forbid`, `supertrends run daily`), a migration Job as a pre-install/pre-upgrade hook, and a Helm test Pod. Default values expect an existing Secret and an external database; `values-kind.yaml` turns on a bundled Postgres StatefulSet (pinned by digest, the same as CI and Compose) whose Secret and Service are hooks ordered before the migration. The kind profile uses the fixture provider and template narratives, a kind-loaded image, and NodePort 30080 mapped to the host by `deploy/kind/cluster.yaml`. The smoke check on `/api/v1/recommendations/latest` skips until S3-T07 and S3-T09 land.
-- **Alternatives rejected:** A subchart for Postgres (a new dependency and image for a test-only database); Compose in CI instead of kind (does not exercise the chart).
-- **Consequences:** Sprint 8 extends this chart rather than replacing it; production never bundles Postgres.
-- **Status:** Accepted.
-
-### ADR-071: OS-level outbound network block for unit tests in CI (GD-003, GD-017)
-- **Context:** pytest-socket blocks sockets only inside the Python process; a dependency that spawns a subprocess could still reach the network.
-- **Decision:** The CI unit-test job proves, then uses, a network namespace (`sudo unshare --net`) that has loopback up and no route out: a loopback connection works and `1.1.1.1:443` fails, then `make test` runs inside it as the runner user (`runuser -u $SUDO_USER -p`, environment preserved). Unprivileged `unshare --user` was tried and rejected: ubuntu-24.04 restricts unprivileged user namespaces (AppArmor), so the uid_map write fails.
-- **Alternatives rejected:** iptables with an owner-match group (`sudo -g nonet` is not permitted by the runner sudoers, which allows runas users only); a container with `--network none` (the job needs the host toolchain).
-- **Consequences:** The integration and coverage jobs, which need Postgres, are not blocked. Needs passwordless sudo, which GitHub-hosted runners have; on a runner without it the proof step fails visibly and GD-017 stays open.
-- **Status:** Accepted.
 
 ### ADR-065: Selection details beyond the spec (PRD A-33)
 - **Context:** The selection rules (BUILD_PROMPT, "Selection rules") and ADR-050 leave open how a warm-up null affects a candidate rule, how far a candidate is from the threshold when its score clears it but another rule failed, which pick an "also qualified" entry duplicates when it correlates with two picks, how unknown tie-breakers rank, and what an undefined correlation means.
@@ -639,6 +626,27 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Decision:** `docs/openapi.json` is the FastAPI OpenAPI 3.1 document rendered by `supertrends.api.openapi.render_openapi` (sorted keys, two-space indent, trailing newline) and written by `supertrends config export-openapi --output`. `make openapi` regenerates it and runs the UI client generator only when `ui/scripts/generate-api-client.sh` exists. A unit test and a CI step (`OpenAPI drift` in the lint job) fail when the committed file differs from the generated one.
 - **Alternatives rejected:** Generating it only in CI (no reviewable contract diff in a PR); a hand-written document (second source of truth).
 - **Consequences:** Any route or model change needs `make openapi` and a commit of `docs/openapi.json`. Field names in `api/schemas/read.py` are the public contract.
+- **Status:** Accepted.
+
+### ADR-070: Minimal chart with a bundled Postgres for kind and a migration hook (PRD A-39)
+- **Context:** Sprint 3 needs a deployable loop (`kind-up image kind-load helm-install helm-test smoke`) before the full Sprint 8 chart (NetworkPolicy, ingress, signing). The run orchestrator and recommendations API ship in parallel tasks.
+- **Decision:** `deploy/helm/stokeai-supertrends` holds the API Deployment and Service, the daily-run CronJob (`30 17 * * 1-5`, `America/New_York`, `concurrencyPolicy: Forbid`, `supertrends run daily`), a migration Job as a pre-install/pre-upgrade hook, and a Helm test Pod. Default values expect an existing Secret and an external database; `values-kind.yaml` turns on a bundled Postgres StatefulSet (pinned by digest, the same as CI and Compose) whose Secret and Service are hooks ordered before the migration. The kind profile uses the fixture provider and template narratives, a kind-loaded image, and NodePort 30080 mapped to the host by `deploy/kind/cluster.yaml`. The smoke check on `/api/v1/recommendations/latest` skips until S3-T07 and S3-T09 land.
+- **Alternatives rejected:** A subchart for Postgres (a new dependency and image for a test-only database); Compose in CI instead of kind (does not exercise the chart).
+- **Consequences:** Sprint 8 extends this chart rather than replacing it; production never bundles Postgres.
+- **Status:** Accepted.
+
+### ADR-071: OS-level outbound network block for unit tests in CI (GD-003, GD-017)
+- **Context:** pytest-socket blocks sockets only inside the Python process; a dependency that spawns a subprocess could still reach the network.
+- **Decision:** The CI unit-test job proves, then uses, a network namespace (`sudo unshare --net`) that has loopback up and no route out: a loopback connection works and `1.1.1.1:443` fails, then `make test` runs inside it as the runner user (`runuser -u $SUDO_USER -p`, environment preserved). Unprivileged `unshare --user` was tried and rejected: ubuntu-24.04 restricts unprivileged user namespaces (AppArmor), so the uid_map write fails.
+- **Alternatives rejected:** iptables with an owner-match group (`sudo -g nonet` is not permitted by the runner sudoers, which allows runas users only); a container with `--network none` (the job needs the host toolchain).
+- **Consequences:** The integration and coverage jobs, which need Postgres, are not blocked. Needs passwordless sudo, which GitHub-hosted runners have; on a runner without it the proof step fails visibly and GD-017 stays open.
+- **Status:** Accepted.
+
+### ADR-074: Market closed is a non-error result of trade-date resolution (PRD A-42)
+- **Context:** The CronJob fires every weekday including holidays, and ADR-022 says the no-date command exits 0 with "market closed" and publishes nothing. The S3-T07 date resolver raised `not_a_trading_date` (exit 2) for that case, which would fail the Job on every holiday.
+- **Decision:** `resolve_trade_date(None)` on a non-session day raises `TradeDateError` with code `market_closed` and exit code 0. `supertrends run daily` catches it before opening the database, prints `market closed: <date> is not an XNYS session` (or `{"status": "market_closed", "trade_date", "run_id": null}` with `--json`), and returns 0. An explicit `--date` that is not a session keeps `not_a_trading_date`, exit 2. The clock is `runs.dates.utc_now`, replaced in tests. `make run-daily` runs `uv run supertrends run daily` when `SUPERTRENDS_DATABASE_URL` is set, else `docker compose run --rm app run daily` against the Compose Postgres, with an optional `DATE=`.
+- **Alternatives rejected:** Exit 0 for an explicit holiday date too (hides a typo in a manual or backfill call); a return value instead of an exception (every caller of the resolver would have to remember to check it).
+- **Consequences:** Holidays leave no `runs` row and no failed Job. The API trigger path (S3-T09) maps the same code to HTTP 200 `market_closed`.
 - **Status:** Accepted pending owner confirmation.
 
 ---
