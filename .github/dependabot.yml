@@ -12,6 +12,10 @@ updates:
     directory: /ui
     target-branch: develop
     schedule: { interval: weekly }
+    # typescript-eslint peers on typescript <6.1; a major bump breaks npm ci (ERESOLVE).
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     labels: ["type:chore", "area:ui"]
     commit-message: { prefix: "chore(deps)" }
   - package-ecosystem: github-actions
@@ -34,5 +38,9 @@ updates:
     directory: /deploy/compose
     target-branch: develop
     schedule: { interval: weekly }
+    # Compose, CI, and the chart pin the same Postgres 17 digest (TS-DEP-111); a major bump needs a data migration.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     labels: ["type:chore", "area:deploy"]
     commit-message: { prefix: "chore(deps)" }
