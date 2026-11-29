@@ -642,8 +642,8 @@ Implement the scoring rules exactly as specified, each with table-driven tests c
 Same standard as S3-T02.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line
-- [ ] the mirror rules for down legs are covered
+- [x] one test row per rule line (TS-SCR-090 to 099, 100 to 114, 364 to 367 and the levels and volatility rows in TEST_PLAN 10.4.6 to 10.4.8, one parametrized test each)
+- [x] the mirror rules for down legs are covered (TS-SCR-108 to 112 Fibonacci and the levels and volatility mirrors)
 
 ### S3-T04: Factors 9 and 10 (Volume oscillator, Buy / sell volume)
 
@@ -656,8 +656,8 @@ Same standard as S3-T02.
 Same standard, including the quality-based weight multiplier for `daily_estimate`.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line
-- [ ] sign logic for rising volume on a falling price is covered
+- [x] one test row per rule line (TS-SCR-140 to 14x volume oscillator and TS-SCR-150 to 157, 405 to 409 buy and sell volume, including the daily_estimate multiplier 0.6)
+- [x] sign logic for rising volume on a falling price is covered (TS-SCR-141, vo part is -40 on a falling price)
 
 ### S3-T05: Composite, confidence, bands
 
