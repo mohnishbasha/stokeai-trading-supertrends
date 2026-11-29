@@ -585,6 +585,19 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** Adding config keys for the band edges and deduction sizes (changes the S3-T01 schema and the spec's Appendix E); rounding confidence to an integer (the selection compares against 50 and a rounded value could move a candidate across the line); returning a zero composite when everything is missing (a false neutral).
 - **Consequences:** Selection reads `card.display_score`, `card.confidence` and `card.band`; the evidence task reads `contributions`, `weights`, `weight_detail`, `deductions` and `adjustments`. Threshold shifts (fundamentals, market regime) and the market regime classification are not part of this task (S5-T05).
 - **Status:** Accepted pending owner confirmation.
+### ADR-070: Minimal chart with a bundled Postgres for kind and a migration hook (PRD A-39)
+- **Context:** Sprint 3 needs a deployable loop (`kind-up image kind-load helm-install helm-test smoke`) before the full Sprint 8 chart (NetworkPolicy, ingress, signing). The run orchestrator and recommendations API ship in parallel tasks.
+- **Decision:** `deploy/helm/stokeai-supertrends` holds the API Deployment and Service, the daily-run CronJob (`30 17 * * 1-5`, `America/New_York`, `concurrencyPolicy: Forbid`, `supertrends run daily`), a migration Job as a pre-install/pre-upgrade hook, and a Helm test Pod. Default values expect an existing Secret and an external database; `values-kind.yaml` turns on a bundled Postgres StatefulSet (pinned by digest, the same as CI and Compose) whose Secret and Service are hooks ordered before the migration. The kind profile uses the fixture provider and template narratives, a kind-loaded image, and NodePort 30080 mapped to the host by `deploy/kind/cluster.yaml`. The smoke check on `/api/v1/recommendations/latest` skips until S3-T07 and S3-T09 land.
+- **Alternatives rejected:** A subchart for Postgres (a new dependency and image for a test-only database); Compose in CI instead of kind (does not exercise the chart).
+- **Consequences:** Sprint 8 extends this chart rather than replacing it; production never bundles Postgres.
+- **Status:** Accepted.
+
+### ADR-071: OS-level outbound network block for unit tests in CI (GD-003, GD-017)
+- **Context:** pytest-socket blocks sockets only inside the Python process; a dependency that spawns a subprocess could still reach the network.
+- **Decision:** The CI unit-test job proves, then uses, a network namespace (`sudo unshare --net`) that has loopback up and no route out: a loopback connection works and `1.1.1.1:443` fails, then `make test` runs inside it as the runner user (`runuser -u $SUDO_USER -p`, environment preserved). Unprivileged `unshare --user` was tried and rejected: ubuntu-24.04 restricts unprivileged user namespaces (AppArmor), so the uid_map write fails.
+- **Alternatives rejected:** iptables with an owner-match group (`sudo -g nonet` is not permitted by the runner sudoers, which allows runas users only); a container with `--network none` (the job needs the host toolchain).
+- **Consequences:** The integration and coverage jobs, which need Postgres, are not blocked. Needs passwordless sudo, which GitHub-hosted runners have; on a runner without it the proof step fails visibly and GD-017 stays open.
+- **Status:** Accepted.
 
 ### ADR-065: Selection details beyond the spec (PRD A-33)
 - **Context:** The selection rules (BUILD_PROMPT, "Selection rules") and ADR-050 leave open how a warm-up null affects a candidate rule, how far a candidate is from the threshold when its score clears it but another rule failed, which pick an "also qualified" entry duplicates when it correlates with two picks, how unknown tie-breakers rank, and what an undefined correlation means.
@@ -613,6 +626,20 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** Failing the run on a narrator error (violates "a narrative problem never fails a run"); validating against the schema at run time (adds a runtime dependency for a check the builder's tests already make); building the evidence in the selection step (blurs the boundary the LLM must not cross).
 - **Consequences:** S5 adds an `LlmNarrator` behind the same protocol with its own template fallback; the disclaimer is attached by `runs.service` views, not stored.
 - **Status:** Accepted pending owner confirmation.
+
+### ADR-072: Read API, store port and read-time derivations (PRD A-40)
+- **Context:** FR-801 to FR-807 define the read endpoints, but the spec does not say where the pick ribbon, the expected 1-day move and the also-qualified scores come from (none is stored), what "latest" means when a date has several published runs, how a non-session day on `POST /runs` is reported, or how the API is tested without Postgres (the runs tables need Postgres features SQLite cannot host).
+- **Decision:** Routes depend on a `ReadStore` protocol (`api/store.py`); `runs.reads.PgStore` implements it over Postgres and unit tests use an in-memory fake. "Latest" is the current published run (`published_at IS NOT NULL AND superseded_by IS NULL`) with the greatest trade date; earlier published runs of the date are listed as `superseded_runs`. The ribbon (last 10 daily Supertrend directions as `U` and `D`) and bar overlays (Supertrend, SMAs, Ripster c2 and c3) are computed at read time from stored bars with the active config (`runs.overlays`); `expected_1d_move` is the snapshot's daily ATR. `picked` on rankings comes from the run's recommendations and the summary's also-qualified list. Unknown query parameters are rejected with 422. `POST /runs` only queues a run (ADR-020): 202 with `Location`, 409 `run-in-progress` with `active_run_id`, 409 `session-not-complete`, 422 `not-a-trading-date` or `date-in-future`, and 200 `{"run_id": null, "state": "market_closed"}` when no date is given on a non-session day. Every pick or score payload carries the disclaimer string from `runs.narrator`.
+- **Alternatives rejected:** Storing the ribbon and ATR in the evidence document (changes the S3-T08 schema and repeats data); SQLAlchemy queries inside the routes (forces Postgres into every contract test); returning 404 for a non-session `POST /runs` (the schedule treats a closed market as success).
+- **Consequences:** Bar overlays are recomputed per request (bounded by the 10-year range limit and the single-user scale). S3-T10 and the smoke suite rely on the `market_closed` body. The API never reads LLM text into a number; narratives are returned as stored.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-073: Committed OpenAPI document and drift check (PRD A-41)
+- **Context:** The UI client and MCP tools need a stable HTTP contract, and a contract that is not committed drifts silently.
+- **Decision:** `docs/openapi.json` is the FastAPI OpenAPI 3.1 document rendered by `supertrends.api.openapi.render_openapi` (sorted keys, two-space indent, trailing newline) and written by `supertrends config export-openapi --output`. `make openapi` regenerates it and runs the UI client generator only when `ui/scripts/generate-api-client.sh` exists. A unit test and a CI step (`OpenAPI drift` in the lint job) fail when the committed file differs from the generated one.
+- **Alternatives rejected:** Generating it only in CI (no reviewable contract diff in a PR); a hand-written document (second source of truth).
+- **Consequences:** Any route or model change needs `make openapi` and a commit of `docs/openapi.json`. Field names in `api/schemas/read.py` are the public contract.
+- **Status:** Accepted.
 
 ### ADR-070: Minimal chart with a bundled Postgres for kind and a migration hook (PRD A-39)
 - **Context:** Sprint 3 needs a deployable loop (`kind-up image kind-load helm-install helm-test smoke`) before the full Sprint 8 chart (NetworkPolicy, ingress, signing). The run orchestrator and recommendations API ship in parallel tasks.
