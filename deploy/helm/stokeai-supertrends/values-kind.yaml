@@ -20,6 +20,9 @@ providers:
 llm:
   narrativeProvider: template
 
+watchlist:
+  seed: config/watchlist.fixture.yaml   # the fixture provider only knows FXA to FXL (ADR-075)
+
 secrets:
   existingSecret: ""         # empty: use the Secret the chart generates for the bundled Postgres
 

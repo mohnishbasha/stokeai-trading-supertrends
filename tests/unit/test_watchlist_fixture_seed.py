@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Fixture watchlist seed for fixture deployments (TS-WL-016, TS-WL-017; S3-T12, ADR-072)."""
+"""Fixture watchlist seed for fixture deployments (TS-WL-016, TS-WL-017; S3-T12, ADR-075)."""
 
 from __future__ import annotations
 
@@ -29,5 +29,5 @@ def test_unit_watchlist_seed_path_follows_the_setting(monkeypatch: pytest.Monkey
     monkeypatch.setenv("SUPERTRENDS_WATCHLIST_SEED", FIXTURE_SEED)
     assert wl.seed_path() == (REPO / FIXTURE_SEED).resolve()
     monkeypatch.setenv("SUPERTRENDS_WATCHLIST_SEED", "config/missing.yaml")
-    with pytest.raises(wl.ConfigError, match="config/missing.yaml not found"):
+    with pytest.raises(wl.ConfigError, match=r"config/missing\.yaml not found"):
         wl.seed_path()

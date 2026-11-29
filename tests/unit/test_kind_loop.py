@@ -159,9 +159,10 @@ def test_ci_kind_e2e_smoke_uses_the_generated_token_without_printing_it() -> Non
     smoke = job["steps"][step_index(job, "make smoke")]
     script = smoke["run"]
     assert "SUPERTRENDS_API_TOKEN" in script
-    assert "kubectl" in script and "secret" in script and "supertrends-credentials" in script
+    for word in ("kubectl", "secret", "supertrends-credentials"):
+        assert word in script, word
     assert "::add-mask::" in script  # masked in the log before any later step could echo it
-    assert "echo \"$SUPERTRENDS_API_TOKEN\"" not in script
+    assert 'echo "$SUPERTRENDS_API_TOKEN"' not in script
 
 
 def test_smoke_suite_covers_every_checklist_item_in_order() -> None:

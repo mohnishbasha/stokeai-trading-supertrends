@@ -409,6 +409,7 @@ def test_compose_local_runs_a_hardened_worker_on_the_fixture_watchlist() -> None
     for key in ("read_only", "user", "cap_drop", "security_opt"):
         assert worker[key] == app[key], key
     assert worker["depends_on"] == {"migrate": {"condition": "service_completed_successfully"}}
+    assert "--heartbeat" in worker["healthcheck"]["test"]  # the image check probes HTTP
     for service in (app, worker):
         env = service["environment"]
         assert env["SUPERTRENDS_WATCHLIST_SEED"] == "config/watchlist.fixture.yaml"

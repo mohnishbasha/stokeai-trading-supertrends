@@ -77,7 +77,7 @@ down: ## Stop Compose and remove volumes
 	docker compose -f deploy/compose/docker-compose.local.yml down -v
 
 smoke: ## Smoke suite against SMOKE_BASE_URL
-	SMOKE_BASE_URL=$(SMOKE_BASE_URL) uv run pytest tests/smoke -q
+	SMOKE_BASE_URL=$(SMOKE_BASE_URL) SMOKE_EXPECTED_VERSION=$(VERSION) uv run pytest tests/smoke -q
 
 demo: ## Local demo: full product on synthetic data, no keys needed
 	@echo "make demo: not available until Sprint 3"

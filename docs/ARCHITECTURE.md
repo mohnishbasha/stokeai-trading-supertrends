@@ -649,6 +649,13 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Holidays leave no `runs` row and no failed Job. The API trigger path (S3-T09) maps the same code to HTTP 200 `market_closed`.
 - **Status:** Accepted pending owner confirmation.
 
+### ADR-075: Fixture deployments seed the synthetic watchlist; the worker command contract (S3-T12)
+- **Context:** Runs score the watchlist (ADR-016). The default seed `config/watchlist.seed.yaml` lists about 200 real symbols the fixture provider does not know, so `make up` and kind published runs with zero scored tickers and the smoke suite had nothing to check. ADR-020 named the worker but no command existed, so queued runs from `POST /api/v1/runs` were never executed.
+- **Decision:** (1) `SUPERTRENDS_WATCHLIST_SEED` (setting `watchlist_seed`, default empty meaning `config/watchlist.seed.yaml`) selects the first-start seed file, resolved against the working directory and then the repository; a missing file is a `ConfigError`. `config/watchlist.fixture.yaml` holds the synthetic universe (FXA to FXL, benchmarks SPY and QQQ). Compose local, the chart kind profile (`watchlist.seed`), and demo mode set it; the default chart profile does not. (2) `supertrends worker [--poll-seconds N] [--once]` loops over `runs.service.run_next_queued`, prints each state as `{run_id} {state}` and a final `run {id} for {date}: {status} [(error_code)]`, sleeps the poll interval only when idle, logs a database error and keeps polling, and on SIGTERM exits 0 when idle or stops the run and exits 1 (the next executor fails it as `abandoned`, ADR-021). `--once` exits 0 when idle or published, 1 when failed, 3 when the database is unreachable. The worker touches `/tmp/supertrends-worker.heartbeat` before each poll and on each run state; `supertrends healthcheck --heartbeat PATH [--max-age 900]` exits 0 fresh, 3 stale, 1 missing, and is the Compose worker healthcheck (the image healthcheck probes HTTP, which the worker does not serve). (3) Chart `deployment-worker.yaml`: `replicas: min(replicaCount, 1)`, strategy `Recreate`, args `["worker"]`, no ports, the API's env and Secret, limits equal to `dailyRun.resources.limits`. (4) The kind-e2e smoke step reads the generated API token from the `supertrends-credentials` Secret and masks it before use.
+- **Alternatives rejected:** Seeding the fixture universe whenever the provider is `fixture` (couples the seed to the provider and surprises a user who points a fixture deployment at their own list); permissive fixture profiles for the real seed symbols (200 synthetic tickers named like real ones would look like real data on screen).
+- **Consequences:** Fixture deployments score 12 tickers on first start. An existing database keeps its watchlist (the seed only applies on first start, TS-WL-015). One more pod per release (the worker), idle at about 100m CPU.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -1424,14 +1431,14 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 | `watchlist add SYMBOL` | `[--group SLUG]...` | both | confirmation | remote mode needs the token |
 | `watchlist remove SYMBOL` | | both | confirmation | remote mode needs the token |
 | `run daily` | `[--date D] [--json] [--no-wait]` | both | local: one line per state transition, then the summary; remote: enqueues, then polls `GET /runs/{id}` every 2 s and prints transitions unless `--no-wait` | exit 0 published, market closed, or already running for the same date; exit 1 failed; exit 3 session not complete or active run for another date |
-| `worker` | `[--poll-seconds N] [--once]` | local only | logs | ADR-020; `--once` processes at most one queued run then exits (tests) |
+| `worker` | `[--poll-seconds N] [--once]` | local only | logs | ADR-020, ADR-075; `--once` processes at most one queued run then exits: 0 idle or published, 1 failed, 3 database unreachable |
 | `ingest` | `[--date D] [--symbols A,B] [--full]` | local only | per-ticker summary and data-quality counts | idempotent; `--full` refetches full adjusted history |
 | `backtest` | `--from D --to D [--config PATH] [--out PREFIX] [--json]` ; `--list` ; `--delete ID` | local only | statistics table, equity summary, "Backtest (hypothetical)" header, disclaimer; files `PREFIX.json` and `PREFIX.md` | |
 | `track-record` | `[--from D] [--to D] [--side buy|sell] [--band B] [--config HASH] [--refresh] [--json]` | both (`--refresh` local only) | stats table with sample sizes and "small sample" labels, disclaimer | `--refresh` runs outcome measurement (4.5) |
 | `status` | `[--json]` | both | version, license notice, latest run, freshness, provider and LLM health | exit 3 if not ready |
 | `serve` | `[--bind HOST:PORT] [--workers N]` | local only | logs | default bind `SUPERTRENDS_BIND`; runs uvicorn with the app factory; serves UI from `SUPERTRENDS_UI_DIR` |
 | `mcp` | | both | MCP over stdio | local mode uses the database; remote mode proxies to the HTTP API with the token |
-| `healthcheck` | `--url URL [--timeout S]` | n/a | `ok` or reason | GET `{url}/readyz`; exit 0 ready, 3 not ready, 1 unreachable; default timeout 3 s; used by Compose health checks |
+| `healthcheck` | `--url URL [--timeout S]` or `--heartbeat PATH [--max-age S]` | n/a | `ok` or reason | GET `{url}/readyz`, or the worker heartbeat file age (default 900 s, ADR-075); exit 0 ready, 3 not ready or stale, 1 unreachable or missing; default timeout 3 s; used by Compose health checks |
 | `db migrate` | `[--revision REV]` | local only | revision applied | advisory-locked (5.4) |
 | `db backup` | `--out PATH` | local only | file path and size | wraps `pg_dump --format=custom`; file mode 0600 |
 | `db prune` | `[--dry-run]` | local only | rows deleted per table | ADR-031 |

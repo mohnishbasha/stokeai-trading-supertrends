@@ -129,7 +129,8 @@ def test_smoke_2_latest_recommendations_are_bounded_with_evidence(
     for pick in [*body["buys"], *body["sells"]]:
         assert pick["top_factors"], pick["ticker"]
         assert pick["supertrend"], pick["ticker"]
-        assert pick["narrative"] and pick["narrative"]["text"], pick["ticker"]
+        assert pick["narrative"], pick["ticker"]
+        assert pick["narrative"]["text"], pick["ticker"]
         assert pick["invalidation"], pick["ticker"]
 
 
@@ -163,7 +164,8 @@ def test_smoke_4_watchlist_round_trip_needs_the_token(
     """Check 4: add then remove with the token; the same calls without it get 401."""
     item = f"/api/v1/watchlist/items/{WATCHLIST_SYMBOL}"
     client.delete(item, headers=auth)  # leftover of an interrupted earlier smoke run
-    assert client.post("/api/v1/watchlist/items", json={"symbol": WATCHLIST_SYMBOL}).status_code == 401
+    anonymous = client.post("/api/v1/watchlist/items", json={"symbol": WATCHLIST_SYMBOL})
+    assert anonymous.status_code == 401
     added = client.post("/api/v1/watchlist/items", headers=auth, json={"symbol": WATCHLIST_SYMBOL})
     assert added.status_code == 201, added.text
     listed = client.get("/api/v1/watchlist").raise_for_status().json()

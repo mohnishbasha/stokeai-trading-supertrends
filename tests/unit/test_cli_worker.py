@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import signal
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -26,7 +27,8 @@ RUN_ID = "01JA0000000000000000000002"
 
 
 @pytest.fixture(autouse=True)
-def _env(monkeypatch: pytest.MonkeyPatch) -> None:
+def _env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(cli, "WORKER_HEARTBEAT", tmp_path / "worker.heartbeat")
     monkeypatch.setenv("SUPERTRENDS_DATABASE_URL", "postgresql://u:p@127.0.0.1:1/none")
     monkeypatch.setenv("SUPERTRENDS_MARKET_PROVIDER", "fixture")
     monkeypatch.setenv("SUPERTRENDS_FUNDAMENTALS_PROVIDER", "fixture")
@@ -159,3 +161,13 @@ def test_unit_cli_worker_sigterm_during_a_run_exits_1(monkeypatch: pytest.Monkey
     result = CliRunner().invoke(app, ["worker"])
     assert result.exit_code == 1, result.output
     assert "run terminated" in result.output
+
+
+def test_unit_cli_worker_touches_the_heartbeat_every_poll(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TS-OPS-146: the worker touches its heartbeat file before each poll and on each state."""
+    _fake_next(monkeypatch, [None])
+    beat: Path = cli.WORKER_HEARTBEAT
+    assert not beat.exists()
+    result = CliRunner().invoke(app, ["worker", "--once"])
+    assert result.exit_code == 0, result.output
+    assert beat.is_file()

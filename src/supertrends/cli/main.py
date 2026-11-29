@@ -8,6 +8,7 @@ Sprint 1 adds db migrate, ingest, and watchlist. Sprint 3 adds run daily (ADR-06
 
 import json
 import re
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import IntEnum
@@ -21,16 +22,21 @@ from sqlalchemy.orm import Session
 
 from supertrends.errors import ConfigError
 from supertrends.scoring.config import config_hash, json_schema, load_scoring_config
-from supertrends.settings import load_settings
+from supertrends.settings import Settings, load_settings
 from supertrends.version import LICENSE_NOTICE, get_commit, get_version, source_url
 
 if TYPE_CHECKING:
     from datetime import date
 
     from supertrends.runs.dates import TradeDateError
-    from supertrends.runs.orchestrator import RunOutcome
+    from supertrends.runs.orchestrator import RunDeps, RunOutcome
+
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
+# Touched by `supertrends worker` before each poll and on each run state (ADR-075); the
+# Compose worker healthcheck runs `supertrends healthcheck --heartbeat` on it.
+WORKER_HEARTBEAT = Path("/tmp/supertrends-worker.heartbeat")  # noqa: S108 (tmpfs, not shared)
+DEFAULT_HEARTBEAT_MAX_AGE_SECONDS = 900.0
 CONFIG_INVALID_EXIT = 2
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
@@ -116,8 +122,27 @@ def _seed_on_first_start() -> None:
 def healthcheck(
     url: Annotated[str, typer.Option(help="Base URL of the API.")] = "http://127.0.0.1:8080",
     timeout: Annotated[float, typer.Option(help="Seconds.")] = DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS,
+    heartbeat: Annotated[
+        Path | None,
+        typer.Option(help="Check this worker heartbeat file instead of the API (ADR-075)."),
+    ] = None,
+    max_age: Annotated[
+        float, typer.Option(help="Seconds a heartbeat stays fresh.")
+    ] = DEFAULT_HEARTBEAT_MAX_AGE_SECONDS,
 ) -> None:
-    """GET {url}/readyz. Exit 0 ready, 3 not ready, 1 unreachable."""
+    """GET {url}/readyz, or with --heartbeat check the file age. Exit 0 ready, 3 not ready
+    (stale heartbeat), 1 unreachable (no heartbeat)."""
+    if heartbeat is not None:
+        try:
+            age = time.time() - heartbeat.stat().st_mtime
+        except OSError as exc:
+            typer.echo(f"unreachable: no heartbeat at {heartbeat}", err=True)
+            raise typer.Exit(HealthExit.UNREACHABLE) from exc
+        if age > max_age:
+            typer.echo(f"not ready: heartbeat stale ({age:.0f} s)", err=True)
+            raise typer.Exit(HealthExit.NOT_READY)
+        typer.echo("ok")
+        return
     try:
         with httpx.Client(timeout=timeout) as client:
             response = client.get(f"{url.rstrip('/')}/readyz")
@@ -555,6 +580,110 @@ def run_daily(
         signal.signal(signal.SIGTERM, previous)
         engine.dispose()
     _report_run(outcome, picks, trade_date, as_json=as_json)
+
+
+def _worker_deps(settings: Settings) -> "RunDeps":
+    """Run dependencies for the worker: the scored watchlist, as for the CronJob (ADR-020)."""
+    from supertrends.data.providers.registry import (  # noqa: PLC0415
+        fundamentals_provider,
+        market_provider,
+    )
+    from supertrends.runs import orchestrator  # noqa: PLC0415
+
+    try:
+        cfg = load_scoring_config(Path(settings.scoring_config))
+    except ConfigError as exc:
+        typer.echo(f"invalid scoring config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    return orchestrator.RunDeps(
+        market=market_provider(settings),
+        fundamentals=fundamentals_provider(settings),
+        config=cfg,
+        queued_timeout_seconds=settings.queued_run_timeout_seconds,
+    )
+
+
+def _report_worker_run(outcome: "RunOutcome") -> None:
+    detail = f" ({outcome.error_code})" if outcome.error_code else ""
+    day = outcome.trade_date.isoformat()
+    typer.echo(f"run {outcome.run_id} for {day}: {outcome.status}{detail}")
+
+
+@app.command()
+def worker(
+    poll_seconds: Annotated[
+        int | None,
+        typer.Option(
+            "--poll-seconds",
+            min=1,
+            help="Idle poll interval (default SUPERTRENDS_WORKER_POLL_SECONDS).",
+        ),
+    ] = None,
+    once: Annotated[
+        bool, typer.Option("--once", help="Process at most one queued run, then exit.")
+    ] = False,
+) -> None:
+    """Execute runs queued by `POST /api/v1/runs` through the daily orchestrator (ADR-020).
+
+    Polls for the oldest queued run; when one finished, polls again at once, otherwise sleeps
+    the poll interval. SIGTERM while idle exits 0; during a run it stops the run (the next
+    executor fails it as `abandoned`) and exits 1. With `--once`: exit 0 idle or published,
+    1 failed, 3 database unreachable.
+    """
+    import signal  # noqa: PLC0415
+    from types import FrameType  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+    from supertrends.runs.state import RunState  # noqa: PLC0415
+
+    settings = load_settings()
+    deps = _worker_deps(settings)
+    state = {"busy": False, "stop": False}
+
+    def progress(run_id: str, run_state: RunState) -> None:
+        WORKER_HEARTBEAT.touch()
+        typer.echo(f"{run_id} {run_state.value}")
+
+    def on_sigterm(signum: int, frame: FrameType | None) -> None:
+        if state["busy"]:
+            raise orchestrator.RunTerminated
+        state["stop"] = True
+
+    previous = signal.signal(signal.SIGTERM, on_sigterm)
+    engine = db.create_db_engine(settings)
+    try:
+        while not state["stop"]:
+            WORKER_HEARTBEAT.touch()
+            state["busy"] = True
+            try:
+                outcome = service.run_next_queued(engine, deps, progress=progress)
+            except SQLAlchemyError as exc:
+                typer.echo(f"database error: {type(exc).__name__}", err=True)
+                if once:
+                    raise typer.Exit(RunExit.NOT_NOW) from exc
+                outcome = None
+            finally:
+                state["busy"] = False
+            if outcome is not None:
+                _report_worker_run(outcome)
+            if once:
+                if outcome is None:
+                    typer.echo("no queued run")
+                elif outcome.status == "failed":
+                    raise typer.Exit(RunExit.FAILED)
+                return
+            if outcome is None and not state["stop"]:
+                time.sleep(poll_seconds or settings.worker_poll_seconds)
+    except orchestrator.RunTerminated as exc:
+        typer.echo("run terminated", err=True)
+        raise typer.Exit(RunExit.FAILED) from exc
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        engine.dispose()
+    typer.echo("worker stopped")
 
 
 def main() -> None:

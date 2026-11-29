@@ -324,7 +324,7 @@ The smoke suite lives in `tests/smoke/`, is driven by `SMOKE_BASE_URL`, and is t
 
 | # | Check | Pass condition | Endpoint or command |
 |---|---|---|---|
-| 1 | Health and readiness | `/healthz` and `/readyz` return 200; reported version equals the deployed version | `curl -fsS $BASE/healthz`, `curl -fsS $BASE/readyz`, `curl -fsS $BASE/api/v1/status \| jq .version` |
+| 1 | Health and readiness | `/healthz` and `/readyz` return 200; reported version equals the deployed version (`SMOKE_EXPECTED_VERSION`, set by `make smoke`) | `curl -fsS $BASE/healthz \| jq .version`, `curl -fsS $BASE/readyz` (`/api/v1/status` lands later) |
 | 2 | Latest recommendations | At most 3 buys and at most 2 sells; each pick has evidence, narrative, invalidation, and the disclaimer | `curl -fsS $BASE/api/v1/recommendations/latest \| jq '(.buys\|length), (.sells\|length)'` |
 | 3 | One ticker analysis | 12 factors (or fewer with a stated reason); contributions sum to the composite within 1e-6 | `curl -fsS $BASE/api/v1/tickers/AAA/analysis` (fixture ticker; use a real watchlist ticker on a real provider) |
 | 4 | Watchlist round trip | Add then remove with the token succeeds; the same calls without the token are rejected (401) | `curl -X POST -H "Authorization: Bearer $T" $BASE/api/v1/watchlist/items`, then `curl -X DELETE -H "Authorization: Bearer $T" $BASE/api/v1/watchlist/items/{symbol}` |
@@ -343,23 +343,23 @@ Additional post-deploy checks (manual or scripted, not in the seven-item suite):
 
 ```bash
 make image
-make up                      # app + Postgres, waits for healthy
-make smoke                   # SMOKE_BASE_URL defaults to http://localhost:8080
+make up                      # app, worker, migrate, Postgres on the fixture watchlist; waits for healthy
+make smoke                   # SMOKE_BASE_URL defaults to http://localhost:$SUPERTRENDS_HOST_PORT or 8080
 make down
 ```
 
-Pass: `pytest tests/smoke` exits 0 with 7 passed. Run after every sprint and before every merge to `staging`.
+The suite (`tests/smoke/test_smoke.py`) triggers a run first (check 5), so checks 2 and 3 read the run it just published; on a non-session day it runs the last completed session (`SMOKE_RUN_DATE` overrides). Pass: `pytest tests/smoke` exits 0. Until the track record (Sprint 6) and the UI disclaimer (S4-T01) exist, check 6 and the disclaimer half of check 7 skip with that reason. Run after every sprint and before every merge to `staging`.
 
 ### 9.3 kind
 
 ```bash
 make kind-up image kind-load helm-install helm-test
-kubectl -n supertrends port-forward svc/supertrends 8080:8080 &
-make smoke
+export SUPERTRENDS_API_TOKEN="$(kubectl -n supertrends get secret supertrends-credentials -o jsonpath='{.data.SUPERTRENDS_API_TOKEN}' | base64 -d)"
+make smoke SMOKE_BASE_URL=http://localhost:18080   # NodePort 30080 on host port 18080 (kind-up rewrites it to SUPERTRENDS_HOST_PORT)
 make helm-uninstall kind-down
 ```
 
-Pass: `helm test` reports all test pods succeeded; `make smoke` exits 0; `kubectl -n supertrends get pods` shows API and Postgres Ready, and the migration Job completed. CI job `kind-e2e` automates this from Sprint 3.
+Pass: `helm test` reports all test pods succeeded; `make smoke` exits 0; `kubectl -n supertrends get pods` shows API, worker, and Postgres Ready, and the migration Job completed. CI masks the token before use (TS-DEP-136). CI job `kind-e2e` automates this from Sprint 3.
 
 ### 9.4 Stoke staging (owner or runner with access; cluster only)
 
@@ -403,6 +403,8 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-WL-013 | `unit_watchlist_add_duplicate_symbol_returns_409_no_second_row` | Adding an existing symbol returns 409 `already-exists` (A§6.1) and writes no second row | FR-0xx | Automated |
 | TS-WL-014 | `unit_watchlist_validation_fixture_provider_permissive_regex_accepts_synthetic` | The fixture provider uses the permissive regex path | FR-0xx, S1-T07 | Automated |
 | TS-WL-015 | `it_watchlist_seed_second_start_does_not_reseed_or_duplicate` | Seeding runs on first start only and is idempotent | FR-0xx | Automated |
+| TS-WL-016 | `unit_watchlist_fixture_seed_is_the_synthetic_universe` | `config/watchlist.fixture.yaml` lists exactly the fixture provider's symbols (FXA to FXL, benchmarks SPY and QQQ) | ADR-075, S3-T12 | Automated |
+| TS-WL-017 | `unit_watchlist_seed_path_follows_the_setting` | `SUPERTRENDS_WATCHLIST_SEED` selects the seed file; a missing file is a `ConfigError` naming it | ADR-075, S3-T12 | Automated |
 
 ### 10.2 Ingestion and data (TS-ING)
 
@@ -1541,6 +1543,12 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-138 | `chart_daily_run_cronjob_calls_the_no_date_command` | The CronJob runs `supertrends run daily` with no `--date` | FR-905, S3-T10 | Automated |
 | TS-OPS-139 | `unit_runs_make_run_daily_calls_the_cli_locally_or_in_compose` | `make run-daily` uses `uv run` with a database URL, else the Compose app | FR-905, S3-T10 | Automated |
 | TS-OPS-140 | `unit_runs_make_run_daily_passes_date` | `DATE=` becomes `--date` | FR-905, S3-T10 | Automated |
+| TS-OPS-141 | `unit_cli_worker_once_idle_exits_0` | `supertrends worker --once` with nothing queued prints "no queued run", exits 0, scores the watchlist with the 600 s queued timeout | ADR-020, ADR-075, S3-T12 | Automated |
+| TS-OPS-142 | `unit_cli_worker_once_executes_one_queued_run`, `unit_cli_worker_once_failed_run_exits_1` | One queued run is driven with its states printed; published exits 0, failed exits 1 with the error code | ADR-020, ADR-075 | Automated |
+| TS-OPS-143 | `unit_cli_worker_loop_polls_until_sigterm`, `unit_cli_worker_poll_seconds_flag_overrides_setting` | The loop sleeps the poll interval only when idle; `--poll-seconds` wins over the setting; SIGTERM while idle exits 0 | ADR-020 | Automated |
+| TS-OPS-144 | `unit_cli_worker_database_error_is_retried_in_loop` | A database error is logged and polling continues; `--once` exits 3 | ADR-020, ADR-075 | Automated |
+| TS-OPS-145 | `unit_cli_worker_sigterm_during_a_run_exits_1` | SIGTERM during a run stops it and exits 1 | ADR-020, ADR-021 | Automated |
+| TS-OPS-146 | `unit_cli_worker_touches_the_heartbeat_every_poll`, `cli_healthcheck_heartbeat_fresh_exits_0_stale_exits_3_missing_exits_1` | The worker touches its heartbeat file; `healthcheck --heartbeat` exits 0 fresh, 3 stale, 1 missing (the Compose worker healthcheck) | ADR-075 | Automated |
 
 ### 10.16 Deployment and packaging (TS-DEP)
 
@@ -1621,8 +1629,14 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-127 | `unit_ci_kind_e2e_actions_pinned` | SHA-pinned actions, tool versions | S3-T11 | Automated |
 | TS-DEP-128 | `unit_ci_kind_e2e_diagnostics_on_failure` | Diagnostics step | S3-T11 | Automated |
 | TS-DEP-129 | `unit_ci_unit_tests_run_network_blocked` | Network namespace ordering and proof (see TS-DEP-046) | S3-T11 | Automated |
-| TS-DEP-130 | `smoke_latest_recommendations_bounded_with_evidence` | At most 3 buys and 2 sells with evidence; skips on 404 or no run until S3-T07/T09 | S3-T11 | Automated (skips until the API exists) |
+| TS-DEP-130 | `smoke_2_latest_recommendations_are_bounded_with_evidence` | At most 3 buys and 2 sells, no ticker on both sides; each pick has top factors, the Supertrend block, a narrative, an invalidation level; the disclaimer is present; the run is the one smoke triggered | S3-T11, S3-T12 | Automated |
 | TS-DEP-131 | `unit_dependabot_never_bumps_the_postgres_major` | Compose Postgres stays on the major that CI and the chart pin; majors are an owner decision | fix | Automated |
+| TS-DEP-132 | `chart_worker_deployment_runs_the_worker_with_run_limits` | One worker Deployment (Recreate, args `worker`, no ports, poll seconds 5, the API's Secret, the CronJob's limits, `/tmp` mount) in every profile | ADR-020, ADR-075, S3-T12 | Automated |
+| TS-DEP-133 | `chart_worker_can_be_disabled_and_follows_replica_count` | `worker.enabled=false` renders none; replicas are `min(replicaCount, 1)` | ADR-020 | Automated |
+| TS-DEP-134 | `chart_kind_profile_seeds_the_fixture_watchlist` | kind sets `SUPERTRENDS_WATCHLIST_SEED` to the fixture seed on every app container; the default profile does not | ADR-075 | Automated |
+| TS-DEP-135 | `compose_local_runs_a_hardened_worker_on_the_fixture_watchlist` | Compose `worker` uses the app image and hardening, waits for migrate; app and worker use the fixture seed | ADR-020, ADR-075 | Automated |
+| TS-DEP-136 | `kind_e2e_smoke_reads_and_masks_the_generated_token` | The kind-e2e smoke step reads the token from `supertrends-credentials`, masks it, and never echoes it | ADR-075, S3-T12 | Automated |
+| TS-DEP-137 | `smoke_suite_covers_the_seven_checks_and_the_version` | `tests/smoke/test_smoke.py` has one test per checklist item; `make smoke` passes the expected version | S3-T12 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
