@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Watchlist for demo mode (make demo; ARCHITECTURE section 10, Demo mode): the synthetic
+# universe of the fixture provider plus FXZ, a symbol the provider has no bars for, so every
+# demo run shows one excluded ticker with its reason. Synthetic tickers, not real markets.
+version: 1
+benchmarks: [SPY, QQQ]
+groups:
+  synthetic:
+    tradingview_name: Synthetic fixture
+    source: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/src/supertrends/data/providers/fixture.py
+    symbols: [FXA, FXB, FXC, FXD, FXE, FXF, FXG, FXH, FXI, FXJ, FXK, FXL]
+  demo-excluded:
+    tradingview_name: Demo excluded ticker
+    source: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/ARCHITECTURE.md
+    symbols: [FXZ]

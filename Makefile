@@ -25,11 +25,14 @@ KIND_NODE_IMAGE ?=
 KUBE_CONTEXT ?= $(if $(filter kind,$(PROFILE)),kind-$(KIND_CLUSTER))
 HELM_CTX := $(if $(KUBE_CONTEXT),--kube-context $(KUBE_CONTEXT))
 SMOKE_BASE_URL ?= http://localhost:$(or $(SUPERTRENDS_HOST_PORT),8080)
+# Host port of the demo API (make demo); separate from make up, so both can run at once.
+DEMO_PORT ?= 8090
+DEMO_COMPOSE := docker compose -f deploy/compose/docker-compose.demo.yml
 PLATFORMS ?= linux/amd64,linux/arm64
 BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --build-arg CREATED=$(CREATED)
 
-# Compose files reference ${IMAGE}:${VERSION}.
-export IMAGE VERSION
+# Compose files reference ${IMAGE}:${VERSION} and ${DEMO_PORT}.
+export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
 .PHONY: help setup build build-release check test coverage dev up down smoke demo demo-verify demo-down run-daily openapi \
@@ -79,14 +82,15 @@ down: ## Stop Compose and remove volumes
 smoke: ## Smoke suite against SMOKE_BASE_URL
 	SMOKE_BASE_URL=$(SMOKE_BASE_URL) SMOKE_EXPECTED_VERSION=$(VERSION) uv run pytest tests/smoke -q
 
-demo: ## Local demo: full product on synthetic data, no keys needed
-	@echo "make demo: not available until Sprint 3"
+demo: image ## Local demo: full product on synthetic data, no keys needed
+	$(DEMO_COMPOSE) up -d --wait
+	@echo "demo ready: http://localhost:$(DEMO_PORT) (DEMO DATA: synthetic prices, not real markets)"
 
 demo-verify: ## Check every product function against the running demo, write demo-report/
-	@echo "make demo-verify: not available until Sprint 3"
+	uv run python scripts/demo_verify.py --base-url http://localhost:$(DEMO_PORT) --report demo-report
 
 demo-down: ## Stop the demo and remove its data
-	@echo "make demo-down: not available until Sprint 3"
+	$(DEMO_COMPOSE) down -v
 
 # Local daily run (FR-905). With SUPERTRENDS_DATABASE_URL set it runs in this environment
 # ("make dev"); otherwise in the Compose app image against the Compose Postgres ("make up").

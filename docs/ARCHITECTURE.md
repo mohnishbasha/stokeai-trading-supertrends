@@ -2109,6 +2109,9 @@ Demo matrix (extend it in the same PR as any new function):
 | Track record and backtest | statistics for the 60 replayed days | 6 |
 | CLI and MCP parity with the API | `supertrends today --json`, MCP tool calls | 7 |
 | Watchlist groups and add / remove | API round trip and UI | 3, UI in 4 |
+| Replayed history (60 trading days) | `GET /api/v1/runs` pages: 60 published trading days | 3 |
+
+As built in Sprint 3 (S3-T13): the seed service runs `supertrends demo seed [--days 60]`, which seeds the watchlist from `config/watchlist.demo.yaml` (the fixture universe plus `FXZ`, a symbol without fixture bars, which every run excludes with reason `no_data`), then replays the sessions ending at `SUPERTRENDS_FIXTURE_END_DATE` (default: the last completed session) with trigger `demo`. It refuses to run without `SUPERTRENDS_DEMO=1`, skips dates that already have a published run, and exits 1 on a failed run. The app and the worker start after the seed completes; the API listens on `DEMO_PORT` (default 8090), so `make up` and `make demo` can run side by side. `scripts/demo_verify.py` checks each matrix row added so far and prints SKIP with the sprint for the others. The LLM mock joins with the narrative LLM layer (Sprint 5), and the banner, the `/demo` tour, and the screenshots with the UI (S4-T09). The fixture universe does not yet give 3 buys and 2 sells by construction (GATE_DEBT GD-021).
 
 `docker-compose.local.yml`: the app image (read-only root filesystem, non-root, health check using `supertrends healthcheck`), Postgres with a named volume and health check, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest and one run), and an LLM mock. `docker-compose.prod.yml`: pinned image digests, resource limits, no published database port, an internal network, and secrets from an env file outside the repository.
 

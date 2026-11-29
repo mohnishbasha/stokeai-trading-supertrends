@@ -49,6 +49,8 @@ watchlist_app = typer.Typer(help="Watchlist operations (local mode only).")
 app.add_typer(watchlist_app, name="watchlist")
 run_app = typer.Typer(help="Daily runs (local mode executes inline).")
 app.add_typer(run_app, name="run")
+demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEMO=1).")
+app.add_typer(demo_app, name="demo")
 
 
 class HealthExit(IntEnum):
@@ -684,6 +686,73 @@ def worker(
         signal.signal(signal.SIGTERM, previous)
         engine.dispose()
     typer.echo("worker stopped")
+
+
+DEMO_DAYS = 60
+
+
+@demo_app.command("seed")
+def demo_seed(
+    days: Annotated[
+        int, typer.Option("--days", min=1, help="Trading days of history to replay.")
+    ] = DEMO_DAYS,
+) -> None:
+    """Replay the last N XNYS sessions through the daily orchestrator (demo mode only).
+
+    Seeds the watchlist, then runs each session oldest first with trigger `demo`, skipping a
+    date that already has a published run, so a restarted seed resumes. The sessions end at
+    SUPERTRENDS_FIXTURE_END_DATE (default: the last completed session). Exit 0 all published,
+    1 a run failed, 2 not in demo mode or invalid settings, 3 database unreachable.
+    """
+    from datetime import date, timedelta  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import calendar, db  # noqa: PLC0415
+    from supertrends.data import watchlist as wl  # noqa: PLC0415
+    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        typer.echo(f"invalid settings: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    if not settings.demo:
+        typer.echo("demo seed runs only with SUPERTRENDS_DEMO=1", err=True)
+        raise typer.Exit(RunExit.USAGE)
+    deps = _worker_deps(settings)
+    end = (
+        date.fromisoformat(settings.fixture_end_date)
+        if settings.fixture_end_date
+        else calendar.last_completed_session()
+    )
+    # Twice the calendar span of N sessions always holds N sessions (about 252 per 365 days).
+    span = timedelta(days=days * 2 + 14)
+    sessions = calendar.sessions_between(end - span, end)[-days:]
+    engine = db.create_db_engine(settings)
+    published = 0
+    failed = False
+    try:
+        wl.seed_if_empty(wl.PermissiveResolver())
+        for day in sessions:
+            if service.published_run_for_date(engine, day) is not None:
+                typer.echo(f"{day} already published")
+                continue
+            outcome = orchestrator.execute_run(engine, deps, trade_date=day, trigger="demo")
+            detail = f" ({outcome.error_code})" if outcome.error_code else ""
+            typer.echo(f"{day} {outcome.status}{detail}")
+            if outcome.status == "published":
+                published += 1
+            else:
+                failed = True
+    except SQLAlchemyError as exc:
+        typer.echo(f"database error: {type(exc).__name__}", err=True)
+        raise typer.Exit(RunExit.NOT_NOW) from exc
+    finally:
+        engine.dispose()
+    if failed:
+        raise typer.Exit(RunExit.FAILED)
+    typer.echo(f"demo seeded: {published} runs published, latest {end}")
 
 
 def main() -> None:
