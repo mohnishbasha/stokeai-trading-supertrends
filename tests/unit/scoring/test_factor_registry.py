@@ -3,6 +3,7 @@
 """Factor registry and the twelve stub factors (S3-T01; ARCHITECTURE section 2, 13.2)."""
 
 import importlib
+import inspect
 import subprocess
 import sys
 from collections.abc import Mapping
