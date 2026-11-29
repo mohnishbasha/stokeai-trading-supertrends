@@ -1431,7 +1431,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-006 | `unit_cli_analyze_ticker_date_json_validates` | `analyze` | FR-8xx | Deferred |
 | TS-CLI-007 | `unit_cli_rank_top_n_limits_rows` | `rank --top` | FR-8xx | Deferred |
 | TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Deferred |
-| TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Deferred |
+| TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
 | TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Deferred |
 | TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
 | TS-CLI-012 | `unit_cli_backtest_prints_hypothetical_label` | Label | FR-6xx, FR-8xx | Deferred |
@@ -1477,18 +1477,18 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-OPS-001 | `it_runs_state_machine_transitions_queued_to_published_in_order` | Each state persisted | FR-9xx, A§8 | Deferred |
+| TS-OPS-001 | `it_runs_state_machine_transitions_queued_to_published_in_order` | Each state persisted | FR-9xx, A§8 | Automated |
 | TS-OPS-002 | `unit_runs_state_machine_illegal_transition_raises` | Cannot skip or reverse | FR-9xx, A§8 | Deferred |
-| TS-OPS-003 | `it_runs_publish_writes_recommendations_and_published_at_in_single_transaction` | Atomic publication | NFR-006, A§8 | Deferred |
-| TS-OPS-004 | `it_runs_publish_midrun_process_kill_previous_run_stays_latest` | Kill during narrating | NFR-006, S3-T07 | Deferred |
+| TS-OPS-003 | `it_runs_publish_writes_recommendations_and_published_at_in_single_transaction` | Atomic publication | NFR-006, A§8 | Automated |
+| TS-OPS-004 | `it_runs_publish_midrun_process_kill_previous_run_stays_latest` | Kill during narrating | NFR-006, S3-T07 | Automated |
 | TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Deferred |
-| TS-OPS-006 | `it_runs_failed_run_leaves_previous_published_run_as_latest` | Failed state | NFR-006 | Deferred |
-| TS-OPS-007 | `it_runs_two_simultaneous_triggers_one_run_one_already_running_response` | Advisory lock | FR-9xx, S3-T07 | Deferred |
-| TS-OPS-008 | `it_runs_rerun_same_date_new_row_supersedes_only_on_success_both_stored` | Supersession | FR-9xx, S3-T07 | Deferred |
-| TS-OPS-009 | `it_runs_rerun_same_date_failing_keeps_old_run_published` | Failed rerun | NFR-006 | Deferred |
-| TS-OPS-010 | `it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons` | Exclusions | FR-9xx, US-020 | Deferred |
+| TS-OPS-006 | `it_runs_failed_run_leaves_previous_published_run_as_latest` | Failed state | NFR-006 | Automated |
+| TS-OPS-007 | `it_runs_two_simultaneous_triggers_one_run_one_already_running_response` | Advisory lock | FR-9xx, S3-T07 | Automated |
+| TS-OPS-008 | `it_runs_rerun_same_date_new_row_supersedes_only_on_success_both_stored` | Supersession | FR-9xx, S3-T07 | Automated |
+| TS-OPS-009 | `it_runs_rerun_same_date_failing_keeps_old_run_published` | Failed rerun | NFR-006 | Automated |
+| TS-OPS-010 | `it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons` | Exclusions | FR-9xx, US-020 | Automated |
 | TS-OPS-011 | `unit_runs_daily_non_trading_day_exits_0_publishes_nothing` | Holiday | FR-9xx, S3-T10 | Deferred |
-| TS-OPS-012 | `it_runs_daily_twice_from_clean_databases_identical_picks` | Determinism (live path) | NFR-002, S3 checklist | Deferred |
+| TS-OPS-012 | `it_runs_daily_twice_from_clean_databases_identical_picks` | Determinism (live path) | NFR-002, S3 checklist | Automated |
 | TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Deferred |
 | TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
 | TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
@@ -1507,6 +1507,18 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-028 | `it_ops_full_daily_run_200_symbols_under_10_minutes_on_stoke` | NFR-001 end to end | NFR-001 | Skipped: requires the Stoke cluster; manual: time a staging run with the 200-symbol seed and record in `docs/PERFORMANCE.md` |
 | TS-OPS-029 | `it_ops_cronjob_template_sets_concurrency_forbid_and_time_zone_new_york` | CronJob | FR-9xx, S3-T10 | Deferred |
 | TS-OPS-030 | `it_ops_structured_logs_include_request_id_run_id_and_no_secret_values` | Logging | A§11, NFR-009 | Deferred |
+| TS-OPS-101 | `it_runs_publish_stores_full_evidence_and_template_narrative` | Every stored evidence document validates against the committed schema; each pick has a `template` narrative naming its ticker | FR-901, ADR-069 | Automated |
+| TS-OPS-102 | `it_runs_narrator_failure_falls_back_to_minimal_and_run_publishes` | A narrator that raises does not fail the run; picks keep the minimal evidence and the summary counts errors | ADR-069, A-37 | Automated |
+| TS-OPS-131 | `unit_runs_trade_date_without_date_on_holiday_is_market_closed_exit_0` | No `--date` on a holiday is `market_closed` with exit code 0 (fake clock) | FR-905, ADR-022, A-42 | Automated |
+| TS-OPS-132 | `unit_runs_trade_date_without_date_on_weekend_is_market_closed_exit_0` | A weekend is also market closed | FR-905, ADR-022 | Automated |
+| TS-OPS-133 | `unit_runs_trade_date_clock_defaults_to_utc_now` | The default clock is `dates.utc_now`, which tests replace | S3-T10 | Automated |
+| TS-OPS-134 | `unit_runs_daily_market_closed_json_reports_no_run` | `--json` prints status `market_closed`, the date, and a null run id | FR-905, ADR-074 | Automated |
+| TS-OPS-135 | `unit_runs_daily_explicit_holiday_date_still_exits_2` | An explicit `--date` holiday stays `not_a_trading_date`, exit 2, nothing run | ADR-022, A-42 | Automated |
+| TS-OPS-136 | `unit_runs_daily_before_close_still_exits_3_not_market_closed` | A session day before close plus 30 minutes stays exit 3 | ADR-022 | Automated |
+| TS-OPS-137 | `it_runs_daily_on_a_holiday_exits_0_and_writes_no_run_row` | Real Postgres: holiday run exits 0, prints market closed, `runs` stays empty | FR-905, S3-T10 | Automated |
+| TS-OPS-138 | `chart_daily_run_cronjob_calls_the_no_date_command` | The CronJob runs `supertrends run daily` with no `--date` | FR-905, S3-T10 | Automated |
+| TS-OPS-139 | `unit_runs_make_run_daily_calls_the_cli_locally_or_in_compose` | `make run-daily` uses `uv run` with a database URL, else the Compose app | FR-905, S3-T10 | Automated |
+| TS-OPS-140 | `unit_runs_make_run_daily_passes_date` | `DATE=` becomes `--date` | FR-905, S3-T10 | Automated |
 
 ### 10.16 Deployment and packaging (TS-DEP)
 
