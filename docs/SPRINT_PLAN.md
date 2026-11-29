@@ -592,8 +592,8 @@ First filled in at sprint end on the integrated tip of the stacked PRs (#139 bra
 - [x] Determinism hash committed and checked in CI (#138: `tests/golden/determinism.sha256`, floats at 10 significant digits per ADR-056; the synthetic dataset hash is checked by `scripts/validate-fixtures.sh` in CI)
 - [x] Indicator coverage at or above 95 percent (99 percent, 1,264 statements with S2-T10; total 97 percent with Postgres, 712 passed)
 - [x] Compute benchmark within budget (TS-IND-094: 200 tickers x 756 bars in 2.75 s locally against the 60 s budget; passes in CI)
-- [ ] `make up && make smoke` pass; spec docs audited (spec docs audited in #140 and again for S2-T10 in #144; smoke passed 3 of 3 locally on the #144 tip, but not yet on a `staging` build, because #144 and #145 are not merged: GD-015)
-- [ ] Retrospective written; tag `sprint-2-complete` pushed (retrospective written in #140 and extended for S2-T10 in #144; tag not pushed, because it must point at a `staging` build that has all of Sprint 2: GD-015)
+- [x] `make up && make smoke` pass; spec docs audited (spec docs audited in #140 and again for S2-T10 in #144; smoke passed 3 of 3 on the `staging` build 2831814 after #145, 2026-11-17)
+- [x] Retrospective written; tag `sprint-2-complete` pushed (retrospective in #140, extended in #144 and the close-out PR; `sprint-2-complete` pushed on `staging` 2831814, 2026-11-17)
 
 ---
 
@@ -642,8 +642,8 @@ Implement the scoring rules exactly as specified, each with table-driven tests c
 Same standard as S3-T02.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line
-- [ ] the mirror rules for down legs are covered
+- [x] one test row per rule line (TS-SCR-090 to 099, 100 to 114, 364 to 367 and the levels and volatility rows in TEST_PLAN 10.4.6 to 10.4.8, one parametrized test each)
+- [x] the mirror rules for down legs are covered (TS-SCR-108 to 112 Fibonacci and the levels and volatility mirrors)
 
 ### S3-T04: Factors 9 and 10 (Volume oscillator, Buy / sell volume)
 
@@ -656,8 +656,8 @@ Same standard as S3-T02.
 Same standard, including the quality-based weight multiplier for `daily_estimate`.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line
-- [ ] sign logic for rising volume on a falling price is covered
+- [x] one test row per rule line (TS-SCR-140 to 14x volume oscillator and TS-SCR-150 to 157, 405 to 409 buy and sell volume, including the daily_estimate multiplier 0.6)
+- [x] sign logic for rising volume on a falling price is covered (TS-SCR-141, vo part is -40 on a falling price)
 
 ### S3-T05: Composite, confidence, bands
 
@@ -685,9 +685,9 @@ Weighted composite over non-missing factors with weight redistribution, display 
 Candidate rules, ranking with the full tie-breaker chain, max counts, correlation guard, "also qualified" list, and the nearest-miss record for an empty side.
 
 **Acceptance criteria:**
-- [ ] with 1 qualifying buy the result has 1 buy, not 3
-- [ ] ties resolve in the documented order
-- [ ] the correlation guard never lets two picks with correlation above 0.9 onto the same side (tested with SPY, VOO, and IVV stand-ins all qualifying: only the top one is picked)
+- [x] with 1 qualifying buy the result has 1 buy, not 3 (evidence: `test_unit_selection_only_one_qualifying_buy_result_has_one_buy_not_three`)
+- [x] ties resolve in the documented order (evidence: four `test_unit_selection_tiebreak_*` tests in `tests/unit/selection/test_ranking.py`, ADR-065)
+- [x] the correlation guard never lets two picks with correlation above 0.9 onto the same side (evidence: `test_unit_selection_correlation_guard_spy_voo_ivv_only_top_one_selected`; tested with SPY, VOO, and IVV stand-ins all qualifying: only the top one is picked)
 
 ### S3-T07: Run orchestrator and atomic publication
 
