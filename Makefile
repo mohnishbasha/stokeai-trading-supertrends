@@ -99,9 +99,7 @@ else
 endif
 
 openapi: ## Regenerate docs/openapi.json and the UI client
-	uv run supertrends config export-openapi --output docs/openapi.json
-	@if [ -f ui/scripts/generate-api-client.sh ]; then ./ui/scripts/generate-api-client.sh; \
-	else echo "make openapi: UI client generator not present, skipped"; fi
+	@echo "make openapi: not available until Sprint 3"
 
 version-sync: ## Write VERSION into the checked files
 	./scripts/version-sync.sh

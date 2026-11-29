@@ -7,7 +7,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- Read API (S3-T09): `GET /api/v1/recommendations/latest`, `/recommendations?date=`, `/rankings`, `/tickers/{symbol}/analysis` and `/bars`, `/runs`, `/runs/{id}`, `/config/scoring`, token-protected `POST /api/v1/runs` (queues a run, 200 `market_closed` on a non-session day), RFC 9457 errors, the disclaimer on every pick payload, and the committed `docs/openapi.json` with `make openapi`, `supertrends config export-openapi` and a CI drift check (ADR-072, ADR-073, PRD A-40, A-41).
 - Scheduled daily run (S3-T10): `supertrends run daily` with no `--date` exits 0 with "market closed" on holidays and weekends without touching the database, `make run-daily` (local env or Compose, optional `DATE=`), and the clock hook `runs.dates.utc_now`.
 - Run orchestrator (S3-T07): `supertrends run daily [--date]`, the queued to published state machine with advisory-lock concurrency, atomic publication with supersession, abandoned-run recovery, the run summary with exclusions and reasons, and the S3-T08 evidence and template narrative stored with a minimal fallback; `runs.service` is the API for the Read API (ADR-068, ADR-069, PRD A-36 to A-38).
 - Evidence and narrative (S3-T08): `narrative.evidence.build_evidence` (per-pick evidence document with a committed JSON Schema), `narrative.template.narrate` (deterministic 3 to 5 sentence narrative in the spec order) and `narrative.guard.check_numbers` (numeric guard); `jsonschema` added as a dev dependency (ADR-067, PRD A-35).
