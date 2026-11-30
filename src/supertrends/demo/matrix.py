@@ -17,6 +17,8 @@ from typing import Any
 
 import httpx
 
+from supertrends.narrative.guard import check_numbers
+
 BANNER = "DEMO DATA: synthetic prices, not real markets"
 DEFAULT_BASE_URL = "http://localhost:8090"
 FACTOR_COUNT = 12
@@ -25,6 +27,11 @@ HISTORY_DAYS = 60
 MAX_BUYS, MAX_SELLS = 3, 2
 ROUND_TRIP_SYMBOL = "ZZDEMO"
 PAGE = 200
+NARRATIVE_SOURCES = {"llm", "template"}
+REGIMES = {"trending", "ranging", "transitional"}
+MARKET_REGIMES = {"risk_on", "neutral", "risk_off"}
+MARKET_ADJUSTMENT = {"risk_on": "risk-on market", "risk_off": "risk-off market"}
+WEIGHT_TOTAL = 100.0
 
 INGEST = "Ingest and data quality flags"
 FACTORS = "All 12 factors scored, contributions sum to the composite"
@@ -229,11 +236,74 @@ def check_history(demo: Demo) -> str:
     return f"{len(days)} published trading days"
 
 
+def _without_narrative(body: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in body.items() if k != "narrative"}
+
+
+def check_narrative(demo: Demo) -> str:
+    """Every pick has a narrative from a known source whose numbers all occur in the evidence.
+
+    The evidence pool is the pick and its analysis without the narrative itself: the same
+    values the evidence document holds (ADR-091). A template narrative names no model.
+    """
+    latest = demo.latest()
+    picks = [*latest["buys"], *latest["sells"]]
+    _require(bool(picks), "the latest run has no pick")
+    sources: dict[str, int] = {}
+    for pick in picks:
+        symbol = pick["ticker"]
+        narrative = pick.get("narrative") or {}
+        text, source = narrative.get("text") or "", str(narrative.get("source"))
+        _require(bool(text.strip()), f"{symbol} has no narrative")
+        _require(source in NARRATIVE_SOURCES, f"{symbol} narrative source {source}")
+        if source == "template":
+            _require(narrative.get("model") is None, f"{symbol} template narrative names a model")
+        analysis = demo.get(f"/api/v1/tickers/{symbol}/analysis")
+        pool = {"pick": _without_narrative(pick), "analysis": _without_narrative(analysis)}
+        guard = check_numbers(text, pool)
+        _require(guard.ok, f"{symbol} narrative has unmatched numbers {list(guard.unmatched)}")
+        sources[source] = sources.get(source, 0) + 1
+    counts = ", ".join(f"{n} {s}" for s, n in sorted(sources.items()))
+    return f"{len(picks)} picks ({counts}), every number matched"
+
+
+def check_weights(demo: Demo) -> str:
+    """Weights sum to 100 after adjustment; regime, market regime and event risk are stated."""
+    market = str(demo.latest().get("market_regime"))
+    _require(market in MARKET_REGIMES, f"the latest run has market regime {market}")
+    checked = []
+    for symbol in demo.tickers():
+        body = demo.get(f"/api/v1/tickers/{symbol}/analysis")
+        total = sum(f["weight"] for f in body["factors"])
+        _require(abs(total - WEIGHT_TOTAL) < 1e-6, f"{symbol} weights sum to {total:.6f}")
+        regime = body.get("regime")
+        _require(regime in REGIMES, f"{symbol} regime {regime}")
+        _require(body.get("market_regime") == market, f"{symbol} market regime differs")
+        adjustments = body.get("adjustments") or []
+        expected = MARKET_ADJUSTMENT.get(market)
+        _require(
+            expected is None or any(a.startswith(expected) for a in adjustments),
+            f"{symbol} adjustments do not list the {market} threshold shift",
+        )
+        thresholds = body["thresholds"]
+        _require(thresholds["buy"] > thresholds["sell"], f"{symbol} thresholds {thresholds}")
+        event = body.get("event_risk")
+        _require(isinstance(event, bool), f"{symbol} event risk {event}")
+        _require(
+            not event or isinstance(body.get("days_to_earnings"), int),
+            f"{symbol} has event risk without days to earnings",
+        )
+        checked.append(f"{symbol} {regime}, weights 100")
+    return f"market {market}; " + ", ".join(checked)
+
+
 CHECKS: dict[str, Callable[[Demo], str]] = {
     INGEST: check_ingest,
     FACTORS: check_factors,
     PICKS: check_picks,
     SUPERTREND: check_supertrend,
+    NARRATIVE: check_narrative,
+    WEIGHTS: check_weights,
     WATCHLIST: check_watchlist,
     HISTORY: check_history,
 }

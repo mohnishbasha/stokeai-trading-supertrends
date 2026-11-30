@@ -395,3 +395,80 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,028 to 8,469 
 - An optional-feature probe should not answer 4xx in the normal case, because the browser logs every failed resource.
 - Plan the API fields the next screens need (status, regime, earnings, company names, relative volume, score history) as one Sprint 5 API task with contract tests.
 - Give GD-013 a Sprint 5 task with acceptance criteria, and lazy-load the Ticker route.
+
+## Sprint 5: Justification and Dynamic Weights (work done 2026-11-30)
+
+All seven tasks are implemented test-first. S5-T01, S5-T02, and S5-T07 are merged on `develop` (#212, #215, #213), and #50, #51, and #56 are closed. The agent's `gh pr merge` was denied again on 2026-11-30, so #214 (T04), #216 (T05), #217 (T06), #218 (T03), and the sprint-end docs PR wait on the owner (docs/OWNER_CHECKLIST.md #33, GD-027). Until they merge, #52 to #55 stay open, `develop` is not promoted to `staging`, and `sprint-5-complete` is not pushed. The figures below were measured on the sprint-end branch, which merges every Sprint 5 PR.
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S5-T01 | [#50](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/50) | #212 | `NarrativeProvider` with `template` and `openai_compatible` (httpx), versioned prompts, the 900-token prompt budget, and the prompt version stored with each narrative (ADR-090) |
+| S5-T02 | [#51](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/51) | #215 | The numeric guard, banned-phrase and 3 to 5 sentence checks, a retry at temperature 0, the template fallback, and `supertrends_narrative_total{source,result}` (ADR-091) |
+| S5-T03 | [#52](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/52) | #218 | 30 evidence documents built by the real pipeline, recorded responses from two local models replayed in CI, and `make narrative-eval` (ADR-097, `docs/NARRATIVE_EVAL.md`) |
+| S5-T04 | [#53](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/53) | #214 | Point-in-time fundamentals inputs derived at score time, factor 11 sub-scores, ETFs `missing`, and `days_to_earnings` (ADR-095) |
+| S5-T05 | [#54](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/54) | #216 | Per-ticker regime from ADX in the run, the market regime from QQQ and SPY, additive threshold shifts, and every adjustment listed on the card and in the evidence (ADR-096) |
+| S5-T06 | [#55](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/55) | #217 | Regime badge, "weights adjusted" with before and after weights, earnings countdown and `event_risk`, the fundamentals panel, and the narrative source tag, with the API fields behind them |
+| S5-T07 | [#56](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/56) | #213 | `config_versions` holds each distinct config, `GET /api/v1/config/scoring/{hash}`, and the CI check that fails on a config change without a `scoring.version` bump |
+
+The sprint-end branch `docs/s5-sprint-end` holds this entry and the checklist. It also holds GD-026 to GD-028, owner item #33, the PRD audit note, and the two new demo matrix checks (narrative and dynamic weights). It also resolves the ADR-095 to 097 conflict between #217 and #218.
+
+### Spec sections updated
+
+- `docs/ARCHITECTURE.md`:
+  - ADR-090, 091, 095, 096, and 097
+  - The `make narrative-eval` row
+  - The Sprint 5 as-built note for the demo matrix
+  - The section 6.1 analysis fields (`event_risk`, `days_to_earnings`, `fundamentals`, factor `context`)
+- `docs/PRD.md`: the valuation line now points to ADR-027, because the code uses trailing P/E. The audit found no other difference between the PRD scoring rules, `config/scoring.yaml`, and the code.
+- `docs/DESIGN.md`: RegimeBadge, EventRisk, and NarrativeSource.
+- `docs/TEST_PLAN.md`:
+  - Marked Automated: the narrative scenarios (TS-NAR-015 and 201 to 208 added), TS-REG-015 to 023 and 030, TS-SCR-176 and 177, and TS-UI-027 and 028
+  - TS-DEP-033 now covers the Sprint 5 demo rows
+- `docs/NARRATIVE_EVAL.md`: new, with the two local runs and a pending row for Stoke.
+- `docs/GATE_DEBT.md`: GD-023 and GD-026 to GD-028. `docs/OWNER_CHECKLIST.md`: #32 and #33.
+
+### Tests added (counts by type)
+
+Counts are on the sprint-end branch. Sprint 4's end is in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 129 (1,619 to 1,748) | Provider, prompt and budget, guard, validator and writer, fundamentals inputs and sub-scores, thresholds and market regime, analysis API fields, config versioning, and the demo checks |
+| Golden | 0 (9) | Unchanged |
+| Narrative eval | 9 (0) | `tests/narrative_eval`: the set's coverage, two recorded replays, guard over both, a down endpoint, the live command against a local mock, and the token budget |
+| Integration | 10 (69 to 79) | LLM-mock, down-endpoint and rejected-twice runs, narrative isolation from scoring, point-in-time fundamentals, ETFs and days to earnings, the market regime in a run, and config versions |
+| Smoke | 0 (13) | On kind: 11 passed, 2 skipped (no published run before `test_run.py`; the track record arrives in Sprint 6) |
+| UI unit (Vitest) | 12 (520 to 532) | RegimeBadge, EventRisk, NarrativeSource, Ticker and PickCard |
+| Playwright, mocked | 3 (25 to 28) | US-009 and US-010 on the Ticker screen |
+
+With Postgres, `make coverage` gives 1,839 passed and 6 skipped.
+
+### Coverage delta
+
+With Postgres, Python coverage stayed at 97%. The code grew from 8,469 to 9,263 statements, and 229 are missed. The UI is at 96% of statements, 90.45% of branches, and 97.51% of lines, up from 95.99, 90.17, and 97.47. Every threshold in `.coverage-thresholds.toml` passes.
+
+### What worked
+
+- Running the evaluation through the production `write_narrative` measured what users would see. The weak-model recording found a real failure mode: a reasoning model spent the whole 220-token cap on hidden reasoning. A hand-written fake response would not have found it.
+- Recording real responses from local Ollama gave CI both an acceptance path (30/30) and a full-fallback path (0/30) without network access.
+- Building the evaluation set from synthetic bars through the real scoring pipeline kept every document schema-valid. A schema change only needs a rerun of `build_set.py`.
+- The guard over the demo's published values (the pick and its analysis) gives the demo a live check that no narrative invents a number.
+- Merging `develop` into T05 and then T05 into T06 cleared the conflicts left by the T01, T02, and T07 merges in two commits.
+
+### What did not work
+
+- Merges stopped after the first three PRs, so four PRs were stacked again. T05 was built on T04 and T06 on T05, so each depends on the one before.
+- The demo matrix rows for Sprint 5 had no check until sprint end. The demo seed also lacks the cases the matrix specifies (an LLM-mock narrative, a ranging ticker, an earnings-window pick), so GD-026 carries them.
+- Strong Sell is rare on synthetic bars. The set builder needed a wider sigma and seed scan before every band appeared.
+- The local kind v0.30 still cannot load images into the pinned node image (containerd config version 4). As in Sprint 4, it needed `KIND_NODE_IMAGE=kindest/node:v1.34.0`. Ports 8080 and 8090 were again taken by other projects. On 8090, `demo-verify` first checked another project's app and failed 7 rows before the port was changed.
+- GD-013 (the VIX rule) went without a task for a fifth sprint.
+
+### What to change
+
+- Add the demo check in the same PR as the function, as ARCHITECTURE section 10 already says. Extend the demo seed when a function needs data the fixtures lack.
+- Before `make demo-verify`, check that `DEMO_PORT` is free, and make `make demo` fail fast when the port is taken instead of reporting against another app.
+- Upgrade the local kind CLI or pin the node image in `deploy/kind/cluster.yaml` to a version the CLI supports, so the workaround is not needed each sprint.
+- Keep asking for daily merges, and keep the merge order current in the owner checklist.
+- Give GD-013 a Sprint 6 task with acceptance criteria.
