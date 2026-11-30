@@ -22,13 +22,17 @@ from datetime import date
 from typing import Any, Protocol, runtime_checkable
 
 from supertrends.narrative.evidence import build_evidence
+from supertrends.narrative.provider import NarrativeProvider, narrative_provider
 from supertrends.narrative.template import narrate as template_narrate
+from supertrends.narrative.writer import write_narrative
 from supertrends.scoring.config import ScoringConfig
 from supertrends.scoring.factor import FactorResult, get_path
 from supertrends.selection.ranking import Pick, Selection
+from supertrends.settings import Settings
 
 __all__ = [
     "DISCLAIMER",
+    "LlmNarrator",
     "MinimalNarrator",
     "NarratedPick",
     "NarrativeText",
@@ -36,6 +40,7 @@ __all__ = [
     "PickContext",
     "TemplateNarrator",
     "minimal_evidence",
+    "narrator_for",
 ]
 
 DISCLAIMER = (
@@ -60,6 +65,8 @@ class NarrativeText:
     tokens_out: int | None = None
     attempts: int = 1
     rejection_reasons: tuple[str, ...] = ()
+    outcomes: tuple[tuple[str, str], ...] = ()
+    """`(source, result)` pairs for `supertrends_narrative_total`; empty counts one accepted."""
 
 
 @dataclass(frozen=True)
@@ -187,5 +194,53 @@ class TemplateNarrator:
                 source=result.source,
                 prompt_version=result.prompt_version or "template-v1",
                 model=result.model,
+                outcomes=(("template", "accepted"),),
             ),
         )
+
+
+class LlmNarrator:
+    """The S5-T02 narrator (ADR-090, ADR-091): evidence from engine output, then the narrative
+    from `write_narrative` (LLM draft, validation, one retry, template fallback).
+
+    The provider only ever sees the stored evidence document, and the narrative it returns is
+    stored text: it never flows into scoring, ranking or selection. `write_narrative` does not
+    raise for endpoint problems, so an unreachable endpoint publishes `source: template`.
+    """
+
+    def __init__(self, provider: NarrativeProvider, *, timeout_s: float) -> None:
+        self.provider = provider
+        self.timeout_s = timeout_s
+
+    def narrate(self, ctx: PickContext) -> NarratedPick:
+        doc = build_evidence(
+            ctx.pick,
+            snapshot=ctx.snapshot,
+            results=ctx.factor_results,
+            config=ctx.config,
+            trade_date=ctx.trade_date,
+            selection=ctx.selection,
+        )
+        written = write_narrative(doc, self.provider, timeout_s=self.timeout_s)
+        return NarratedPick(
+            evidence=doc,
+            narrative=NarrativeText(
+                text=written.text,
+                source=written.source,
+                prompt_version=written.prompt_version,
+                model=written.model,
+                tokens_in=written.tokens_in,
+                tokens_out=written.tokens_out,
+                attempts=written.attempts,
+                rejection_reasons=written.rejection_reasons,
+                outcomes=written.outcomes,
+            ),
+        )
+
+
+def narrator_for(settings: Settings, provider: NarrativeProvider | None = None) -> Narrator:
+    """The narrator for `SUPERTRENDS_NARRATIVE_PROVIDER` (`template` by default)."""
+    chosen = provider or narrative_provider(settings)
+    if chosen.name == "template":
+        return TemplateNarrator()
+    return LlmNarrator(chosen, timeout_s=settings.llm_timeout_seconds)

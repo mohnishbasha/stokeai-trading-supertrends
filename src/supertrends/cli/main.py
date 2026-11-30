@@ -518,6 +518,7 @@ def run_daily(
     )
     from supertrends.runs import orchestrator, service  # noqa: PLC0415
     from supertrends.runs.dates import TradeDateError, resolve_trade_date  # noqa: PLC0415
+    from supertrends.runs.narrator import narrator_for  # noqa: PLC0415
     from supertrends.runs.state import RunState  # noqa: PLC0415
 
     try:
@@ -540,6 +541,7 @@ def run_daily(
         market=market_provider(settings),
         fundamentals=fundamentals_provider(settings),
         config=cfg,
+        narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
     )
 
@@ -591,6 +593,7 @@ def _worker_deps(settings: "Settings") -> "RunDeps":
         market_provider,
     )
     from supertrends.runs import orchestrator  # noqa: PLC0415
+    from supertrends.runs.narrator import narrator_for  # noqa: PLC0415
 
     try:
         cfg = load_scoring_config(Path(settings.scoring_config))
@@ -601,6 +604,7 @@ def _worker_deps(settings: "Settings") -> "RunDeps":
         market=market_provider(settings),
         fundamentals=fundamentals_provider(settings),
         config=cfg,
+        narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
     )
 
