@@ -1409,14 +1409,14 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness: `tokens.css` carries every DESIGN 2.3 color with the same value in both themes, dark is the default, type and spacing scales, no external asset, reduced motion and focus ring rules; `ui/src/styles/tokens.test.ts` | FR-7xx, S4-T01 | Automated |
 | TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store: theme and overlays persist, selected date and token are memory only, the token goes to its own key only after the warning is acknowledged; `ui/src/store/ui.test.ts`, `ui/src/routes/Settings.test.tsx` | FR-7xx, S4-T02, S4-T06 | Automated |
 | TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client from `docs/openapi.json` (`make openapi`, `generate-api-client.sh --check` in `make check`): problem mapping, bearer header on mutations, one hook per endpoint; `ui/src/lib/api/*.test.ts*` | FR-7xx, S4-T02 | Automated |
-| TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen | US-001, FR-7xx | Deferred |
-| TS-UI-006 | `e2e_us001_today_one_buy_shows_one_card_and_no_more_qualifying_buys_line` | Never pad in UI | US-001, FR-7xx | Deferred |
-| TS-UI-007 | `e2e_us001_today_empty_side_shows_nearest_miss_line` | Nearest miss | FR-7xx | Deferred |
-| TS-UI-008 | `e2e_us001_today_buy_and_sell_distinguishable_in_grayscale` | Not color alone | NFR-011, S4-T03 | Deferred |
-| TS-UI-009 | `e2e_us001_today_card_shows_flags_event_risk_and_estimated_order_flow` | Flags | FR-7xx | Deferred |
-| TS-UI-010 | `e2e_us001_today_card_shows_day_n_on_the_list_and_group_membership` | Card fields | FR-7xx | Deferred |
-| TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter | FR-7xx, S4-T03 | Deferred |
-| TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present) | US-002, FR-7xx | Deferred |
+| TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | US-001, FR-7xx | Automated |
+| TS-UI-006 | `e2e_us001_today_one_buy_shows_one_card_and_no_more_qualifying_buys_line` | Never pad in UI; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | US-001, FR-7xx | Automated |
+| TS-UI-007 | `e2e_us001_today_empty_side_shows_nearest_miss_line` | Nearest miss; `ui/src/routes/Today.test.tsx`, `ui/src/components/PickCard.test.tsx` | FR-7xx | Automated |
+| TS-UI-008 | `e2e_us001_today_buy_and_sell_distinguishable_in_grayscale` | Not color alone; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | NFR-011, S4-T03 | Automated |
+| TS-UI-009 | `e2e_us001_today_card_shows_flags_event_risk_and_estimated_order_flow` | Flags; `ui/src/components/PickCard.test.tsx` | FR-7xx | Automated |
+| TS-UI-010 | `e2e_us001_today_card_shows_day_n_on_the_list_and_group_membership` | Card fields; `ui/src/components/PickCard.test.tsx`, `ui/src/routes/Today.test.tsx` | FR-7xx | Automated |
+| TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | FR-7xx, S4-T03 | Automated |
+| TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present); `ui/src/components/PickCard.test.tsx` | US-002, FR-7xx | Automated |
 | TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible | US-003 | Deferred |
 | TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management | US-004 | Deferred |
 | TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays | US-005 | Deferred |
@@ -1436,7 +1436,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run | US-011, S4-T06 | Deferred |
 | TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress | US-011 | Deferred |
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency | S4-T06 | Deferred |
-| TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse | US-012, FR-7xx | Deferred |
+| TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse; `ui/src/routes/Today.test.tsx` | US-012, FR-7xx | Automated |
 | TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings) | FR-7xx, S4 checklist | Deferred |
 | TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state with title, detail, request ID and a working Retry; render errors hit AppErrorBoundary; `ui/src/routes/routes.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, S4-T02 | Automated |
 | TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer | A§9, FR-7xx | Deferred |
