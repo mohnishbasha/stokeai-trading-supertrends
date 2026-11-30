@@ -37,18 +37,32 @@ def _load() -> ModuleType:
 dv = _load()
 
 
-def _analysis(symbol: str, *, broken: bool = False) -> dict[str, Any]:
+def _analysis(symbol: str, *, broken: str = "") -> dict[str, Any]:
+    weight = 90.0 / 12 if broken == "weights" else 100.0 / 12
     factors = [
-        {"id": f"f{i}", "contribution": 0.5, "quality": "ok", "reasons": []} for i in range(12)
+        {"id": f"f{i}", "contribution": 0.5, "weight": weight, "quality": "ok", "reasons": []}
+        for i in range(12)
     ]
     return {
         "ticker": symbol,
         "status": "scored",
-        "composite": 6.0 + (1.0 if broken else 0.0),
+        "composite": 6.0 + (1.0 if broken == "sum" else 0.0),
         "factors": factors,
         "supertrend": {"dir_d": 1, "line": 10.0, "bars_since_flip": 4},
+        "regime": "trending",
+        "market_regime": "risk_on",
+        "adjustments": ["trending regime", "risk-on market: sell threshold -5"],
+        "thresholds": {"buy": 65.0, "sell": 30.0},
+        "event_risk": False,
+        "days_to_earnings": None,
         "disclaimer": "Not investment advice.",
     }
+
+
+def _pick(symbol: str, *, broken: str = "") -> dict[str, Any]:
+    score = 99.9 if broken == "narrative" else 6.0
+    text = f"{symbol} has a composite of {score} with the Supertrend line at 10.0."
+    return {"ticker": symbol, "narrative": {"text": text, "source": "template", "model": None}}
 
 
 class FakeDemo:
@@ -63,9 +77,10 @@ class FakeDemo:
         path, method = request.url.path, request.method
         authed = request.headers.get("Authorization") == f"Bearer {DEV_API_TOKEN}"
         if path == "/api/v1/recommendations/latest":
-            buys = [{"ticker": t} for t in TICKERS]
-            sells = [{"ticker": "FXA" if self.broken == "duplicate" else "FXK"}, {"ticker": "FXL"}]
+            buys = [_pick(t, broken=self.broken) for t in TICKERS]
+            sells = [_pick("FXA" if self.broken == "duplicate" else "FXK"), _pick("FXL")]
             return httpx.Response(200, json={"run_id": "R60", "buys": buys, "sells": sells,
+                                             "market_regime": "risk_on",
                                              "disclaimer": "Not investment advice."})  # fmt: skip
         if path == "/api/v1/runs/R60":
             excluded = [] if self.broken == "excluded" else [{"ticker": "FXZ", "reason": "no_data"}]
@@ -82,7 +97,7 @@ class FakeDemo:
             return httpx.Response(200, json={"items": [{"ticker": t} for t in TICKERS]})
         if path.endswith("/analysis"):
             symbol = path.split("/")[-2]
-            return httpx.Response(200, json=_analysis(symbol, broken=self.broken == "sum"))
+            return httpx.Response(200, json=_analysis(symbol, broken=self.broken))
         if path.endswith("/bars"):
             point = {"t": "2026-11-13", "value": 10.0, "dir": 0 if self.broken == "st" else 1}
             return httpx.Response(200, json={"bars": [{"t": "2026-11-13", "c": 11.0}],
@@ -108,14 +123,18 @@ def _client(fake: FakeDemo) -> httpx.Client:
     return httpx.Client(base_url="http://demo", transport=httpx.MockTransport(fake))
 
 
-def test_demo_verify_all_sprint_3_rows_pass_and_later_rows_skip() -> None:
-    """TS-DEP-033: one line per demo-matrix function; Sprint 3 rows PASS, later rows SKIP."""
+def test_demo_verify_rows_up_to_sprint_5_pass_and_later_rows_skip() -> None:
+    """TS-DEP-033: one line per function; rows checked by Sprint 5 PASS, later rows SKIP.
+
+    The screens row is SKIP here: Playwright checks it in `make demo-verify`.
+    """
     results = dv.verify(_client(FakeDemo()), token=DEV_API_TOKEN)
     by_name = {r.function: r for r in results}
     assert [r.function for r in results] == [f for f, _ in dv.MATRIX]
-    for name in dv.SPRINT_3:
+    due = [f for f, sprint in dv.MATRIX if sprint <= 5 and f != dv.SCREENS_ROW]
+    for name in due:
         assert by_name[name].status == "PASS", (name, by_name[name].detail)
-    assert {r.status for r in results if r.function not in dv.SPRINT_3} == {"SKIP"}
+    assert {r.status for r in results if r.function not in due} == {"SKIP"}
     assert "FXZ" in by_name["Ingest and data quality flags"].detail
     table = dv.render(results).splitlines()
     rows = [line for line in table if line.startswith(("PASS", "FAIL", "SKIP"))]
@@ -130,6 +149,8 @@ def test_demo_verify_all_sprint_3_rows_pass_and_later_rows_skip() -> None:
         ("duplicate", "Top 3 buys and top 2 sells, duplicate guard"),
         ("st", "Supertrend line, direction, flip age"),
         ("remove", "Watchlist groups and add / remove"),
+        ("narrative", "Narrative with numeric guard and template fallback"),
+        ("weights", "Dynamic weights and event risk"),
     ],
 )
 def test_demo_verify_each_broken_function_fails_only_its_row(broken: str, function: str) -> None:
