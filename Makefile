@@ -59,6 +59,7 @@ build-release: ## Reproducible release build (locked, clean)
 check: ## Lint, format check, type-check (Python and TypeScript)
 	uv run ruff check . && uv run ruff format --check . && uv run mypy --strict src
 	npm --prefix ui run lint && npm --prefix ui run type-check
+	./ui/scripts/generate-api-client.sh --check
 	./scripts/check-versions.sh
 
 test: ## Unit tests

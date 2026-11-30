@@ -56,7 +56,7 @@ describe("query hooks, one per endpoint", () => {
       "GET /api/v1/config/scoring": buildConfig(),
     });
     const { wrapper } = setup();
-    const hooks = [
+    const hooks: Array<() => { isSuccess: boolean }> = [
       () => useLatestRecommendations(),
       () => useRecommendations("2026-11-12"),
       () => useRankings({ date: "2026-11-13", limit: 25 }),
