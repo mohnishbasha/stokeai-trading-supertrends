@@ -88,3 +88,29 @@ def test_ci_kind_e2e_smoke_step_runs_after_helm_test() -> None:
     """TS-DEP-138: the cluster smoke (with the triggered run) follows the Helm tests."""
     job = ci_jobs()["kind-e2e"]
     assert step_index(job, "make helm-test") < step_index(job, "make smoke")
+
+
+def test_compose_worker_heartbeat_healthcheck_and_fixture_watchlist() -> None:
+    """TS-DEP-153: the Compose worker checks its heartbeat, not HTTP, and the app and worker
+    seed the fixture watchlist the fixture provider knows (ADR-075)."""
+    services: dict[str, Any] = yaml.safe_load(COMPOSE.read_text())["services"]
+    test = services["worker"]["healthcheck"]["test"]
+    assert test[:4] == ["CMD", "supertrends", "healthcheck", "--heartbeat"]
+    assert Path(test[4]).parent.as_posix() in services["worker"]["tmpfs"]  # writable tmpfs
+    for name in ("app", "worker"):
+        env = services[name]["environment"]
+        assert env["SUPERTRENDS_WATCHLIST_SEED"] == "config/watchlist.fixture.yaml"
+
+
+def test_chart_kind_profile_seeds_the_fixture_watchlist_only() -> None:
+    """TS-DEP-154: kind sets SUPERTRENDS_WATCHLIST_SEED on the API and the worker; the default
+    profile leaves it unset (config/watchlist.seed.yaml)."""
+
+    def seed_env(docs: list[dict[str, Any]], part: str) -> str | None:
+        container = one(docs, "Deployment", part)["spec"]["template"]["spec"]["containers"][0]
+        env = {e["name"]: e.get("value") for e in container["env"]}
+        return env.get("SUPERTRENDS_WATCHLIST_SEED")
+
+    kind, default = render("kind"), render(None)
+    assert seed_env(kind, "worker") == "config/watchlist.fixture.yaml"
+    assert seed_env(default, "worker") is None

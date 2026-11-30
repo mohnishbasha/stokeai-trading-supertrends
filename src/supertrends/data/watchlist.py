@@ -217,12 +217,16 @@ def _now() -> dt.datetime:
 
 
 def seed_path() -> Path:
-    """Locate the seed file (working directory first, then the repository)."""
+    """Locate the seed file: SUPERTRENDS_WATCHLIST_SEED or the default (ADR-075), relative to
+    the working directory first, then the repository."""
+    from supertrends.settings import load_settings  # noqa: PLC0415 (keeps imports light)
+
+    relative = load_settings().watchlist_seed or DEFAULT_SEED_PATH
     for base in (Path.cwd(), Path(__file__).resolve().parents[3]):
-        candidate = base / DEFAULT_SEED_PATH
+        candidate = base / relative
         if candidate.is_file():
-            return candidate
-    msg = f"{DEFAULT_SEED_PATH} not found"
+            return candidate.resolve()
+    msg = f"{relative} not found"
     raise ConfigError(msg)
 
 

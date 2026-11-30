@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     scoring_config: str = "config/scoring.yaml"
     run_cron: str = "30 17 * * 1-5"
     publication_deadline: str = Field(default="19:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    watchlist_seed: str = ""  # empty: config/watchlist.seed.yaml (ADR-075)
     worker_poll_seconds: int = Field(default=5, gt=0)
     queued_run_timeout_seconds: int = Field(default=600, gt=0)
     write_rate_per_min: int = Field(default=30, gt=0)

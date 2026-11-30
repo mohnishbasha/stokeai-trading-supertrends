@@ -26,15 +26,20 @@ def run_worker(
     *,
     poll_seconds: float,
     stop: threading.Event,
+    beat: Callable[[], None] | None = None,
 ) -> int:
     """Execute queued runs until `stop` is set; return the number of runs executed.
 
     A run is followed at once by another poll. An empty queue, a held run lock, or a database
     error waits `poll_seconds` (the wait ends early when `stop` is set). A database error is
     logged by type only and never ends the loop, so the worker outlives a database restart.
+    `beat` runs before every poll; the CLI uses it to touch the heartbeat file that
+    `supertrends healthcheck --heartbeat` reads.
     """
     executed = 0
     while not stop.is_set():
+        if beat is not None:
+            beat()
         try:
             outcome = next_queued()
         except SQLAlchemyError as exc:
