@@ -1510,7 +1510,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-008 | `it_runs_rerun_same_date_new_row_supersedes_only_on_success_both_stored` | Supersession | FR-9xx, S3-T07 | Automated |
 | TS-OPS-009 | `it_runs_rerun_same_date_failing_keeps_old_run_published` | Failed rerun | NFR-006 | Automated |
 | TS-OPS-010 | `it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons` | Exclusions | FR-9xx, US-020 | Automated |
-| TS-OPS-011 | `unit_runs_daily_non_trading_day_exits_0_publishes_nothing` | Holiday | FR-9xx, S3-T10 | Deferred |
+| TS-OPS-011 | `it_runs_daily_on_a_holiday_exits_0_and_writes_no_run_row` | Holiday | FR-9xx, S3-T10 | Automated |
 | TS-OPS-012 | `it_runs_daily_twice_from_clean_databases_identical_picks` | Determinism (live path) | NFR-002, S3 checklist | Automated |
 | TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Deferred |
 | TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
@@ -1528,7 +1528,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-026 | `it_ops_provider_calls_table_records_status_and_latency_per_call` | Provider health | A§5, A§11 | Deferred |
 | TS-OPS-027 | `it_ops_memory_api_pod_under_512_mib_and_run_job_under_1_5_gib` | NFR-010 | NFR-010 | Skipped: needs cluster metrics under real load; manual: read `container_memory_working_set_bytes` on Stoke staging during a run and record in `docs/PERFORMANCE.md` |
 | TS-OPS-028 | `it_ops_full_daily_run_200_symbols_under_10_minutes_on_stoke` | NFR-001 end to end | NFR-001 | Skipped: requires the Stoke cluster; manual: time a staging run with the 200-symbol seed and record in `docs/PERFORMANCE.md` |
-| TS-OPS-029 | `it_ops_cronjob_template_sets_concurrency_forbid_and_time_zone_new_york` | CronJob | FR-9xx, S3-T10 | Deferred |
+| TS-OPS-029 | `chart_daily_run_cronjob_schedule_timezone_forbid` | CronJob (same test as TS-DEP-102) | FR-9xx, S3-T10 | Automated |
 | TS-OPS-030 | `it_ops_structured_logs_include_request_id_run_id_and_no_secret_values` | Logging | A§11, NFR-009 | Deferred |
 | TS-OPS-101 | `it_runs_publish_stores_full_evidence_and_template_narrative` | Every stored evidence document validates against the committed schema; each pick has a `template` narrative naming its ticker | FR-901, ADR-069 | Automated |
 | TS-OPS-102 | `it_runs_narrator_failure_falls_back_to_minimal_and_run_publishes` | A narrator that raises does not fail the run; picks keep the minimal evidence and the summary counts errors | ADR-069, A-37 | Automated |
@@ -1579,11 +1579,11 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-029 | `it_release_chart_pullable_from_oci_registry_at_version` | OCI chart | A§10, S9-T06 | Skipped: requires the real registry after release; manual: `helm pull oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends --version 1.0.0` |
 | TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: section 9.4 commands, record digest and result in the release PR |
 | TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published` |
-| TS-DEP-032 | `it_demo_make_demo_ends_with_url_and_populated_latest_run_within_3_minutes` | Demo mode | A§10, S3-T13 | Deferred |
-| TS-DEP-033 | `it_demo_verify_prints_one_pass_or_fail_line_per_function_exits_nonzero_on_fail` | Demo verify | A§10, S3-T13 | Deferred |
-| TS-DEP-034 | `it_demo_cannot_be_enabled_with_a_real_provider` | Guard | A§10, S3-T13 | Deferred |
-| TS-DEP-035 | `it_demo_seed_replays_60_trading_days_through_real_orchestrator` | Seed | A§10, S3-T13 | Deferred |
-| TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction` | Synthetic tickers constructed for it | A§10, S3-T13 | Deferred |
+| TS-DEP-032 | `demo_compose_runs_app_worker_and_a_one_shot_seed_in_demo_mode`, `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data`, `make_demo_builds_starts_and_prints_the_url`, `ci_demo_job_runs_make_demo_then_demo_verify_and_uploads_the_report` | Demo mode: Compose wiring, demo watchlist with one excluded ticker, `make demo` ends with the URL; CI job `demo` runs it live and logs the duration (3-minute budget) | A§10, S3-T13 | Automated |
+| TS-DEP-033 | `demo_verify_all_sprint_3_rows_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, later-sprint rows SKIP, exit 1 on any FAIL, `demo-report/index.html` with the banner, token never printed | A§10, S3-T13 | Automated |
+| TS-DEP-034 | `unit_demo_mode_cannot_use_a_real_provider`, `unit_demo_seed_requires_demo_mode` | Guard: demo mode with a real provider is a configuration error; the seed refuses to run without `SUPERTRENDS_DEMO=1` | A§10, S3-T13 | Automated |
+| TS-DEP-035 | `unit_demo_seed_replays_the_last_60_sessions_in_order`, `unit_demo_seed_skips_published_dates_and_honours_days`, `unit_demo_seed_failed_run_exits_1`, `demo_verify_replayed_history_needs_60_published_days` | Seed: the last 60 XNYS sessions oldest first with trigger `demo`, resumable, a failed run exits 1; the live replay through the real orchestrator is CI job `demo` (matrix row "Replayed history") | A§10, S3-T13 | Automated |
+| TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction` | Synthetic tickers constructed for it | A§10, S3-T13 | Deferred: the fixture universe gives 1 buy and 2 sells; reshaping it changes the golden hashes (GATE_DEBT GD-021) |
 | TS-DEP-037 | `it_systemd_units_and_install_script_pass_shellcheck_and_unit_verify` | Single host path | A§10 | Deferred |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
@@ -1592,7 +1592,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-042 | `unit_repo_operator_files_runner_mk_and_run_scripts_not_ignored_and_untouched` | Operator files | S0-T07 | Automated |
 | TS-DEP-043 | `it_ci_lint_error_in_pr_fails_lint_and_typecheck_job` | CI guard | S0-T05 | Automated |
 | TS-DEP-044 | `it_ci_workflows_use_pull_request_not_pull_request_target_and_pinned_actions` | Workflow lint | A§9 | Automated |
-| TS-DEP-045 | `it_ci_openapi_drift_fails_when_docs_openapi_json_stale` | Drift | S3-T09 | Deferred |
+| TS-DEP-045 | `contract_api_openapi_document_matches_committed_docs_openapi_json` | Drift: the test and the `diff -u` step in `ci / lint-and-typecheck` | S3-T09 | Automated |
 | TS-DEP-046 | `it_ci_test_step_runs_with_outbound_network_blocked` | No network in tests (network namespace, ADR-071) | S1 checklist, S3-T11 | Automated |
 | TS-DEP-101 | `unit_chart_version_equals_version_file` | Chart version and appVersion | S3-T11 | Automated |
 | TS-DEP-102 | `unit_chart_daily_run_cronjob_schedule_timezone_forbid` | `30 17 * * 1-5` America/New_York, Forbid, `supertrends run daily` | S3-T11 | Automated |
