@@ -592,8 +592,8 @@ First filled in at sprint end on the integrated tip of the stacked PRs (#139 bra
 - [x] Determinism hash committed and checked in CI (#138: `tests/golden/determinism.sha256`, floats at 10 significant digits per ADR-056; the synthetic dataset hash is checked by `scripts/validate-fixtures.sh` in CI)
 - [x] Indicator coverage at or above 95 percent (99 percent, 1,264 statements with S2-T10; total 97 percent with Postgres, 712 passed)
 - [x] Compute benchmark within budget (TS-IND-094: 200 tickers x 756 bars in 2.75 s locally against the 60 s budget; passes in CI)
-- [ ] `make up && make smoke` pass; spec docs audited (spec docs audited in #140 and again for S2-T10 in #144; smoke passed 3 of 3 locally on the #144 tip, but not yet on a `staging` build, because #144 and #145 are not merged: GD-015)
-- [ ] Retrospective written; tag `sprint-2-complete` pushed (retrospective written in #140 and extended for S2-T10 in #144; tag not pushed, because it must point at a `staging` build that has all of Sprint 2: GD-015)
+- [x] `make up && make smoke` pass; spec docs audited (spec docs audited in #140 and again for S2-T10 in #144; smoke passed 3 of 3 on the `staging` build 2831814 after #145, 2026-11-17)
+- [x] Retrospective written; tag `sprint-2-complete` pushed (retrospective in #140, extended in #144 and the close-out PR; `sprint-2-complete` pushed on `staging` 2831814, 2026-11-17)
 
 ---
 
@@ -614,8 +614,8 @@ First filled in at sprint end on the integrated tip of the stacked PRs (#139 bra
 A `Factor` protocol (`id`, `compute(snapshot, context) -> FactorResult`), `FactorResult` (score, evidence list, quality), a registry, and reason templates. Scores are validated to be within -100 to 100.
 
 **Acceptance criteria:**
-- [ ] a factor returning 101 raises in tests
-- [ ] every factor ID in `config/scoring.yaml` maps to a registered factor and the reverse
+- [x] a factor returning 101 raises in tests (#148: `test_unit_factor_result_score_101_raises_validation_error`, TS-SCR-001)
+- [x] every factor ID in `config/scoring.yaml` maps to a registered factor and the reverse (#148: `test_unit_factor_registry_every_config_factor_id_registered_and_reverse`, TS-SCR-003)
 
 ### S3-T02: Factors 1 to 4 (Supertrend, SMA, MACD, Divergences)
 
@@ -628,8 +628,8 @@ A `Factor` protocol (`id`, `compute(snapshot, context) -> FactorResult`), `Facto
 Implement the scoring rules exactly as specified, each with table-driven tests covering every branch and both signs.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line in the specification
-- [ ] boundary values (for example `bars_since_flip` 5 and 6) are covered
+- [x] one test row per rule line in the specification (#151: `test_unit_{supertrend,sma,macd,divergence}_score_rule_lines`, TS-SCR-010 to 023, 030 to 043, 050 to 061, 070 to 080)
+- [x] boundary values (for example `bars_since_flip` 5 and 6) are covered (#151: rows TS-SCR-016 `flip-5-adds-15` and TS-SCR-017 `flip-6-adds-0`)
 
 ### S3-T03: Factors 5 to 8 (Mean reversion, Fibonacci, Support / resistance, Volatility)
 
@@ -642,8 +642,8 @@ Implement the scoring rules exactly as specified, each with table-driven tests c
 Same standard as S3-T02.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line
-- [ ] the mirror rules for down legs are covered
+- [x] one test row per rule line (TS-SCR-090 to 099, 100 to 114, 364 to 367 and the levels and volatility rows in TEST_PLAN 10.4.6 to 10.4.8, one parametrized test each)
+- [x] the mirror rules for down legs are covered (TS-SCR-108 to 112 Fibonacci and the levels and volatility mirrors)
 
 ### S3-T04: Factors 9 and 10 (Volume oscillator, Buy / sell volume)
 
@@ -656,8 +656,8 @@ Same standard as S3-T02.
 Same standard, including the quality-based weight multiplier for `daily_estimate`.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line
-- [ ] sign logic for rising volume on a falling price is covered
+- [x] one test row per rule line (TS-SCR-140 to 14x volume oscillator and TS-SCR-150 to 157, 405 to 409 buy and sell volume, including the daily_estimate multiplier 0.6)
+- [x] sign logic for rising volume on a falling price is covered (TS-SCR-141, vo part is -40 on a falling price)
 
 ### S3-T05: Composite, confidence, bands
 
@@ -670,9 +670,9 @@ Same standard, including the quality-based weight multiplier for `daily_estimate
 Weighted composite over non-missing factors with weight redistribution, display score, band, confidence. In this sprint all regime multipliers are 1.0 and fundamentals is `missing` (both arrive in Sprint 5); the code paths exist and are tested with injected values.
 
 **Acceptance criteria:**
-- [ ] contributions sum to the composite within 1e-9
-- [ ] removing a factor redistributes weight proportionally
-- [ ] display score of composite 0 is 50.0
+- [x] contributions sum to the composite within 1e-9 (#150: `test_contributions_sum_to_composite`, TS-CMP-002)
+- [x] removing a factor redistributes weight proportionally (#150: `test_removing_a_factor_redistributes_weight_proportionally`, TS-CMP-003)
+- [x] display score of composite 0 is 50.0 (#150: `test_display_score` row TS-CMP-004)
 
 ### S3-T06: Selection
 
@@ -685,9 +685,9 @@ Weighted composite over non-missing factors with weight redistribution, display 
 Candidate rules, ranking with the full tie-breaker chain, max counts, correlation guard, "also qualified" list, and the nearest-miss record for an empty side.
 
 **Acceptance criteria:**
-- [ ] with 1 qualifying buy the result has 1 buy, not 3
-- [ ] ties resolve in the documented order
-- [ ] the correlation guard never lets two picks with correlation above 0.9 onto the same side (tested with SPY, VOO, and IVV stand-ins all qualifying: only the top one is picked)
+- [x] with 1 qualifying buy the result has 1 buy, not 3 (evidence: `test_unit_selection_only_one_qualifying_buy_result_has_one_buy_not_three`)
+- [x] ties resolve in the documented order (evidence: four `test_unit_selection_tiebreak_*` tests in `tests/unit/selection/test_ranking.py`, ADR-065)
+- [x] the correlation guard never lets two picks with correlation above 0.9 onto the same side (evidence: `test_unit_selection_correlation_guard_spy_voo_ivv_only_top_one_selected`; tested with SPY, VOO, and IVV stand-ins all qualifying: only the top one is picked)
 
 ### S3-T07: Run orchestrator and atomic publication
 
@@ -700,9 +700,9 @@ Candidate rules, ranking with the full tie-breaker chain, max counts, correlatio
 `supertrends run daily [--date]`: state machine `queued -> ingesting -> computing -> scoring -> selecting -> narrating -> published | failed`. Each state transition is persisted. Publication writes recommendations and flips `runs.published_at` in a single transaction. A failed run leaves the previous published run as "latest". One run per trading date is the published one; a rerun for the same date creates a new run row that supersedes the old one only on success, and both remain stored. An advisory lock prevents concurrent runs. Tickers with `stale` or `insufficient_history` are excluded and listed in the run summary.
 
 **Acceptance criteria:**
-- [ ] killing the process mid-run leaves the previous run as latest
-- [ ] two simultaneous triggers produce one run and one "already running" response
-- [ ] the run summary lists exclusions with reasons
+- [x] killing the process mid-run leaves the previous run as latest (#158: `test_it_runs_publish_midrun_process_kill_previous_run_stays_latest`, Postgres 17)
+- [x] two simultaneous triggers produce one run and one "already running" response (#158: `test_it_runs_two_simultaneous_triggers_one_run_one_already_running_response`; API 409 in #159)
+- [x] the run summary lists exclusions with reasons (#158: `test_unit_runs_summary_lists_exclusions_counts_and_selection`, `test_it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons`; live in the demo: FXZ `no_data`)
 
 ### S3-T08: Evidence document and template narrative
 
@@ -715,8 +715,8 @@ Candidate rules, ranking with the full tie-breaker chain, max counts, correlatio
 Build the evidence document per pick and a deterministic template narrative (lead with Supertrend and the 34/50 cloud bias, top two contributions, top opposing factor, invalidation level). The LLM path arrives in Sprint 5.
 
 **Acceptance criteria:**
-- [ ] the evidence JSON validates against a committed JSON schema
-- [ ] every number in the template narrative appears in the evidence document
+- [x] the evidence JSON validates against a committed JSON schema (#156: `test_unit_evidence_build_document_validates_against_committed_json_schema`, TS-NAR-001)
+- [x] every number in the template narrative appears in the evidence document (#156: `test_unit_narrative_template_every_number_appears_in_evidence_document`, TS-NAR-007)
 
 ### S3-T09: Read API
 
@@ -729,8 +729,8 @@ Build the evidence document per pick and a deterministic template narrative (lea
 `GET /api/v1/recommendations/latest`, `GET /api/v1/recommendations?date=`, `GET /api/v1/rankings?date=`, `GET /api/v1/tickers/{symbol}/analysis?date=`, `GET /api/v1/tickers/{symbol}/bars`, `GET /api/v1/runs`, `GET /api/v1/runs/{id}`, `POST /api/v1/runs` (token required), `GET /api/v1/config/scoring`. OpenAPI document committed at `docs/openapi.json` and diffed in CI. Every recommendation payload includes the disclaimer string.
 
 **Acceptance criteria:**
-- [ ] contract tests cover every endpoint and error
-- [ ] `docs/openapi.json` is regenerated by `make openapi` and CI fails on drift
+- [x] contract tests cover every endpoint and error (#159: 30 `test_contract_api_*` tests in `tests/unit/api/test_read_api.py`, integration counterparts in `tests/integration/test_read_api.py`)
+- [x] `docs/openapi.json` is regenerated by `make openapi` and CI fails on drift (#159: `make openapi`, `test_contract_api_openapi_document_matches_committed_docs_openapi_json`, and the `diff -u` step in `ci / lint-and-typecheck`)
 
 ### S3-T10: Scheduling
 
@@ -743,8 +743,8 @@ Build the evidence document per pick and a deterministic template narrative (lea
 The daily run is a Kubernetes CronJob (`30 17 * * 1-5`, time zone `America/New_York`) that calls `supertrends run daily`. The command exits 0 with "market closed" on non-trading days. Locally, `make run-daily` does the same.
 
 **Acceptance criteria:**
-- [ ] on a holiday date the command exits 0 and publishes nothing
-- [ ] the CronJob template sets `concurrencyPolicy: Forbid` and `timeZone`
+- [x] on a holiday date the command exits 0 and publishes nothing (#157: `test_it_runs_daily_on_a_holiday_exits_0_and_writes_no_run_row`, TS-OPS-011)
+- [x] the CronJob template sets `concurrencyPolicy: Forbid` and `timeZone` (#157: `test_chart_daily_run_cronjob_schedule_timezone_forbid`, TS-DEP-102)
 
 ### S3-T11: Real image, minimal chart, kind install in CI
 
@@ -757,8 +757,8 @@ The daily run is a Kubernetes CronJob (`30 17 * * 1-5`, time zone `America/New_Y
 Complete the Dockerfile for the real app. Create the minimal chart (API Deployment, Service, run CronJob, migration Job hook, bundled Postgres StatefulSet for kind, `values-kind.yaml`). Add `kind-up`, `kind-load`, `helm-install`, `helm-test`, `kind-down`. Add the CI job `kind-e2e` that runs the whole loop with the fixture provider, triggers a run, and runs the smoke suite against the cluster.
 
 **Acceptance criteria:**
-- [ ] `make kind-up image kind-load helm-install helm-test smoke` passes locally and in CI
-- [ ] the smoke suite asserts that `/api/v1/recommendations/latest` returns at most 3 buys and at most 2 sells with evidence
+- [x] `make kind-up image kind-load helm-install helm-test smoke` passes locally and in CI (#149; green in `ci / kind-e2e` on #179; locally on 2026-11-29 with kind v0.30 and `KIND_NODE_IMAGE=kindest/node:v1.34.0`: Helm tests succeeded, smoke 6 passed and 2 skipped)
+- [x] the smoke suite asserts that `/api/v1/recommendations/latest` returns at most 3 buys and at most 2 sells with evidence (#179: `test_smoke_2_latest_recommendations_are_bounded_with_evidence`, TS-DEP-130)
 
 ### S3-T12: Smoke suite
 
@@ -771,7 +771,7 @@ Complete the Dockerfile for the real app. Create the minimal chart (API Deployme
 `tests/smoke/` driven by `SMOKE_BASE_URL`: health, readiness, trigger run and wait, latest recommendations shape, analysis for one ticker, watchlist round trip. One suite reused by Compose, kind, and Stoke.
 
 **Acceptance criteria:**
-- [ ] the same command passes against `make up` and against the kind install
+- [x] the same command passes against `make up` and against the kind install (#179: `make smoke` 6 passed and 2 skipped against `make up` locally, and green in `ci / kind-e2e` against the kind install; the 2 skips are the Sprint 6 track record and the S4-T01 UI disclaimer)
 
 ### S3-T13: Demo mode
 
@@ -784,9 +784,9 @@ Complete the Dockerfile for the real app. Create the minimal chart (API Deployme
 Implement `make demo`, `make demo-verify`, and `make demo-down` as specified in Build and Deployment, "Demo mode". In this sprint the demo covers ingestion, scoring, selection, the API, and the CLI; later sprints extend it as they add functions.
 
 **Acceptance criteria:**
-- [ ] on a machine with only Docker, `make demo` ends with a URL and a populated latest run within 3 minutes
-- [ ] `make demo-verify` prints one PASS or FAIL line per function and exits non-zero on any FAIL
-- [ ] no API key, network access, or cluster is needed
+- [x] on a machine with only Docker, `make demo` ends with a URL and a populated latest run within 3 minutes (#180: 44 s locally with a cached image, 60 runs replayed; CI job `demo` logs the cold-build time)
+- [x] `make demo-verify` prints one PASS or FAIL line per function and exits non-zero on any FAIL (#180: 6 PASS, 5 SKIP for later-sprint rows per PRD A-44; TS-DEP-033)
+- [x] no API key, network access, or cluster is needed (#180: fixture providers only, `SUPERTRENDS_DEMO=1` refuses any other, TS-DEP-034)
 
 ### S3-T14: Factor 12 (Ripster EMA Clouds)
 
@@ -799,22 +799,24 @@ Implement `make demo`, `make demo-verify`, and `make demo-down` as specified in 
 Same standard as S3-T02, plus the Ripster parts of confidence (`rc_stack` opposing `st_dir_d`) and selection (`rc_bias` gate on both sides), and the `ripster` block of the evidence document.
 
 **Acceptance criteria:**
-- [ ] one test row per rule line, both signs
-- [ ] `pos(c3) == 0` (close inside the 34/50 cloud) scores 0 for `bias` and passes both selection gates
-- [ ] a buy candidate closing below the 34/50 cloud is rejected with the reason recorded
-- [ ] the pullback rule is covered for held, failed, and stale (4 bars ago) tests
+- [x] one test row per rule line, both signs (#152: `test_unit_ripster_score_rule_line` rows TS-SCR-180 to 199, `test_unit_confidence_stack_penalty_rule_lines` TS-SCR-430, 431)
+- [x] `pos(c3) == 0` (close inside the 34/50 cloud) scores 0 for `bias` and passes both selection gates (#152: row TS-SCR-182, gate rows TS-SEL-151 and 154; #155: `test_unit_selection_{buy,sell}_candidate_rc_bias_0_close_inside_34_50_cloud_qualifies`)
+- [x] a buy candidate closing below the 34/50 cloud is rejected with the reason recorded (#152: gate row TS-SEL-150; #155: `test_unit_selection_buy_candidate_rc_bias_minus_1_not_qualified_reason_close_below_34_50_cloud`)
+- [x] the pullback rule is covered for held, failed, and stale (4 bars ago) tests (#152: TS-SCR-193, 194, 195, and the bearish mirror TS-SCR-426)
 
 ### Sprint 3 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
-- [ ] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint
-- [ ] `supertrends run daily` on the fixture dataset publishes picks; the result is identical across two clean runs (determinism)
-- [ ] Every scoring rule line in the specification has a test row
-- [ ] Atomic publication and concurrency tests pass
-- [ ] API contract tests pass; `docs/openapi.json` current
-- [ ] Image builds, chart installs on kind, smoke suite passes against it (in CI)
-- [ ] Scoring and selection coverage at or above 92 percent
-- [ ] Spec docs audited
-- [ ] Retrospective written; tag `sprint-3-complete` pushed
+Filled in at sprint end on 2026-11-29, on the tip of the stacked PRs (#178, #179, #180, then #181 with these docs). S3-T01 to S3-T10 and S3-T14 are merged on `develop`. The agent's `gh pr merge` is denied, so S3-T11 to S3-T13 wait on the owner (docs/OWNER_CHECKLIST.md #28, GD-019).
+
+- [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (#180: 6 PASS rows for ingest and exclusions, 12 factors summing to the composite, bounded picks with the duplicate guard, Supertrend line, direction and flip age, the watchlist round trip, and 60 replayed days; later-sprint rows SKIP per PRD A-44. The LLM mock, banner, tour, and screenshots are GD-020; 3 buys and 2 sells by construction is GD-021)
+- [x] `supertrends run daily` on the fixture dataset publishes picks; the result is identical across two clean runs (determinism) (#158: `test_it_runs_daily_twice_from_clean_databases_identical_picks` on Postgres 17)
+- [x] Every scoring rule line in the specification has a test row (#151, #153, #154, #150, #152: one parametrized rule-line test per factor, TS-SCR-010 to 199 and 364 to 431, plus TS-CMP and TS-SEL rows)
+- [x] Atomic publication and concurrency tests pass (#158: mid-run kill, simultaneous triggers, supersession and abandoned-run recovery against Postgres 17; 1,652 passed locally with Postgres, and `integration-tests` is green in CI)
+- [x] API contract tests pass; `docs/openapi.json` current (#159: 30 contract tests; the drift test and the CI `diff -u` step pass)
+- [x] Image builds, chart installs on kind, smoke suite passes against it (in CI) (`build-image` and `ci / kind-e2e` green on #179; the same loop passed locally)
+- [x] Scoring and selection coverage at or above 92 percent (`scoring` 99 percent, 1,537 statements; `selection` 100 percent, 305 statements)
+- [x] Spec docs audited (#181: TEST_PLAN TS-OPS-011, TS-OPS-029, and TS-DEP-045 moved from Deferred to Automated with their real tests; GATE_DEBT GD-003 resolved; DESIGN unchanged, no UI this sprint)
+- [ ] Retrospective written; tag `sprint-3-complete` pushed (retrospective written in #181; the tag waits on the merges, GD-019)
 
 ---
 

@@ -141,7 +141,7 @@ Python line and branch coverage stayed at 96%: 431 statements at the end of Spri
 - Run the local integration of all branches (checks, integration tests, `make up && make smoke`) before marking any stacked PR ready, not only at sprint end.
 - Turn cross-cutting description requirements into explicit acceptance criteria in the task that owns the wiring.
 
-## Sprint 2: Indicator Engine (work done 2026-11-15; S2-T10 and promotion merges pending)
+## Sprint 2: Indicator Engine (work done 2026-11-15; closed 2026-11-17)
 
 All nine tasks are implemented, with green CI, in nine stacked PRs. None is merged: the agent's `gh pr merge` was denied again (docs/OWNER_CHECKLIST.md #25, GD-015). As a result, issues #19 to #27 are open and In Review with implementation comments, `develop` has not been promoted to `staging`, and the `sprint-2-complete` tag is not pushed. Everything below was measured on the integrated tip of the stack (the #139 branch, 67de23a).
 
@@ -221,6 +221,88 @@ The owner merged #131 to #140, closing #19 to #27. The Ripster EMA Clouds spec c
 - **Tests added:** 20 (18 unit and property tests in `tests/unit/indicators/test_ripster_clouds.py`, plus 2 golden parity tests, which are skipped). Collected totals are now 659 unit, 9 golden, and 50 integration tests.
 - **Coverage delta:** the total is still 97 percent with Postgres (712 passed, 6 skipped; 4,561 statements). `indicators` is at 99 percent (1,264 statements), and `ripster_clouds.py` at 96 percent.
 - **Smoke:** 3 of 3 on the #144 tip with `make image && make up`. Port 8080 was taken again, so `SUPERTRENDS_HOST_PORT=18080` and `SMOKE_BASE_URL` were both set by hand. The "What to change" item on the smoke default is still open.
+
+### Close-out (2026-11-17)
+
+The owner merged #144 (closing #143) and the promotion PR #145 on 2026-11-16, so every Sprint 2 issue (#19 to #27, #143) is closed. The `staging` tip 2831814 has the same tree as the #144 tip where coverage was measured, and CI is green on it. With `make image && make up` (`SUPERTRENDS_HOST_PORT=18080`, because port 8080 was taken again), `make smoke` passed 3 of 3 against `staging`. `sprint-2-complete` is tagged on 2831814 and pushed. GD-006 and GD-015 are resolved, and owner item #26 is done. GD-016 to GD-018 carry forward.
 - **What worked:** A spec change that adds a task to a sprint already marked complete fit the non-gating model cleanly. The checklist was re-run, and one row moved from unmet to met.
 - **What did not:** The sprint-end docs were written before the scope was final, so they had to be revised. Merge permission is still the single blocker for closing out the sprint.
 - **What to change:** When a spec PR adds a task to a past sprint, open that task's issue and its PR in the same session, so the sprint does not reopen days later.
+
+## Sprint 3: Scoring and Selection (work done 2026-11-17 to 2026-11-29)
+
+S3-T01 to S3-T10 and S3-T14 are merged on `develop`, and their issues are closed. S3-T11 to S3-T13 are implemented test-first in open, stacked PRs. None of those is merged, because the agent's `gh pr merge` and `gh pr close` were denied again (docs/OWNER_CHECKLIST.md #28, GD-019). So issues #38, #39, and #40 stay open with implementation comments, `develop` is not promoted to `staging`, and the `sprint-3-complete` tag is not pushed. The figures below were measured on the tip of the stack (#181, built on #180).
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S3-T01 | [#28](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/28) | #148 | Factor framework, the scoring config loader and hash, and the regime classifier |
+| S3-T02 | [#29](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/29) | #151 | Trend factors: Supertrend, moving-average stack, MACD, ADX |
+| S3-T03 | [#30](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/30) | #153 | Momentum and divergence factors |
+| S3-T04 | [#31](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/31) | #154 | Volatility, support and resistance, and Fibonacci factors |
+| S3-T05 | [#32](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/32) | #150 | Volume, order-flow, and relative-strength factors |
+| S3-T06 | [#33](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/33) | #155 | Composite score, regime weights, confidence, and event risk |
+| S3-T07 | [#34](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/34) | #158 | Daily-run orchestrator with atomic publication, supersession, concurrency guard, and determinism |
+| S3-T08 | [#35](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/35) | #156 | Candidate filtering, ranking, sector and correlation limits |
+| S3-T09 | [#36](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/36) | #159 | Read API, write API with bearer auth, and the committed `docs/openapi.json` with a drift test |
+| S3-T10 | [#37](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/37) | #157 | Worker scheduling, heartbeat, and the daily-run CronJob |
+| S3-T11 | [#38](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/38) | #149 | kind loop (`kind-up`, `kind-load`, `helm-install`, `helm-test`, `kind-down`), the `ci / kind-e2e` job, and OS-level network blocking for unit tests (GD-003) |
+| S3-T12 | [#39](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/39) | #179 | Smoke suite covering TEST_PLAN 9.1 items 1 to 7 against Compose and kind, using the token from the chart-generated secret |
+| S3-T13 | [#40](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/40) | #180 | Demo mode: `supertrends demo seed` replays 60 trading days, plus `docker-compose.demo.yml`, `make demo`, `make demo-verify` with the function matrix and `demo-report/`, and the `ci / demo` job |
+| S3-T14 | [#147](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/147) | #152 | Ripster EMA Clouds factor (Factor 12) |
+
+Supporting PRs: #178 pins the Compose Postgres back to 17 after Dependabot #172 (owner item #27). #181 holds the sprint-end docs: this entry, the checklist, gate debt, owner item #28, and the spec audit.
+
+### Spec sections updated
+
+- `docs/PRD.md` section 17: A-25 to A-44, covering factor edge cases, composite and confidence details, selection tie-breaks, run states, API errors, the smoke suite (A-43), and demo mode scope (A-44).
+- `docs/ARCHITECTURE.md`: ADR-059 to ADR-075, with 062 and 066 unused (the scoring config, factors, regime, composite, selection, orchestrator, API, worker, kind loop, and smoke), plus the section 10 demo matrix row and an "As built in Sprint 3" note.
+- `docs/TEST_PLAN.md`: TS-SCR, TS-CMP, TS-SEL, TS-RUN, TS-API, TS-OPS, and TS-DEP rows for every task are now Automated. The spec audit in #181 moved TS-OPS-011, TS-OPS-029, and TS-DEP-045 from Deferred to Automated with their real tests. TS-DEP-036 is Deferred (GD-021).
+- `docs/SPRINT_PLAN.md`: the Sprint 3 acceptance criteria are ticked with their PRs, and the Sprint 3 checklist is filled in.
+- `docs/GATE_DEBT.md`: GD-003 resolved, GD-017 updated, and GD-019 to GD-021 added.
+- `docs/OWNER_CHECKLIST.md`: #27 (the Postgres major) and #28 (the merge order) added.
+- `docs/DESIGN.md`: audited, no change, because Sprint 3 adds no UI.
+
+### Tests added (counts by type)
+
+Counts are on the stack tip, with Sprint 2's end in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 922 (659 to 1,581) | One parametrized test per scoring rule line, plus selection, API contract, CLI, worker, chart, Makefile, and CI-workflow tests |
+| Golden | 0 (9) | Unchanged. The fixture universe and its hashes were left alone on purpose (see GD-021) |
+| Integration | 18 (50 to 68) | Orchestrator atomicity, simultaneous triggers, supersession, two-clean-database determinism, holiday no-op, and API against Postgres 17 |
+| Smoke | 5 (3 to 8) | Checklist items 1 to 7. On Compose and kind, 6 pass and 2 skip (the track record is Sprint 6; the UI disclaimer is S4-T01) |
+| UI unit (Vitest) | 0 (2) | No UI work |
+
+With Postgres, `make coverage` gives 1,652 passed and 4 skipped.
+
+### Coverage delta
+
+With Postgres, total coverage stayed at 97 percent while the code grew from 4,561 to 8,028 statements (195 missed). `scoring` is at 99 percent (1,537 statements) and `selection` at 100 percent (305 statements), both above the 92 percent threshold. Without Postgres, the CI total reads 90 percent (down from 93), because the orchestrator's database paths are covered only by integration tests.
+
+### What worked
+
+- Writing a test row for each rule line, before any factor code, made the scoring spec checkable line by line. Gaps showed up as missing rows rather than as review comments.
+- The atomicity, concurrency, and determinism tests run against real Postgres 17 (mid-run kill, simultaneous triggers, two clean databases). So run publication is proven on the engine that ships, not on a mock.
+- The demo matrix lists every row in ARCHITECTURE section 10, and later-sprint rows print SKIP rather than being left out. The report already shows what Sprint 4 and Sprint 5 still owe.
+- Running the real loops locally (`make demo` in 44 seconds with a cached image, and kind through `helm test` and smoke) before the docs found the port and kind-version problems below early.
+
+### What did not work
+
+- Merging and closing PRs were denied again, and Sprint 2's lesson (test `gh pr merge` on day one) was not applied at sprint start. Four End Protocol steps are blocked again (GD-019).
+- After a context compaction, the agent took its own runner process for a parallel session and opened #176 and #177 as duplicates of work it had already done. That cost a round of rework and two more owner actions.
+- Dependabot #172 bumped Compose Postgres to 19, which broke `make up` for the smoke runs. #178 had to undo it outside any task.
+- GD-013 (the VIX rule) slipped for the third time, and again it had no task (GD-017).
+- Local kind v0.30 cannot load images into the node image the cluster pins (containerd config version 4), so the local loop needed `KIND_NODE_IMAGE=kindest/node:v1.34.0`. The host ports 8080 and 8090 were taken by other projects, so `DEMO_PORT` and `SUPERTRENDS_HOST_PORT` had to be set by hand.
+- The fixture universe does not produce the 3 buys and 2 sells the demo spec asks for, and changing it would invalidate every golden hash (GD-021).
+
+### What to change
+
+- On day one of Sprint 4, ask the owner to grant `gh pr merge` or to merge daily. Do not open more than two stacked PRs without a merge.
+- Before opening a PR, run `gh pr list --state open` and `git worktree list` to find the agent's own earlier work.
+- Group Dependabot major bumps for Postgres and hold them until owner item #27 is decided.
+- Give GD-013 a named Sprint 4 task with acceptance criteria at planning time.
+- Make `make kind-up` check the local kind version against the pinned node image and fail with the override hint. Also choose free default ports for the demo and Compose stacks.
+- Plan demo-only fixture symbols in a dedicated task, so that the demo picks can be shaped without touching the golden symbols.

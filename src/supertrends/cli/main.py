@@ -3,16 +3,17 @@
 """`supertrends` entry point (ARCHITECTURE section 6, CLI).
 
 Sprint 0 commands: --version, serve, healthcheck, config show | validate | export-schema.
-Sprint 1 adds db migrate, ingest, and watchlist.
+Sprint 1 adds db migrate, ingest, and watchlist. Sprint 3 adds run daily (ADR-068).
 """
 
 import json
 import re
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import IntEnum
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import httpx
 import typer
@@ -24,7 +25,18 @@ from supertrends.scoring.config import config_hash, json_schema, load_scoring_co
 from supertrends.settings import load_settings
 from supertrends.version import LICENSE_NOTICE, get_commit, get_version, source_url
 
+if TYPE_CHECKING:
+    from datetime import date
+
+    from supertrends.runs.dates import TradeDateError
+    from supertrends.runs.orchestrator import RunDeps, RunOutcome
+    from supertrends.settings import Settings
+
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
+# Touched by `supertrends worker` before each poll (ADR-075); the Compose worker healthcheck
+# runs `supertrends healthcheck --heartbeat` on it.
+WORKER_HEARTBEAT = Path("/tmp/supertrends-worker.heartbeat")  # noqa: S108 (tmpfs, not shared)
+DEFAULT_HEARTBEAT_MAX_AGE_SECONDS = 900.0
 CONFIG_INVALID_EXIT = 2
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
@@ -35,6 +47,10 @@ db_app = typer.Typer(help="Database operations (local mode only).")
 app.add_typer(db_app, name="db")
 watchlist_app = typer.Typer(help="Watchlist operations (local mode only).")
 app.add_typer(watchlist_app, name="watchlist")
+run_app = typer.Typer(help="Daily runs (local mode executes inline).")
+app.add_typer(run_app, name="run")
+demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEMO=1).")
+app.add_typer(demo_app, name="demo")
 
 
 class HealthExit(IntEnum):
@@ -108,8 +124,27 @@ def _seed_on_first_start() -> None:
 def healthcheck(
     url: Annotated[str, typer.Option(help="Base URL of the API.")] = "http://127.0.0.1:8080",
     timeout: Annotated[float, typer.Option(help="Seconds.")] = DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS,
+    heartbeat: Annotated[
+        Path | None,
+        typer.Option(help="Check this worker heartbeat file instead of the API (ADR-075)."),
+    ] = None,
+    max_age: Annotated[
+        float, typer.Option(help="Seconds a heartbeat stays fresh.")
+    ] = DEFAULT_HEARTBEAT_MAX_AGE_SECONDS,
 ) -> None:
-    """GET {url}/readyz. Exit 0 ready, 3 not ready, 1 unreachable."""
+    """GET {url}/readyz, or with --heartbeat check the file age. Exit 0 ready, 3 not ready
+    (stale heartbeat), 1 unreachable (no heartbeat)."""
+    if heartbeat is not None:
+        try:
+            age = time.time() - heartbeat.stat().st_mtime
+        except OSError as exc:
+            typer.echo(f"unreachable: no heartbeat at {heartbeat}", err=True)
+            raise typer.Exit(HealthExit.UNREACHABLE) from exc
+        if age > max_age:
+            typer.echo(f"not ready: heartbeat stale ({age:.0f} s)", err=True)
+            raise typer.Exit(HealthExit.NOT_READY)
+        typer.echo("ok")
+        return
     try:
         with httpx.Client(timeout=timeout) as client:
             response = client.get(f"{url.rstrip('/')}/readyz")
@@ -162,6 +197,22 @@ def config_export_schema(
 ) -> None:
     """Export the scoring config JSON schema."""
     text = json.dumps(json_schema(), indent=2, sort_keys=True) + "\n"
+    if output is None:
+        typer.echo(text, nl=False)
+    else:
+        output.write_text(text, encoding="utf-8")
+
+
+@config_app.command("export-openapi")
+def config_export_openapi(
+    output: Annotated[
+        Path | None, typer.Option(help="Write to this file instead of stdout.")
+    ] = None,
+) -> None:
+    """Export the API's OpenAPI document (what `make openapi` commits to docs/openapi.json)."""
+    from supertrends.api.openapi import render_openapi  # noqa: PLC0415 (keeps CLI start-up fast)
+
+    text = render_openapi()
     if output is None:
         typer.echo(text, nl=False)
     else:
@@ -350,6 +401,341 @@ def ingest(
         )
     counts = " ".join(f"{k}={v}" for k, v in sorted(summary.quality_counts.items()))
     typer.echo(f"quality: {counts or 'none'}")
+
+
+class RunExit(IntEnum):
+    """Exit codes of `supertrends run daily` (ARCHITECTURE section 6, ADR-021, ADR-022)."""
+
+    OK = 0
+    FAILED = 1
+    USAGE = 2
+    NOT_NOW = 3
+
+
+def _run_payload(outcome: "RunOutcome", picks: list[dict[str, object]]) -> dict[str, object]:
+    active = outcome.active_trade_date
+    return {
+        "status": outcome.status,
+        "trade_date": outcome.trade_date.isoformat(),
+        "run_id": outcome.run_id,
+        "summary": dict(outcome.summary),
+        "error_code": outcome.error_code,
+        "error_detail": outcome.error_detail,
+        "active_run_id": outcome.active_run_id,
+        "active_trade_date": None if active is None else active.isoformat(),
+        "picks": picks,
+    }
+
+
+def _report_run(
+    outcome: "RunOutcome", picks: list[dict[str, object]], trade_date: "date", *, as_json: bool
+) -> None:
+    """Print the outcome of `run daily` and exit with its code."""
+    from supertrends.runs.narrator import DISCLAIMER  # noqa: PLC0415
+
+    if as_json:
+        typer.echo(json.dumps(_run_payload(outcome, picks), sort_keys=True, default=str))
+    if outcome.status == "already_running":
+        active = outcome.active_trade_date
+        if active is not None and active != trade_date:
+            if not as_json:
+                typer.echo(f"another run is active for {active.isoformat()}", err=True)
+            raise typer.Exit(RunExit.NOT_NOW)
+        if not as_json:
+            typer.echo(f"already running for {trade_date.isoformat()}")
+        return
+    summary = outcome.summary
+    if outcome.status == "failed":
+        if not as_json:
+            typer.echo(
+                f"failed {outcome.run_id} ({outcome.error_code}): {outcome.error_detail}",
+                err=True,
+            )
+        raise typer.Exit(RunExit.FAILED)
+    if as_json:
+        return
+    typer.echo(
+        f"published {outcome.run_id} for {trade_date.isoformat()}: "
+        f"scored {summary.get('tickers_scored', 0)}, excluded {summary.get('tickers_excluded', 0)}"
+    )
+    for item in summary.get("excluded", []):
+        typer.echo(f"excluded {item['ticker']}: {item['reason']}")
+    for pick in picks:
+        typer.echo(
+            f"{str(pick['side']).upper():<4} {pick['rank']} {pick['ticker']:<6} "
+            f"{pick['display_score']} {pick['band']}"
+        )
+    if not picks:
+        typer.echo("no picks today")
+    typer.echo(DISCLAIMER)
+
+
+def _report_trade_date_error(exc: "TradeDateError", *, as_json: bool) -> None:
+    """Report a trade-date error and exit with its code; market closed returns (ADR-022, ADR-074).
+
+    The CronJob fires on holidays, so a market-closed result is printed, publishes nothing, and
+    lets the command exit 0.
+    """
+    if exc.exit_code != 0:
+        typer.echo(f"{exc.code}: {exc}", err=True)
+        raise typer.Exit(exc.exit_code) from exc
+    if as_json:
+        closed = {
+            "status": exc.code,
+            "trade_date": None if exc.day is None else exc.day.isoformat(),
+            "run_id": None,
+        }
+        typer.echo(json.dumps(closed, sort_keys=True))
+    else:
+        typer.echo(f"market closed: {exc}")
+
+
+@run_app.command("daily")
+def run_daily(
+    date_: Annotated[
+        str | None,
+        typer.Option("--date", help="Trade date YYYY-MM-DD (default: today in New York)."),
+    ] = None,
+    as_json: Annotated[bool, typer.Option("--json", help="Print the outcome as JSON.")] = False,
+) -> None:
+    """Run the daily pipeline inline and publish atomically (FR-901 to FR-906).
+
+    Prints one line per state transition, then the summary. Exit 0 published, market closed
+    (no `--date` and today is not a session), or already running for the same date; 1 failed;
+    2 invalid date; 3 session not complete, another date's run active, or the database
+    unreachable.
+    """
+    import signal  # noqa: PLC0415
+    from datetime import date  # noqa: PLC0415
+    from types import FrameType  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.data.providers.registry import (  # noqa: PLC0415
+        fundamentals_provider,
+        market_provider,
+    )
+    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+    from supertrends.runs.dates import TradeDateError, resolve_trade_date  # noqa: PLC0415
+    from supertrends.runs.state import RunState  # noqa: PLC0415
+
+    try:
+        requested = date.fromisoformat(date_) if date_ else None
+    except ValueError as exc:
+        typer.echo(f"invalid --date: {date_}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    try:
+        trade_date = resolve_trade_date(requested)
+    except TradeDateError as exc:
+        _report_trade_date_error(exc, as_json=as_json)
+        return
+    settings = load_settings()
+    try:
+        cfg = load_scoring_config(Path(settings.scoring_config))
+    except ConfigError as exc:
+        typer.echo(f"invalid scoring config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    deps = orchestrator.RunDeps(
+        market=market_provider(settings),
+        fundamentals=fundamentals_provider(settings),
+        config=cfg,
+        queued_timeout_seconds=settings.queued_run_timeout_seconds,
+    )
+
+    def progress(run_id: str, state: RunState) -> None:
+        if not as_json:
+            typer.echo(f"{run_id} {state.value}")
+
+    def on_sigterm(signum: int, frame: FrameType | None) -> None:
+        raise orchestrator.RunTerminated
+
+    previous = signal.signal(signal.SIGTERM, on_sigterm)
+    engine = db.create_db_engine(settings)
+    try:
+        outcome = orchestrator.execute_run(
+            engine, deps, trade_date=trade_date, trigger="cli", progress=progress
+        )
+        picks = (
+            [
+                {
+                    "side": r.side,
+                    "rank": r.rank,
+                    "ticker": r.symbol,
+                    "display_score": r.display_score,
+                    "confidence": r.confidence,
+                    "band": r.band,
+                    "disclaimer": r.disclaimer,
+                }
+                for r in service.recommendations_for_run(engine, outcome.run_id)
+            ]
+            if outcome.status == "published" and outcome.run_id
+            else []
+        )
+    except orchestrator.RunTerminated as exc:
+        typer.echo("run terminated", err=True)
+        raise typer.Exit(RunExit.FAILED) from exc
+    except SQLAlchemyError as exc:
+        typer.echo(f"database error: {type(exc).__name__}", err=True)
+        raise typer.Exit(RunExit.NOT_NOW) from exc
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        engine.dispose()
+    _report_run(outcome, picks, trade_date, as_json=as_json)
+
+
+def _worker_deps(settings: "Settings") -> "RunDeps":
+    """Run dependencies for the worker and the demo seed: the scored watchlist (ADR-020)."""
+    from supertrends.data.providers.registry import (  # noqa: PLC0415
+        fundamentals_provider,
+        market_provider,
+    )
+    from supertrends.runs import orchestrator  # noqa: PLC0415
+
+    try:
+        cfg = load_scoring_config(Path(settings.scoring_config))
+    except ConfigError as exc:
+        typer.echo(f"invalid scoring config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    return orchestrator.RunDeps(
+        market=market_provider(settings),
+        fundamentals=fundamentals_provider(settings),
+        config=cfg,
+        queued_timeout_seconds=settings.queued_run_timeout_seconds,
+    )
+
+
+@app.command()
+def worker(
+    poll_seconds: Annotated[
+        float | None,
+        typer.Option("--poll-seconds", help="Seconds between polls (default: settings)."),
+    ] = None,
+    once: Annotated[
+        bool, typer.Option("--once", help="Process at most one queued run, then exit.")
+    ] = False,
+) -> None:
+    """Execute runs queued by `POST /api/v1/runs` (ADR-020, ADR-075).
+
+    Runs the same orchestrator and lock as `run daily`. `--once` exits 0 after one poll
+    (`published <run_id>`, `failed <run_id>`, or `idle`); without it the loop runs until SIGTERM.
+    """
+    import logging  # noqa: PLC0415
+    import signal  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    from types import FrameType  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.runs import service  # noqa: PLC0415
+    from supertrends.runs import worker as worker_loop  # noqa: PLC0415
+
+    settings = load_settings()
+    deps = _worker_deps(settings)
+    engine = db.create_db_engine(settings)
+
+    def next_queued() -> "RunOutcome | None":
+        return service.run_next_queued(engine, deps)
+
+    try:
+        if once:
+            try:
+                outcome = next_queued()
+            except SQLAlchemyError as exc:
+                typer.echo(f"database error: {type(exc).__name__}", err=True)
+                raise typer.Exit(RunExit.NOT_NOW) from exc
+            if outcome is None:
+                typer.echo("idle")
+            else:
+                typer.echo(f"{outcome.status} {outcome.run_id}")
+            return
+        logging.basicConfig(level=logging.INFO)
+        stop = threading.Event()
+
+        def on_sigterm(signum: int, frame: FrameType | None) -> None:
+            stop.set()
+
+        previous = {s: signal.signal(s, on_sigterm) for s in (signal.SIGTERM, signal.SIGINT)}
+        try:
+            worker_loop.run_worker(
+                next_queued,
+                poll_seconds=poll_seconds or settings.worker_poll_seconds,
+                stop=stop,
+                beat=WORKER_HEARTBEAT.touch,
+            )
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+    finally:
+        engine.dispose()
+
+
+DEMO_DAYS = 60
+
+
+@demo_app.command("seed")
+def demo_seed(
+    days: Annotated[
+        int, typer.Option("--days", min=1, help="Trading days of history to replay.")
+    ] = DEMO_DAYS,
+) -> None:
+    """Replay the last N XNYS sessions through the daily orchestrator (demo mode only).
+
+    Seeds the watchlist, then runs each session oldest first with trigger `demo`, skipping a
+    date that already has a published run, so a restarted seed resumes. The sessions end at
+    SUPERTRENDS_FIXTURE_END_DATE (default: the last completed session). Exit 0 all published,
+    1 a run failed, 2 not in demo mode or invalid settings, 3 database unreachable.
+    """
+    from datetime import date, timedelta  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import calendar, db  # noqa: PLC0415
+    from supertrends.data import watchlist as wl  # noqa: PLC0415
+    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        typer.echo(f"invalid settings: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    if not settings.demo:
+        typer.echo("demo seed runs only with SUPERTRENDS_DEMO=1", err=True)
+        raise typer.Exit(RunExit.USAGE)
+    deps = _worker_deps(settings)
+    end = (
+        date.fromisoformat(settings.fixture_end_date)
+        if settings.fixture_end_date
+        else calendar.last_completed_session()
+    )
+    # Twice the calendar span of N sessions always holds N sessions (about 252 per 365 days).
+    span = timedelta(days=days * 2 + 14)
+    sessions = calendar.sessions_between(end - span, end)[-days:]
+    engine = db.create_db_engine(settings)
+    published = 0
+    failed = False
+    try:
+        wl.seed_if_empty(wl.PermissiveResolver())
+        for day in sessions:
+            if service.published_run_for_date(engine, day) is not None:
+                typer.echo(f"{day} already published")
+                continue
+            outcome = orchestrator.execute_run(engine, deps, trade_date=day, trigger="demo")
+            detail = f" ({outcome.error_code})" if outcome.error_code else ""
+            typer.echo(f"{day} {outcome.status}{detail}")
+            if outcome.status == "published":
+                published += 1
+            else:
+                failed = True
+    except SQLAlchemyError as exc:
+        typer.echo(f"database error: {type(exc).__name__}", err=True)
+        raise typer.Exit(RunExit.NOT_NOW) from exc
+    finally:
+        engine.dispose()
+    if failed:
+        raise typer.Exit(RunExit.FAILED)
+    typer.echo(f"demo seeded: {published} runs published, latest {end}")
 
 
 def main() -> None:
