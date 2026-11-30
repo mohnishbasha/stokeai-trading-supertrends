@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from functools import lru_cache
 
 from supertrends.data.calendar import is_session, sessions_between
 
@@ -42,6 +43,7 @@ class ForwardReturn:
     adjustment_factor: float
 
 
+@lru_cache(maxsize=4096)
 def next_session(day: date) -> date:
     """The first XNYS session strictly after `day`."""
     found = sessions_between(day + timedelta(days=1), day + timedelta(days=_LOOKAHEAD_DAYS))
@@ -51,6 +53,7 @@ def next_session(day: date) -> date:
     return found[0]
 
 
+@lru_cache(maxsize=4096)
 def exit_session(entry_session: date, horizon: int) -> date:
     """The session whose close ends horizon `horizon`; the entry session is session 1."""
     if horizon not in HORIZONS:

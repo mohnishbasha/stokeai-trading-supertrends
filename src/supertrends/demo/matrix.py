@@ -267,6 +267,35 @@ def check_narrative(demo: Demo) -> str:
     return f"{len(picks)} picks ({counts}), every number matched"
 
 
+def check_track_record(demo: Demo) -> str:
+    """Statistics over the replayed days, with sample sizes and the disclaimer, and a backtest.
+
+    The live statistics need n above 0 for some horizon (the outcome refresh filled the replayed
+    days) and every row carries `n`; the backtest list holds a completed run marked hypothetical.
+    """
+    record = demo.get("/api/v1/track-record")
+    stats = record["stats"]
+    sized = [r for r in stats if r["band"] is None and r["n"] > 0]
+    _require(bool(sized), "the track record has no statistics with n above 0")
+    _require(all(isinstance(r["n"], int) for r in stats), "a statistics row has no sample size")
+    _require(
+        bool(str(record.get("disclaimer") or "").strip()), "the track record has no disclaimer"
+    )
+    listing = demo.get("/api/v1/backtests")
+    _require(listing.get("hypothetical") is True, "the backtest list is not hypothetical")
+    _require(bool(str(listing.get("disclaimer") or "").strip()), "the backtests have no disclaimer")
+    done = [b for b in listing["items"] if b["state"] == "completed"]
+    _require(bool(done), "no completed backtest")
+    detail = demo.get(f"/api/v1/backtests/{done[0]['id']}")
+    _require(detail.get("hypothetical") is True, "the backtest detail is not hypothetical")
+    horizons = sorted({r["horizon_days"] for r in sized})
+    best = max(sized, key=lambda r: r["n"])
+    return (
+        f"{len(sized)} statistics rows over horizons {horizons}d, up to n={best['n']}; "
+        f"backtest {done[0]['id']} hypothetical, {detail['picks_count']} picks"
+    )
+
+
 def check_weights(demo: Demo) -> str:
     """Weights sum to 100 after adjustment; regime, market regime and event risk are stated."""
     market = str(demo.latest().get("market_regime"))
@@ -306,6 +335,7 @@ CHECKS: dict[str, Callable[[Demo], str]] = {
     WEIGHTS: check_weights,
     WATCHLIST: check_watchlist,
     HISTORY: check_history,
+    TRACK_RECORD: check_track_record,
 }
 
 

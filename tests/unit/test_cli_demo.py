@@ -8,17 +8,22 @@ The orchestrator is faked; the replay through the real orchestrator runs in `mak
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import typer
 from typer.testing import CliRunner
 
+from supertrends.cli import main as cli_main
 from supertrends.cli.main import app
-from supertrends.data import calendar
+from supertrends.data import calendar, db
 from supertrends.data import watchlist as wl
 from supertrends.runs import orchestrator, service
 from supertrends.runs.orchestrator import RunOutcome
+from supertrends.trackrecord import backtest_store as store
 
 END = date(2026, 11, 13)
 
@@ -35,7 +40,7 @@ def _env(monkeypatch: pytest.MonkeyPatch) -> None:
 def _fake(
     monkeypatch: pytest.MonkeyPatch, *, published: set[date] = frozenset(), fail: date | None = None
 ) -> dict[str, list[Any]]:
-    seen: dict[str, list[Any]] = {"runs": [], "triggers": [], "seeded": []}
+    seen: dict[str, list[Any]] = {"runs": [], "triggers": [], "seeded": [], "backtests": []}
 
     def fake_execute(_engine: Any, _deps: Any, *, trade_date: date, trigger: str = "cli",
                      progress: Any = None) -> RunOutcome:  # fmt: skip
@@ -51,6 +56,11 @@ def _fake(
     def fake_seed(resolver: Any = None) -> None:
         seen["seeded"].append(type(resolver).__name__)
 
+    def fake_backtest(_engine: Any, sessions: list[date]) -> str:
+        seen["backtests"].append(sessions)
+        return "Backtest (hypothetical): B 3 picks"
+
+    monkeypatch.setattr(cli_main, "_demo_backtest", fake_backtest)
     monkeypatch.setattr(orchestrator, "execute_run", fake_execute)
     monkeypatch.setattr(service, "published_run_for_date", fake_published)
     monkeypatch.setattr(wl, "seed_if_empty", fake_seed)
@@ -68,6 +78,8 @@ def test_unit_demo_seed_replays_the_last_60_sessions_in_order(
     assert seen["runs"] == expected
     assert set(seen["triggers"]) == {"demo"}
     assert seen["seeded"] == ["PermissiveResolver"]  # the watchlist exists before the first run
+    assert seen["backtests"] == [expected]  # the short hypothetical run follows the replay
+    assert "Backtest (hypothetical)" in result.output
     assert result.output.splitlines()[-1] == f"demo seeded: 60 runs published, latest {END}"
 
 
@@ -90,6 +102,7 @@ def test_unit_demo_seed_failed_run_exits_1(monkeypatch: pytest.MonkeyPatch) -> N
     result = CliRunner().invoke(app, ["demo", "seed", "--days", "2"])
     assert result.exit_code == 1, result.output
     assert len(seen["runs"]) == 2
+    assert seen["backtests"] == []
     assert f"{END} failed (ingest_failed)" in result.output
 
 
@@ -110,3 +123,56 @@ def test_unit_demo_mode_cannot_use_a_real_provider(monkeypatch: pytest.MonkeyPat
     result = CliRunner().invoke(app, ["demo", "seed"])
     assert result.exit_code != 0
     assert "demo seeded" not in result.output
+
+
+def test_unit_demo_backtest_runs_the_last_ten_sessions_and_is_idempotent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """S6-T03: the seed adds one completed backtest over the last 10 sessions, once."""
+
+    sessions = calendar.sessions_between(date(2026, 10, 1), END)[-20:]
+    calls: list[tuple[date, date]] = []
+
+    class FakeSession:
+        def __init__(self, done: int) -> None:
+            self.done = done
+
+        def scalar(self, _stmt: Any) -> int:
+            return self.done
+
+    def scope(done: int) -> Any:
+        @contextmanager
+        def _scope(_engine: Any) -> Any:
+            yield FakeSession(done)
+
+        return _scope
+
+    def fake_run(_engine: Any, *, config: Any, from_date: date, to_date: date) -> Any:
+        calls.append((from_date, to_date))
+        return SimpleNamespace(state="completed", id="B1", picks=[1, 2], error_detail=None)
+
+    monkeypatch.setattr(store, "run_backtest", fake_run)
+    monkeypatch.setattr(db, "session_scope", scope(0))
+    line = cli_main._demo_backtest(object(), sessions)  # type: ignore[arg-type]
+    assert calls == [(sessions[-10], sessions[-1])]
+    assert line == "Backtest (hypothetical): B1 2 picks"
+    monkeypatch.setattr(db, "session_scope", scope(1))
+    assert cli_main._demo_backtest(object(), sessions) == "backtest already seeded"  # type: ignore[arg-type]
+    assert len(calls) == 1
+
+
+def test_unit_demo_backtest_failure_exits_1(monkeypatch: pytest.MonkeyPatch) -> None:
+
+    @contextmanager
+    def scope(_engine: Any) -> Any:
+        yield SimpleNamespace(scalar=lambda _s: 0)
+
+    monkeypatch.setattr(db, "session_scope", scope)
+    monkeypatch.setattr(
+        store,
+        "run_backtest",
+        lambda *_a, **_k: SimpleNamespace(state="failed", error_detail="boom", id="B", picks=[]),
+    )
+    with pytest.raises(typer.Exit) as exc:
+        cli_main._demo_backtest(object(), [END])  # type: ignore[arg-type]
+    assert exc.value.exit_code == 1

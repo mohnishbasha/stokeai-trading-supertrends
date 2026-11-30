@@ -28,6 +28,8 @@ from supertrends.version import LICENSE_NOTICE, get_commit, get_version, source_
 if TYPE_CHECKING:
     from datetime import date
 
+    from sqlalchemy import Engine
+
     from supertrends.runs.dates import TradeDateError
     from supertrends.runs.orchestrator import RunDeps, RunOutcome
     from supertrends.settings import Settings
@@ -626,6 +628,75 @@ def run_daily(
     _report_run(outcome, picks, trade_date, as_json=as_json)
 
 
+@app.command()
+def backtest(
+    from_: Annotated[str, typer.Option("--from", help="First session YYYY-MM-DD.")],
+    to: Annotated[str, typer.Option("--to", help="Last session YYYY-MM-DD.")],
+    config: Annotated[
+        Path | None, typer.Option("--config", help="Scoring config (default: the settings path).")
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", help="JSON output path or directory (default ./backtest-{id}.json)."),
+    ] = None,
+    symbols: Annotated[
+        str | None, typer.Option(help="Comma separated symbols (default: the scored watchlist).")
+    ] = None,
+) -> None:
+    """Replay the daily loop over stored history and store hypothetical results.
+
+    Local mode only. Uses the same scoring and selection code as the daily run, point-in-time
+    fundamentals and next-open entries; writes only the backtests schema. Every result is
+    hypothetical. Exit 0 completed, 1 failed (for example a look-ahead check), 2 invalid
+    arguments or config, 3 database unreachable.
+    """
+    from datetime import date  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.runs.narrator import DISCLAIMER  # noqa: PLC0415
+    from supertrends.trackrecord import backtest_store as store  # noqa: PLC0415
+
+    try:
+        first, last = date.fromisoformat(from_), date.fromisoformat(to)
+    except ValueError as exc:
+        typer.echo(f"invalid date: {from_} {to}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    wanted = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
+    bad = [s for s in wanted or [] if not SYMBOL_RE.fullmatch(s)]
+    if bad:
+        typer.echo(f"invalid symbol: {', '.join(bad)}", err=True)
+        raise typer.Exit(RunExit.USAGE)
+    try:
+        cfg = load_scoring_config(_config_path(config))
+    except ConfigError as exc:
+        typer.echo(f"invalid scoring config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    engine = db.create_db_engine(load_settings())
+    try:
+        result = store.run_backtest(
+            engine, config=cfg, from_date=first, to_date=last, symbols=wanted
+        )
+        json_path, md_path = store.write_report(result, out)
+    except store.BacktestUsageError as exc:
+        typer.echo(f"invalid backtest: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    except SQLAlchemyError as exc:
+        typer.echo(f"database error: {type(exc).__name__}", err=True)
+        raise typer.Exit(RunExit.NOT_NOW) from exc
+    finally:
+        engine.dispose()
+    typer.echo(f"{store.LABEL}: {result.id} {result.state}")
+    typer.echo(f"{first} to {last}, {len(result.symbols)} tickers, {len(result.picks)} picks")
+    typer.echo(f"json: {json_path}")
+    typer.echo(f"markdown: {md_path}")
+    typer.echo(DISCLAIMER)
+    if result.state != "completed":
+        typer.echo(f"backtest failed: {result.error_detail}", err=True)
+        raise typer.Exit(RunExit.FAILED)
+
+
 def _worker_deps(settings: "Settings") -> "RunDeps":
     """Run dependencies for the worker and the demo seed: the scored watchlist (ADR-020)."""
     from supertrends.data.providers.registry import (  # noqa: PLC0415
@@ -718,6 +789,42 @@ def worker(
 DEMO_DAYS = 60
 
 
+DEMO_BACKTEST_DAYS = 10
+
+
+def _demo_backtest(engine: "Engine", sessions: "list[date]") -> str:
+    """Run a short backtest over the last seeded sessions so the demo has a hypothetical row.
+
+    Skipped when a completed backtest exists, so a restarted seed does not pile up runs. Raises
+    typer.Exit(FAILED) when the backtest does not complete.
+    """
+    import sqlalchemy as sa  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.data.models import BacktestRun  # noqa: PLC0415
+    from supertrends.trackrecord import backtest_store as store  # noqa: PLC0415
+
+    with db.session_scope(engine) as session:
+        done = session.scalar(
+            sa.select(sa.func.count())
+            .select_from(BacktestRun)
+            .where(BacktestRun.state == "completed")
+        )
+    if done:
+        return "backtest already seeded"
+    window = sessions[-DEMO_BACKTEST_DAYS:]
+    result = store.run_backtest(
+        engine,
+        config=load_scoring_config(_config_path(None)),
+        from_date=window[0],
+        to_date=window[-1],
+    )
+    if result.state != "completed":
+        typer.echo(f"demo backtest failed: {result.error_detail}", err=True)
+        raise typer.Exit(RunExit.FAILED)
+    return f"{store.LABEL}: {result.id} {len(result.picks)} picks"
+
+
 @demo_app.command("seed")
 def demo_seed(
     days: Annotated[
@@ -772,6 +879,8 @@ def demo_seed(
                 published += 1
             else:
                 failed = True
+        if not failed:
+            typer.echo(_demo_backtest(engine, sessions))
     except SQLAlchemyError as exc:
         typer.echo(f"database error: {type(exc).__name__}", err=True)
         raise typer.Exit(RunExit.NOT_NOW) from exc
