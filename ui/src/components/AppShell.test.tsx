@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright 2026 Serverless Ventures LLC
+import { screen, waitFor, within } from "@testing-library/react";
+import { useUiStore } from "../store/ui";
+import { buildRecommendations, buildRunList } from "../test/fixtures";
+import { mockApi, renderApp } from "../test/render";
+import { APP_VERSION, LICENSE_URL } from "../lib/appInfo";
+
+function okApi() {
+  return mockApi({
+    "GET /api/v1/recommendations/latest": buildRecommendations(),
+    "GET /api/v1/runs": buildRunList(),
+    "GET /api/v1/watchlist": { id: 1, name: "Default", count: 0, max: 100, groups: [], items: [], benchmarks: [] },
+    "GET /api/v1/config/scoring": { version: 3, hash: "sha256:abc1234", document: {}, loaded_at: "2026-11-13T00:00:00Z" },
+  });
+}
+
+describe("AppShell (DESIGN C-13)", () => {
+  it("makes the skip link the first focusable element and points it at main", async () => {
+    okApi();
+    const { user } = renderApp("/");
+    await user.tab();
+    const skip = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute("href", "#main");
+    expect(screen.getByRole("main")).toHaveAttribute("id", "main");
+  });
+
+  it("shows the product name and the primary navigation with aria-current", () => {
+    okApi();
+    renderApp("/runs");
+    const banner = screen.getByRole("banner");
+    expect(within(banner).getByText("Super Trends")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const names = within(nav).getAllByRole("link").map((a) => a.textContent);
+    expect(names).toEqual(["Today", "Watchlist", "Track record", "Runs", "Settings"]);
+    expect(within(nav).getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("toggles the theme dark, light, system, applies it to the document and persists it (TS-UI-048)", async () => {
+    okApi();
+    const { user } = renderApp("/");
+    const toggle = screen.getByRole("button", { name: "Theme: dark. Activate to switch to light." });
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    await user.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(useUiStore.getState().theme).toBe("light");
+    expect(screen.getByRole("button", { name: "Theme: light. Activate to switch to system." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Theme: light/ }));
+    expect(useUiStore.getState().theme).toBe("system");
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("supertrends.ui") ?? "").toContain('"theme":"system"');
+  });
+
+  it("shows the license notice, project statement, license link and version in the footer (TS-UI-036)", () => {
+    okApi();
+    renderApp("/");
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveTextContent("Copyright Serverless Ventures LLC. Noncommercial use only.");
+    expect(footer).toHaveTextContent(
+      "Super Trends is software for running your own analysis. It provides no signals service. Each user needs their own market data license.",
+    );
+    expect(within(footer).getByRole("link", { name: "License" })).toHaveAttribute("href", LICENSE_URL);
+    expect(footer).toHaveTextContent(`Version ${APP_VERSION}`);
+  });
+
+  it("moves focus to the page h1 and updates the document title on route change", async () => {
+    okApi();
+    const { user } = renderApp("/");
+    await waitFor(() => expect(document.title).toBe("Today, 2026-11-13 | Super Trends"));
+    await user.click(screen.getByRole("link", { name: "Runs" }));
+    const h1 = screen.getByRole("heading", { level: 1, name: "Runs" });
+    await waitFor(() => expect(h1).toHaveFocus());
+    expect(document.title).toBe("Runs | Super Trends");
+  });
+
+  it("does not steal focus on the first render", () => {
+    okApi();
+    renderApp("/");
+    expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+  });
+});

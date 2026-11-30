@@ -17,5 +17,5 @@
     "noEmit": true,
     "types": ["node", "vite/client", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts", "eslint.config.js"]
+  "include": ["src", "tests", "vite.config.ts", "playwright.config.ts", "playwright.mocked.config.ts", "eslint.config.js"]
 }
