@@ -4,8 +4,9 @@
 
 Hashed files under `/assets/` are immutable for a year; everything else (index.html, favicon)
 is revalidated with `no-cache`. A GET that matches no file and has no file extension (or lies
-under `/ticker/`, where symbols like BRK.B contain a dot) returns index.html with 200 so deep links survive a refresh. API, MCP, probe, and docs paths never fall
-back: they keep their problem+json 404.
+under `/ticker/`, where symbols like BRK.B contain a dot) returns index.html with 200 so deep
+links survive a refresh. API, MCP, probe, and docs paths never fall back: they keep their
+problem+json 404.
 """
 
 from __future__ import annotations
