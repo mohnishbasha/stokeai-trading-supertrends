@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright 2026 Serverless Ventures LLC
+import type { Page, Route } from "@playwright/test";
+import { buildProblem, buildRecommendations, buildRunList } from "../../../src/test/fixtures";
+
+export type Reply = { status?: number; body: unknown; contentType?: string };
+export type Routes = Record<string, Reply | ((route: Route) => Reply)>;
+
+const defaults: Routes = {
+  "GET /api/v1/recommendations/latest": { body: buildRecommendations() },
+  "GET /api/v1/runs": { body: buildRunList() },
+};
+
+/** Answer every /api request from a "METHOD /path" table; anything else is a 404 problem. */
+export async function mockApi(page: Page, overrides: Routes = {}): Promise<void> {
+  const table = { ...defaults, ...overrides };
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const key = `${req.method()} ${new URL(req.url()).pathname}`;
+    const entry = table[key];
+    const reply: Reply =
+      entry === undefined
+        ? { status: 404, body: buildProblem({ status: 404, title: "Not Found", detail: `No mock for ${key}` }) }
+        : typeof entry === "function"
+          ? entry(route)
+          : entry;
+    const status = reply.status ?? 200;
+    await route.fulfill({
+      status,
+      contentType: reply.contentType ?? (status >= 400 ? "application/problem+json" : "application/json"),
+      body: JSON.stringify(reply.body),
+    });
+  });
+}
