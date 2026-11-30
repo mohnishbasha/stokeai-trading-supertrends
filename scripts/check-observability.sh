@@ -24,15 +24,17 @@ check_rules() {
 
 check_grafana() {
   local name="supertrends-obs-grafana-$$" body
+  # Throwaway admin password for a local, short-lived container.
+  local gf_pass="obs-$$-${RANDOM}${RANDOM}"
   trap 'docker rm -f "$name" >/dev/null 2>&1 || true' RETURN
   docker run -d --rm --name "$name" -p "127.0.0.1:$GRAFANA_PORT:3000" \
-    -e GF_SECURITY_ADMIN_PASSWORD=admin "$GRAFANA_IMAGE" >/dev/null
+    -e GF_SECURITY_ADMIN_PASSWORD="$gf_pass" "$GRAFANA_IMAGE" >/dev/null
   for _ in $(seq 1 60); do
     curl -sf "http://127.0.0.1:$GRAFANA_PORT/api/health" >/dev/null && break
     sleep 2
   done
   body="$(python3 -c 'import json,sys; print(json.dumps({"dashboard": json.load(open(sys.argv[1])), "overwrite": True}))' "$DASHBOARD")"
-  out="$(curl -s -u admin:admin -H 'Content-Type: application/json' \
+  out="$(curl -s -u "admin:${gf_pass}" -H 'Content-Type: application/json' \
     -X POST "http://127.0.0.1:$GRAFANA_PORT/api/dashboards/db" -d "$body")"
   echo "$out"
   [[ "$out" == *'"status":"success"'* ]] || { echo "x Grafana rejected $DASHBOARD" >&2; return 1; }
