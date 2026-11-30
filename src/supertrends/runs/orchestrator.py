@@ -16,8 +16,8 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Any, Literal
 
 import sqlalchemy as sa
@@ -250,9 +250,10 @@ def _score(
         inputs = load_fundamentals_context(session, list(_remaining(work)), work.trade_date)
     for symbol in _remaining(work):
         fund = inputs[symbol]
-        context = replace(
+        context = pipeline.context_for(
             base,
-            regime=pipeline.ticker_regime(snapshots[symbol], deps.config),
+            snapshots[symbol],
+            deps.config,
             fundamentals=fund.fundamentals,
             days_to_earnings=fund.days_to_earnings,
         )
@@ -290,8 +291,7 @@ def _score(
 
 
 def _closes(engine: Engine, deps: RunDeps, work: _Work) -> dict[str, dict[date, float]]:
-    days = deps.config.selection.correlation_window * 2 + 30
-    start = work.trade_date - timedelta(days=days)
+    start = pipeline.closes_window_start(work.trade_date, deps.config)
     closes: dict[str, dict[date, float]] = {}
     with session_scope(engine) as session:
         for symbol, day, close in session.execute(

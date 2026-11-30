@@ -1312,20 +1312,23 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-BKT-001 | `it_backtest_fixture_dataset_reproduces_live_run_picks_for_same_dates` | Same code path as live | FR-6xx, S6-T03 | Deferred |
-| TS-BKT-002 | `prop_backtest_indicators_at_day_t_use_bars_up_to_t_only` | No look-ahead | NFR-007, FR-6xx | Deferred |
-| TS-BKT-003 | `unit_backtest_entry_is_next_session_open` | Entry rule | FR-6xx | Deferred |
-| TS-BKT-004 | `it_backtest_fundamentals_use_value_known_at_t` | Point in time | FR-6xx, S5-T04 | Deferred |
-| TS-BKT-005 | `it_backtest_leaky_indicator_injected_is_caught_by_lookahead_check` | Negative control | NFR-007, S6-T03 | Deferred |
-| TS-BKT-006 | `it_backtest_writes_only_to_backtests_schema_never_published_recommendations` | Isolation | FR-6xx, A§5 | Deferred |
-| TS-BKT-007 | `unit_backtest_equity_curve_equal_weight_daily_buys_hold_5_days_vs_spy` | Curve definition | FR-6xx | Deferred |
-| TS-BKT-008 | `unit_backtest_output_json_and_markdown_summary_generated` | Outputs | FR-6xx | Deferred |
-| TS-BKT-009 | `unit_backtest_results_labeled_hypothetical_in_json_markdown_and_api` | Label on every surface | FR-6xx | Deferred |
-| TS-BKT-010 | `unit_perf_backtest_2_years_20_tickers_under_3_minutes_on_2_cores` | Runtime budget | FR-6xx, S6-T03 | Deferred |
-| TS-BKT-011 | `unit_backtest_from_after_to_returns_usage_error` | Argument validation | FR-6xx, A§6.2 | Deferred |
-| TS-BKT-012 | `unit_backtest_config_file_other_than_default_records_its_hash` | `--config` path | FR-6xx | Deferred |
-| TS-BKT-013 | `unit_backtest_non_trading_dates_skipped_without_error` | Calendar | FR-6xx | Deferred |
-| TS-BKT-014 | `unit_backtest_track_record_statistics_same_functions_as_live_stats` | Reuse | FR-6xx | Deferred |
+| TS-BKT-001 | `test_it_backtest_fixture_dataset_reproduces_live_run_picks_for_same_dates` | Same code path as live: live runs over 14 fixture sessions, then the backtest; picks, scores, confidence, bands and evidence equal | FR-6xx, S6-T03 | Automated |
+| TS-BKT-002 | `test_unit_backtest_indicators_at_t_use_only_bars_up_to_t` | No look-ahead: snapshots at t equal snapshots from bars cut at t (seeded synthetic bundles, via the engine check) | NFR-007, FR-6xx | Automated |
+| TS-BKT-003 | `test_unit_backtest_entry_is_next_session_open_and_outcomes_use_live_returns` | Entry rule | FR-6xx | Automated |
+| TS-BKT-004 | `test_it_backtest_fundamentals_use_value_known_at_t` | Point in time | FR-6xx, S5-T04 | Automated |
+| TS-BKT-005 | `test_it_backtest_leaky_indicator_injected_is_caught_by_lookahead_check` and `test_unit_backtest_leaky_snapshot_function_raises_lookahead_error` | Negative control | NFR-007, S6-T03 | Automated |
+| TS-BKT-006 | `test_it_backtest_writes_only_to_backtests_schema_never_published_recommendations` | Isolation, with the run lock held | FR-6xx, A§5 | Automated |
+| TS-BKT-007 | `test_unit_backtest_equity_curve_matches_handcomputed_numbers` | Curve definition (hand-computed 110, 121 versus 101) | FR-6xx | Automated |
+| TS-BKT-008 | `test_unit_backtest_write_report_writes_json_and_markdown_to_file_dir_or_default` and `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` | Outputs | FR-6xx | Automated |
+| TS-BKT-009 | `test_unit_backtest_json_report_is_labelled_hypothetical_with_disclaimer`, `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` and `test_it_backtest_read_api_returns_what_the_writer_stored` | Label on every surface (the API routes always return `hypothetical: true`, S6-T02) | FR-6xx | Automated |
+| TS-BKT-010 | `test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes` | Runtime budget: 504 sessions x 20 tickers, 180 s limit, single process (91.6 s measured); runs with the integration suite | FR-6xx, S6-T03 | Automated |
+| TS-BKT-011 | `test_unit_backtest_cli_from_after_to_is_a_usage_error` | Argument validation (exit 2) | FR-6xx, A§6.2 | Automated |
+| TS-BKT-012 | `test_it_backtest_other_config_records_its_own_hash` | `--config` path | FR-6xx | Automated |
+| TS-BKT-013 | `test_unit_backtest_non_trading_dates_are_skipped_and_empty_ranges_rejected` | Calendar | FR-6xx | Automated |
+| TS-BKT-014 | `test_unit_backtest_statistics_come_from_the_live_stats_functions` | Reuse of `trackrecord.stats` | FR-6xx | Automated |
+| TS-BKT-015 | `test_unit_demo_backtest_runs_the_last_ten_sessions_and_is_idempotent` | The demo seed ends with a 10-session backtest, once (also `test_unit_demo_backtest_failure_exits_1`) | S6-T03 | Automated |
+| TS-BKT-016 | `test_demo_verify_track_record_row_reports_sample_sizes_and_the_hypothetical_backtest` | Demo matrix row "Track record and backtest" PASS; broken variants (no statistics, no disclaimer, no completed backtest) FAIL only that row | S6-T03 | Automated |
+| TS-BKT-017 | `test_unit_backtest_cli_failed_run_exits_1` | A failed backtest (for example look-ahead) exits 1; invalid date, symbol or config exits 2; database down exits 3 | A§6.2, S6-T03 | Automated |
 
 ### 10.11 API (TS-API)
 
@@ -1484,7 +1487,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
 | TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Deferred |
 | TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
-| TS-CLI-012 | `unit_cli_backtest_prints_hypothetical_label` | Label | FR-6xx, FR-8xx | Deferred |
+| TS-CLI-012 | `test_unit_backtest_cli_prints_the_hypothetical_label_and_writes_both_files` | Label, disclaimer and both files | FR-6xx, FR-8xx | Automated |
 | TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Deferred |
 | TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Deferred |
 | TS-CLI-015 | `unit_cli_healthcheck_exits_0_when_ready_3_when_not_ready` | Exit codes | FR-8xx, A§6.2 | Deferred |
@@ -1758,7 +1761,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Selection | TS-SEL | 45 |
 | Justification and narrative | TS-NAR | 57 |
 | Track record | TS-TRK | 23 |
-| Backtest | TS-BKT | 14 |
+| Backtest | TS-BKT | 17 |
 | API | TS-API | 35 |
 | UI | TS-UI | 49 |
 | CLI | TS-CLI | 23 |
