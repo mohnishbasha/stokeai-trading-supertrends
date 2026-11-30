@@ -73,3 +73,18 @@ def test_unit_worker_loop_polls_until_stopped_and_survives_a_database_error() ->
     executed = worker.run_worker(next_queued, poll_seconds=0.01, stop=stop)
     assert executed == 2
     assert len(seen) == 5
+
+
+def test_unit_worker_loop_beats_before_every_poll() -> None:
+    """TS-DEP-152: `beat` runs before each poll, so the heartbeat stays fresh while idle."""
+    stop = threading.Event()
+    events: list[str] = []
+
+    def next_queued() -> RunOutcome | None:
+        events.append("poll")
+        if events.count("poll") == 3:
+            stop.set()
+        return None
+
+    worker.run_worker(next_queued, poll_seconds=0.0, stop=stop, beat=lambda: events.append("beat"))
+    assert events == ["beat", "poll"] * 3

@@ -8,6 +8,7 @@ Sprint 1 adds db migrate, ingest, and watchlist. Sprint 3 adds run daily (ADR-06
 
 import json
 import re
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import IntEnum
@@ -31,6 +32,10 @@ if TYPE_CHECKING:
     from supertrends.runs.orchestrator import RunOutcome
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
+# Touched by `supertrends worker` before each poll (ADR-075); the Compose worker healthcheck
+# runs `supertrends healthcheck --heartbeat` on it.
+WORKER_HEARTBEAT = Path("/tmp/supertrends-worker.heartbeat")  # noqa: S108 (tmpfs, not shared)
+DEFAULT_HEARTBEAT_MAX_AGE_SECONDS = 900.0
 CONFIG_INVALID_EXIT = 2
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
@@ -116,8 +121,27 @@ def _seed_on_first_start() -> None:
 def healthcheck(
     url: Annotated[str, typer.Option(help="Base URL of the API.")] = "http://127.0.0.1:8080",
     timeout: Annotated[float, typer.Option(help="Seconds.")] = DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS,
+    heartbeat: Annotated[
+        Path | None,
+        typer.Option(help="Check this worker heartbeat file instead of the API (ADR-075)."),
+    ] = None,
+    max_age: Annotated[
+        float, typer.Option(help="Seconds a heartbeat stays fresh.")
+    ] = DEFAULT_HEARTBEAT_MAX_AGE_SECONDS,
 ) -> None:
-    """GET {url}/readyz. Exit 0 ready, 3 not ready, 1 unreachable."""
+    """GET {url}/readyz, or with --heartbeat check the file age. Exit 0 ready, 3 not ready
+    (stale heartbeat), 1 unreachable (no heartbeat)."""
+    if heartbeat is not None:
+        try:
+            age = time.time() - heartbeat.stat().st_mtime
+        except OSError as exc:
+            typer.echo(f"unreachable: no heartbeat at {heartbeat}", err=True)
+            raise typer.Exit(HealthExit.UNREACHABLE) from exc
+        if age > max_age:
+            typer.echo(f"not ready: heartbeat stale ({age:.0f} s)", err=True)
+            raise typer.Exit(HealthExit.NOT_READY)
+        typer.echo("ok")
+        return
     try:
         with httpx.Client(timeout=timeout) as client:
             response = client.get(f"{url.rstrip('/')}/readyz")
@@ -628,6 +652,7 @@ def worker(
                 next_queued,
                 poll_seconds=poll_seconds or settings.worker_poll_seconds,
                 stop=stop,
+                beat=WORKER_HEARTBEAT.touch,
             )
         finally:
             for sig, handler in previous.items():

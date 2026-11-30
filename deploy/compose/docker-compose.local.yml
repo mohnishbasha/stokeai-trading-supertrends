@@ -24,6 +24,7 @@ services:
       SUPERTRENDS_MARKET_PROVIDER: fixture
       SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
       SUPERTRENDS_API_TOKEN: ${SUPERTRENDS_API_TOKEN:-dev-token}  # local-only default, rejected in stage and prod
+      SUPERTRENDS_WATCHLIST_SEED: config/watchlist.fixture.yaml  # fixture provider symbols (ADR-075)
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -50,9 +51,16 @@ services:
       SUPERTRENDS_MARKET_PROVIDER: fixture
       SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
       SUPERTRENDS_API_TOKEN: ${SUPERTRENDS_API_TOKEN:-dev-token}
+      SUPERTRENDS_WATCHLIST_SEED: config/watchlist.fixture.yaml
     depends_on:
       migrate:
         condition: service_completed_successfully
+    healthcheck:  # the image HEALTHCHECK probes HTTP; the worker serves none (ADR-075)
+      test: ["CMD", "supertrends", "healthcheck", "--heartbeat", "/tmp/supertrends-worker.heartbeat"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 10
 
   migrate:
     image: ${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}:${VERSION:-0.1.0}

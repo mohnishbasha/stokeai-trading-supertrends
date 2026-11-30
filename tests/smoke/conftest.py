@@ -65,14 +65,19 @@ def triggered_run(client: httpx.Client, auth: dict[str, str]) -> dict[str, Any]:
     """Trigger a run and wait for it (TEST_PLAN 9.1 check 5).
 
     First without a date: a session day queues a run, a non-session day answers 200
-    `market_closed`. In that case, and when the default run is already in progress, the run is
+    `market_closed`, and a session day before the close answers 409 `session-not-complete`.
+    In those cases, and when the default run is already in progress, the run is
     triggered for the last completed session, which is the end date of the fixture provider.
     A 409 (a run is in progress) is followed to its end instead of failing.
     """
     first = client.post("/api/v1/runs", headers=auth)
     outcome: dict[str, Any] = {"first_status": first.status_code}
-    if first.status_code == httpx.codes.OK:
-        assert first.json()["state"] == "market_closed"
+    before_close = first.status_code == httpx.codes.CONFLICT and str(
+        first.json().get("type", "")
+    ).endswith("session-not-complete")
+    if first.status_code == httpx.codes.OK or before_close:
+        if not before_close:
+            assert first.json()["state"] == "market_closed"
         outcome["market_closed"] = True
         first = client.post(
             "/api/v1/runs",
