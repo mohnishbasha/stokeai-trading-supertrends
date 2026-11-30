@@ -9,8 +9,7 @@ metadata:
     {{- include "st.labels" . | nindent 4 }}
     app.kubernetes.io/component: worker
 spec:
-  # Single executor for queued runs (ADR-020); Recreate never overlaps two of them.
-  replicas: {{ min .Values.replicaCount 1 }}
+  replicas: 1
   strategy:
     type: Recreate
   selector:
@@ -38,8 +37,6 @@ spec:
           args: ["worker"]
           env:
             {{- include "st.env" . | nindent 12 }}
-            - name: SUPERTRENDS_WORKER_POLL_SECONDS
-              value: {{ .Values.worker.pollSeconds | quote }}
           envFrom:
             {{- include "st.envFrom" . | nindent 12 }}
           resources:

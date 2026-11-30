@@ -48,7 +48,7 @@ def test_cli_healthcheck_unreachable_exits_1(monkeypatch: pytest.MonkeyPatch) ->
 def test_cli_healthcheck_heartbeat_fresh_exits_0_stale_exits_3_missing_exits_1(
     tmp_path: Path,
 ) -> None:
-    """TS-OPS-146: `--heartbeat` checks the worker's heartbeat file age instead of HTTP."""
+    """TS-OPS-141: `--heartbeat` checks the worker's heartbeat file age instead of HTTP."""
     beat = tmp_path / "worker.heartbeat"
     missing = CliRunner().invoke(app, ["healthcheck", "--heartbeat", str(beat)])
     assert missing.exit_code == 1
