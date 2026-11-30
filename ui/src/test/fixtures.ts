@@ -74,6 +74,7 @@ export function buildRankingItem(overrides: Partial<RankingItem> = {}): RankingI
     flags: [],
     groups: [],
     picked: "buy",
+    ribbon: "UUUUUUDDUUUU",
     ...overrides,
   };
 }
@@ -116,6 +117,7 @@ export function buildAnalysis(overrides: Partial<AnalysisResponse> = {}): Analys
     supertrend: { dir_d: 1, dir_w: 1, bars_since_flip: 4, line: 180.2, distance_atr: 0.8 },
     ripster: {},
     expected_1d_move: 1.4,
+    ribbon: "UUUUUUDDUUUU",
     picked: null,
     narrative: null,
     disclaimer: FIXTURE_DISCLAIMER,

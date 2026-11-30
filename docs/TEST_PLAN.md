@@ -1407,8 +1407,8 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 |---|---|---|---|---|
 | TS-UI-001 | `unit_ui_components_every_state_renders_button_card_badge_dial_ribbon_bar` | Each design-system component in each state (DESIGN C-01 to C-12: D, H, F, X, L, E, R, S where the spec defines them); `ui/src/components/*.test.tsx` | FR-7xx, S4-T01 | Automated |
 | TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness: `tokens.css` carries every DESIGN 2.3 color with the same value in both themes, dark is the default, type and spacing scales, no external asset, reduced motion and focus ring rules; `ui/src/styles/tokens.test.ts` | FR-7xx, S4-T01 | Automated |
-| TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store; token in memory by default | FR-7xx, S4-T06 | Deferred |
-| TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client | FR-7xx, S4-T02 | Deferred |
+| TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store: theme and overlays persist, selected date and token are memory only, the token goes to its own key only after the warning is acknowledged; `ui/src/store/ui.test.ts`, `ui/src/routes/Settings.test.tsx` | FR-7xx, S4-T02, S4-T06 | Automated |
+| TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client from `docs/openapi.json` (`make openapi`, `generate-api-client.sh --check` in `make check`): problem mapping, bearer header on mutations, one hook per endpoint; `ui/src/lib/api/*.test.ts*` | FR-7xx, S4-T02 | Automated |
 | TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen | US-001, FR-7xx | Deferred |
 | TS-UI-006 | `e2e_us001_today_one_buy_shows_one_card_and_no_more_qualifying_buys_line` | Never pad in UI | US-001, FR-7xx | Deferred |
 | TS-UI-007 | `e2e_us001_today_empty_side_shows_nearest_miss_line` | Nearest miss | FR-7xx | Deferred |
@@ -1438,9 +1438,9 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency | S4-T06 | Deferred |
 | TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse | US-012, FR-7xx | Deferred |
 | TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings) | FR-7xx, S4 checklist | Deferred |
-| TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state | FR-7xx, S4-T02 | Deferred |
+| TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state with title, detail, request ID and a working Retry; render errors hit AppErrorBoundary; `ui/src/routes/routes.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, S4-T02 | Automated |
 | TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer | A§9, FR-7xx | Deferred |
-| TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice | A§9 | Deferred |
+| TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice, project statement, license link and version in the footer; `ui/src/components/AppShell.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | A§9 | Automated |
 | TS-UI-037 | `e2e_ui_settings_no_secret_rendered_token_in_memory_by_default` | Secrets | NFR-009, S4-T06 | Deferred |
 | TS-UI-038 | `e2e_ui_settings_token_in_local_storage_requires_warning_acknowledgement` | Optional persistence | S4-T06 | Deferred |
 | TS-UI-039 | `e2e_ui_today_first_meaningful_paint_under_1_5s_against_kind_install` | NFR-003 | NFR-003, S4 checklist | Deferred |
@@ -1452,7 +1452,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean | A§9, S4-T07 | Deferred |
 | TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag: `daily_estimate_flow` maps to "Estimated order flow: daily estimate" with the 0.6 weight tooltip; `ui/src/components/DataQualityTag.test.tsx` | FR-7xx, S4-T01 | Automated |
 | TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html` | S4-T09 | Deferred |
-| TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme | FR-7xx, DESIGN | Deferred |
+| TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme toggle dark, light, system on `data-theme`, persisted; `ui/src/components/AppShell.test.tsx` (unit; the e2e pass is S4-T08) | FR-7xx, DESIGN | Automated |
 | TS-UI-049 | `e2e_ui_visual_regression_today_and_ticker_light_and_dark_baseline` | Screenshot comparison | FR-7xx | Skipped: pixel baselines are brittle across OS and font rendering; manual: review `demo-report/` screenshots in section 12 and attach to the release PR |
 
 ### 10.13 CLI (TS-CLI)

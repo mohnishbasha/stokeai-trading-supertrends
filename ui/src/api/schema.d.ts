@@ -409,6 +409,8 @@ export interface components {
             picked: components["schemas"]["PickedRef"] | null;
             /** Regime */
             regime: string | null;
+            /** Ribbon */
+            ribbon: string;
             ripster: components["schemas"]["RipsterBlock"];
             /** Run Id */
             run_id: string;
@@ -442,7 +444,11 @@ export interface components {
         };
         /**
          * BarsResponse
-         * @description Bars and chart overlays for a ticker (FR-804). Overlay points carry `t` plus value fields.
+         * @description Bars and chart overlays for a ticker (FR-804, ARCHITECTURE 6.1).
+         *
+         *     Every overlay key is always present (an empty list when there is nothing to draw). Time series
+         *     points carry `t` plus value fields; `fibonacci`, `support` and `resistance` are the levels as
+         *     of the last bar and carry no `t`. Overlays are presentation only and never feed a score.
          */
         BarsResponse: {
             /** Bars */
@@ -718,7 +724,7 @@ export interface components {
         };
         /**
          * RankingItem
-         * @description One ranked ticker.
+         * @description One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.
          */
         RankingItem: {
             /** Band */
@@ -743,6 +749,8 @@ export interface components {
             rank: number;
             /** Regime */
             regime: string;
+            /** Ribbon */
+            ribbon: string;
             /** St Dir D */
             st_dir_d: number | null;
             /** St Dir W */
