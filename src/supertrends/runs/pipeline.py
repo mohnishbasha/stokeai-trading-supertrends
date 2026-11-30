@@ -18,9 +18,16 @@ from typing import Any
 from supertrends.data.quality import Quality, classify_quality
 from supertrends.scoring.composite import ScoreCard, score_ticker
 from supertrends.scoring.config import ScoringConfig
-from supertrends.scoring.factor import Factor, FactorContext, FactorResult
+from supertrends.scoring.factor import (
+    REGIME_INPUT_PATHS,
+    Factor,
+    FactorContext,
+    FactorResult,
+    get_path,
+)
 from supertrends.scoring.factor import Quality as FactorQuality
 from supertrends.scoring.factors.fundamentals import FACTOR_ID as FUNDAMENTALS_FACTOR_ID
+from supertrends.scoring.regime import classify_regime
 from supertrends.selection import (
     CandidateCheck,
     Exclusion,
@@ -113,6 +120,11 @@ class ScoredTicker:
     days_to_earnings: int | None = None
 
 
+def ticker_regime(snapshot: Mapping[str, Any], config: ScoringConfig) -> str:
+    """The per-ticker regime from the daily ADX in its snapshot (FR-317)."""
+    return classify_regime(get_path(snapshot, REGIME_INPUT_PATHS[0]), config)
+
+
 def score_one(
     ticker: str,
     snapshot: Mapping[str, Any],
@@ -126,7 +138,14 @@ def score_one(
     """
     results = {f.id: f.compute(snapshot, context) for f in factors}
     card = score_ticker(snapshot, results, context)
-    entry = selection_input_from_snapshot(ticker, card, snapshot, data_quality=quality)
+    entry = selection_input_from_snapshot(
+        ticker,
+        card,
+        snapshot,
+        data_quality=quality,
+        buy_threshold_shift=card.buy_threshold_shift,
+        sell_threshold_shift=card.sell_threshold_shift,
+    )
     return ScoredTicker(
         ticker=ticker,
         quality=quality,

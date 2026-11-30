@@ -438,6 +438,35 @@ def test_it_runs_daily_twice_from_clean_databases_identical_picks(
     assert results[0] == results[1]
 
 
+def test_it_runs_market_regime_computed_from_benchmarks_and_adjustments_stored(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """TS-REG-030: SPY and QQQ are not in the run's symbols yet set `runs.market_regime`."""
+    assert "SPY" not in SYMBOLS
+    assert "QQQ" not in SYMBOLS
+    out = execute_run(engine, _deps(universe, config), trade_date=END)
+    assert out.status == "published", out.error_detail
+    with engine.connect() as conn:
+        regime = conn.scalar(sa.select(Run.market_regime).where(Run.id == out.run_id))
+        rows = conn.execute(
+            sa.text(
+                "SELECT symbol, regime, adjustments, buy_threshold, sell_threshold "
+                "FROM ticker_scores WHERE run_id = :r AND adjustments IS NOT NULL"
+            ),
+            {"r": out.run_id},
+        ).all()
+    assert regime in {"risk_on", "risk_off", "neutral"}
+    assert rows
+    fired = [a for r in rows for a in r.adjustments]
+    assert any("regime" in a for a in fired)
+    for r in rows:
+        buy = float(r.buy_threshold)
+        assert buy == 65 + 5 * sum("buy threshold +5" in a for a in r.adjustments)
+        assert float(r.sell_threshold) == 35 - 5 * sum(
+            "sell threshold -5" in a for a in r.adjustments
+        )
+
+
 _VALID_LLM_TEXT = (
     "The daily Supertrend leads this pick and the close sits against the 34/50 EMA cloud. "
     "The largest contributions come from the trend factors in the pick's direction. "
