@@ -9,6 +9,7 @@ export type Routes = Record<string, Reply | ((route: Route) => Reply)>;
 const defaults: Routes = {
   "GET /api/v1/recommendations/latest": { body: buildRecommendations() },
   "GET /api/v1/runs": { body: buildRunList() },
+  "GET /api/v1/demo": { status: 204, body: null }, // demo mode off
 };
 
 /** Answer every /api request from a "METHOD /path" table; anything else is a 404 problem. */
@@ -25,6 +26,10 @@ export async function mockApi(page: Page, overrides: Routes = {}): Promise<void>
           ? entry(route)
           : entry;
     const status = reply.status ?? 200;
+    if (status === 204) {
+      await route.fulfill({ status });
+      return;
+    }
     await route.fulfill({
       status,
       contentType: reply.contentType ?? (status >= 400 ? "application/problem+json" : "application/json"),

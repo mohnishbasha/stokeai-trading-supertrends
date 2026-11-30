@@ -14,7 +14,6 @@ from supertrends.api.app import create_app
 from supertrends.api.routes import demo as demo_routes
 from supertrends.demo import matrix as dm
 from supertrends.settings import Settings
-from tests.unit.api.api_support import problem
 from tests.unit.test_demo_matrix import Recording
 
 BANNER = "DEMO DATA: synthetic prices, not real markets"
@@ -32,10 +31,11 @@ def _app(*, demo: bool, fake: Recording | None = None) -> TestClient:
     return TestClient(app, base_url="http://localhost")
 
 
-def test_demo_endpoint_is_404_outside_demo_mode() -> None:
-    """TS-UI-040: the UI hides the banner and the tour when this answers 404."""
-    body = problem(_app(demo=False).get("/api/v1/demo"), 404, "not-found")
-    assert "demo" in body["detail"].lower()
+def test_demo_endpoint_is_204_outside_demo_mode() -> None:
+    """TS-UI-040: the UI hides the banner and the tour on 204; a 404 would log a console error."""
+    response = _app(demo=False).get("/api/v1/demo")
+    assert response.status_code == 204, response.text
+    assert response.content == b""
 
 
 def test_demo_endpoint_lists_every_matrix_function_with_live_status() -> None:
