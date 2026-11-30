@@ -37,7 +37,7 @@ export IMAGE VERSION DEMO_PORT
 .DEFAULT_GOAL := help
 .PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi \
         version-sync image image-multiarch image-push image-scan image-verify \
-        helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
+        obs-check helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -141,6 +141,9 @@ image-scan: ## Vulnerability scan, fails on HIGH or CRITICAL
 
 image-verify: ## Verify the image signature
 	@echo "make image-verify: not available until Sprint 8"
+
+obs-check: ## Validate alert rules (promtool) and the Grafana dashboard import, via Docker
+	./scripts/check-observability.sh
 
 helm-lint: ## Lint and template every profile (values.yaml and each values-<profile>.yaml)
 	helm lint $(CHART)

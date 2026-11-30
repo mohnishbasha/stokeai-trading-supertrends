@@ -1,0 +1,12 @@
+# ADR-104: Run-side metrics, alerts, and dashboard (S6-T05)
+
+- **Context:** ADR-023 decided that run-side counters live in `metric_counters` and that the API's `/metrics` exposes them through a custom collector, but only the run state and narrative counters existed. FR-907 and S6-T05 need the full metric set, a Grafana dashboard, and PrometheusRule alerts that pass `promtool check rules`.
+- **Decision:**
+  - `supertrends.api.collector.RunMetricsCollector` reads `metric_counters` and derives every gauge from the latest current published run (`published_at` set, `superseded_by` null), cached 10 s, with a 2 s statement timeout. It is registered on the same registry as the HTTP metrics.
+  - Provider counters are incremented in `DbCallRecorder.record`, in the same transaction as the `provider_calls` row. `increment_counter` moved to `supertrends.data.counters` (re-exported by `runs.repo`) so `data` does not import `runs`.
+  - `supertrends_publication_overdue` uses the XNYS calendar (`last_completed_session`) and `SUPERTRENDS_PUBLICATION_DEADLINE` in America/New_York. `supertrends_data_freshness_seconds` compares the newest stored `SPY` bar with that session.
+  - Assets: `deploy/prometheus/supertrends.rules.yaml` (+ `promtool test rules` cases) and `deploy/dashboards/supertrends.json`, copied into the chart's `files/` and rendered behind `metrics.*` flags. A unit test fails if the copies drift.
+  - Validation tooling is pinned and run through Docker: `prom/prometheus:v3.16.0` (promtool 3.16.0) and `grafana/grafana:13.3.2`. Versions checked against Docker Hub on 2026-11-30 (the `latest` tags resolved to these releases). `make obs-check` runs both; CI runs it in the `observability` job.
+- **Alternatives rejected:** a Pushgateway or scraping job pods (ADR-023); a second copy of the rules written by hand in the template (drift); symlinks from the chart to `deploy/` (Helm packaging does not follow them reliably); enabling the ServiceMonitor in the kind profile (the Prometheus Operator CRDs are not installed there, so `helm install` would fail).
+- **Consequences:** `timeout` is not distinguishable from `error` in provider calls, and `provider_rate_limited_total` counts HTTP 429 only (documented in ARCHITECTURE 11.5). With several API replicas every replica serves the same database values; the dashboard and alerts use `max by (...)`. The kind-cluster scrape check is done at sprint end; the ServiceMonitor is off there and Prometheus can scrape the Service directly.
+- **Status:** Accepted.

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+{{- if .Values.metrics.dashboard.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "st.fullname" . }}-dashboard
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: observability
+    {{- with .Values.metrics.dashboard.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+data:
+  supertrends.json: |-
+    {{- .Files.Get "files/supertrends-dashboard.json" | nindent 4 }}
+{{- end }}
