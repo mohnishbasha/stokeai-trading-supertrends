@@ -52,6 +52,14 @@ def one(docs: list[Doc], kind: str, name_part: str = "") -> Doc:
     return found[0]
 
 
+def api_deployment(docs: list[Doc]) -> Doc:
+    return next(
+        d
+        for d in of_kind(docs, "Deployment")
+        if d["metadata"]["labels"]["app.kubernetes.io/component"] == "api"
+    )
+
+
 def api_service(docs: list[Doc]) -> Doc:
     return next(d for d in of_kind(docs, "Service") if d["metadata"]["name"] == "supertrends")
 
@@ -142,7 +150,7 @@ def test_chart_postgres_pod_drops_caps_and_forbids_escalation() -> None:
 
 def test_chart_api_deployment_probes_tmp_and_rolling_update() -> None:
     """TS-DEP-106: probes on /healthz and /readyz, /tmp emptyDir, zero-unavailable rollout."""
-    dep = one(render("kind"), "Deployment")
+    dep = api_deployment(render("kind"))
     assert dep["spec"]["strategy"]["rollingUpdate"] == {"maxUnavailable": 0, "maxSurge": 1}
     spec = dep["spec"]["template"]["spec"]
     container = spec["containers"][0]
@@ -159,7 +167,7 @@ def test_chart_api_service_and_allowed_hosts() -> None:
     docs = render("kind")
     svc = api_service(docs)
     assert svc["spec"]["ports"][0]["port"] == 8080
-    container = one(docs, "Deployment")["spec"]["template"]["spec"]["containers"][0]
+    container = api_deployment(docs)["spec"]["template"]["spec"]["containers"][0]
     env = {e["name"]: e.get("value") for e in container["env"]}
     hosts = env["SUPERTRENDS_ALLOWED_HOSTS"].split(",")
     for expected in (

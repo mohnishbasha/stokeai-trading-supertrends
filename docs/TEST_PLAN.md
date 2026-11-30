@@ -348,14 +348,13 @@ make smoke                   # SMOKE_BASE_URL defaults to http://localhost:8080
 make down
 ```
 
-Pass: `pytest tests/smoke` exits 0 with 7 passed. Run after every sprint and before every merge to `staging`.
+Pass: `pytest tests/smoke` exits 0 (the two Sprint 4 and 6 checks are skipped with a stated reason). The Compose `worker` executes the triggered run. Run after every sprint and before every merge to `staging`.
 
 ### 9.3 kind
 
 ```bash
 make kind-up image kind-load helm-install helm-test
-kubectl -n supertrends port-forward svc/supertrends 8080:8080 &
-make smoke
+SUPERTRENDS_HOST_PORT=18080 make smoke    # kind maps NodePort 30080 to host port 18080; token read from the chart Secret
 make helm-uninstall kind-down
 ```
 
@@ -1622,6 +1621,26 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-128 | `unit_ci_kind_e2e_diagnostics_on_failure` | Diagnostics step | S3-T11 | Automated |
 | TS-DEP-129 | `unit_ci_unit_tests_run_network_blocked` | Network namespace ordering and proof (see TS-DEP-046) | S3-T11 | Automated |
 | TS-DEP-130 | `smoke_latest_recommendations_bounded_with_evidence` | At most 3 buys and 2 sells with evidence; skips on 404 or no run until S3-T07/T09 | S3-T11 | Automated (skips until the API exists) |
+| TS-DEP-131 | `unit_worker_once_executes_next_queued_run_exit_0` | `supertrends worker --once` runs one queued run through `service.run_next_queued` and prints `published <id>` | ADR-020, ADR-075, S3-T12 | Automated |
+| TS-DEP-132 | `unit_worker_once_idle_exit_0` | An empty queue prints `idle` and exits 0 | ADR-020, S3-T12 | Automated |
+| TS-DEP-133 | `unit_worker_loop_polls_until_stopped_survives_db_error` | The loop runs queued work back to back, waits when idle, outlives a database error | ADR-020, S3-T12 | Automated |
+| TS-DEP-134 | `unit_compose_hardened_single_worker_fixture_provider` | Compose `worker` service: read-only, uid 10001, caps dropped, after migrate, fixture providers, token in env | ADR-075, S3-T12 | Automated |
+| TS-DEP-135 | `chart_single_replica_worker_deployment_every_profile` | Deployment `supertrends-worker`, 1 replica, Recreate, runs `worker`; `worker.enabled=false` removes it | ADR-020, S3-T12 | Automated |
+| TS-DEP-136 | `unit_smoke_token_script_kind_secret_then_env_then_dev` | `scripts/smoke-token.sh` order of sources; prints only the token | ADR-075, S3-T12 | Automated |
+| TS-DEP-137 | `unit_make_smoke_token_in_environment_not_command_line` | `make smoke` resolves the token with the script and passes it in the environment | ADR-075, S3-T12 | Automated |
+| TS-DEP-138 | `unit_ci_kind_e2e_smoke_after_helm_test` | CI `kind-e2e` runs `make smoke` after `make helm-test` | S3-T12 | Automated |
+| TS-DEP-139 | `smoke_healthz_ok_with_version_and_commit` | `/healthz` is ok with the deployed version and a commit | 9.1 check 1, S3-T12 | Automated |
+| TS-DEP-140 | `smoke_readyz_ready` | `/readyz` reports ready | 9.1 check 1, S3-T12 | Automated |
+| TS-DEP-141 | `smoke_triggered_run_reaches_published` | `POST /api/v1/runs` then poll to `published` with scored tickers | 9.1 check 5, FR-8xx, S3-T12 | Automated |
+| TS-DEP-142 | `smoke_run_trigger_without_token_is_401` | The trigger is closed without the token | 9.1 check 5, S3-T12 | Automated |
+| TS-DEP-143 | `smoke_latest_recommendations_bounded_with_evidence` | Bounded picks with factors, narrative, invalidation, levels, disclaimer (supersedes the skip in TS-DEP-130) | 9.1 check 2, S3-T12 | Automated |
+| TS-DEP-144 | `smoke_latest_recommendations_match_triggered_run` | Latest is the run the smoke just published | 9.1 check 2, S3-T12 | Automated |
+| TS-DEP-145 | `smoke_ticker_analysis_contributions_sum_to_composite` | 12 factors (or a stated reason); contributions sum within 1e-6 | 9.1 check 3, S3-T12 | Automated |
+| TS-DEP-146 | `smoke_watchlist_round_trip_with_token` | Add then remove a symbol; the list reflects each step | 9.1 check 4, S3-T12 | Automated |
+| TS-DEP-147 | `smoke_watchlist_writes_without_token_are_401` | The same writes without the token are 401 and change nothing | 9.1 check 4, S3-T12 | Automated |
+| TS-DEP-148 | `smoke_ui_shell_served` | `/` serves the UI shell | 9.1 check 7, S3-T12 | Automated |
+| TS-DEP-149 | `smoke_ui_root_shows_as_of_date_and_disclaimer` | Skipped until the Today screen exists (S4) | 9.1 check 7 | Skipped: Today screen arrives in Sprint 4; manual: open `/` and read the as-of date and disclaimer |
+| TS-DEP-150 | `smoke_track_record_responds_with_sample_sizes` | Skipped until `GET /api/v1/track-record` exists (S6) | 9.1 check 6 | Skipped: track record arrives in Sprint 6; manual: `curl -fsS $BASE/api/v1/track-record` |
 
 ### 10.17 Security (TS-SEC)
 

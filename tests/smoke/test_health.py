@@ -2,57 +2,42 @@
 # Copyright 2026 Serverless Ventures LLC
 """Smoke suite against a running deployment at SMOKE_BASE_URL (make smoke).
 
-One suite for Compose, kind, and Stoke. Sprint 3 (S3-T12) extends it with the run,
-recommendations, analysis, and watchlist checks.
+One suite for Compose, kind, and Stoke (TEST_PLAN section 9). Health, readiness, UI shell here;
+the run, recommendations, analysis, and watchlist checks are in the sibling modules.
 """
 
-import os
+from __future__ import annotations
 
 import httpx
 import pytest
 
-BASE_URL = os.environ.get("SMOKE_BASE_URL", "http://localhost:8080")
 
-
-@pytest.fixture(scope="module")
-def client() -> httpx.Client:
-    return httpx.Client(base_url=BASE_URL, timeout=10.0)
-
-
-def test_smoke_healthz_reports_ok_with_version_and_commit(client: httpx.Client) -> None:
+def test_smoke_healthz_reports_ok_with_the_deployed_version_and_commit(
+    client: httpx.Client, expected_version: str
+) -> None:
+    """TS-DEP-139."""
     body = client.get("/healthz").raise_for_status().json()
     assert body["status"] == "ok"
-    assert body["version"]
+    assert body["version"] == expected_version
     assert body["commit"]
 
 
 def test_smoke_readyz_reports_ready(client: httpx.Client) -> None:
+    """TS-DEP-140."""
     assert client.get("/readyz").raise_for_status().json()["status"] == "ready"
 
 
-def test_smoke_ui_is_served(client: httpx.Client) -> None:
+def test_smoke_ui_shell_is_served(client: httpx.Client) -> None:
+    """TS-DEP-148: `/` serves the UI shell (the as-of date and disclaimer land in Sprint 4)."""
     response = client.get("/").raise_for_status()
     assert '<div id="root">' in response.text
 
 
-def test_smoke_latest_recommendations_have_bounded_picks_with_evidence(
-    client: httpx.Client,
-) -> None:
-    """TS-DEP-130: at most 3 buys and 2 sells, each with evidence; skips until the API exists.
+def test_smoke_ui_root_shows_as_of_date_and_disclaimer() -> None:
+    """TS-DEP-149: skipped until the Today screen exists (S4)."""
+    pytest.skip("the Today screen with the as-of date and disclaimer arrives in Sprint 4")
 
-    The recommendations API (S3-T09) and the run trigger (S3-T07) are not part of S3-T11. The
-    check skips on 404 (route not built) and on an empty published run, and starts asserting as
-    soon as both land. S3-T12 replaces it with the full smoke suite.
-    """
-    response = client.get("/api/v1/recommendations/latest")
-    if response.status_code == 404:
-        pytest.skip("GET /api/v1/recommendations/latest is not built yet (S3-T09)")
-    response.raise_for_status()
-    body = response.json()
-    buys, sells = body.get("buys", []), body.get("sells", [])
-    if not buys and not sells and not body.get("run_id"):
-        pytest.skip("no published run yet (the run trigger lands with S3-T07)")
-    assert len(buys) <= 3
-    assert len(sells) <= 2
-    for pick in [*buys, *sells]:
-        assert pick.get("evidence")
+
+def test_smoke_track_record_responds_with_sample_sizes() -> None:
+    """TS-DEP-150: skipped until GET /api/v1/track-record exists (Sprint 6)."""
+    pytest.skip("GET /api/v1/track-record arrives with the track record in Sprint 6")

@@ -557,6 +557,85 @@ def run_daily(
     _report_run(outcome, picks, trade_date, as_json=as_json)
 
 
+@app.command()
+def worker(
+    poll_seconds: Annotated[
+        float | None,
+        typer.Option("--poll-seconds", help="Seconds between polls (default: settings)."),
+    ] = None,
+    once: Annotated[
+        bool, typer.Option("--once", help="Process at most one queued run, then exit.")
+    ] = False,
+) -> None:
+    """Execute runs queued by `POST /api/v1/runs` (ADR-020, ADR-075).
+
+    Runs the same orchestrator and lock as `run daily`. `--once` exits 0 after one poll
+    (`published <run_id>`, `failed <run_id>`, or `idle`); without it the loop runs until SIGTERM.
+    """
+    import logging  # noqa: PLC0415
+    import signal  # noqa: PLC0415
+    import threading  # noqa: PLC0415
+    from types import FrameType  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.data.providers.registry import (  # noqa: PLC0415
+        fundamentals_provider,
+        market_provider,
+    )
+    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+    from supertrends.runs import worker as worker_loop  # noqa: PLC0415
+
+    settings = load_settings()
+    try:
+        cfg = load_scoring_config(Path(settings.scoring_config))
+    except ConfigError as exc:
+        typer.echo(f"invalid scoring config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    deps = orchestrator.RunDeps(
+        market=market_provider(settings),
+        fundamentals=fundamentals_provider(settings),
+        config=cfg,
+        queued_timeout_seconds=settings.queued_run_timeout_seconds,
+    )
+    engine = db.create_db_engine(settings)
+
+    def next_queued() -> "RunOutcome | None":
+        return service.run_next_queued(engine, deps)
+
+    try:
+        if once:
+            try:
+                outcome = next_queued()
+            except SQLAlchemyError as exc:
+                typer.echo(f"database error: {type(exc).__name__}", err=True)
+                raise typer.Exit(RunExit.NOT_NOW) from exc
+            if outcome is None:
+                typer.echo("idle")
+            else:
+                typer.echo(f"{outcome.status} {outcome.run_id}")
+            return
+        logging.basicConfig(level=logging.INFO)
+        stop = threading.Event()
+
+        def on_sigterm(signum: int, frame: FrameType | None) -> None:
+            stop.set()
+
+        previous = {s: signal.signal(s, on_sigterm) for s in (signal.SIGTERM, signal.SIGINT)}
+        try:
+            worker_loop.run_worker(
+                next_queued,
+                poll_seconds=poll_seconds or settings.worker_poll_seconds,
+                stop=stop,
+            )
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
+    finally:
+        engine.dispose()
+
+
 def main() -> None:
     """Console script entry point."""
     app()
