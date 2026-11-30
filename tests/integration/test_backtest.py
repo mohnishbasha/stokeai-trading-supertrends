@@ -10,6 +10,7 @@ same range, and compares the picks: both use the same scoring and selection code
 from __future__ import annotations
 
 import os
+import sys
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
@@ -292,6 +293,12 @@ def test_it_backtest_other_config_records_its_own_hash(
         assert conn.scalar(sa.select(BacktestRun.config_hash)) == config_hash(other)
 
 
+def _traced() -> bool:
+    import coverage  # noqa: PLC0415
+
+    return coverage.Coverage.current() is not None or sys.gettrace() is not None
+
+
 def test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes(
     engine: Engine, config: ScoringConfig
 ) -> None:
@@ -323,4 +330,9 @@ def test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes(
     )
     assert result.state == "completed", result.error_detail
     assert result.summary["sessions"] == 504
+    if _traced():
+        # line tracing (make coverage) slows pure Python 2 to 3 times: the budget is measured
+        # by an untraced run of this file: pytest tests/integration/test_backtest.py
+        print(f"TS-BKT-010: budget not asserted under coverage ({elapsed:.1f} s)")  # noqa: T201
+        return
     assert elapsed < PERF_BUDGET_SECONDS
