@@ -19,6 +19,7 @@ from supertrends.api.openapi import render_openapi
 from supertrends.runs import dates
 from supertrends.runs.narrator import DISCLAIMER
 from supertrends.runs.overlays import overlay_keys
+from supertrends.runs.reads import AnalysisRows, FactorRow
 from supertrends.runs.service import TriggerResult
 from supertrends.scoring.config import FACTOR_IDS, load_scoring_config
 from tests.unit.api.api_support import (
@@ -34,6 +35,7 @@ from tests.unit.api.api_support import (
     make_client,
     make_store,
     problem,
+    score_row,
 )
 
 LATEST = "/api/v1/recommendations/latest"
@@ -513,3 +515,43 @@ def test_contract_api_read_errors_use_problem_json_with_request_id() -> None:
     assert response.headers["x-request-id"] == body["request_id"]
     assert NOW  # clock fixture is injected, not read from the system
     assert make_store().latest_published() is not None
+
+
+def test_contract_api_analysis_carries_earnings_countdown_event_risk_and_fundamentals() -> None:
+    """S5-T06: days_to_earnings, event_risk and the fundamentals items come from stored rows."""
+    client, store = make_client()
+    rows = store.analysis_by_key[(RUN_ID, "ORCL")]
+    factors = [
+        FactorRow(
+            f.id,
+            f.score,
+            f.weight,
+            f.contribution,
+            f.quality,
+            [
+                {
+                    "name": "revenue_growth_score",
+                    "value": 12.5,
+                    "unit": "points",
+                    "reason": "Revenue up",
+                }
+            ]
+            if f.id == "fundamentals"
+            else f.items,
+            {"days_to_earnings": 3} if f.id == "fundamentals" else {},
+        )
+        for f in rows.factors
+    ]
+    flagged = score_row(adjustments=["trending regime", "earnings in 3 days"], flags=["event_risk"])
+    store.analysis_by_key[(RUN_ID, "ORCL")] = AnalysisRows(flagged, factors, rows.snapshot)
+    body = client.get("/api/v1/tickers/ORCL/analysis").json()
+    assert body["days_to_earnings"] == 3
+    assert body["event_risk"] is True
+    assert body["fundamentals"]["quality"] == "ok"
+    assert body["fundamentals"]["items"] == [
+        {"name": "revenue_growth_score", "value": 12.5, "unit": "points", "reason": "Revenue up"}
+    ]
+    plain = client.get("/api/v1/tickers/ABC/analysis?date=2026-11-13").json()
+    assert plain["days_to_earnings"] is None
+    assert plain["event_risk"] is False
+    assert plain["fundamentals"] is None

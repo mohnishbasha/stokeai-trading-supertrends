@@ -409,10 +409,14 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Days To Earnings */
+            days_to_earnings: number | null;
             /** Disclaimer */
             disclaimer: string;
             /** Display Score */
             display_score: number | null;
+            /** Event Risk */
+            event_risk: boolean;
             /** Exclusion Reason */
             exclusion_reason: string | null;
             /** Expected 1D Move */
@@ -421,6 +425,7 @@ export interface components {
             factors: components["schemas"]["FactorOut"][];
             /** Flags */
             flags: unknown[];
+            fundamentals: components["schemas"]["FundamentalsOut"] | null;
             /** Market Regime */
             market_regime: string | null;
             /** Name */
@@ -607,6 +612,32 @@ export interface components {
             score: number | null;
             /** Weight */
             weight: number | null;
+        };
+        /**
+         * FundamentalItem
+         * @description One stored fundamentals evidence item (a named sub-score with its reason).
+         */
+        FundamentalItem: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | string | boolean | null;
+        };
+        /**
+         * FundamentalsOut
+         * @description The fundamentals factor as scored: score, quality and its evidence items (S5-T06).
+         */
+        FundamentalsOut: {
+            /** Items */
+            items: components["schemas"]["FundamentalItem"][];
+            /** Quality */
+            quality: string;
+            /** Score */
+            score: number | null;
         };
         /**
          * GroupResponse

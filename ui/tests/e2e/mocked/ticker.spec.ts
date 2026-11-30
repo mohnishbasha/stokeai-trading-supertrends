@@ -90,3 +90,62 @@ test("TS-UI-023 a picked ticker draws the invalidation level from its pick", asy
   await expect(page.getByRole("region", { name: "Key levels" })).toContainText("186.40: daily close below the Supertrend line");
   await expect(page.getByRole("region", { name: "Chart" })).toHaveAttribute("data-invalidation", "186.4");
 });
+
+const weighted = buildAnalysis({
+  band: "Buy",
+  display_score: 78.4,
+  regime: "trending",
+  market_regime: "risk_on",
+  adjustments: ["trending regime", "earnings in 3 days"],
+  flags: ["event_risk"],
+  event_risk: true,
+  days_to_earnings: 3,
+  factors: [
+    { id: "supertrend", score: 100, weight: 24.0, base_weight: 20, contribution: 24, quality: "ok", reasons: ["Daily Supertrend flipped up 3 bars ago"] },
+    { id: "fundamentals", score: 42, weight: 11.5, base_weight: 8, contribution: 4.8, quality: "ok", reasons: [] },
+  ],
+  fundamentals: { score: 42, quality: "ok", items: [{ name: "revenue_growth_score", value: 12, unit: "points", reason: "Revenue growth above peers" }] },
+  narrative: { text: "Trend is up and momentum agrees.", source: "llm", model: "mock-model-1" },
+});
+
+async function openWeighted(page: Page, body = weighted): Promise<void> {
+  await mockApi(page, {
+    "GET /api/v1/tickers/AAPL/analysis": { body },
+    "GET /api/v1/tickers/AAPL/bars": { body: bars },
+  });
+  await page.goto("/ticker/AAPL");
+}
+
+test("TS-UI-027 e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after", async ({ page }) => {
+  await openWeighted(page);
+  const regime = page.getByRole("region", { name: "Regime" });
+  await expect(regime.locator(".regime-badge")).toHaveText("Trending");
+  await expect(regime).toContainText("Market: Risk on");
+  await expect(regime).toContainText("Weights adjusted: trending regime, earnings in 3 days.");
+  await regime.getByRole("button", { name: "Show base vs adjusted weights" }).click();
+  const table = regime.getByRole("table", { name: "Base and adjusted weights" });
+  await expect(table.getByRole("row", { name: /Supertrend 20.0 24.0/ })).toBeVisible();
+  await expect(table.getByRole("row", { name: /Fundamentals 8.0 11.5/ })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Summary" })).toContainText("Written by a language model (mock-model-1)");
+  await expect(page.getByRole("region", { name: "Disclaimer" })).toContainText(FIXTURE_DISCLAIMER);
+});
+
+test("TS-UI-028 e2e_us010_earnings_countdown_and_event_risk_flag_shown", async ({ page }) => {
+  await openWeighted(page);
+  await expect(page.getByRole("region", { name: "Summary" })).toContainText("Event risk: earnings in 3 trading days");
+  const fundamentals = page.getByRole("region", { name: "Fundamentals" });
+  await expect(fundamentals).toContainText("Earnings in 3 trading days");
+  await expect(fundamentals).toContainText("Revenue growth above peers");
+  await expect(page.getByRole("region", { name: "Disclaimer" })).toContainText(FIXTURE_DISCLAIMER);
+});
+
+test("TS-UI-028 no event risk flag and a template tag when nothing fired", async ({ page }) => {
+  await openWeighted(
+    page,
+    buildAnalysis({ regime: "ranging", adjustments: [], event_risk: false, days_to_earnings: 12, narrative: { text: "Plain words.", source: "template", model: null } }),
+  );
+  const summary = page.getByRole("region", { name: "Summary" });
+  await expect(summary.locator(".regime-badge")).toHaveText("Ranging");
+  await expect(summary).not.toContainText("Event risk");
+  await expect(summary).toContainText("Template text");
+});
