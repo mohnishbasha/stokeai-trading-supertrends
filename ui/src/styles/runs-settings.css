@@ -1,0 +1,110 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+
+.runs__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+.runs__notice {
+  margin: 0;
+  color: var(--text-1);
+}
+
+.runs__notice--warn {
+  color: var(--warn);
+}
+
+.runs__prompt {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 32rem;
+}
+
+.runs__prompt input {
+  padding: var(--s-2);
+  background: var(--bg-2);
+  color: var(--text-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+}
+
+.stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper__step {
+  color: var(--text-2);
+}
+
+.stepper__step--done {
+  color: var(--text-1);
+}
+
+.stepper__step--current {
+  color: var(--text-0);
+  font-weight: var(--fw-500);
+}
+
+.runs__details-row td {
+  background: var(--bg-2);
+}
+
+.runs__list {
+  margin: 0;
+  padding-left: var(--s-4);
+}
+
+.runs__toast {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+}
+
+.config__text {
+  margin: 0;
+  padding: var(--s-3);
+  max-height: 24rem;
+  overflow: auto;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  font-size: var(--fs-13);
+  white-space: pre;
+}
+
+.config__text mark {
+  background: var(--warn);
+  color: var(--bg-0);
+}
+
+.config__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.config__search {
+  padding: var(--s-2);
+  background: var(--bg-2);
+  color: var(--text-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  max-width: 24rem;
+}
+
+@media (max-width: 40rem) {
+  .runs__head .btn-wrap,
+  .runs__head .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+}

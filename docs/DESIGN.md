@@ -1078,7 +1078,7 @@ In the real UI the Outcome column shows a check shape with "Hit" and a cross sha
 Phone: rows become stacked cards (trade date and state first; duration, picks, excluded, and config behind "Details"). The "Run now" button is full width and at least 44 px tall.
 
 **Interactions.**
-- "Run now" requires the token. Without a token the token prompt appears. With a run in progress the button is disabled and the hint reads "A run is already in progress". A 409 response sets that state and shows the same hint.
+- "Run now" requires the token. Without a token the button stays enabled and pressing it shows an inline "API token needed" card (token field, "Save and run", and an "Open Settings" link); the token is kept in memory and never rendered. With a run in progress the button is disabled and the hint reads "A run is already in progress". A 409 response sets that state and shows the same hint.
 - After a successful trigger, the stepper appears and polls `GET /api/v1/runs/{id}` every 2 seconds. When the state becomes `published`, a Toast reads "Run published for 2026-11-14" and the table refetches in place. When it becomes `failed`, the failed row appears and the failed-run text below is shown.
 - Row click or Enter expands the run detail in place: exclusions list with reasons, timings per step if available, superseding run if any, config hash.
 - A rerun for the same date appears as a new row; the older row shows "Superseded by <id>". Both remain visible.
@@ -1158,7 +1158,7 @@ Phone: rows become stacked cards (trade date and state first; duration, picks, e
 | Empty: no token | Status line: "No token set. Read-only mode: you can view everything but cannot run, add, or remove." |
 | Empty: provider status unknown | Row text: "Unknown. No call has been recorded yet." with an outlined circle shape. |
 | Error: config | ErrorState inside the config section: "Could not load the scoring config", detail, Retry. |
-| Error: status | Providers section: "Status unavailable. The status service did not answer." with Retry. |
+| Error: status | Providers section: "Status unavailable. The status service did not answer." with Retry. Until `GET /api/v1/status` exists the section always shows this text without Retry (S4-T06). |
 | Error: token rejected | Shown after a write action fails: "The token was not accepted. Check it and try again." The field keeps its text. |
 | Stale | In the providers section, data freshness row in `--warn` with a triangle: "Latest bar 2026-11-12. The latest completed session is 2026-11-13. Data is one session behind." If the config shown differs from the config hash of the run on Today: "The active config changed after the latest run. Today shows results from config sha256:1a2b...; the active config is sha256:3f9a... Results update after the next run." |
 

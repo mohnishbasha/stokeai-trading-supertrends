@@ -5,7 +5,9 @@ import { Button } from "../components/Button";
 import { Disclaimer } from "../components/Disclaimer";
 import { useScoringConfig } from "../lib/api/hooks";
 import { TOKEN_WARNING, tokenStatusText, useUiStore, type Theme } from "../store/ui";
+import { ConfigSection } from "./ConfigSection";
 import { Page } from "./page";
+import { ProvidersSection } from "./ProvidersSection";
 
 const THEMES: ReadonlyArray<{ value: Theme; label: string }> = [
   { value: "dark", label: "Dark" },
@@ -37,6 +39,7 @@ function TokenSection() {
         API access
       </h2>
       <p>{tokenStatusText({ token, tokenStorage })}</p>
+      {token === null ? <p>Read-only mode: you can view everything but cannot run, add, or remove.</p> : null}
       <form onSubmit={save} className="settings__form">
         <label htmlFor={ids.input}>API token</label>
         <input
@@ -104,6 +107,8 @@ export function Settings() {
     <Page title="Settings">
       <TokenSection />
       <ThemeSection />
+      <ConfigSection />
+      <ProvidersSection />
       <AboutSection />
     </Page>
   );
