@@ -28,6 +28,7 @@ from supertrends.api.store import ReadStore
 from supertrends.runs import dates
 from supertrends.runs.dates import TradeDateError
 from supertrends.runs.narrator import DISCLAIMER
+from supertrends.runs.overlays import empty_overlays
 from supertrends.runs.service import RecommendationView, RunView
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, config_hash
 
@@ -261,6 +262,7 @@ def rankings(  # noqa: PLR0913, PLR0917 (FastAPI parameters)
     page = store.rankings(run.id, limit, offset, group)
     if page is None:
         raise ProblemError(404, "not-found", f"Unknown group: {group}.")
+    ribbons = store.ribbons([r.ticker for r in page.rows], run.trade_date)
     picks = {p.symbol: p.side for p in store.picks(run.id)}
     for a in run.summary.get("also_qualified") or []:
         picks.setdefault(a["ticker"], "also_qualified")
@@ -286,6 +288,7 @@ def rankings(  # noqa: PLR0913, PLR0917 (FastAPI parameters)
                 flags=r.flags,
                 groups=r.groups,
                 picked=picks.get(r.ticker),
+                ribbon=ribbons.get(r.ticker, ""),
             )
             for r in page.rows
         ],
@@ -350,6 +353,7 @@ def ticker_analysis(
         "run_id": run.id,
         "market_regime": run.market_regime,
         "config": _config_ref(run, cfg),
+        "ribbon": store.ribbons([sym], run.trade_date).get(sym, ""),
         "disclaimer": DISCLAIMER,
     }
     if rows is None:
@@ -430,9 +434,10 @@ def _bar_time(value: dt.date | dt.datetime) -> str:
     response_model_by_alias=True,
     summary="Bars and overlays of a ticker",
 )
-def ticker_bars(
+def ticker_bars(  # noqa: PLR0913, PLR0917 (FastAPI parameters)
     symbol: Annotated[str, Path()],
     store: StoreDep,
+    cfg: ScoringConfigDep,
     tf: Annotated[str, Query(pattern="^(1d|1w|5m)$")] = "1d",
     from_: Annotated[dt.date | None, Query(alias="from")] = None,
     to: dt.date | None = None,
@@ -444,7 +449,14 @@ def ticker_bars(
     end = to or store.latest_bar_date(sym, tf)
     if end is None:
         return m.BarsResponse.model_validate(
-            {"ticker": sym, "tf": tf, "from": None, "to": None, "bars": [], "overlays": {}}
+            {
+                "ticker": sym,
+                "tf": tf,
+                "from": None,
+                "to": None,
+                "bars": [],
+                "overlays": empty_overlays(cfg),
+            }
         )
     start = from_ or end - dt.timedelta(days=BAR_WINDOW_DAYS[tf])
     if start > end:

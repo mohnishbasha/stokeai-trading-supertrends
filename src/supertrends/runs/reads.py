@@ -35,8 +35,10 @@ from supertrends.data.models import (
 from supertrends.indicators.supertrend import supertrend
 from supertrends.runs import service
 from supertrends.runs.overlays import (
+    RIBBON_LENGTH,
     OhlcvSeries,
     compute_overlays,
+    empty_overlays,
     ribbon,
     weekly_series,
 )
@@ -57,7 +59,8 @@ __all__ = [
     "TickerInfo",
 ]
 
-RIBBON_HISTORY_BARS = 400
+RIBBON_HISTORY_BARS = 400  # Supertrend warm-up plus the 60-session ribbon
+RIBBON_HISTORY_DAYS = 640  # calendar days that always cover RIBBON_HISTORY_BARS sessions
 ATR_DECIMALS = 2
 
 
@@ -73,7 +76,7 @@ class SupersededRun:
 class PickExtras:
     """Per-ticker values the pick cards need that the evidence document does not carry.
 
-    `expected_move` is the daily ATR (price units), `ribbon` the last 10 daily Supertrend
+    `expected_move` is the daily ATR (price units), `ribbon` the last 60 daily Supertrend
     directions, `scores` the (display score, confidence) of the also-qualified tickers.
     """
 
@@ -250,7 +253,6 @@ class PgStore:
                 )
                 atr = None if doc is None else (doc.get("daily") or {}).get("atr")
                 moves[symbol] = None if atr is None else round(float(atr), ATR_DECIMALS)
-                ribbons[symbol] = self._ribbon(session, symbol, trade_date)
             if others:
                 for row in session.execute(
                     sa.select(
@@ -259,28 +261,43 @@ class PgStore:
                 ):
                     if row.display_score is not None and row.confidence is not None:
                         scores[row.symbol] = (float(row.display_score), float(row.confidence))
+            if trade_date is not None:
+                ribbons = self._ribbons(session, picked, trade_date)
         return PickExtras(moves, ribbons, scores)
 
-    def _ribbon(self, session: Any, symbol: str, trade_date: date | None) -> str:
-        if trade_date is None:
-            return ""
+    def ribbons(self, symbols: Sequence[str], trade_date: date) -> dict[str, str]:
+        """Ribbon per symbol with stored bars on or before `trade_date`, from one bars query."""
+        with session_scope(self._engine) as session:
+            return self._ribbons(session, symbols, trade_date)
+
+    def _ribbons(self, session: Any, symbols: Sequence[str], trade_date: date) -> dict[str, str]:
+        if not symbols:
+            return {}
         rows = session.execute(
-            sa.select(BarDaily.high, BarDaily.low, BarDaily.close)
-            .where(BarDaily.symbol == symbol, BarDaily.date <= trade_date)
-            .order_by(BarDaily.date.desc())
-            .limit(RIBBON_HISTORY_BARS)
-        ).all()[::-1]
-        if not rows:
-            return ""
+            sa.select(BarDaily.symbol, BarDaily.high, BarDaily.low, BarDaily.close)
+            .where(
+                BarDaily.symbol.in_(list(symbols)),
+                BarDaily.date <= trade_date,
+                BarDaily.date > trade_date - timedelta(days=RIBBON_HISTORY_DAYS),
+            )
+            .order_by(BarDaily.symbol, BarDaily.date)
+        ).all()
+        by_symbol: dict[str, list[Any]] = {}
+        for row in rows:
+            by_symbol.setdefault(row.symbol, []).append(row)
         cfg = self._config.supertrend
-        st = supertrend(
-            np.array([r.high for r in rows], dtype=np.float64),
-            np.array([r.low for r in rows], dtype=np.float64),
-            np.array([r.close for r in rows], dtype=np.float64),
-            cfg.atr_length,
-            cfg.factor,
-        )
-        return ribbon(st.direction)
+        out: dict[str, str] = {}
+        for symbol, history in by_symbol.items():
+            bars = history[-RIBBON_HISTORY_BARS:]
+            st = supertrend(
+                np.array([b.high for b in bars], dtype=np.float64),
+                np.array([b.low for b in bars], dtype=np.float64),
+                np.array([b.close for b in bars], dtype=np.float64),
+                cfg.atr_length,
+                cfg.factor,
+            )
+            out[symbol] = ribbon(st.direction, RIBBON_LENGTH)
+        return out
 
     # rankings and analysis ---------------------------------------------------------------
 
@@ -453,10 +470,11 @@ class PgStore:
         )
         if tf == "1w":
             series = weekly_series(series)
-        overlays = compute_overlays(series, self._config)
+        overlays = compute_overlays(series, self._config, tf)
         low, high = start.isoformat(), end.isoformat()
         kept = {
-            key: [p for p in points if low <= p["t"] <= high] for key, points in overlays.items()
+            key: [p for p in points if "t" not in p or low <= p["t"] <= high]
+            for key, points in overlays.items()
         }
         bars = [
             BarRow(
@@ -473,8 +491,7 @@ class PgStore:
         return BarsData(bars, kept)
 
     def _empty(self) -> dict[str, list[dict[str, Any]]]:
-        keys = ["supertrend", *(f"sma_{p}" for p in self._config.sma.periods)]
-        return {k: [] for k in [*keys, "ripster_c2", "ripster_c3"]}
+        return empty_overlays(self._config)
 
     def _intraday(self, symbol: str, start: date, end: date) -> BarsData:
         first = datetime.combine(start, time(), tzinfo=UTC)

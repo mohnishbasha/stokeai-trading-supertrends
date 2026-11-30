@@ -260,6 +260,10 @@
             ],
             "title": "Regime"
           },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
           "ripster": {
             "$ref": "#/components/schemas/RipsterBlock"
           },
@@ -311,6 +315,7 @@
           "expected_1d_move",
           "picked",
           "narrative",
+          "ribbon",
           "disclaimer"
         ],
         "title": "AnalysisResponse",
@@ -356,7 +361,7 @@
         "type": "object"
       },
       "BarsResponse": {
-        "description": "Bars and chart overlays for a ticker (FR-804). Overlay points carry `t` plus value fields.",
+        "description": "Bars and chart overlays for a ticker (FR-804, ARCHITECTURE 6.1).\n\nEvery overlay key is always present (an empty list when there is nothing to draw). Time series\npoints carry `t` plus value fields; `fibonacci`, `support` and `resistance` are the levels as\nof the last bar and carry no `t`. Overlays are presentation only and never feed a score.",
         "properties": {
           "bars": {
             "items": {
@@ -1049,7 +1054,7 @@
         "type": "object"
       },
       "RankingItem": {
-        "description": "One ranked ticker.",
+        "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.",
         "properties": {
           "band": {
             "title": "Band",
@@ -1127,6 +1132,10 @@
             "title": "Regime",
             "type": "string"
           },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
           "st_dir_d": {
             "anyOf": [
               {
@@ -1168,7 +1177,8 @@
           "candidate",
           "flags",
           "groups",
-          "picked"
+          "picked",
+          "ribbon"
         ],
         "title": "RankingItem",
         "type": "object"
