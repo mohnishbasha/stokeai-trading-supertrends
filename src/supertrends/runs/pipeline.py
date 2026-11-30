@@ -20,6 +20,7 @@ from supertrends.scoring.composite import ScoreCard, score_ticker
 from supertrends.scoring.config import ScoringConfig
 from supertrends.scoring.factor import Factor, FactorContext, FactorResult
 from supertrends.scoring.factor import Quality as FactorQuality
+from supertrends.scoring.factors.fundamentals import FACTOR_ID as FUNDAMENTALS_FACTOR_ID
 from supertrends.selection import (
     CandidateCheck,
     Exclusion,
@@ -109,6 +110,7 @@ class ScoredTicker:
     card: ScoreCard
     entry: SelectionInput
     check: CandidateCheck
+    days_to_earnings: int | None = None
 
 
 def score_one(
@@ -133,6 +135,7 @@ def score_one(
         card=card,
         entry=entry,
         check=evaluate_candidate(entry, context.config),
+        days_to_earnings=context.days_to_earnings,
     )
 
 
@@ -228,6 +231,17 @@ def excluded_row(run_id: str, exclusion: Exclusion, quality: Quality) -> dict[st
     }
 
 
+def _evidence_json(st: ScoredTicker, factor_id: str, result: FactorResult) -> dict[str, Any]:
+    """Evidence stored per factor; fundamentals also keeps the earnings countdown (S5-T04)."""
+    doc: dict[str, Any] = {
+        "items": [e.model_dump(mode="json") for e in result.evidence],
+        "weight_multiplier": result.weight_multiplier,
+    }
+    if factor_id == FUNDAMENTALS_FACTOR_ID:
+        doc["context"] = {"days_to_earnings": st.days_to_earnings}
+    return doc
+
+
 def factor_score_rows(run_id: str, st: ScoredTicker) -> list[dict[str, Any]]:
     """One `factor_scores` row per factor; a missing factor stores score NULL."""
     rows = []
@@ -242,12 +256,7 @@ def factor_score_rows(run_id: str, st: ScoredTicker) -> list[dict[str, Any]]:
                 "weight": st.card.weights[fid],
                 "contribution": st.card.contributions[fid],
                 "quality": str(result.quality),
-                "evidence": json_safe(
-                    {
-                        "items": [e.model_dump(mode="json") for e in result.evidence],
-                        "weight_multiplier": result.weight_multiplier,
-                    }
-                ),
+                "evidence": json_safe(_evidence_json(st, fid, result)),
             }
         )
     return rows

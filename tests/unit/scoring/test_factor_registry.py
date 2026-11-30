@@ -190,8 +190,10 @@ def test_unit_factor_stub_raises_not_implemented_naming_its_owner_task() -> None
         )
 
 
-def test_unit_factor_fundamentals_stub_returns_missing_with_score_zero(ctx: FactorContext) -> None:
-    """TS-SCR-308: Sprint 3 has no fundamentals; the factor is missing, score 0, weight dropped."""
+def test_unit_factor_fundamentals_without_injected_data_is_missing_with_score_zero(
+    ctx: FactorContext,
+) -> None:
+    """TS-SCR-308: with no fundamentals injected (ETF, no data) the factor is missing, score 0."""
     res = default_registry().get("fundamentals").compute({}, ctx)
     assert res.factor_id == "fundamentals"
     assert res.quality is Quality.MISSING
@@ -202,15 +204,16 @@ def test_unit_factor_fundamentals_stub_returns_missing_with_score_zero(ctx: Fact
     assert res.reasons == ("Fundamentals are not available for this ticker",)
 
 
-def test_unit_factor_fundamentals_stub_ignores_snapshot_and_injected_fundamentals(
-    cfg: ScoringConfig,
-) -> None:
-    """TS-SCR-308: even with injected fundamentals the Sprint 3 factor stays missing."""
+def test_unit_factor_fundamentals_scores_injected_fundamentals(cfg: ScoringConfig) -> None:
+    """TS-SCR-308: the registry factor reads the context, not the snapshot (S5-T04)."""
     ctx = FactorContext(
-        config=cfg, as_of=date(2026, 11, 13), fundamentals={"revenue_growth_yoy": 0.3}
+        config=cfg,
+        as_of=date(2026, 11, 13),
+        fundamentals={"age_days": 5, "revenue_growth_yoy": 0.3},
     )
     res = default_registry().get("fundamentals").compute({"daily": {"close": 1.0}}, ctx)
-    assert res.is_missing
+    assert not res.is_missing
+    assert res.score == 20.0
 
 
 def test_unit_factor_owner_tasks_cover_every_stub_and_name_s3_tasks() -> None:

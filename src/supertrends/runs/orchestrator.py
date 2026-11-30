@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
@@ -26,6 +26,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from supertrends.data.db import session_scope
+from supertrends.data.fundamentals_store import load_fundamentals_context
 from supertrends.data.ingest import BENCHMARKS, ingest
 from supertrends.data.models import (
     BarDaily,
@@ -234,8 +235,14 @@ def _score(
     engine: Engine, deps: RunDeps, work: _Work, snapshots: Mapping[str, Mapping[str, Any]]
 ) -> None:
     factors = deps.registry.ordered(deps.config)
-    context = FactorContext(config=deps.config, as_of=work.trade_date)
+    base = FactorContext(config=deps.config, as_of=work.trade_date)
+    with session_scope(engine) as session:
+        inputs = load_fundamentals_context(session, list(_remaining(work)), work.trade_date)
     for symbol in _remaining(work):
+        fund = inputs[symbol]
+        context = replace(
+            base, fundamentals=fund.fundamentals, days_to_earnings=fund.days_to_earnings
+        )
         try:
             work.scored.append(
                 pipeline.score_one(
