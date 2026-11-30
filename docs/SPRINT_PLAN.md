@@ -960,7 +960,7 @@ A `/demo` route, shown only when `SUPERTRENDS_DEMO=1`, that lists every product 
 
 ### Sprint 4 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
-Filled in at sprint end on 2026-11-29, on the sprint-end branch `docs/s4-sprint-end`, which merges every Sprint 4 PR. #198, #199, and #200 are merged on `develop`. The agent's `gh pr merge` is denied, so #201 to #207 wait on the owner (docs/OWNER_CHECKLIST.md #31, GD-022).
+Filled in at sprint end on 2026-11-29, on the sprint-end branch `docs/s4-sprint-end`, which merges every Sprint 4 PR. #198 to #207 are merged on `develop` and every Sprint 4 issue is closed. The agent's `gh pr merge` is denied, so #210 (the `e2e-tests` fix), this branch (#208), and the promotion #209 wait on the owner (docs/OWNER_CHECKLIST.md #31, GD-022).
 
 - [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (#206, rerun on the sprint-end branch: 6 PASS, 0 FAIL, 5 SKIP for Sprint 5 to 7 rows; the screens row drives 7 screens with the banner, and `ci / demo` is green)
 - [ ] Every screen in DESIGN.md exists with loading, empty, error, and stale states (loading, empty, and error states exist on Today, Ticker, Watchlist, Runs, and Settings; the stale state, Track Record, and several Watchlist and Ticker pieces wait on API fields: GD-023, GD-024)

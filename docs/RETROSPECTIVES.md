@@ -312,7 +312,7 @@ With Postgres, total coverage stayed at 97 percent while the code grew from 4,56
 
 ## Sprint 4: UI (work done 2026-11-29)
 
-All nine tasks are implemented test-first. S4-T01, S4-T07, and the API half of S4-T04 are merged on `develop` (#200, #198, #199), and #41 and #47 are closed. S4-T02, S4-T03, the Ticker UI half of S4-T04, and S4-T05, S4-T06, S4-T08, and S4-T09 are in open PRs with green CI. The agent's `gh pr merge` is denied, so the owner has to merge them (docs/OWNER_CHECKLIST.md #31, GD-022). Until then, issues #42 to #46, #48, and #49 stay open, `develop` is not promoted to `staging`, and `sprint-4-complete` is not pushed. The figures below were measured on the sprint-end branch, which merges every Sprint 4 PR.
+All nine tasks are implemented test-first. S4-T01, S4-T07, and the API half of S4-T04 are merged on `develop` (#200, #198, #199), and #41 and #47 are closed. The owner merged the rest (#201 to #207) on 2026-11-30, and #41 to #49 are closed. The agent's `gh pr merge` is denied, so #210 (the `e2e-tests` fix below), this branch (#208), and the promotion #209 wait on the owner (docs/OWNER_CHECKLIST.md #31, GD-022). Until they merge, `develop` is not promoted to `staging` and `sprint-4-complete` is not pushed. The figures below were measured on the sprint-end branch, which merges every Sprint 4 PR.
 
 ### What was built
 
@@ -381,6 +381,7 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,028 to 8,469 
 - Five PRs stayed open at the same time again, because merges stopped after #200. The e2e PR has to merge last, since it merges T02 to T06 and T09.
 - A local `ui/node_modules` symlink, used to share installs between worktrees, was committed: the ignore rule was `node_modules/`, which does not match a symlink. It was found and removed at integration time.
 - T08 and T09 both changed `ui/playwright.config.ts` and a test asserted one of the two layouts. The failure showed up only in the integrated `make coverage` run, not on either PR.
+- T09's demo probe answered 404 outside demo mode, and T08's stack shell spec fails on any console error. Each PR was green alone, but `e2e-tests` on `develop` went red once both merged. The integrated branch had shown the same failure, and it was not checked before the merges. #210 makes the probe answer 204.
 - Several screens are missing pieces because the API lacks the data: there is no `/status` (freshness and health), no regime on `latest`, no earnings dates, company names, or relative volume, and no score history (GD-023, GD-024).
 - GD-013 (the VIX rule) had no task for the fourth sprint in a row.
 - The main bundle is 538 KB minified. That is over Vite's 500 KB warning, because the Ticker route is not split out.
@@ -390,5 +391,7 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,028 to 8,469 
 - Keep asking for daily merges, and merge the integration PR (here #205) right after the PRs it contains, so it does not go stale.
 - Do not share `node_modules` between worktrees by symlink. Run `npm ci` in each worktree. The ignore rule is fixed.
 - When two tasks touch one config file, run the full integrated `make coverage` before marking either PR ready.
+- Before asking for merges, check every CI job on the integrated branch, not only on each PR, and fix what fails there first.
+- An optional-feature probe should not answer 4xx in the normal case, because the browser logs every failed resource.
 - Plan the API fields the next screens need (status, regime, earnings, company names, relative volume, score history) as one Sprint 5 API task with contract tests.
 - Give GD-013 a Sprint 5 task with acceptance criteria, and lazy-load the Ticker route.
