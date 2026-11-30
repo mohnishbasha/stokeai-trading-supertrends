@@ -30,6 +30,14 @@ service:
   port: 8080
   nodePort: null
 
+# Executes manual runs queued by POST /api/v1/runs (ADR-020). Always one replica, Recreate strategy.
+worker:
+  enabled: true
+  terminationGracePeriodSeconds: 60
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "2", memory: 1536Mi }
+
 dailyRun:
   enabled: true
   schedule: "30 17 * * 1-5"

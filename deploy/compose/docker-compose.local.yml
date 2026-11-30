@@ -2,7 +2,7 @@
 # Copyright 2026 Serverless Ventures LLC
 #
 # "make up" runs the built image ("make image") with Postgres. Sprint 0: app and Postgres.
-# The migrate and seed one-shots and the LLM mock arrive with Sprints 1 and 3.
+# Fixture providers keep the stack offline; the worker executes queued runs (ADR-020).
 name: supertrends-local
 
 services:
@@ -21,6 +21,9 @@ services:
       SUPERTRENDS_BIND: 0.0.0.0:8080
       SUPERTRENDS_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@postgres:5432/supertrends
       SUPERTRENDS_ALLOWED_HOSTS: localhost,127.0.0.1
+      SUPERTRENDS_MARKET_PROVIDER: fixture
+      SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
+      SUPERTRENDS_API_TOKEN: ${SUPERTRENDS_API_TOKEN:-dev-token}  # local-only default, rejected in stage and prod
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -30,6 +33,26 @@ services:
       timeout: 3s
       start_period: 10s
       retries: 10
+
+  worker:
+    # Executes the runs POST /api/v1/runs queues (ADR-020, ADR-075). One replica.
+    image: ${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}:${VERSION:-0.1.0}
+    command: ["worker"]
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+    environment:
+      SUPERTRENDS_ENV: dev
+      SUPERTRENDS_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@postgres:5432/supertrends
+      SUPERTRENDS_MARKET_PROVIDER: fixture
+      SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
+      SUPERTRENDS_API_TOKEN: ${SUPERTRENDS_API_TOKEN:-dev-token}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   migrate:
     image: ${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}:${VERSION:-0.1.0}

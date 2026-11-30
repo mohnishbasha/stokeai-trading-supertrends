@@ -649,6 +649,13 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Holidays leave no `runs` row and no failed Job. The API trigger path (S3-T09) maps the same code to HTTP 200 `market_closed`.
 - **Status:** Accepted pending owner confirmation.
 
+### ADR-075: One smoke suite, a worker in every stack, and the token through the environment (S3-T12)
+- **Context:** The smoke suite must pass unchanged against Compose, kind, and Stoke, and its triggered-run check (TEST_PLAN 9.1 check 5) needs something to execute the queued run (ADR-020). The write token differs per target: Compose uses a development default, kind generates one in a Secret.
+- **Decision:** `tests/smoke/` reads only `SMOKE_BASE_URL` and `SUPERTRENDS_API_TOKEN`. `supertrends worker` (`runs.worker.run_worker`, a loop over `runs.service.run_next_queued`) runs as the Compose `worker` service and the chart Deployment `supertrends-worker` (one replica, Recreate, `worker.enabled`); a database error is logged by type and the loop continues. Compose and the kind profile use the fixture providers, so a run needs no key and no network. `make smoke` resolves the token with `scripts/smoke-token.sh` (kind Secret when the base URL is the kind host port, then `SUPERTRENDS_API_TOKEN`, then `dev-token`) and passes it in the environment only. On a non-session day the suite triggers the run for the last completed session. CI `kind-e2e` runs `make smoke` after `make helm-test`.
+- **Alternatives rejected:** The token as a pytest option or command-line argument (visible in the process list and CI logs); a smoke-only inline executor in the API (a second run path, rejected by ADR-020); port-forwarding in the Makefile (the kind NodePort is already mapped to the host).
+- **Consequences:** Stage at `replicaCount: 0` still runs one worker unless `worker.enabled=false` (the Sprint 8 profile work revisits this). The Compose token default is local-only and rejected in stage and prod by the settings validator.
+- **Status:** Accepted pending owner confirmation.
+
 ---
 
 ## 4. Data Flows
@@ -1424,7 +1431,7 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 | `watchlist add SYMBOL` | `[--group SLUG]...` | both | confirmation | remote mode needs the token |
 | `watchlist remove SYMBOL` | | both | confirmation | remote mode needs the token |
 | `run daily` | `[--date D] [--json] [--no-wait]` | both | local: one line per state transition, then the summary; remote: enqueues, then polls `GET /runs/{id}` every 2 s and prints transitions unless `--no-wait` | exit 0 published, market closed, or already running for the same date; exit 1 failed; exit 3 session not complete or active run for another date |
-| `worker` | `[--poll-seconds N] [--once]` | local only | logs | ADR-020; `--once` processes at most one queued run then exits (tests) |
+| `worker` | `[--poll-seconds N] [--once]` | local only | logs; `--once` prints `published <id>`, `failed <id>` or `idle` | ADR-020, ADR-075; `--once` processes at most one queued run then exits (tests) |
 | `ingest` | `[--date D] [--symbols A,B] [--full]` | local only | per-ticker summary and data-quality counts | idempotent; `--full` refetches full adjusted history |
 | `backtest` | `--from D --to D [--config PATH] [--out PREFIX] [--json]` ; `--list` ; `--delete ID` | local only | statistics table, equity summary, "Backtest (hypothetical)" header, disclaimer; files `PREFIX.json` and `PREFIX.md` | |
 | `track-record` | `[--from D] [--to D] [--side buy|sell] [--band B] [--config HASH] [--refresh] [--json]` | both (`--refresh` local only) | stats table with sample sizes and "small sample" labels, disclaimer | `--refresh` runs outcome measurement (4.5) |

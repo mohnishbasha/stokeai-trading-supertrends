@@ -76,8 +76,13 @@ up: ## Run the built image with Compose
 down: ## Stop Compose and remove volumes
 	docker compose -f deploy/compose/docker-compose.local.yml down -v
 
-smoke: ## Smoke suite against SMOKE_BASE_URL
-	SMOKE_BASE_URL=$(SMOKE_BASE_URL) uv run pytest tests/smoke -q
+# The write token reaches pytest through the environment only. When SMOKE_BASE_URL points at the
+# kind host port, the token is read from the Secret the chart generated (scripts/smoke-token.sh).
+SMOKE_KIND_ENV := $(if $(filter $(KIND_HOST_PORT),$(lastword $(subst :, ,$(SMOKE_BASE_URL)))),KIND_CLUSTER=$(KIND_CLUSTER) NAMESPACE=$(NAMESPACE) RELEASE=$(RELEASE))
+
+smoke: ## Smoke suite against SMOKE_BASE_URL (Compose, kind, Stoke)
+	SMOKE_BASE_URL=$(SMOKE_BASE_URL) SUPERTRENDS_API_TOKEN="$$($(SMOKE_KIND_ENV) scripts/smoke-token.sh)" \
+	  uv run pytest tests/smoke -q
 
 demo: ## Local demo: full product on synthetic data, no keys needed
 	@echo "make demo: not available until Sprint 3"
