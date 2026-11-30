@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# `promtool test rules` cases for supertrends.rules.yaml (TS-OPS-025).
+rule_files:
+  - supertrends.rules.yaml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    name: no published run by the deadline fires, a published run clears it
+    input_series:
+      - series: 'supertrends_publication_overdue{pod="api-1"}'
+        values: "0x9 1x20 0x5"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: SuperTrendsNoPublishedRun
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: SuperTrendsNoPublishedRun
+        exp_alerts: []   # pending: needs 5m
+      - eval_time: 16m
+        alertname: SuperTrendsNoPublishedRun
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: No published run for the latest completed session
+              description: The latest completed trading session has no published run past the 19:00 ET deadline.
+              runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsnopublishedrun
+      - eval_time: 33m
+        alertname: SuperTrendsNoPublishedRun
+        exp_alerts: []
+  - interval: 1m
+    name: data stale needs overdue and 15 minutes
+    input_series:
+      - series: "supertrends_data_freshness_seconds"
+        values: "7200x30"
+      - series: "supertrends_publication_overdue"
+        values: "0x4 1x26"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SuperTrendsDataStale
+        exp_alerts: []
+      - eval_time: 25m
+        alertname: SuperTrendsDataStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Benchmark bars lag the latest completed session
+              description: The stored SPY bars are older than the latest completed session and publication is overdue.
+              runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsdatastale
+  - interval: 1m
+    name: provider error rate above 20 percent for 15 minutes
+    input_series:
+      - series: 'supertrends_provider_requests_total{provider="massive",status="2xx"}'
+        values: "0+60x40"
+      - series: 'supertrends_provider_requests_total{provider="massive",status="5xx"}'
+        values: "0+30x40"
+      - series: 'supertrends_provider_requests_total{provider="massive",status="cache"}'
+        values: "0+500x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SuperTrendsProviderErrorRate
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: SuperTrendsProviderErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: More than 20 percent of provider requests are failing
+              description: Provider error ratio (5xx, timeout, error, 429) has been above 20 percent for 15 minutes.
+              runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsprovidererrorrate
+  - interval: 1m
+    name: healthy provider traffic stays quiet
+    input_series:
+      - series: 'supertrends_provider_requests_total{provider="massive",status="2xx"}'
+        values: "0+60x40"
+      - series: 'supertrends_provider_requests_total{provider="massive",status="5xx"}'
+        values: "0+3x40"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: SuperTrendsProviderErrorRate
+        exp_alerts: []
+  - interval: 1m
+    name: narrative fallback ratio above 50 percent fires immediately
+    input_series:
+      - series: "supertrends_run_narrative_fallback_ratio"
+        values: "0.2 0.2 0.8 0.8"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: SuperTrendsNarrativeFallbackHigh
+        exp_alerts: []
+      - eval_time: 3m
+        alertname: SuperTrendsNarrativeFallbackHigh
+        exp_alerts:
+          - exp_labels:
+              severity: info
+            exp_annotations:
+              summary: Most narratives in the latest run used the template fallback
+              description: More than half of the picks in the latest published run have template narratives instead of LLM text.
+              runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsnarrativefallbackhigh
+  - interval: 1m
+    name: a failed run is reported
+    input_series:
+      - series: 'supertrends_run_state_total{state="failed"}'
+        values: "0 0 0 1 1 1"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: SuperTrendsRunFailed
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: A daily run failed in the last hour
+              description: At least one run entered the failed state in the last hour.
+              runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsrunfailed

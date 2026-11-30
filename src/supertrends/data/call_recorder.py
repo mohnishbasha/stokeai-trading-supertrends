@@ -17,6 +17,12 @@ from collections.abc import Mapping
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from supertrends.data.counters import (
+    PROVIDER_RATE_LIMITED_TOTAL,
+    PROVIDER_REQUESTS_TOTAL,
+    increment_counter,
+    provider_status_label,
+)
 from supertrends.data.models import ProviderCall
 from supertrends.data.providers.recording import CallRecord, CallRecorder
 
@@ -59,3 +65,9 @@ class DbCallRecorder:
                     cache_hit=call.cache_hit,
                 )
             )
+            # Same transaction as the row, so counters and rows agree (ADR-023, ADR-104).
+            status = provider_status_label(call.status, cache_hit=call.cache_hit)
+            labels = {"provider": call.provider}
+            increment_counter(session, PROVIDER_REQUESTS_TOTAL, {**labels, "status": status})
+            if status == "429":
+                increment_counter(session, PROVIDER_RATE_LIMITED_TOTAL, labels)

@@ -2903,10 +2903,18 @@ Series sourced from the database use `max by (...)` so several API replicas do n
 | `SuperTrendsDataStale` | `max(supertrends_data_freshness_seconds) > 0` and `max(supertrends_publication_overdue) == 1` | 15m | warning |
 | `SuperTrendsProviderErrorRate` | `sum(rate(supertrends_provider_requests_total{status=~"5xx|timeout|error|429"}[15m])) / sum(rate(supertrends_provider_requests_total{status!="cache"}[15m])) > 0.2` | 15m | warning |
 | `SuperTrendsNarrativeFallbackHigh` | `max(supertrends_run_narrative_fallback_ratio) > 0.5` | 0m | info |
-| `SuperTrendsRunFailed` | `increase(max(supertrends_run_state_total{state="failed"})[1h:]) > 0` | 0m | warning |
+| `SuperTrendsRunFailed` | `max(increase(supertrends_run_state_total{state="failed"}[1h])) > 0` | 0m | warning |
 | `SuperTrendsMetricsCollectorErrors` | `increase(supertrends_collector_errors_total[15m]) > 0` | 15m | info |
 
-The provider error-rate alert uses counters, which are monotonic across pods because they are stored in Postgres. Rules are checked by `promtool check rules` in CI. Alerts carry `summary` and `runbook_url` annotations pointing to sections of `docs/RUNBOOK.md`.
+The provider error-rate alert uses counters, which are monotonic across pods because they are stored in Postgres. Rules are checked by `promtool check rules` and `promtool test rules` in CI (`make obs-check`). Alerts carry `summary` and `runbook_url` annotations pointing to sections of `docs/RUNBOOK.md`.
+
+### 11.5 As built (S6-T05, ADR-104)
+
+- **Collector:** `supertrends.api.collector.RunMetricsCollector` is registered on the API's per-app registry, so `GET /metrics` serves the HTTP series and the run-side series together. The runs (CronJob or worker) only write Postgres: `metric_counters` (run state, narrative, and provider counters) and the run tables the gauges are derived from. Provider counters are incremented by `DbCallRecorder` in the same transaction as the `provider_calls` row (`supertrends.data.counters`). Rows whose name or label set is not in the collector's allow-list are ignored.
+- **Statuses:** `timeout` is never emitted (a transport error cannot be told from a timeout in `CallRecord`); it is reported as `error`. `supertrends_provider_rate_limited_total` counts HTTP 429 responses only; local token-bucket waits are not counted.
+- **Failure and cache:** one query set per scrape, cached 10 s (failures are cached too, so a dead database costs one attempt per 10 s), `SET LOCAL statement_timeout = 2000`. A failure increments `supertrends_collector_errors_total` and omits database-sourced series. The `other` value of `supertrends_tickers_excluded{reason}` covers any exclusion reason outside the four listed.
+- **Assets:** rules in `deploy/prometheus/supertrends.rules.yaml` with `promtool test rules` cases in `supertrends.rules.test.yaml`; dashboard in `deploy/dashboards/supertrends.json` (uid `supertrends-overview`, datasource variable `DS_PROMETHEUS`). The chart carries byte-identical copies in `files/` (Helm cannot read outside the chart; a unit test enforces equality) and renders them into a PrometheusRule, a ServiceMonitor, and a dashboard ConfigMap behind `metrics.prometheusRule.enabled`, `metrics.serviceMonitor.enabled`, and `metrics.dashboard.enabled` (all false by default, including the kind profile, which has no Prometheus Operator CRDs).
+- **Validation:** `make obs-check` (`scripts/check-observability.sh`) runs `promtool check rules` and `promtool test rules` in `prom/prometheus:v3.16.0` and imports the dashboard into `grafana/grafana:13.3.2` through `POST /api/dashboards/db`. CI runs it in the `observability` job.
 
 ---
 

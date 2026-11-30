@@ -18,9 +18,11 @@ from typing import TextIO
 import structlog
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from supertrends.api.deps import EngineDep
+from supertrends.api.collector import RunMetricsCollector
+from supertrends.api.deps import EngineDep, build_engine
 from supertrends.api.metrics import HttpMetrics
 from supertrends.api.middleware import ObservabilityMiddleware
 from supertrends.api.problems import ProblemError, install_problem_handlers
@@ -61,6 +63,14 @@ def create_app(
     app = FastAPI(title="Super Trends Market Agent", version=get_version(), lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = None
+
+    def _engine() -> Engine:
+        if app.state.engine is None:
+            app.state.engine = build_engine(settings)
+        engine: Engine = app.state.engine
+        return engine
+
+    metrics.registry.register(RunMetricsCollector(_engine, deadline=settings.publication_deadline))
     install_problem_handlers(app)
     app.add_middleware(ObservabilityMiddleware, settings=settings, metrics=metrics)
     app.add_middleware(SecurityHeadersMiddleware)  # outermost: also covers 421 and 500
