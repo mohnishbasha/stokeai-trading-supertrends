@@ -1221,7 +1221,7 @@ export interface operations {
                 };
             };
             /** @description Demo mode is off. */
-            404: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

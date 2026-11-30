@@ -2280,7 +2280,7 @@
             },
             "description": "Successful Response"
           },
-          "404": {
+          "204": {
             "description": "Demo mode is off."
           }
         },

@@ -49,7 +49,7 @@ function summary(functions: DemoFunction[]): string {
 /** DESIGN 9.7. Only in demo mode; otherwise the not-found screen. */
 export function Demo() {
   const query = useDemo();
-  if (query.isOff) return <NotFound />;
+  if (query.isOff || query.data === null) return <NotFound />;
   let body;
   if (query.isPending) {
     body = <Skeleton shape="table-row" label="Checking the demo matrix" />;
