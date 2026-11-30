@@ -166,6 +166,41 @@ jobs:
         if: always()
         run: make kind-down
 
+  demo:
+    # make demo then make demo-verify on every PR from Sprint 3 (ARCHITECTURE section 10, Demo
+    # mode): synthetic data, no API key, no cluster. demo-report/ is uploaded either way.
+    name: ci / demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build, start, and seed the demo
+        run: |
+          start=$(date +%s)
+          make demo
+          echo "make demo took $(( $(date +%s) - start ))s"
+      - name: Verify the demo matrix
+        run: |
+          uv sync --locked
+          make demo-verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: demo-report
+          path: demo-report/
+          if-no-files-found: ignore
+      - name: Diagnostics
+        if: failure()
+        run: docker compose -f deploy/compose/docker-compose.demo.yml logs --tail=200 || true
+      - name: Stop the demo
+        if: always()
+        run: make demo-down
+
   coverage:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
