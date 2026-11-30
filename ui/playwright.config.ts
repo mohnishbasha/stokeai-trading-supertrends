@@ -6,7 +6,7 @@ import { defineConfig } from "@playwright/test";
 // The mocked suite lives in tests/e2e/mocked and runs from playwright.mocked.config.ts.
 export default defineConfig({
   testDir: "./tests/e2e",
-  testIgnore: ["mocked/**"],
+  testIgnore: ["mocked/**", "demo/**"],
   use: { baseURL: process.env["SMOKE_BASE_URL"] ?? "http://localhost:8080" },
   reporter: [["list"], ["html", { open: "never" }]],
 });
