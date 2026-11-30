@@ -1382,7 +1382,22 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-119 | `overlays_have_all_keys_and_no_nan` | Overlay keys, NaN-free | FR-804, S3-T09 | Automated |
 | TS-API-120 | `overlays_sma_warmup_points_are_omitted` | Warm-up omitted | FR-804, S3-T09 | Automated |
 | TS-API-121 | `overlays_weekly_series_labels_the_last_session_of_each_week` | Weekly resample | FR-804, ADR-033, S3-T09 | Automated |
-| TS-API-122 | `overlays_ribbon_is_last_ten_directions_oldest_first` | Ribbon string | FR-801, S3-T09 | Automated |
+| TS-API-122 | `overlays_ribbon_is_last_sixty_directions_oldest_first` | Ribbon string, 60 sessions (DESIGN 5.1, ADR-076) | FR-801, S4-T04 | Automated |
+| TS-API-123 | `overlays_supertrend_flips_marks_every_direction_change` | Flip markers with direction and price | FR-804, S4-T04 | Automated |
+| TS-API-124 | `overlays_ripster_has_all_five_clouds_with_state` | `ripster_c1` to `ripster_c5`, bullish or bearish state | FR-804, S4-T04 | Automated |
+| TS-API-125 | `overlays_macd_series_matches_indicator_and_omits_warmup` | MACD line, signal, histogram | FR-804, S4-T04 | Automated |
+| TS-API-126 | `overlays_rsi_series_and_divergence_markers_have_date_kind_indicator` | RSI(14) and divergence markers | FR-804, S4-T04 | Automated |
+| TS-API-127 | `overlays_volume_flow_split_sums_to_volume_and_is_labelled_estimated` | Buy plus sell equals volume; `quality` and `label` | FR-804, S4-T04 | Automated |
+| TS-API-128 | `overlays_fibonacci_levels_have_ratio_price_and_kind` | Levels as of the last bar | FR-804, S4-T04 | Automated |
+| TS-API-129 | `overlays_support_resistance_strength_word_matches_numeric` | `strong`, `moderate`, `weak` thresholds | FR-804, S4-T04 | Automated |
+| TS-API-130 | `overlays_truncated_series_gives_same_points_no_lookahead` | Points up to t unchanged when later bars are dropped | FR-804, S4-T04 | Automated |
+| TS-API-131 | `overlays_weekly_timeframe_has_every_key` | Weekly series uses weekly pivot widths | FR-804, S4-T04 | Automated |
+| TS-API-132 | `overlays_short_history_gives_empty_lists_not_errors` | Every key present, NaN-free | FR-804, S4-T04 | Automated |
+| TS-API-133 | `contract_api_rankings_items_carry_ribbon` | `ribbon` per ranking item | FR-802, S4-T04 | Automated |
+| TS-API-134 | `contract_api_analysis_carries_ribbon_for_scored_excluded_and_not_in_run` | `ribbon` on the analysis payload | FR-803, S4-T04 | Automated |
+| TS-API-135 | `contract_api_ticker_bars_returns_every_documented_overlay_key` | Key set of the bars response | FR-804, S4-T04 | Automated |
+| TS-API-136 | `it_rankings_ribbon_is_60_sessions_from_postgres` | `PgStore.ribbons` batch, one bars query | FR-802, S4-T04 | Automated |
+| TS-API-137 | `it_bars_overlays_full_set_over_real_bars_and_range` | All overlay keys over Postgres bars, range filter, weekly | FR-804, S4-T04 | Automated |
 
 ### 10.12 UI (TS-UI)
 
@@ -1648,6 +1663,11 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-152 | `unit_worker_loop_beats_before_every_poll` | The worker touches its heartbeat before each poll | ADR-075, S3-T12 | Automated |
 | TS-DEP-153 | `unit_compose_worker_heartbeat_healthcheck_fixture_watchlist` | The Compose worker healthcheck reads the heartbeat on its tmpfs; app and worker seed the fixture watchlist | ADR-075, S3-T12 | Automated |
 | TS-DEP-154 | `chart_kind_profile_seeds_the_fixture_watchlist_only` | kind sets `SUPERTRENDS_WATCHLIST_SEED`; the default profile leaves it unset | ADR-075, S3-T12 | Automated |
+| TS-DEP-155 | `unit_ui_assets_served_with_immutable_year_long_cache` | `/assets/app-abc123.js` returns 200 with `Cache-Control: public, max-age=31536000, immutable` | A§6.1, A§10, S4-T07 | Automated |
+| TS-DEP-156 | `unit_ui_index_html_served_with_no_cache` | `/` and `/index.html` return the shell with `Cache-Control: no-cache` | A§6.1, S4-T07 | Automated |
+| TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/ticker/BRK.B` (dotted symbols, SYMBOL_PATTERN), `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
+| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` and `/mcp` stay problem+json 404; `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
+| TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
@@ -1690,6 +1710,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Deferred |
 | TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md` |
 | TS-SEC-037 | `unit_network_outbound_connection_attempt_fails_blocked` | Unit tests run with sockets disabled (`pytest-socket`: `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1`); an outbound connection raises `SocketConnectBlockedError`, loopback still works | A§7, Sprint 1 checklist, S1-T02 | Automated |
+| TS-SEC-038 | `unit_security_headers_on_every_response_including_api_probe_and_error_responses` | CSP (exact string), nosniff, Referrer-Policy, COOP, Permissions-Policy on UI, API, 404, and 421 responses | A§6.1, A§9, S4-T07 | Automated |
+| TS-SEC-039 | `unit_security_csp_forbids_inline_script_and_style_and_external_connect` | The CSP has no `unsafe-inline`, `unsafe-eval`, or wildcard source; `connect-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'` | A§9, S4-T07 | Automated |
+| TS-SEC-040 | `it_security_built_index_html_has_no_inline_script_or_style` | When `ui/dist/index.html` exists (after `npm run build`), it holds no inline `<script>`, `<style>`, `style=`, or `on*=` handler | A§9, S4-T07 | Automated |
 
 ### 10.18 Accessibility (TS-A11Y)
 
