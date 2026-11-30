@@ -15,9 +15,9 @@ function demoApi(demo: Handler | object = buildDemo()) {
   });
 }
 
-function notDemoApi() {
+function notDemoApi(off: Handler = () => new Response(null, { status: 204 })) {
   return mockApi({
-    "GET /api/v1/demo": () => problemResponse({ status: 404, title: "Not Found", detail: "Demo mode is off." }),
+    "GET /api/v1/demo": off,
     "GET /api/v1/recommendations/latest": buildRecommendations(),
     "GET /api/v1/runs": buildRunList(),
   });
@@ -40,7 +40,7 @@ describe("DemoBanner on every route (TS-UI-040)", () => {
     expect(screen.queryByText(DEMO_BANNER)).toBeNull();
   });
 
-  it("asks for the demo status once, without retrying a 404", async () => {
+  it("asks for the demo status once, without retrying", async () => {
     const fetchMock = notDemoApi();
     renderApp("/runs");
     await waitFor(() => expect(calls(fetchMock).map(([, p]) => p)).toContain("/api/v1/demo"));
@@ -120,5 +120,12 @@ describe("/demo tour (TS-UI-041)", () => {
     renderApp("/demo");
     expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
     expect(screen.queryByRole("table", { name: "Demo matrix" })).toBeNull();
+  });
+
+  it("still treats a 404 from an older server as demo mode off", async () => {
+    notDemoApi(() => problemResponse({ status: 404, title: "Not Found", detail: "Demo mode is off." }));
+    renderApp("/demo");
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Demo mode" })).toBeNull();
   });
 });

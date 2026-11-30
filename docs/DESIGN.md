@@ -464,7 +464,7 @@ Global state rules:
 - Purpose: label demo mode (`SUPERTRENDS_DEMO=1`).
 - Copy: "DEMO DATA: synthetic prices, not real markets". Persistent on every route in demo mode, absent otherwise. Sticky at the top, 32 px tall, `--accent-soft` fill, `--text-0` text. Not dismissible.
 - States: D only; others n/a.
-- As built (S4-T09): a `section` region landmark named "Demo mode" rendered by the AppShell above the header, after the skip link; demo mode is read from `GET /api/v1/demo` (200 in demo mode, 404 otherwise), asked once per session.
+- As built (S4-T09): a `section` region landmark named "Demo mode" rendered by the AppShell above the header, after the skip link; demo mode is read from `GET /api/v1/demo` (200 in demo mode, 204 otherwise), asked once per session.
 
 **C-17 ThemeToggle**
 - Purpose: switch between dark and light.

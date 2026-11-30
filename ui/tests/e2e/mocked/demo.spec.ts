@@ -19,8 +19,8 @@ test("TS-UI-040 the demo banner is on every route when /api/v1/demo answers", as
   await expect(page.getByRole("region", { name: "Demo mode" })).toBeInViewport(); // sticky
 });
 
-test("TS-UI-040 no banner and no tour when /api/v1/demo is 404", async ({ page }) => {
-  await mockApi(page); // every unmocked call, /api/v1/demo included, is a 404 problem
+test("TS-UI-040 no banner and no tour when /api/v1/demo is 204", async ({ page }) => {
+  await mockApi(page); // /api/v1/demo answers 204 (demo mode off) by default
   for (const route of ROUTES) {
     const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/demo"));
     await page.goto(route);

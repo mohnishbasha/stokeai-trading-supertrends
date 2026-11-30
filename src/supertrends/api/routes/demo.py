@@ -2,7 +2,8 @@
 # Copyright 2026 Serverless Ventures LLC
 """`GET /api/v1/demo`: demo mode and the live demo matrix (ARCHITECTURE section 10; S4-T09).
 
-404 when `SUPERTRENDS_DEMO` is off, so the UI shows neither the DemoBanner nor the `/demo` tour.
+204 No Content when `SUPERTRENDS_DEMO` is off, so the UI shows neither the DemoBanner nor the
+`/demo` tour (a 404 here would log a browser console error on every page load).
 In demo mode the read-only matrix checks (`verify(..., mutate=False)`, which never writes) run
 against this server over loopback, and the result is cached for CACHE_SECONDS.
 """
@@ -16,10 +17,9 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 import httpx
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 
 from supertrends.api.deps import SettingsDep
-from supertrends.api.problems import ProblemError
 from supertrends.api.schemas.demo import DemoFunction, DemoResponse
 from supertrends.demo.matrix import BANNER, MATRIX, verify
 from supertrends.settings import Settings
@@ -49,17 +49,17 @@ def get_self_client(settings: SettingsDep) -> Iterator[httpx.Client]:
 @router.get(
     "/demo",
     response_model=DemoResponse,
-    responses={404: {"description": "Demo mode is off."}},
+    responses={204: {"description": "Demo mode is off."}},
     summary="Demo mode and the live demo matrix",
 )
 def demo_matrix(
     request: Request,
     settings: SettingsDep,
     client: Annotated[httpx.Client, Depends(get_self_client)],
-) -> DemoResponse:
+) -> DemoResponse | Response:
     """The banner and every demo-matrix function with its screen and PASS, FAIL, or SKIP."""
     if not settings.demo:
-        raise ProblemError(404, "not-found", "Demo mode is off (SUPERTRENDS_DEMO is not set).")
+        return Response(status_code=204)
     state = request.app.state
     with _lock:  # one check at a time; concurrent callers get the fresh cached result
         cached: tuple[float, DemoResponse] | None = getattr(state, "demo_matrix", None)
