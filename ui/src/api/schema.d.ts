@@ -27,6 +27,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/scoring/{hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A stored scoring config by hash
+         * @description The exact config document that produced a run or recommendation (FR-332).
+         */
+        get: operations["scoring_config_by_hash_api_v1_config_scoring__hash__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo": {
         parameters: {
             query?: never;
@@ -517,6 +537,25 @@ export interface components {
              * Format: date-time
              */
             loaded_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ConfigVersionResponse
+         * @description A stored scoring config, looked up by the hash a run or recommendation recorded.
+         */
+        ConfigVersionResponse: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Hash */
+            hash: string;
             /** Version */
             version: number;
         };
@@ -1198,6 +1237,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigResponse"];
+                };
+            };
+        };
+    };
+    scoring_config_by_hash_api_v1_config_scoring__hash__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigVersionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1296,9 +1296,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-TRK-018 | `unit_stats_worst_pick_reported_per_side_per_horizon` | Worst pick | FR-6xx | Deferred |
 | TS-TRK-019 | `contract_api_track_record_filters_from_to_side_band_config_version` | Filter params and validation | FR-6xx, A§6.1 | Deferred |
 | TS-TRK-020 | `unit_stats_losing_picks_included_with_same_weight_as_winners` | No survivorship filter | FR-6xx | Deferred |
-| TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` | FR-6xx, S5-T07 | Deferred |
-| TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | Config lookup by hash | FR-6xx, US-012, US-013 | Deferred |
-| TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scoring.version` rule | FR-6xx, S5-T07 | Deferred |
+| TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` holds one row per distinct hash, insert is idempotent | FR-331, S5-T07 | Automated |
+| TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | `GET /api/v1/config/scoring/{hash}` returns the stored document (also `test_contract_api_config_scoring_by_hash_*` for 404 and 422) | FR-332, US-012, US-013, S5-T07 | Automated |
+| TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scripts/check_scoring_version.py` against temp git repos: weight change without bump fails, with bump passes, comment-only passes, lowered version fails (`tests/unit/test_check_scoring_version.py`); wired into `ci / lint-and-typecheck` | FR-331, S5-T07 | Automated |
 
 ### 10.10 Backtest (TS-BKT)
 
