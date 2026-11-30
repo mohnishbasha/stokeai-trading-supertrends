@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-310",
+        "object": "chat.completion",
+        "created": 1796020635,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick using the provided evidence, following specific formatting rules. The user mentioned to use only the facts and numbers from the evidence, avoid adding any extra information, and not use words like guaranteed, will, can't lose, or price targets beyond next_target. Also, no markdown, links, or lists. \n\nFirst, I need to parse the evidence. The user provided a stock pick with EV05 on 2023-02-02, with a score of 70.3, band Buy, confidence 70.6, and regime transitional. The daily Supertrend is up, flipped 6 bars ago, weekly up, line 967.29. The close is above the 34/50 EMA cloud, with a cloud stack bullish. Invalidation is 967.29 on a daily close below the Supertrend line. Next target is 1051.37, and flags"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 587,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 807
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-8",
+        "object": "chat.completion",
+        "created": 1796020639,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to make sure I use only the facts and numbers given.\n\nFirst, the user mentioned the daily Supertrend is up, flipped 6 bars ago, weekly up, line at 967.29. Close is above the 34/50 EMA cloud, which stack is bullish. Invalidation is 967.29 on a daily close below the Supertrend line. Next target is 1051.37. Flags include estimated_order_flow, contributions from supertrend, ripster, macd, etc. The largest in direction is the supertrend and ripster, and the largest opposing factor is mean reversion.\n\nI need to structure this into three sentences. Start with the daily Supertrend and close position. Then mention the contributions and the opposing factor. Finally, the invalidation level. Make sure not to include any guarantees, will"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 587,
+          "prompt_tokens_details": {
+            "cached_tokens": 586
+          },
+          "completion_tokens": 220,
+          "total_tokens": 807
+        }
+      }
+    }
+  ]
+}

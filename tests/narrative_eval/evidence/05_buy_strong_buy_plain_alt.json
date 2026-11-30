@@ -1,0 +1,255 @@
+{
+  "adjustments": [
+    "trending regime",
+    "flow weight x0.60 (daily_estimate)",
+    "fundamentals missing, weight redistributed"
+  ],
+  "also_qualified": [],
+  "band": "Strong Buy",
+  "cloud_label": "34/50",
+  "composite": 59.9385,
+  "confidence": 70.1,
+  "confidence_deductions": [
+    {
+      "code": "atr_pct_rank",
+      "points": 15.0,
+      "reason": "ATR percentile rank 95.22 is above 90.00"
+    }
+  ],
+  "config_hash": "sha256:37ae129d9d8661d6d622ada577e5c11696728e23083956bd3554abf1dcb0aab5",
+  "config_version": 2,
+  "date": "2023-05-25",
+  "days_on_list": 1,
+  "display_score": 80.0,
+  "factors": [
+    {
+      "contribution": 27.027,
+      "id": "supertrend",
+      "quality": "ok",
+      "reasons": [
+        "Daily Supertrend is up",
+        "Weekly Supertrend is up, which agrees with the daily trend",
+        "Supertrend line (invalidation level) is 243.19",
+        "Supertrend ATR(10) is 9.40",
+        "Supertrend flipped 3 bars ago, a fresh flip",
+        "Close is 2.55 ATR from the Supertrend line"
+      ],
+      "score": 100.0,
+      "weight": 27.027
+    },
+    {
+      "contribution": 5.4486,
+      "id": "sma",
+      "quality": "ok",
+      "reasons": [
+        "Close 268.51 is above the 200-day average 208.79",
+        "The 50-day average 258.68 is above the 200-day average 208.79",
+        "Close 268.51 is above the 50-day average 258.68",
+        "The 20-day average 256.56 fell 0.53 over 5 bars",
+        "No 50/200-day cross in the last 10 bars"
+      ],
+      "score": 60.0,
+      "weight": 9.0811
+    },
+    {
+      "contribution": 9.5135,
+      "id": "macd",
+      "quality": "ok",
+      "reasons": [
+        "MACD line 1.84 is above the signal -0.45",
+        "MACD line 1.84 is above zero",
+        "MACD histogram rose for 3 consecutive bars",
+        "Bullish MACD signal cross 3 bars ago",
+        "Weekly MACD line 17.46 is above the weekly signal 16.73",
+        "Weekly MACD signal is 16.73",
+        "Weekly MACD agrees with daily, so the score is unchanged"
+      ],
+      "score": 100.0,
+      "weight": 9.5135
+    },
+    {
+      "contribution": 2.1892,
+      "id": "divergence",
+      "quality": "ok",
+      "reasons": [
+        "Regular bullish OBV divergence: price low 246.22 then 231.84 while OBV went 7446754.00 then 12751598.00, 7 bars ago"
+      ],
+      "score": 25.0,
+      "weight": 8.7568
+    },
+    {
+      "contribution": -1.5626,
+      "id": "mean_reversion",
+      "quality": "ok",
+      "reasons": [
+        "Close is 1.07 standard deviations from its 20-day average",
+        "RSI(14) is 57.87",
+        "Close sits at 0.77 of the Bollinger band width",
+        "Stretch from the average contributes -25.56 points",
+        "RSI contributes -15.74 points"
+      ],
+      "score": -41.2978,
+      "weight": 3.7838
+    },
+    {
+      "contribution": 2.7027,
+      "id": "fibonacci",
+      "quality": "ok",
+      "reasons": [
+        "Last swing leg runs down from 270.60 to 236.48; levels are measured back from 236.48",
+        "Close 268.51 is beyond the 78.60 percent retracement at 263.30: the swing failed",
+        "Next level is the 127.2 percent extension at 227.20",
+        "Further level is the 161.8 percent extension at 215.40"
+      ],
+      "score": 50.0,
+      "weight": 5.4054
+    },
+    {
+      "contribution": -2.6215,
+      "id": "levels",
+      "quality": "ok",
+      "reasons": [
+        "Nearest support is 5.34 ATR below the close",
+        "Nearest resistance is 0.20 ATR above the close",
+        "Room above versus below is 0.04 to 1",
+        "Nearest support level is 218.30",
+        "Nearest resistance level is 270.41",
+        "The 52-week range is 161.58 to 277.22",
+        "Room above versus below contributes -38.49 points"
+      ],
+      "score": -38.4903,
+      "weight": 6.8108
+    },
+    {
+      "contribution": 0.0,
+      "id": "volatility",
+      "quality": "ok",
+      "reasons": [
+        "Band width rank 64.80 is neither a squeeze nor an expansion",
+        "ATR rank 95.22 is above 90.00: the score is halved in extreme volatility",
+        "Expected one-day move is 9.40 (ATR 14)",
+        "ATR is 3.50 percent of the close",
+        "20-day historical volatility is 54.85 percent annualized",
+        "Bollinger band width is 17.49 percent of the average"
+      ],
+      "score": 0.0,
+      "weight": 4.3243
+    },
+    {
+      "contribution": 3.6771,
+      "id": "volume_osc",
+      "quality": "ok",
+      "reasons": [
+        "Volume oscillator (5 vs 10 bars) is 8.34 percent",
+        "The 5-bar return is 0.10",
+        "Volume confirms the up 5-bar move: volume part 16.69 (oscillator 8.34)",
+        "OBV slope over 20 bars has sign 1",
+        "OBV part of the volume score is 40.00"
+      ],
+      "score": 56.6885,
+      "weight": 6.4865
+    },
+    {
+      "contribution": 1.8888,
+      "id": "flow",
+      "quality": "daily_estimate",
+      "reasons": [
+        "Estimated buy minus sell volume averaged over 10 sessions is 0.13 of volume",
+        "Chaikin money flow over 20 bars is -0.03",
+        "Order flow data quality is daily_estimate",
+        "0 of the last 10 sessions have 5-minute bars",
+        "Daily-bar estimate: the factor weight is multiplied by 0.60",
+        "2 accumulation days in the last 20 sessions (up close, volume 1.5x)",
+        "1 distribution days in the last 20 sessions (down close, volume 1.5x)"
+      ],
+      "score": 32.3538,
+      "weight": 5.8378
+    },
+    {
+      "contribution": 0.0,
+      "id": "fundamentals",
+      "quality": "missing",
+      "reasons": [
+        "Fundamentals are not available for this ticker"
+      ],
+      "score": 0.0,
+      "weight": 0.0
+    },
+    {
+      "contribution": 11.6757,
+      "id": "ripster",
+      "quality": "ok",
+      "reasons": [
+        "Close is above the 34/50 cloud, adding 30 points",
+        "The 5/12 cloud is bullish, adding 20 points",
+        "The 5/12 cloud is fully above the 34/50 cloud, adding 20 points",
+        "The 34/50 cloud is bullish, adding 10 points",
+        "Close is above the 180/200 cloud, adding 10 points",
+        "No held test of the 8/9 cloud, adding no points",
+        "Close position against the 34/50 cloud is 1",
+        "The cloud stack is 1",
+        "The cloud stack last flipped 2 bars ago",
+        "The 34/50 cloud top is 256.39",
+        "The 34/50 cloud bottom is 252.51",
+        "The weekly 34/50 cloud direction is 1"
+      ],
+      "score": 90.0,
+      "weight": 12.973
+    }
+  ],
+  "flags": [
+    "estimated_order_flow"
+  ],
+  "invalidation": {
+    "level": 243.1927,
+    "rule": "daily close below the Supertrend line"
+  },
+  "levels": {
+    "cloud_34_50": [
+      252.5115495,
+      256.3891623
+    ],
+    "fib": {
+      "127.2": 227.2039,
+      "161.8": 215.4003,
+      "23.6": 244.5339,
+      "38.2": 249.5146,
+      "50": 253.5401,
+      "61.8": 257.5656,
+      "78.6": 263.2968
+    },
+    "next_target": 270.4064,
+    "resistance": [
+      270.4064,
+      277.2174
+    ],
+    "support": [
+      218.2979,
+      195.52,
+      185.8274
+    ]
+  },
+  "market_regime": "neutral",
+  "rank": 2,
+  "regime": "trending",
+  "ripster": {
+    "bars_since_stack_flip": 2,
+    "bias": 1,
+    "c2_dir": 1,
+    "c3_bot": 252.5115495,
+    "c3_dir": 1,
+    "c3_top": 256.3891623,
+    "dir_w": 1,
+    "stack": 1
+  },
+  "schema_version": 1,
+  "side": "buy",
+  "supertrend": {
+    "bars_since_flip": 3,
+    "dir_d": 1,
+    "dir_w": 1,
+    "distance_atr": 2.55,
+    "line": 243.1927
+  },
+  "ticker": "EV04"
+}

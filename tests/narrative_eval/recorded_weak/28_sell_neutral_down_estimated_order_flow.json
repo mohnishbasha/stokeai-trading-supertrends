@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-151",
+        "object": "chat.completion",
+        "created": 1796020746,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV27 with specific details. First, I need to make sure I use only the facts and numbers provided. The user mentioned the daily Supertrend down, flipped 3 bars ago, weekly up, line 1029.48. Close below the 34/50 cloud, invalidation at 1029.48. Next target is 954.39, and contributions from the Supertrend, Ripster, SMA, etc. Also, the largest in direction is the Supertrend and Ripster, and the largest opposing factor is the support and resistance.\n\nI need to structure this into three sentences. Start with the daily Supertrend and close position. Then mention the contributions and the opposing factors. Finally, the invalidation level. Make sure not to include any guarantees or other terms. Use the numbers as given. Check for any markdown or lists. Alright, let's put it all together.\n"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 590,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 810
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-852",
+        "object": "chat.completion",
+        "created": 1796020748,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV27 with specific details. First, I need to check the evidence provided. The user has given a score, band, and other metrics.\n\nThe daily Supertrend is down, flipped 3 bars ago, and weekly up. The close is below the 34/50 EMA cloud, which is a bearish cloud. The invalidation level is 1029.48 on a daily close above the Supertrend line. The next target is 954.39, and there are contributions from the Supertrend, Ripster, SMA, etc., along with some levels and flow.\n\nI need to structure this into three parts: daily Supertrend, contributions, invalidation, and the largest opposing factor. The user mentioned to use only facts and numbers from the evidence, no price or advice. Also, avoid words like guaranteed, will, can't lose, and mention the next target only if it's next_target.\n\nCheck"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 590,
+          "prompt_tokens_details": {
+            "cached_tokens": 589
+          },
+          "completion_tokens": 220,
+          "total_tokens": 810
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-185",
+        "object": "chat.completion",
+        "created": 1796020529,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock pick is justified by the daily Supertrend being down, flipped 11 bars ago, and weekly down, which agrees with the daily trend. The Supertrend line, at 886.21, serves as the invalidation level. The largest contributions in the pick's direction are the Supertrend (-23.0 points) and the Ripster EMA clouds (-11.7 points), with the latter contributing a bearish close below the 34/50 cloud."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 563,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 99,
+          "total_tokens": 662
+        }
+      }
+    }
+  ]
+}

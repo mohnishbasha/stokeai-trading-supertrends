@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-941",
+        "object": "chat.completion",
+        "created": 1796020596,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick using the provided evidence. The user specified that the justification should be in plain text, no markdown, no lists, and only facts and numbers. They want the order as daily Supertrend state, close against the EMA cloud, two largest contributions, largest opposing factor, and invalidation level.\n\nFirst, I need to check the evidence for each part. The daily Supertrend is up, flipped 27 bars ago, weekly up, line 203.68. Close above the 34/50 cloud, cloud stack bullish. Invalidation is 203.68 on a daily close below the Supertrend line. Next target is 223.80. Flags include degraded_data and estimated_order_flow. Contributions are supertrend +23, ripster +13, etc. Largest in direction is Supertrend and Ripster. Opposing factor is mean reversion. Invalidation level is 203"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-763",
+        "object": "chat.completion",
+        "created": 1796020599,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick using only the provided evidence. The user specified that I should use facts and numbers from the evidence, not add anything else, and avoid price targets beyond next_target. Also, no markdown, no lists, and no guarantees or will.\n\nFirst, the user provided the EV00 2023-01-23 side buy with a bullish label. The display score is 80.1, band Strong Buy, confidence 77.5. The daily Supertrend is up, flipped 27 bars ago, weekly up, line 203.68. Close above the 34/50 EMA cloud, cloud stack bullish. Invalidation is 203.68 on a daily close below the Supertrend line. Next target is 223.80. Flags include degraded_data and estimated_order_flow. Contributions are supertrend +23, ripster +13, etc. The largest"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 590
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    }
+  ]
+}

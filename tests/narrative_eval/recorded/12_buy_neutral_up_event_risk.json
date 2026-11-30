@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-441",
+        "object": "chat.completion",
+        "created": 1796020475,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "This stock is a bullish pick due to the daily Supertrend being down and flipped 19 bars ago, while the weekly trend is up, which conflicts with the daily trend. The close above the 34/50 EMA cloud adds 30 points, and the Ripster EMA clouds (+5.7 points) further support the up trend. The largest opposing factor is the Supertrend (-7.3 points), which argues against the pick, but the overall trend and additional bullish contributions outweigh this factor. The invalidation level is 1026.66, which is the price level where a daily close below the Supertrend line would invalidate the bullish label."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 640,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 137,
+          "total_tokens": 777
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-299",
+        "object": "chat.completion",
+        "created": 1796020712,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell order in EV20 on June 13, 2023. The key points from the evidence are the Supertrend down, the close below the 34/50 EMA cloud, invalidation at 886.21, and the contributions from the Supertrend, Ripster, and other factors.\n\nFirst, I need to structure the justification into three parts: daily Supertrend, the two largest contributions, and the invalidation level. The user mentioned to use only facts and numbers from the evidence, so I can't add any extra info. Also, the next target is 777.67, which is part of the next level, so I should mention that.\n\nStarting with the daily Supertrend: it's down, and the weekly and daily trends are also down, which aligns with the Supertrend line. Then, the contributions from the Supertrend and Ripster EMA clouds. The Supert"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 589,
+          "prompt_tokens_details": {
+            "cached_tokens": 188
+          },
+          "completion_tokens": 220,
+          "total_tokens": 809
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-601",
+        "object": "chat.completion",
+        "created": 1796020714,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV20 with specific details. The key points are the Supertrend, the close below the EMA cloud, invalidation level, and contributions.\n\nFirst, the Supertrend is down, flipped 11 bars ago, weekly down, and line at 886.21. The close is below the 34/50 cloud, which is a bearish cloud. The invalidation level is 886.21, which is the same as the Supertrend line. The contributions are Supertrend (-23), Ripster (-11.7), and others. The largest in direction is the Supertrend and Ripster. The largest opposing factor is the support and resistance, which are +4.1 points. \n\nI need to structure this into three sentences. Start with the Supertrend and its direction, then the contributions, and finally the invalidation. Make sure to use the numbers and facts provided, avoid adding"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 589,
+          "prompt_tokens_details": {
+            "cached_tokens": 588
+          },
+          "completion_tokens": 220,
+          "total_tokens": 809
+        }
+      }
+    }
+  ]
+}

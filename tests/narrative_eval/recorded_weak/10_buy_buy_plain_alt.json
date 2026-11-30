@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-662",
+        "object": "chat.completion",
+        "created": 1796020664,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the user mentioned the EV09 2023-08-28 side buy, with a bullish label. The display score is 73.6, confidence 87.9, and the regime is trending. The daily Supertrend is up, flipped 44 bars ago, weekly up, line 980.50. Close is above the 34/50 EMA cloud, which stack is bullish. Invalidation is 980.50 on a daily close below the Supertrend line. Next target is 1087.41, flags none, contributions include supertrend, ripster, etc., and the largest in direction is the Supertrend and Ripster, with arguments against mean reversion.\n\nI need to structure this into three sentences. First, state the key"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 586,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 806
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-613",
+        "object": "chat.completion",
+        "created": 1796020667,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the user mentioned the EV09 2023-08-28 side buy, with a bullish label. The score is 73.6, band Buy, confidence 87.9. The daily Supertrend is up, flipped 44 bars ago, weekly up, line 980.50. Close is above the 34/50 EMA cloud, cloud stack bullish. Invalidation is 980.50 on a daily close below the Supertrend line. Next target is 1087.41, flags none, contributions include supertrend, ripster, etc., and the largest in direction is the Supertrend and Ripster. The largest opposing factor is mean reversion.\n\nI need to structure this into three sentences. Start with the Supertrend and its"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 586,
+          "prompt_tokens_details": {
+            "cached_tokens": 585
+          },
+          "completion_tokens": 220,
+          "total_tokens": 806
+        }
+      }
+    }
+  ]
+}

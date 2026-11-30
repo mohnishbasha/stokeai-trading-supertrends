@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-551",
+        "object": "chat.completion",
+        "created": 1796020704,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV18 with specific details. First, I need to check the evidence provided. The user mentioned the daily Supertrend down, flipped 76 bars ago, weekly down, line 120.46. Close below the 34/50 EMA cloud, which is bearish. Invalidation level is 120.46 on a daily close above the Supertrend line. Next target is 109.20, and flags like data_degraded, degraded_data, estimated_order_flow.\n\nThe user wants three to five sentences, using only facts and numbers from the evidence. No price or advice, and no markdown or lists. Let me structure this step by step. Start with the Supertrend and close position. Then the largest contributions in the direction, then the largest opposing factor, and finally the invalidation level. Make sure to use the numbers provided and avoid any other claims or words like guaranteed, will, can't"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 598,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 818
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-135",
+        "object": "chat.completion",
+        "created": 1796020706,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV18 with specific details. First, I need to check the evidence provided. The user has given a lot of information, so I need to make sure I use only the facts and numbers mentioned.\n\nThe first part is the daily Supertrend down, flipped 76 bars ago, weekly down, line 120.46. Then the close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 120.46 on a daily close above the Supertrend line. The next target is 109.20, and there are contributions from the Supertrend, Ripster EMA clouds, MACD, SMA, flow, divergence, Fibonacci, volume, volatility, mean reversion, levels, and the largest in direction. Also, the largest in direction is the Supertrend and Ripster EMA clouds.\n\nI need to structure this into three sentences. Start with"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 598,
+          "prompt_tokens_details": {
+            "cached_tokens": 597
+          },
+          "completion_tokens": 220,
+          "total_tokens": 818
+        }
+      }
+    }
+  ]
+}
