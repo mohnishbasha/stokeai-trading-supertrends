@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 const ROUTES: readonly { path: string; heading: string | RegExp; picks: boolean }[] = [
   { path: "/", heading: "Today", picks: true },
+  { path: "/ticker/FXL", heading: "FXL", picks: true },
   { path: "/watchlist", heading: "Watchlist", picks: true },
   { path: "/runs", heading: "Runs", picks: false },
   { path: "/settings", heading: "Settings", picks: false },

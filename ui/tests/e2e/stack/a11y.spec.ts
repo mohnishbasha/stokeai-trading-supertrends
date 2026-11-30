@@ -15,7 +15,7 @@ interface AxeViolation {
   nodes: { target: string[] }[];
 }
 
-const ROUTES = ["/", `/date/${runDate()}`, "/watchlist", "/track-record", "/runs", "/settings", "/no/such/page"];
+const ROUTES = ["/", `/date/${runDate()}`, "/ticker/FXL", "/watchlist", "/track-record", "/runs", "/settings", "/no/such/page"];
 
 test.use({ bypassCSP: true });
 
