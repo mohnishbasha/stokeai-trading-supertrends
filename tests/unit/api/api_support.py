@@ -33,6 +33,7 @@ from supertrends.runs.service import (
     TransitionView,
     TriggerResult,
 )
+from supertrends.runs.overlays import overlay_keys
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, load_scoring_config
 from supertrends.settings import Settings
 
@@ -42,6 +43,7 @@ PROBLEM = "application/problem+json"
 NOW = datetime(2026, 11, 16, 22, 0, tzinfo=UTC)  # Monday after the close
 TRADE_DATE = date(2026, 11, 13)
 RUN_ID = "01JCX4K5M6N7P8Q9R0S1T2V3W4"
+RIBBON_60 = "UUUUDDDUUU" * 6
 OLD_RUN_ID = "01JCW4K5M6N7P8Q9R0S1T2V3W4"
 ACTIVE_ID = "01JCY4K5M6N7P8Q9R0S1T2V3W4"
 HASH = "sha256:" + "a" * 64
@@ -214,6 +216,10 @@ class FakeStore:
             scores=dict.fromkeys(others, (77.9, 70.0)),
         )
 
+    def ribbons(self, symbols: Sequence[str], trade_date: date) -> dict[str, str]:
+        self.calls.append(("ribbons", tuple(symbols), trade_date))
+        return {sym: RIBBON_60 for sym in symbols if sym != "NOBARS"}
+
     def rankings(
         self, run_id: str, limit: int, offset: int, group: str | None
     ) -> RankingPage | None:
@@ -234,14 +240,12 @@ class FakeStore:
     def bars(self, symbol: str, tf: str, start: date, end: date) -> BarsData:
         self.calls.append(("bars", symbol, tf, start, end))
         rows = [b for b in self.bar_rows if start <= b.t <= end]
-        overlays = {
-            "supertrend": [{"t": b.t.isoformat(), "value": b.c - 1.0, "dir": 1} for b in rows],
-            "sma_20": [],
-            "sma_50": [],
-            "sma_200": [],
-            "ripster_c2": [],
-            "ripster_c3": [],
+        overlays: dict[str, list[dict[str, Any]]] = {
+            key: [] for key in overlay_keys(load_scoring_config(CONFIG_PATH))
         }
+        overlays["supertrend"] = [
+            {"t": b.t.isoformat(), "value": b.c - 1.0, "dir": 1} for b in rows
+        ]
         return BarsData(rows, overlays)
 
     def list_runs(self, limit: int, before: str | None) -> list[RunView]:

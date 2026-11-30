@@ -18,14 +18,17 @@ from supertrends.api import deps
 from supertrends.api.openapi import render_openapi
 from supertrends.runs import dates
 from supertrends.runs.narrator import DISCLAIMER
+from supertrends.runs.overlays import overlay_keys
 from supertrends.runs.service import TriggerResult
-from supertrends.scoring.config import FACTOR_IDS
+from supertrends.scoring.config import FACTOR_IDS, load_scoring_config
 from tests.unit.api.api_support import (
     ACTIVE_ID,
     AUTH,
+    CONFIG_PATH,
     HASH,
     NOW,
     OLD_RUN_ID,
+    RIBBON_60,
     RUN_ID,
     TOKEN,
     make_client,
@@ -180,6 +183,16 @@ def test_contract_api_rankings_by_date_sorted_with_data_quality_and_exclusions()
     assert paged["total"] == 3
 
 
+def test_contract_api_rankings_items_carry_ribbon() -> None:
+    client, store = make_client()
+    body = client.get("/api/v1/rankings", params={"date": "2026-11-13"}).json()
+    assert [i["ribbon"] for i in body["items"]] == [RIBBON_60] * 3
+    assert len(body["items"][0]["ribbon"]) == 60
+    asked = [c for c in store.calls if c[0] == "ribbons"]
+    assert len(asked) == 1, "one batched call for the whole page"
+    assert asked[0][1] == tuple(i["ticker"] for i in body["items"])
+
+
 def test_contract_api_rankings_validation_and_errors() -> None:
     client, store = make_client()
     problem(client.get("/api/v1/rankings?limit=0"), 422, "validation-error")
@@ -228,6 +241,13 @@ def test_contract_api_ticker_analysis_not_scored_in_run_is_excluded_not_in_run()
     assert body["exclusion_reason"] == "not_in_run"
 
 
+def test_contract_api_analysis_carries_ribbon_for_scored_excluded_and_not_in_run() -> None:
+    client, _ = make_client()
+    for symbol in ("ORCL", "ABC", "SPY"):
+        body = client.get(f"/api/v1/tickers/{symbol}/analysis").json()
+        assert body["ribbon"] == RIBBON_60, symbol
+
+
 def test_contract_api_ticker_analysis_unknown_symbol_returns_404() -> None:
     client, store = make_client()
     problem(client.get("/api/v1/tickers/ZZZZ/analysis"), 404, "ticker-not-found")
@@ -258,14 +278,20 @@ def test_contract_api_ticker_bars_range_and_pagination_bounded() -> None:
         "c": 223.5,
         "v": 9123000,
     }
-    assert set(body["overlays"]) == {
-        "supertrend",
-        "sma_20",
-        "sma_50",
-        "sma_200",
-        "ripster_c2",
-        "ripster_c3",
-    }
+    assert set(body["overlays"]) == set(overlay_keys(load_scoring_config(CONFIG_PATH)))
+    assert {
+        "supertrend_flips",
+        "ripster_c1",
+        "ripster_c4",
+        "ripster_c5",
+        "macd",
+        "rsi",
+        "divergences",
+        "volume_flow",
+        "fibonacci",
+        "support",
+        "resistance",
+    } <= set(body["overlays"])
     assert "disclaimer" not in body
     ranged = client.get("/api/v1/tickers/ORCL/bars?from=2026-11-12&to=2026-11-13").json()
     assert [b["t"] for b in ranged["bars"]] == ["2026-11-12", "2026-11-13"]

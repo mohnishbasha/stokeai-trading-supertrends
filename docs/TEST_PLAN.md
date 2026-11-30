@@ -1382,7 +1382,22 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-119 | `overlays_have_all_keys_and_no_nan` | Overlay keys, NaN-free | FR-804, S3-T09 | Automated |
 | TS-API-120 | `overlays_sma_warmup_points_are_omitted` | Warm-up omitted | FR-804, S3-T09 | Automated |
 | TS-API-121 | `overlays_weekly_series_labels_the_last_session_of_each_week` | Weekly resample | FR-804, ADR-033, S3-T09 | Automated |
-| TS-API-122 | `overlays_ribbon_is_last_ten_directions_oldest_first` | Ribbon string | FR-801, S3-T09 | Automated |
+| TS-API-122 | `overlays_ribbon_is_last_sixty_directions_oldest_first` | Ribbon string, 60 sessions (DESIGN 5.1, ADR-076) | FR-801, S4-T04 | Automated |
+| TS-API-123 | `overlays_supertrend_flips_marks_every_direction_change` | Flip markers with direction and price | FR-804, S4-T04 | Automated |
+| TS-API-124 | `overlays_ripster_has_all_five_clouds_with_state` | `ripster_c1` to `ripster_c5`, bullish or bearish state | FR-804, S4-T04 | Automated |
+| TS-API-125 | `overlays_macd_series_matches_indicator_and_omits_warmup` | MACD line, signal, histogram | FR-804, S4-T04 | Automated |
+| TS-API-126 | `overlays_rsi_series_and_divergence_markers_have_date_kind_indicator` | RSI(14) and divergence markers | FR-804, S4-T04 | Automated |
+| TS-API-127 | `overlays_volume_flow_split_sums_to_volume_and_is_labelled_estimated` | Buy plus sell equals volume; `quality` and `label` | FR-804, S4-T04 | Automated |
+| TS-API-128 | `overlays_fibonacci_levels_have_ratio_price_and_kind` | Levels as of the last bar | FR-804, S4-T04 | Automated |
+| TS-API-129 | `overlays_support_resistance_strength_word_matches_numeric` | `strong`, `moderate`, `weak` thresholds | FR-804, S4-T04 | Automated |
+| TS-API-130 | `overlays_truncated_series_gives_same_points_no_lookahead` | Points up to t unchanged when later bars are dropped | FR-804, S4-T04 | Automated |
+| TS-API-131 | `overlays_weekly_timeframe_has_every_key` | Weekly series uses weekly pivot widths | FR-804, S4-T04 | Automated |
+| TS-API-132 | `overlays_short_history_gives_empty_lists_not_errors` | Every key present, NaN-free | FR-804, S4-T04 | Automated |
+| TS-API-133 | `contract_api_rankings_items_carry_ribbon` | `ribbon` per ranking item | FR-802, S4-T04 | Automated |
+| TS-API-134 | `contract_api_analysis_carries_ribbon_for_scored_excluded_and_not_in_run` | `ribbon` on the analysis payload | FR-803, S4-T04 | Automated |
+| TS-API-135 | `contract_api_ticker_bars_returns_every_documented_overlay_key` | Key set of the bars response | FR-804, S4-T04 | Automated |
+| TS-API-136 | `it_rankings_ribbon_is_60_sessions_from_postgres` | `PgStore.ribbons` batch, one bars query | FR-802, S4-T04 | Automated |
+| TS-API-137 | `it_bars_overlays_full_set_over_real_bars_and_range` | All overlay keys over Postgres bars, range filter, weekly | FR-804, S4-T04 | Automated |
 
 ### 10.12 UI (TS-UI)
 
