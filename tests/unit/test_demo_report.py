@@ -139,8 +139,9 @@ def test_demo_playwright_config_and_spec_cover_every_screen() -> None:
     for name in dr.SCREEN_NAMES:
         assert f'"{name}"' in spec, name
     assert "DEMO DATA: synthetic prices, not real markets" in spec
-    smoke = (REPO / "ui" / "playwright.config.ts").read_text()
-    assert "demo/**" in smoke  # the smoke suite does not run the demo spec
+    stack = (REPO / "ui" / "playwright.config.ts").read_text()
+    # The stack e2e suite (make e2e) only collects tests/e2e/stack, so it never runs the demo spec.
+    assert 'testDir: "./tests/e2e/stack"' in stack
 
 
 def test_ci_demo_job_installs_the_playwright_browser_before_demo_verify() -> None:
