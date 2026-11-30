@@ -238,6 +238,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - name: Install pg_dump 17 (matches the Postgres 17 service; backup round trip, S6-T06)
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client-17 && echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: npm --prefix ui ci
       - run: make coverage
@@ -271,6 +273,8 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
+      - name: Install pg_dump 17 (matches the Postgres 17 service; backup round trip, S6-T06)
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client-17 && echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: uv run pytest tests/integration -q
 
