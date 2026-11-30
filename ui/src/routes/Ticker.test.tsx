@@ -7,7 +7,7 @@ import type { ChartModel } from "../lib/chart/model";
 import type { OverlayId } from "../lib/chart/overlays";
 import { UI_STORAGE_KEY, useUiStore } from "../store/ui";
 import { seriousViolations, THEMES } from "../test/axe";
-import { buildBarsResponse, buildEmptyBarsResponse } from "../test/barsFixtures";
+import { buildBarsResponse, buildEmptyBarsResponse, must } from "../test/barsFixtures";
 import { buildAnalysis, buildPick, buildRecommendations, buildRunList, FIXTURE_DISCLAIMER } from "../test/fixtures";
 import { calls, jsonResponse, mockApi, problemResponse, renderApp, type Handler } from "../test/render";
 
@@ -102,11 +102,11 @@ describe("Ticker header and chart (TS-UI-013, TS-UI-015, TS-UI-016)", () => {
   it("exposes the Supertrend length and last value from the payload", async () => {
     setup();
     await chartRegion();
-    const st = bars.overlays["supertrend"]!;
+    const st = must(bars.overlays["supertrend"]);
     const chart = screen.getByRole("region", { name: "Chart" });
     expect(chart).toHaveAttribute("data-supertrend-length", String(st.length));
-    expect(chart).toHaveAttribute("data-supertrend-last", String(st.at(-1)!["value"]));
-    expect(engine.renders.at(-1)!.model.supertrend.points).toHaveLength(st.length);
+    expect(chart).toHaveAttribute("data-supertrend-last", String(must(st.at(-1))["value"]));
+    expect(must(engine.renders.at(-1)).model.supertrend.points).toHaveLength(st.length);
   });
 
   it("requests daily bars and switches to weekly", async () => {
@@ -132,31 +132,31 @@ describe("overlay toggles (TS-UI-017)", () => {
     const { user } = setup();
     await chartRegion();
     const toolbar = screen.getByRole("toolbar", { name: "Chart overlays" });
-    expect(within(toolbar).getByRole("button", { name: /Supertrend/ })).toHaveAttribute("aria-pressed", "true");
-    expect(within(toolbar).getByRole("button", { name: /Cloud 5\/12/ })).toHaveAttribute("aria-pressed", "true");
-    const sma20 = within(toolbar).getByRole("button", { name: /SMA 20/ });
+    expect(within(toolbar).getByRole("button", { name: "Supertrend" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(toolbar).getByRole("button", { name: "Cloud 5/12" })).toHaveAttribute("aria-pressed", "true");
+    const sma20 = within(toolbar).getByRole("button", { name: "SMA 20" });
     expect(sma20).toHaveAttribute("aria-pressed", "false");
     await user.click(sma20);
     expect(sma20).toHaveAttribute("aria-pressed", "true");
     expect(useUiStore.getState().overlays["sma_20"]).toBe(true);
     expect(localStorage.getItem(UI_STORAGE_KEY)).toContain('"sma_20":true');
-    expect(engine.renders.at(-1)!.visible.has("sma_20")).toBe(true);
+    expect(must(engine.renders.at(-1)).visible.has("sma_20")).toBe(true);
   });
 
   it("restores the defaults with Reset overlays", async () => {
     const { user } = setup();
     await chartRegion();
-    await user.click(screen.getByRole("button", { name: /SMA 50/ }));
-    await user.click(screen.getByRole("button", { name: /Supertrend/ }));
+    await user.click(screen.getByRole("button", { name: "SMA 50" }));
+    await user.click(screen.getByRole("button", { name: "Supertrend" }));
     await user.click(screen.getByRole("button", { name: "Reset overlays" }));
-    expect(screen.getByRole("button", { name: /SMA 50/ })).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByRole("button", { name: /Supertrend/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "SMA 50" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Supertrend" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("disables an overlay with no data and says why", async () => {
     const { user } = setup();
     await chartRegion();
-    const sma200 = screen.getByRole("button", { name: /SMA 200/ });
+    const sma200 = screen.getByRole("button", { name: "SMA 200" });
     expect(sma200).toHaveAttribute("aria-disabled", "true");
     expect(sma200).toHaveAccessibleDescription("Needs 200 sessions of history");
     await user.click(sma200);
@@ -167,8 +167,8 @@ describe("overlay toggles (TS-UI-017)", () => {
     useUiStore.getState().setOverlay("macd", true);
     setup();
     await chartRegion();
-    expect(screen.getByRole("button", { name: /MACD/ })).toHaveAttribute("aria-pressed", "true");
-    expect(engine.renders.at(-1)!.visible.has("macd")).toBe(true);
+    expect(screen.getByRole("button", { name: "MACD" })).toHaveAttribute("aria-pressed", "true");
+    expect(must(engine.renders.at(-1)).visible.has("macd")).toBe(true);
   });
 });
 
@@ -181,7 +181,7 @@ describe("chart keyboard path and the table alternative (TS-UI-018)", () => {
     expect(engine.cursor.at(-1)).toBe(59);
     const live = screen.getByTestId("chart-live");
     expect(live).toHaveAttribute("aria-live", "polite");
-    expect(live).toHaveTextContent(`${bars.bars[59]!.t}: open`);
+    expect(live).toHaveTextContent(`${must(bars.bars[59]).t}: open`);
     fireEvent.keyDown(region, { key: "ArrowLeft" });
     expect(engine.cursor.at(-1)).toBe(58);
     fireEvent.keyDown(region, { key: "ArrowLeft", shiftKey: true });
@@ -226,8 +226,8 @@ describe("chart keyboard path and the table alternative (TS-UI-018)", () => {
     const table = screen.getByRole("table", { name: /AAPL daily bars/ });
     expect(within(table).getAllByRole("row")).toHaveLength(61);
     expect(within(table).getByRole("columnheader", { name: "Supertrend" })).toBeInTheDocument();
-    const firstRow = within(table).getAllByRole("row")[1]!;
-    expect(within(firstRow).getByRole("rowheader")).toHaveTextContent(bars.bars[59]!.t);
+    const firstRow = must(within(table).getAllByRole("row")[1]);
+    expect(within(firstRow).getByRole("rowheader")).toHaveTextContent(must(bars.bars[59]).t);
     expect(screen.queryByRole("application")).toBeNull();
     expect(engine.disposed).toBe(1);
     const back = screen.getByRole("button", { name: "View as chart" });
@@ -240,7 +240,7 @@ describe("chart keyboard path and the table alternative (TS-UI-018)", () => {
   it("lists the chart levels in the Key levels section", async () => {
     setup();
     const levels = await screen.findByRole("region", { name: "Key levels" });
-    expect(within(levels).getByText("Support")).toBeInTheDocument();
+    expect(await within(levels).findByText("Support")).toBeInTheDocument();
     expect(within(levels).getByText("Resistance")).toBeInTheDocument();
     expect(within(levels).getByText("Fib 61.8%")).toBeInTheDocument();
   });
@@ -251,11 +251,11 @@ describe("sub-panels (TS-UI-019)", () => {
     const { user } = setup();
     await chartRegion();
     expect(screen.getByText("Estimated order flow: daily estimate")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /MACD/ }));
-    await user.click(screen.getByRole("button", { name: /RSI/ }));
-    const visible = engine.renders.at(-1)!.visible;
+    await user.click(screen.getByRole("button", { name: "MACD" }));
+    await user.click(screen.getByRole("button", { name: "RSI" }));
+    const visible = must(engine.renders.at(-1)).visible;
     expect(visible.has("macd") && visible.has("rsi") && visible.has("volume")).toBe(true);
-    expect(engine.renders.at(-1)!.model.divergences.length).toBeGreaterThan(0);
+    expect(must(engine.renders.at(-1)).model.divergences.length).toBeGreaterThan(0);
   });
 });
 
@@ -271,7 +271,7 @@ describe("invalidation level (TS-UI-023)", () => {
     const levels = screen.getByRole("region", { name: "Key levels" });
     expect(await within(levels).findByText("188.25: daily close below the Supertrend line")).toBeInTheDocument();
     expect(calls(fetchMock).map(([, p]) => p)).toContain("/api/v1/recommendations?date=2026-11-13");
-    expect(engine.renders.at(-1)!.model.levels.find((l) => l.group === "invalidation")?.price).toBe(188.25);
+    expect(must(engine.renders.at(-1)).model.levels.find((l) => l.group === "invalidation")?.price).toBe(188.25);
   });
 });
 
@@ -281,7 +281,7 @@ describe("right rail", () => {
     const table = await screen.findByRole("table", { name: /Factors/ });
     const rows = within(table).getAllByRole("row");
     expect(rows).toHaveLength(1 + 4 + 2);
-    const st = within(table).getByRole("row", { name: /Supertrend/ });
+    const st = within(table).getByRole("row", { name: /^Supertrend / });
     expect(within(st).getByText("100.0")).toBeInTheDocument();
     expect(within(st).getByText("+23.4")).toBeInTheDocument();
     const missing = within(table).getByRole("row", { name: /Fundamentals/ });
@@ -302,7 +302,7 @@ describe("right rail", () => {
     const regime = await screen.findByRole("region", { name: "Regime" });
     expect(within(regime).getByText(/Trending/)).toBeInTheDocument();
     expect(within(regime).getByText(/Risk on/)).toBeInTheDocument();
-    expect(within(regime).getByText("Weights adjusted: trending regime, earnings in 3 days")).toBeInTheDocument();
+    expect(within(regime).getByText("Weights adjusted: trending regime, earnings in 3 days.")).toBeInTheDocument();
     await user.click(within(regime).getByRole("button", { name: "Show base vs adjusted weights" }));
     const weights = within(regime).getByRole("table", { name: "Base and adjusted weights" });
     expect(within(weights).getByRole("row", { name: /Supertrend 20.0 23.4/ })).toBeInTheDocument();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { vi } from "vitest";
-import { buildBarsResponse } from "../../test/barsFixtures";
+import { buildBarsResponse, must } from "../../test/barsFixtures";
 import { buildChartModel } from "./model";
 import { DEFAULT_VISIBLE, type OverlayId } from "./overlays";
 
@@ -144,15 +144,15 @@ describe("createPriceChart", () => {
     expect(kinds.filter((k) => k === "Custom@0")).toHaveLength(2);
     expect(kinds.filter((k) => k === "Histogram@1")).toHaveLength(2);
     expect(kinds.some((k) => k.endsWith("@2"))).toBe(false);
-    const candles = h.state.series.find((s) => s.kind === "Candlestick")!;
+    const candles = must(h.state.series.find((s) => s.kind === "Candlestick"));
     expect(candles.options).toMatchObject({ upColor: DARK_PALETTE.up, downColor: DARK_PALETTE.down, wickUpColor: DARK_PALETTE.up });
     expect(candles.data).toHaveLength(60);
     expect(candles.priceLines).toEqual([expect.objectContaining({ price: 185, title: "Invalidation 185.00", lineStyle: 2 })]);
     const [up, down] = h.state.series.filter((s) => s.kind === "Line");
-    expect(up!.options["color"]).toBe(DARK_PALETTE.up);
-    expect(down!.options["color"]).toBe(DARK_PALETTE.down);
-    expect(up!.options["lineWidth"]).toBe(2);
-    expect(h.state.markers[0]!.markers).toEqual([
+    expect(must(up).options["color"]).toBe(DARK_PALETTE.up);
+    expect(must(down).options["color"]).toBe(DARK_PALETTE.down);
+    expect(must(up).options["lineWidth"]).toBe(2);
+    expect(must(h.state.markers[0]).markers).toEqual([
       expect.objectContaining({ shape: "arrowUp", color: DARK_PALETTE.up, text: "Flip up", size: 1 }),
     ]);
   });
@@ -162,11 +162,11 @@ describe("createPriceChart", () => {
     chart.render(model, new Set<OverlayId>(["candles", "macd", "rsi"]));
     const panes = h.state.series.map((s) => `${s.kind}@${s.pane}`);
     expect(panes).toEqual(["Candlestick@0", "Histogram@1", "Line@1", "Line@1", "Line@2"]);
-    const rsi = h.state.series.at(-1)!;
+    const rsi = must(h.state.series.at(-1));
     expect(rsi.priceLines.map((p) => p["price"])).toEqual([30, 70]);
-    const rsiMarkers = h.state.markers.find((m) => m.series === rsi)!;
+    const rsiMarkers = must(h.state.markers.find((m) => m.series === rsi));
     expect(rsiMarkers.markers).toEqual([expect.objectContaining({ text: "Bullish divergence (regular)" })]);
-    const hist = h.state.series.find((s) => s.kind === "Histogram")!;
+    const hist = must(h.state.series.find((s) => s.kind === "Histogram"));
     expect((hist.data as Array<{ color: string; value: number }>).every((d) => d.color === (d.value >= 0 ? DARK_PALETTE.up : DARK_PALETTE.down))).toBe(true);
   });
 
@@ -175,10 +175,10 @@ describe("createPriceChart", () => {
     chart.render(model, new Set<OverlayId>(["candles", "sma_20", "sma_50", "sma_200", "fibonacci", "levels"]));
     const lines = h.state.series.filter((s) => s.kind === "Line");
     expect(lines.map((s) => s.options["color"])).toEqual([DARK_PALETTE.info, DARK_PALETTE.text1, DARK_PALETTE.accent]);
-    const candles = h.state.series.find((s) => s.kind === "Candlestick")!;
+    const candles = must(h.state.series.find((s) => s.kind === "Candlestick"));
     const titles = candles.priceLines.map((p) => p["title"]);
     expect(titles).toEqual(expect.arrayContaining([expect.stringMatching(/^61\.8%/), expect.stringMatching(/^Support .* strong$/)]));
-    const support = candles.priceLines.find((p) => String(p["title"]).startsWith("Support"))!;
+    const support = must(candles.priceLines.find((p) => String(p["title"]).startsWith("Support")));
     expect(String(support["color"])).toMatch(/^rgba\(/);
   });
 
@@ -197,7 +197,7 @@ describe("createPriceChart", () => {
     chart.render(model, DEFAULT_VISIBLE);
     chart.setCursor(59);
     const candles = h.state.series.find((s) => s.kind === "Candlestick");
-    expect(h.state.crosshair[0]).toEqual([model.candles[59]!.close, model.candles[59]!.time, candles]);
+    expect(h.state.crosshair[0]).toEqual([must(model.candles[59]).close, must(model.candles[59]).time, candles]);
     chart.setCursor(null);
     chart.setCursor(999);
     expect(h.state.cleared).toBe(2);
@@ -237,7 +237,7 @@ describe("createPriceChart", () => {
     const chart = mount();
     chart.render(model, DEFAULT_VISIBLE);
     chart.setPalette({ ...DARK_PALETTE, up: "#000001" });
-    const candles = h.state.series.find((s) => s.kind === "Candlestick")!;
+    const candles = must(h.state.series.find((s) => s.kind === "Candlestick"));
     expect(candles.options["upColor"]).toBe("#000001");
   });
 });
@@ -289,7 +289,7 @@ describe("CloudView (custom series that fills between two EMAs)", () => {
       useBitmapCoordinateSpace: (cb: (s: { context: typeof ctx; horizontalPixelRatio: number; verticalPixelRatio: number }) => void) =>
         cb({ context: ctx, horizontalPixelRatio: 1, verticalPixelRatio: 1 }),
     };
-    view.renderer().draw(target as never, (p: number) => p * 10, false);
+    view.renderer().draw(target as never, ((p: number) => p * 10) as never, false);
     expect(fills).toEqual(["rgba(47, 191, 143, 0.15)", "rgba(241, 103, 115, 0.15)"]);
     expect(ctx.stroke).not.toHaveBeenCalled();
     expect(view.priceValueBuilder({ time: "a", top: 2, bot: 1, tone: "up" } as never)).toEqual([1, 2, 2]);

@@ -20,6 +20,12 @@ export type BarsFixtureOptions = {
 export const SUPERTREND_WARMUP = 10;
 
 /** `count` weekday dates ending on `end`, oldest first. */
+/** Narrow an indexed read in fixtures and tests; throws instead of a non-null assertion. */
+export function must<T>(value: T | undefined | null): T {
+  if (value === undefined || value === null) throw new Error("fixture value missing");
+  return value;
+}
+
 export function sessionDates(count: number, end: string): string[] {
   const out: string[] = [];
   const day = new Date(`${end}T00:00:00Z`);
@@ -47,7 +53,7 @@ export function buildBarsResponse(options: BarsFixtureOptions = {}): BarsRespons
   const after = (warmup: number) => dates.map((t, i) => ({ t, i })).filter(({ i }) => i >= warmup);
   const supertrend = after(SUPERTREND_WARMUP).map(({ t, i }, k) => {
     const dir = k >= flipAt ? 1 : -1;
-    const bar = bars[i]!;
+    const bar = must(bars[i]);
     return { t, value: round(dir === 1 ? bar.l - 2 : bar.h + 2), dir };
   });
   const flip = supertrend[flipAt];
@@ -58,7 +64,7 @@ export function buildBarsResponse(options: BarsFixtureOptions = {}): BarsRespons
     }));
   const cloud = (warmup: number, spread: number) =>
     after(warmup).map(({ t, i }) => {
-      const mid = bars[i]!.c - 1;
+      const mid = must(bars[i]).c - 1;
       const dir = i % 17 < 12 ? 1 : -1;
       return { t, top: round(mid + spread), bot: round(mid - spread), dir, state: dir === 1 ? "bullish" : "bearish" };
     });
@@ -92,8 +98,8 @@ export function buildBarsResponse(options: BarsFixtureOptions = {}): BarsRespons
       divergences:
         lastIdx > 40
           ? [
-              { t: dates[lastIdx - 8]!, kind: "bullish", type: "regular", indicator: "rsi", confirmed_t: dates[lastIdx - 5]! },
-              { t: dates[lastIdx - 12]!, kind: "bearish", type: "hidden", indicator: "macd_hist", confirmed_t: dates[lastIdx - 9]! },
+              { t: must(dates[lastIdx - 8]), kind: "bullish", type: "regular", indicator: "rsi", confirmed_t: must(dates[lastIdx - 5]) },
+              { t: must(dates[lastIdx - 12]), kind: "bearish", type: "hidden", indicator: "macd_hist", confirmed_t: must(dates[lastIdx - 9]) },
             ]
           : [],
       volume_flow: bars.map((b) => ({

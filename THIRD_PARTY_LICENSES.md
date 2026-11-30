@@ -258,6 +258,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | estree-walker | 3.0.3 | MIT | dev |
 | esutils | 2.0.3 | BSD-2-Clause | dev |
 | expect-type | 1.4.0 | Apache-2.0 | dev |
+| fancy-canvas | 2.1.0 | MIT | runtime |
 | fast-deep-equal | 3.1.3 | MIT | dev |
 | fast-json-stable-stringify | 2.1.0 | MIT | dev |
 | fast-levenshtein | 2.0.6 | MIT | dev |
@@ -313,6 +314,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | dev |
 | lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | dev |
 | lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | dev |
+| lightweight-charts | 5.3.0 | Apache-2.0 | runtime |
 | locate-path | 6.0.0 | MIT | dev |
 | lru-cache | 11.5.3 | BlueOak-1.0.0 | dev |
 | lru-cache | 5.1.1 | ISC | dev |

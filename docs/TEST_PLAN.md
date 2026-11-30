@@ -1417,17 +1417,17 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-010 | `e2e_us001_today_card_shows_day_n_on_the_list_and_group_membership` | Card fields | FR-7xx | Deferred |
 | TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter | FR-7xx, S4-T03 | Deferred |
 | TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present) | US-002, FR-7xx | Deferred |
-| TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible | US-003 | Deferred |
+| TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible: header reads daily and weekly direction and bars since flip, with the ribbon; `ui/src/routes/Ticker.test.tsx` | US-003, S4-T04 | Automated |
 | TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management | US-004 | Deferred |
-| TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays | US-005 | Deferred |
-| TS-UI-016 | `e2e_us005_chart_supertrend_series_length_and_last_value_match_api` | Overlay matches API | US-005, S4-T04 | Deferred |
-| TS-UI-017 | `e2e_us005_chart_overlay_toggle_persists_per_browser` | Persistence | S4-T04 | Deferred |
-| TS-UI-018 | `e2e_us005_chart_keyboard_reachable_and_data_table_alternative_present` | Accessibility of chart | NFR-011, S4-T04 | Deferred |
-| TS-UI-019 | `e2e_us005_chart_subpanels_macd_rsi_volume_rendered` | Sub-panels | FR-7xx | Deferred |
+| TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays: payload to series, levels, markers and clouds mapping, toggle defaults and hints, engine series per pane; `ui/src/lib/chart/model.test.ts`, `ui/src/lib/chart/engine.test.ts`, `ui/src/routes/Ticker.test.tsx` | US-005, S4-T04 | Automated |
+| TS-UI-016 | `e2e_us005_chart_supertrend_series_length_and_last_value_match_api` | Overlay matches API, and the chart runs under the production CSP with no violation; `ui/src/lib/chart/model.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts` | US-005, S4-T04 | Automated |
+| TS-UI-017 | `e2e_us005_chart_overlay_toggle_persists_per_browser` | Persistence across a reload, and Reset overlays; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts` | S4-T04 | Automated |
+| TS-UI-018 | `e2e_us005_chart_keyboard_reachable_and_data_table_alternative_present` | Accessibility of chart: arrow, Shift, Home, End and Escape keys with a live region, zoom and pan buttons, View as table; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts` | NFR-011, S4-T04 | Automated |
+| TS-UI-019 | `e2e_us005_chart_subpanels_macd_rsi_volume_rendered` | Sub-panels: volume with the estimated buy and sell split, MACD with histogram, RSI with divergence markers; `ui/src/lib/chart/engine.test.ts`, `ui/src/routes/Ticker.test.tsx` | FR-7xx, S4-T04 | Automated |
 | TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings | US-006, S4-T05 | Deferred |
 | TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions | US-006, US-020 | Deferred |
 | TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error | S4-T05 | Deferred |
-| TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation | US-007 | Deferred |
+| TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation: the Ticker half (level from the published pick, drawn and listed) is automated in `ui/src/routes/Ticker.test.tsx` and `ui/tests/e2e/mocked/ticker.spec.ts`; the pick card half lands with S4-T03, then the row flips to Automated | US-007, S4-T04 | Deferred |
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
 | TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
@@ -1437,7 +1437,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress | US-011 | Deferred |
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency | S4-T06 | Deferred |
 | TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse | US-012, FR-7xx | Deferred |
-| TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings) | FR-7xx, S4 checklist | Deferred |
+| TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings). Ticker loading, no bars, bars error with Retry, excluded and not found are in `ui/src/routes/Ticker.test.tsx`; other screens pending | FR-7xx, S4 checklist | Deferred |
 | TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state with title, detail, request ID and a working Retry; render errors hit AppErrorBoundary; `ui/src/routes/routes.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, S4-T02 | Automated |
 | TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer | A§9, FR-7xx | Deferred |
 | TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice, project statement, license link and version in the footer; `ui/src/components/AppShell.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | A§9 | Automated |

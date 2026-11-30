@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { expect, test, type Page } from "@playwright/test";
-import { buildBarsResponse } from "../../../src/test/barsFixtures";
+import { buildBarsResponse, must } from "../../../src/test/barsFixtures";
 import { buildAnalysis, buildPick, buildRecommendations, FIXTURE_DISCLAIMER } from "../../../src/test/fixtures";
 import { mockApi } from "./api";
 
@@ -37,10 +37,10 @@ async function openTicker(page: Page, path = "/ticker/AAPL"): Promise<string[]> 
 
 test("TS-UI-016 the Supertrend series length and last value match the payload, under the strict CSP", async ({ page }) => {
   const violations = await openTicker(page);
-  const st = bars.overlays["supertrend"]!;
+  const st = must(bars.overlays["supertrend"]);
   const chart = page.getByRole("region", { name: "Chart" });
   await expect(chart).toHaveAttribute("data-supertrend-length", String(st.length));
-  await expect(chart).toHaveAttribute("data-supertrend-last", String(st.at(-1)!["value"]));
+  await expect(chart).toHaveAttribute("data-supertrend-last", String(must(st.at(-1))["value"]));
   await expect(chart.locator("canvas").first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Charting by TradingView" })).toHaveAttribute("href", "https://www.tradingview.com/");
   await expect(page.getByRole("region", { name: "Disclaimer" })).toContainText(FIXTURE_DISCLAIMER);
@@ -49,14 +49,14 @@ test("TS-UI-016 the Supertrend series length and last value match the payload, u
 
 test("TS-UI-017 an overlay toggle persists across a reload", async ({ page }) => {
   await openTicker(page);
-  const sma50 = page.getByRole("button", { name: /SMA 50/ });
+  const sma50 = page.getByRole("button", { name: "SMA 50", exact: true });
   await expect(sma50).toHaveAttribute("aria-pressed", "false");
   await sma50.click();
   await expect(sma50).toHaveAttribute("aria-pressed", "true");
   await page.reload();
-  await expect(page.getByRole("button", { name: /SMA 50/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "SMA 50", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Reset overlays" }).click();
-  await expect(page.getByRole("button", { name: /SMA 50/ })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "SMA 50", exact: true })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("TS-UI-018 the chart is keyboard reachable and has a data table alternative", async ({ page }) => {
@@ -65,9 +65,9 @@ test("TS-UI-018 the chart is keyboard reachable and has a data table alternative
   await region.focus();
   await expect(region).toBeFocused();
   await page.keyboard.press("End");
-  await expect(page.getByTestId("chart-live")).toContainText(`${bars.bars.at(-1)!.t}: open`);
+  await expect(page.getByTestId("chart-live")).toContainText(`${must(bars.bars.at(-1)).t}: open`);
   await page.keyboard.press("ArrowLeft");
-  await expect(page.getByTestId("chart-live")).toContainText(`${bars.bars.at(-2)!.t}: open`);
+  await expect(page.getByTestId("chart-live")).toContainText(`${must(bars.bars.at(-2)).t}: open`);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("toolbar", { name: "Chart controls" })).toBeFocused();
   await page.getByRole("button", { name: "View as table" }).click();

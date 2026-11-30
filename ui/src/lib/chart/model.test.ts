@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
-import { buildBarsResponse, buildEmptyBarsResponse, SUPERTREND_WARMUP } from "../../test/barsFixtures";
+import { buildBarsResponse, buildEmptyBarsResponse, SUPERTREND_WARMUP, must } from "../../test/barsFixtures";
 import {
   buildChartModel,
   chartAriaLabel,
@@ -47,29 +47,29 @@ describe("buildChartModel maps API series to chart series", () => {
 
   it("maps bars to candles with the bar date as the time", () => {
     expect(model.candles).toHaveLength(60);
-    const bar = resp.bars[59]!;
+    const bar = must(resp.bars[59]);
     expect(model.candles[59]).toEqual({ time: bar.t, open: bar.o, high: bar.h, low: bar.l, close: bar.c });
   });
 
   it("keeps the Supertrend length and last value equal to the payload", () => {
-    const st = resp.overlays["supertrend"]!;
-    expect(supertrendStats(model)).toEqual({ length: st.length, last: st[st.length - 1]!["value"], lastDir: 1 });
+    const st = must(resp.overlays["supertrend"]);
+    expect(supertrendStats(model)).toEqual({ length: st.length, last: must(st[st.length - 1])["value"], lastDir: 1 });
     expect(model.supertrend.points).toHaveLength(60 - SUPERTREND_WARMUP);
   });
 
   it("splits the Supertrend into an up and a down line with gaps at the other direction", () => {
-    const st = resp.overlays["supertrend"]!;
+    const st = must(resp.overlays["supertrend"]);
     expect(model.supertrend.up).toHaveLength(st.length);
     expect(model.supertrend.down).toHaveLength(st.length);
-    expect(model.supertrend.down[0]).toEqual({ time: st[0]!["t"], value: st[0]!["value"] });
-    expect(model.supertrend.up[0]).toEqual({ time: st[0]!["t"] });
-    expect(model.supertrend.up[20]).toEqual({ time: st[20]!["t"], value: st[20]!["value"] });
-    expect(model.supertrend.down[20]).toEqual({ time: st[20]!["t"] });
+    expect(model.supertrend.down[0]).toEqual({ time: must(st[0])["t"], value: must(st[0])["value"] });
+    expect(model.supertrend.up[0]).toEqual({ time: must(st[0])["t"] });
+    expect(model.supertrend.up[20]).toEqual({ time: must(st[20])["t"], value: must(st[20])["value"] });
+    expect(model.supertrend.down[20]).toEqual({ time: must(st[20])["t"] });
   });
 
   it("marks each flip with a triangle-like arrow and words, not color alone", () => {
     expect(model.supertrend.flips).toEqual([
-      { time: resp.overlays["supertrend"]![20]!["t"], position: "belowBar", shape: "arrowUp", tone: "up", text: "Flip up" },
+      { time: must(must(resp.overlays["supertrend"])[20])["t"], position: "belowBar", shape: "arrowUp", tone: "up", text: "Flip up" },
     ]);
   });
 
@@ -77,13 +77,13 @@ describe("buildChartModel maps API series to chart series", () => {
     expect(model.sma.sma_20).toHaveLength(41);
     expect(model.sma.sma_50).toHaveLength(11);
     expect(model.sma.sma_200).toEqual([]);
-    expect(model.sma.sma_20[0]).toEqual({ time: resp.overlays["sma_20"]![0]!["t"], value: resp.overlays["sma_20"]![0]!["value"] });
+    expect(model.sma.sma_20[0]).toEqual({ time: must(must(resp.overlays["sma_20"])[0])["t"], value: must(must(resp.overlays["sma_20"])[0])["value"] });
   });
 
   it("maps clouds with a tone from the cloud state", () => {
-    const c2 = resp.overlays["ripster_c2"]!;
+    const c2 = must(resp.overlays["ripster_c2"]);
     expect(model.clouds.ripster_c2).toHaveLength(c2.length);
-    const p = c2[0]!;
+    const p = must(c2[0]);
     expect(model.clouds.ripster_c2[0]).toEqual({
       time: p["t"],
       top: p["top"],
@@ -93,17 +93,17 @@ describe("buildChartModel maps API series to chart series", () => {
   });
 
   it("maps volume with the estimated buy and sell split", () => {
-    const bar = resp.bars[5]!;
+    const bar = must(resp.bars[5]);
     expect(model.volume[5]).toEqual({ time: bar.t, total: bar.v, buy: bar.v * 0.6, sell: bar.v * 0.4 });
   });
 
   it("maps MACD with the histogram tone by sign", () => {
     for (const p of model.macd) expect(p.tone).toBe(p.hist >= 0 ? "up" : "down");
-    expect(model.macd).toHaveLength(resp.overlays["macd"]!.length);
+    expect(model.macd).toHaveLength(must(resp.overlays["macd"]).length);
   });
 
   it("maps RSI and divergence markers with a text label per indicator", () => {
-    expect(model.rsi).toHaveLength(resp.overlays["rsi"]!.length);
+    expect(model.rsi).toHaveLength(must(resp.overlays["rsi"]).length);
     expect(model.divergences).toEqual([
       expect.objectContaining({ indicator: "rsi", shape: "arrowUp", position: "belowBar", tone: "up", text: "Bullish divergence (regular)" }),
       expect.objectContaining({ indicator: "macd_hist", shape: "arrowDown", position: "aboveBar", tone: "down", text: "Bearish divergence (hidden)" }),
@@ -111,7 +111,7 @@ describe("buildChartModel maps API series to chart series", () => {
   });
 
   it("builds price levels: Fibonacci, support, resistance with strength, invalidation", () => {
-    const last = resp.bars[59]!.c;
+    const last = must(resp.bars[59]).c;
     const fib = model.levels.filter((l) => l.group === "fibonacci");
     expect(fib.map((l) => l.label)).toEqual([
       `38.2%  ${(last - 4).toFixed(2)}`,
@@ -123,9 +123,9 @@ describe("buildChartModel maps API series to chart series", () => {
     expect(support).toMatchObject({ label: `Support ${(last - 5).toFixed(2)} strong`, dashed: false });
     const resistance = model.levels.find((l) => l.group === "resistance");
     expect(resistance).toMatchObject({ label: `Resistance ${(last + 4).toFixed(2)} weak` });
-    expect(support!.opacity).toBeGreaterThan(resistance!.opacity);
-    expect(resistance!.opacity).toBeGreaterThanOrEqual(0.35);
-    expect(support!.opacity).toBeLessThanOrEqual(1);
+    expect(must(support).opacity).toBeGreaterThan(must(resistance).opacity);
+    expect(must(resistance).opacity).toBeGreaterThanOrEqual(0.35);
+    expect(must(support).opacity).toBeLessThanOrEqual(1);
     expect(model.levels.find((l) => l.group === "invalidation")).toMatchObject({ price: 190.5, label: "Invalidation 190.50", dashed: true });
   });
 
@@ -145,7 +145,7 @@ describe("buildChartModel maps API series to chart series", () => {
     expect(supertrendStats(empty)).toEqual({ length: 0, last: null, lastDir: null });
     const noKeys = buildChartModel({ ...resp, overlays: {} });
     expect(noKeys.supertrend.points).toEqual([]);
-    expect(noKeys.volume[0]).toEqual({ time: resp.bars[0]!.t, total: resp.bars[0]!.v, buy: null, sell: null });
+    expect(noKeys.volume[0]).toEqual({ time: must(resp.bars[0]).t, total: must(resp.bars[0]).v, buy: null, sell: null });
   });
 });
 
@@ -197,14 +197,14 @@ describe("data table alternative (DESIGN 6.2)", () => {
     const visible = new Set<OverlayId>(["candles", "supertrend", "sma_20", "macd", "ripster_c2"]);
     const rows = tableRows(model, visible);
     expect(rows).toHaveLength(60);
-    const newest = rows[0]!;
-    const bar = resp.bars[59]!;
-    const st = resp.overlays["supertrend"]!.at(-1)!;
+    const newest = must(rows[0]);
+    const bar = must(resp.bars[59]);
+    const st = must(must(resp.overlays["supertrend"]).at(-1));
     expect(newest["date"]).toBe(bar.t);
     expect(newest["close"]).toBe(bar.c.toFixed(2));
     expect(newest["supertrend"]).toBe((st["value"] as number).toFixed(2));
     expect(newest["direction"]).toBe("Up");
-    const oldest = rows[59]!;
+    const oldest = must(rows[59]);
     expect(oldest["supertrend"]).toBe("n/a");
     expect(oldest["direction"]).toBe("n/a");
     expect(oldest["sma_20"]).toBe("n/a");
@@ -222,9 +222,9 @@ describe("keyboard cursor text and chart label (DESIGN C-26, 11.5)", () => {
   const model = buildChartModel(resp);
 
   it("describes the bar under the cursor with each visible SMA", () => {
-    const bar = resp.bars[59]!;
-    const st = resp.overlays["supertrend"]!.at(-1)!;
-    const sma = resp.overlays["sma_20"]!.at(-1)!;
+    const bar = must(resp.bars[59]);
+    const st = must(must(resp.overlays["supertrend"]).at(-1));
+    const sma = must(must(resp.overlays["sma_20"]).at(-1));
     const text = cursorText(model, 59, new Set<OverlayId>(["supertrend", "sma_20"]));
     expect(text).toBe(
       `${bar.t}: open ${bar.o.toFixed(2)}, high ${bar.h.toFixed(2)}, low ${bar.l.toFixed(2)}, close ${bar.c.toFixed(2)}, ` +
