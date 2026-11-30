@@ -678,6 +678,14 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The main bundle grows by about 170 KB minified and passes Vite's 500 KB warning; splitting the Ticker route into a lazy chunk is a follow-up. Library upgrades are confined to `engine.ts` and `engine.test.ts`. Markers use arrows, not triangles (DESIGN 6.1 updated). No chart output feeds scoring, ranking or selection.
 - **Status:** Accepted pending owner confirmation.
 
+
+### ADR-090: Narrative provider, versioned prompts and the OpenAI-compatible request shape (S5-T01)
+- **Context:** Sprint 5 adds the LLM narrative path (PRD 7.17, ARCHITECTURE 7.8, NFR-012) behind the Sprint 3 template. The endpoint is the OpenAI-compatible gateway in front of vLLM on Stoke.
+- **Decision:** `narrative/provider.py` defines `NarrativeProvider` (`generate(evidence, *, temperature, timeout_s) -> NarrativeDraft`, `status()`), with `TemplateProvider` and `OpenAICompatibleProvider` (httpx, synchronous like the orchestrator). Request shape, checked against the official OpenAI Chat Completions reference and the vLLM OpenAI-compatible server docs on 2026-11-30: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions`, JSON body `model`, `messages` (`system` then `user`), `max_tokens`, `temperature`; optional `Authorization: Bearer`; the answer is read from `choices[0].message.content`, tokens from `usage.prompt_tokens` and `usage.completion_tokens`, model from `model`. OpenAI marks `max_tokens` deprecated in favor of `max_completion_tokens` (and o-series models reject it); vLLM and the Stoke gateway accept `max_tokens`, so the spec field is kept, and a switch is a one-line change in `request_body` if the gateway changes. Prompts live in `narrative/prompts/<version>.system.txt` and `<version>.user.txt`; `PROMPT_VERSION` (`v1`) is stored with each narrative (`template-v1` for the template). The user prompt is `prompt.render_evidence`: a compact rendering of whitelisted evidence fields (labels, numbers, engine-written reasons, a ticker matching a strict pattern), so no provider-supplied string reaches the model. Token budget: estimate `ceil(chars / 3) + 4` per message (no tokenizer dependency, conservative), 900 prompt tokens, `max_tokens` 220; over budget drops reasons per factor (3, 2, 1, 0) and then raises `PromptOverBudget`, which the provider reports as `NarrativeProviderError("prompt")` for the fallback (S5-T02).
+- **Alternatives rejected:** The `openai` SDK (a large dependency for one POST); tiktoken (model-specific, an extra dependency, and the gateway model's tokenizer differs anyway); rendering the whole evidence JSON (about 5.7 KB, over budget).
+- **Consequences:** The estimate over-counts on purpose, so real usage is below budget. Prompt wording changes bump `PROMPT_VERSION` and add new files; old versions stay for recorded-response tests. No draft feeds scoring, ranking or selection.
+- **Status:** Accepted pending owner confirmation.
+
 ---
 
 ## 4. Data Flows
@@ -1714,6 +1722,7 @@ class NarrativeDraft:
     model: str | None
     tokens_in: int | None
     tokens_out: int | None
+    prompt_version: str   # `v1`... for LLM drafts, `template-v1` for the template
 
 class NarrativeProvider(Protocol):
     name: Literal["template", "openai_compatible"]
@@ -1724,7 +1733,7 @@ def write_narrative(evidence: EvidenceDocument, provider: NarrativeProvider, set
     """Attempt 1 at temperature 0.3, attempt 2 at 0.0, then template. Never raises."""
 ```
 
-- `openai_compatible`: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions` with `model`, `messages` (versioned system prompt plus compact evidence rendering), `max_tokens = 220`, `temperature`. Optional `Authorization: Bearer <SUPERTRENDS_LLM_API_KEY>`. Timeout `SUPERTRENDS_LLM_TIMEOUT_SECONDS` (default 8).
+- `openai_compatible`: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions` with `model`, `messages` (versioned system prompt from `narrative/prompts/` plus compact evidence rendering, ADR-090), `max_tokens = 220`, `temperature`. Optional `Authorization: Bearer <SUPERTRENDS_LLM_API_KEY>`. Timeout `SUPERTRENDS_LLM_TIMEOUT_SECONDS` (default 8).
 - Prompt budget: the rendered prompt must be at most 900 tokens (counted with a fixed tokenizer approximation in code, tested in CI on the fixture set); if over budget, lower-ranked factor reasons are dropped from the rendering until it fits.
 - Validation chain on every draft: plain text only (no Markdown links, no HTML), 3 to 5 sentences, max 1200 characters, banned phrases ("guaranteed", "will", "can't lose", position size, options, leverage terms), numeric guard (every number in the text matches an evidence value within rounding to the displayed precision). Rejection reasons are recorded in `narratives.rejection_reasons`.
 - `template`: deterministic, built from the evidence document in the required order (Supertrend state and the Ripster 34/50 cloud bias, two largest positive contributions, largest opposing factor, invalidation level); always passes the numeric guard (tested).
