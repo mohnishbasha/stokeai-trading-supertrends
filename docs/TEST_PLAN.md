@@ -1648,6 +1648,11 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-152 | `unit_worker_loop_beats_before_every_poll` | The worker touches its heartbeat before each poll | ADR-075, S3-T12 | Automated |
 | TS-DEP-153 | `unit_compose_worker_heartbeat_healthcheck_fixture_watchlist` | The Compose worker healthcheck reads the heartbeat on its tmpfs; app and worker seed the fixture watchlist | ADR-075, S3-T12 | Automated |
 | TS-DEP-154 | `chart_kind_profile_seeds_the_fixture_watchlist_only` | kind sets `SUPERTRENDS_WATCHLIST_SEED`; the default profile leaves it unset | ADR-075, S3-T12 | Automated |
+| TS-DEP-155 | `unit_ui_assets_served_with_immutable_year_long_cache` | `/assets/app-abc123.js` returns 200 with `Cache-Control: public, max-age=31536000, immutable` | A§6.1, A§10, S4-T07 | Automated |
+| TS-DEP-156 | `unit_ui_index_html_served_with_no_cache` | `/` and `/index.html` return the shell with `Cache-Control: no-cache` | A§6.1, S4-T07 | Automated |
+| TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
+| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` and `/mcp` stay problem+json 404; `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
+| TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
@@ -1690,6 +1695,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Deferred |
 | TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md` |
 | TS-SEC-037 | `unit_network_outbound_connection_attempt_fails_blocked` | Unit tests run with sockets disabled (`pytest-socket`: `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1`); an outbound connection raises `SocketConnectBlockedError`, loopback still works | A§7, Sprint 1 checklist, S1-T02 | Automated |
+| TS-SEC-038 | `unit_security_headers_on_every_response_including_api_probe_and_error_responses` | CSP (exact string), nosniff, Referrer-Policy, COOP, Permissions-Policy on UI, API, 404, and 421 responses | A§6.1, A§9, S4-T07 | Automated |
+| TS-SEC-039 | `unit_security_csp_forbids_inline_script_and_style_and_external_connect` | The CSP has no `unsafe-inline`, `unsafe-eval`, or wildcard source; `connect-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'` | A§9, S4-T07 | Automated |
+| TS-SEC-040 | `it_security_built_index_html_has_no_inline_script_or_style` | When `ui/dist/index.html` exists (after `npm run build`), it holds no inline `<script>`, `<style>`, `style=`, or `on*=` handler | A§9, S4-T07 | Automated |
 
 ### 10.18 Accessibility (TS-A11Y)
 
