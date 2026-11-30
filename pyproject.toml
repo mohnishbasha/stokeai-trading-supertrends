@@ -55,6 +55,7 @@ dev = [
     "pip-licenses>=5.0",
     "pytest-socket>=0.8.1",
     "jsonschema>=4.26.0",
+    "pandas>=2",
 ]
 
 [tool.hatch.version]

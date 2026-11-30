@@ -10,18 +10,23 @@ from __future__ import annotations
 import json
 from datetime import UTC, date, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
+import pytest
 from jsonschema import Draft202012Validator
 
 from supertrends.api import deps
 from supertrends.api.openapi import render_openapi
+from supertrends.api.routes.read import BandName
 from supertrends.runs import dates
 from supertrends.runs.narrator import DISCLAIMER
 from supertrends.runs.overlays import overlay_keys
 from supertrends.runs.reads import AnalysisRows, ConfigVersionRow, FactorRow
 from supertrends.runs.service import TriggerResult
+from supertrends.scoring.composite import Band
 from supertrends.scoring.config import FACTOR_IDS, config_hash, load_scoring_config
+from supertrends.trackrecord.queries import BacktestDetail, BacktestSummary, EquityPoint
+from supertrends.trackrecord.stats import OutcomeRow, PickRecord
 from tests.unit.api.api_support import (
     ACTIVE_ID,
     AUTH,
@@ -579,3 +584,130 @@ def test_contract_api_analysis_carries_earnings_countdown_event_risk_and_fundame
     assert plain["days_to_earnings"] is None
     assert plain["event_risk"] is False
     assert plain["fundamentals"] is None
+
+
+# --- track record and backtests (S6-T02, TS-TRK-019) ---------------------------------------------
+
+TRACK = "/api/v1/track-record"
+
+
+def _tr_pick(i: int, side: str = "buy", band: str = "Buy", excess: float | None = 0.02, **kw: Any):  # type: ignore[no-untyped-def]
+    return PickRecord(
+        recommendation_id=f"rec-{i}",
+        trade_date=date(2026, 11, 1 + i),
+        symbol=f"T{i}",
+        side=side,
+        rank=1,
+        band=band,
+        display_score=71.24,
+        confidence=57.6,
+        config_hash=kw.get("config_hash", HASH),
+        entry_price=51.2,
+        entry_date=None,
+        outcomes={} if excess is None else {5: OutcomeRow(excess + 0.001, 0.001, excess)},
+    )
+
+
+def test_contract_api_track_record_filters_from_to_side_band_config_version() -> None:
+    client, store = make_client()
+    other = "sha256:" + "b" * 64
+    store.track_picks = [
+        _tr_pick(1),
+        _tr_pick(2, side="sell", band="Sell", excess=-0.01),
+        _tr_pick(3, band="Strong Buy", config_hash=other),
+        _tr_pick(4, excess=None),
+    ]
+    body = client.get(TRACK).json()
+    assert body["disclaimer"] == DISCLAIMER
+    assert body["benchmark"] == "SPY"
+    assert body["picks_total"] == 4
+    assert body["filters"] == {"from": None, "to": None, "side": None, "band": None, "config": None}
+    pending = body["picks"][3]
+    assert pending["outcomes"] == {"1": None, "5": None, "10": None, "20": None}
+    assert body["picks"][0]["outcomes"]["5"] == {
+        "pick_pct": pytest.approx(2.1),
+        "benchmark_pct": pytest.approx(0.1),
+        "excess_pct": pytest.approx(2.0),
+    }
+    assert body["picks"][0]["confidence"] == 58
+    buy5 = next(
+        s for s in body["stats"] if (s["side"], s["horizon_days"], s["band"]) == ("buy", 5, None)
+    )
+    assert buy5["n"] == 2
+    assert buy5["small_sample"] is True
+    assert len(body["distributions"]) == 8
+
+    def get(**q: str) -> dict[str, Any]:
+        r = client.get(TRACK, params=q)
+        assert r.status_code == 200, r.text
+        body: dict[str, Any] = r.json()
+        return body
+
+    assert get(side="sell")["picks_total"] == 1
+    assert [d["side"] for d in get(side="sell")["distributions"]] == ["sell"] * 4
+    assert get(band="Strong Buy")["picks_total"] == 1
+    assert get(config=other)["picks_total"] == 1
+    assert get(**{"from": "2026-11-03", "to": "2026-11-04"})["picks_total"] == 2
+    assert get(limit="1", offset="1")["picks"][0]["ticker"] == "T2"
+    assert get(limit="1")["picks_total"] == 4
+    for bad in (
+        {"side": "hold"},
+        {"band": "Great"},
+        {"config": "abc"},
+        {"from": "nope"},
+        {"limit": "0"},
+        {"from": "2026-12-01", "to": "2026-11-01"},
+        {"bogus": "1"},
+    ):
+        assert client.get(TRACK, params=bad).status_code == 422, bad
+
+
+def test_contract_api_track_record_empty_range_is_200_with_zeros() -> None:
+    client, _ = make_client()
+    body = client.get(TRACK, params={"from": "2030-01-01"}).json()
+    assert body["picks"] == []
+    assert body["picks_total"] == 0
+    assert len(body["stats"]) == 8
+    for s in body["stats"]:
+        assert (s["n"], s["hit_rate"], s["mean_excess_pct"], s["median_excess_pct"]) == (0, 0, 0, 0)
+        assert s["worst"] is None
+        assert s["small_sample"] is True
+    assert body["disclaimer"] == DISCLAIMER
+
+
+def test_contract_api_backtests_are_labeled_hypothetical() -> None:
+    client, store = make_client()
+    bid = "01JCV4K5M6N7P8Q9R0S1T2V3W4"
+    summary = BacktestSummary(
+        bid, date(2025, 1, 2), date(2025, 12, 31), HASH, "completed", NOW, NOW, 20
+    )
+    store.backtests[bid] = BacktestDetail(
+        summary,
+        1,
+        [_tr_pick(1), _tr_pick(2, excess=-0.03)],
+        [EquityPoint(date(2025, 1, 2), 1.0, 1.0)],
+    )
+    listed = client.get("/api/v1/backtests").json()
+    assert listed["hypothetical"] is True
+    assert listed["label"] == "Backtest (hypothetical)"
+    assert listed["disclaimer"] == DISCLAIMER
+    assert listed["items"][0]["id"] == bid
+    detail = client.get(f"/api/v1/backtests/{bid}").json()
+    assert detail["hypothetical"] is True
+    assert detail["picks_count"] == 2
+    assert detail["config"] == {"version": 1, "hash": HASH}
+    assert detail["equity_curve"] == [{"date": "2025-01-02", "strategy": 1.0, "benchmark": 1.0}]
+    assert (
+        next(
+            s
+            for s in detail["stats"]
+            if (s["side"], s["horizon_days"], s["band"]) == ("buy", 5, None)
+        )["n"]
+        == 2
+    )
+    problem(client.get("/api/v1/backtests/01JCV4K5M6N7P8Q9R0S1T2V3W5"), 404, "not-found")
+    assert client.get("/api/v1/backtests/nope").status_code == 422
+
+
+def test_contract_api_track_record_band_literal_matches_scoring_bands() -> None:
+    assert set(get_args(BandName)) == {b.value for b in Band}

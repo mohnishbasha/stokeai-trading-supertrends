@@ -349,6 +349,171 @@
         "title": "AnalysisResponse",
         "type": "object"
       },
+      "BacktestDetailResponse": {
+        "description": "`GET /api/v1/backtests/{id}`. Always hypothetical.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ConfigRef"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "equity_curve": {
+            "items": {
+              "$ref": "#/components/schemas/EquityPointOut"
+            },
+            "title": "Equity Curve",
+            "type": "array"
+          },
+          "from_date": {
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "hypothetical": {
+            "const": true,
+            "default": true,
+            "title": "Hypothetical",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "picks_count": {
+            "title": "Picks Count",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          },
+          "to_date": {
+            "format": "date",
+            "title": "To Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_date",
+          "to_date",
+          "config",
+          "state",
+          "stats",
+          "equity_curve",
+          "picks_count",
+          "label",
+          "disclaimer"
+        ],
+        "title": "BacktestDetailResponse",
+        "type": "object"
+      },
+      "BacktestListItem": {
+        "description": "A backtest run in the list.",
+        "properties": {
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "from_date": {
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "tickers": {
+            "title": "Tickers",
+            "type": "integer"
+          },
+          "to_date": {
+            "format": "date",
+            "title": "To Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_date",
+          "to_date",
+          "config_hash",
+          "state",
+          "created_at",
+          "finished_at",
+          "tickers"
+        ],
+        "title": "BacktestListItem",
+        "type": "object"
+      },
+      "BacktestListResponse": {
+        "description": "`GET /api/v1/backtests`. Always hypothetical.",
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "hypothetical": {
+            "const": true,
+            "default": true,
+            "title": "Hypothetical",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "label",
+          "disclaimer"
+        ],
+        "title": "BacktestListResponse",
+        "type": "object"
+      },
       "BarOut": {
         "description": "One OHLCV bar. `t` is a date (1d, 1w) or a UTC timestamp (5m).",
         "properties": {
@@ -656,6 +821,62 @@
         "title": "DemoResponse",
         "type": "object"
       },
+      "Distribution": {
+        "description": "Excess-return histogram of one side and horizon (same filters as `stats`).",
+        "properties": {
+          "bins": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramBinOut"
+            },
+            "title": "Bins",
+            "type": "array"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "horizon_days",
+          "bins"
+        ],
+        "title": "Distribution",
+        "type": "object"
+      },
+      "EquityPointOut": {
+        "description": "One point of the hypothetical equity curve.",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "strategy",
+          "benchmark"
+        ],
+        "title": "EquityPointOut",
+        "type": "object"
+      },
       "Excluded": {
         "description": "A ticker left out of the run and why.",
         "properties": {
@@ -865,6 +1086,44 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistogramBinOut": {
+        "description": "Excess-return bin `[from_pct, to_pct)` in percent; a null edge is open ended.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "from_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Pct"
+          },
+          "to_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Pct"
+          }
+        },
+        "required": [
+          "from_pct",
+          "to_pct",
+          "count"
+        ],
+        "title": "HistogramBinOut",
         "type": "object"
       },
       "Invalidation": {
@@ -2246,6 +2505,356 @@
         "title": "TopFactor",
         "type": "object"
       },
+      "TrackRecordFilters": {
+        "description": "The filters the response was computed with (null means not filtered).",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "TrackRecordFilters",
+        "type": "object"
+      },
+      "TrackRecordOutcome": {
+        "description": "Forward return of a pick at one horizon, in percent.",
+        "properties": {
+          "benchmark_pct": {
+            "title": "Benchmark Pct",
+            "type": "number"
+          },
+          "excess_pct": {
+            "title": "Excess Pct",
+            "type": "number"
+          },
+          "pick_pct": {
+            "title": "Pick Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pick_pct",
+          "benchmark_pct",
+          "excess_pct"
+        ],
+        "title": "TrackRecordOutcome",
+        "type": "object"
+      },
+      "TrackRecordPick": {
+        "description": "A past pick with its measured outcomes; a horizon not yet measured is null.",
+        "properties": {
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "display_score": {
+            "title": "Display Score",
+            "type": "number"
+          },
+          "entry_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Date"
+          },
+          "entry_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Price"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrackRecordOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recommendation_id",
+          "date",
+          "ticker",
+          "side",
+          "rank",
+          "band",
+          "display_score",
+          "confidence",
+          "config_hash",
+          "entry_price",
+          "entry_date",
+          "outcomes"
+        ],
+        "title": "TrackRecordPick",
+        "type": "object"
+      },
+      "TrackRecordResponse": {
+        "description": "`GET /api/v1/track-record`: statistics, distributions and a page of past picks.",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "distributions": {
+            "items": {
+              "$ref": "#/components/schemas/Distribution"
+            },
+            "title": "Distributions",
+            "type": "array"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/TrackRecordFilters"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordPick"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "picks_total": {
+            "title": "Picks Total",
+            "type": "integer"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filters",
+          "benchmark",
+          "stats",
+          "distributions",
+          "picks",
+          "picks_total",
+          "limit",
+          "offset",
+          "disclaimer"
+        ],
+        "title": "TrackRecordResponse",
+        "type": "object"
+      },
+      "TrackRecordStat": {
+        "description": "Statistics of one side and horizon, overall (`band` null) or for one band.\n\nWith `n` 0 every number is 0 and `worst` is null.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "hit_rate": {
+            "title": "Hit Rate",
+            "type": "number"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "mean_excess_pct": {
+            "title": "Mean Excess Pct",
+            "type": "number"
+          },
+          "median_excess_pct": {
+            "title": "Median Excess Pct",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "small_sample": {
+            "title": "Small Sample",
+            "type": "boolean"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackRecordWorst"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "side",
+          "horizon_days",
+          "band",
+          "n",
+          "small_sample",
+          "hit_rate",
+          "mean_excess_pct",
+          "median_excess_pct",
+          "worst"
+        ],
+        "title": "TrackRecordStat",
+        "type": "object"
+      },
+      "TrackRecordWorst": {
+        "description": "Worst pick of a group: lowest excess for a buy, highest excess for a sell.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "excess_pct": {
+            "title": "Excess Pct",
+            "type": "number"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "date",
+          "excess_pct",
+          "recommendation_id"
+        ],
+        "title": "TrackRecordWorst",
+        "type": "object"
+      },
       "TransitionOut": {
         "description": "One state transition.",
         "properties": {
@@ -2384,6 +2993,90 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/backtests": {
+      "get": {
+        "description": "Backtest runs, newest first. Always labeled hypothetical (ADR-029).",
+        "operationId": "backtests_api_v1_backtests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hypothetical backtest runs"
+      }
+    },
+    "/api/v1/backtests/{id}": {
+      "get": {
+        "description": "Statistics (same shape as the track record) and equity curve of one backtest.",
+        "operationId": "backtest_detail_api_v1_backtests__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One hypothetical backtest"
+      }
+    },
     "/api/v1/config/scoring": {
       "get": {
         "description": "The validated scoring config and its hash.",
@@ -2933,6 +3626,160 @@
           }
         },
         "summary": "Bars and overlays of a ticker"
+      }
+    },
+    "/api/v1/track-record": {
+      "get": {
+        "description": "Hit rate, mean and median excess, worst pick and sample size per side and horizon.\n\nStatistics and distributions cover every pick that matches the filters; `picks` is one page\nof them, newest first. An empty range answers 200 with zeros and `n` 0.",
+        "operationId": "track_record_api_v1_track_record_get",
+        "parameters": [
+          {
+            "description": "First trade date.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First trade date.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last trade date.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last trade date.",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "buy",
+                    "sell"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side"
+            }
+          },
+          {
+            "in": "query",
+            "name": "band",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Strong Buy",
+                    "Buy",
+                    "Neutral, leaning up",
+                    "Neutral, leaning down",
+                    "Sell",
+                    "Strong Sell"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Band"
+            }
+          },
+          {
+            "in": "query",
+            "name": "config",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^sha256:[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Config"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Track record: statistics and every past pick"
       }
     },
     "/api/v1/watchlist": {

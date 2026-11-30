@@ -16,6 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 __all__ = [
     "AlsoQualified",
     "AnalysisResponse",
+    "BacktestDetailResponse",
+    "BacktestListResponse",
     "BarsResponse",
     "ConfigRef",
     "ConfigResponse",
@@ -29,6 +31,7 @@ __all__ = [
     "RunListResponse",
     "RunTriggerRequest",
     "RunTriggerResponse",
+    "TrackRecordResponse",
 ]
 
 
@@ -431,3 +434,140 @@ class ConfigVersionResponse(_Out):
     hash: str
     document: dict[str, Any]
     first_seen_at: dt.datetime
+
+
+class TrackRecordFilters(_Out):
+    """The filters the response was computed with (null means not filtered)."""
+
+    from_: dt.date | None = Field(default=None, alias="from")
+    to: dt.date | None = None
+    side: str | None = None
+    band: str | None = None
+    config: str | None = None
+
+
+class TrackRecordWorst(_Out):
+    """Worst pick of a group: lowest excess for a buy, highest excess for a sell."""
+
+    ticker: str
+    date: dt.date
+    excess_pct: float
+    recommendation_id: str
+
+
+class TrackRecordStat(_Out):
+    """Statistics of one side and horizon, overall (`band` null) or for one band.
+
+    With `n` 0 every number is 0 and `worst` is null.
+    """
+
+    side: Literal["buy", "sell"]
+    horizon_days: int
+    band: str | None
+    n: int
+    small_sample: bool
+    hit_rate: float
+    mean_excess_pct: float
+    median_excess_pct: float
+    worst: TrackRecordWorst | None
+
+
+class TrackRecordOutcome(_Out):
+    """Forward return of a pick at one horizon, in percent."""
+
+    pick_pct: float
+    benchmark_pct: float
+    excess_pct: float
+
+
+class TrackRecordPick(_Out):
+    """A past pick with its measured outcomes; a horizon not yet measured is null."""
+
+    recommendation_id: str
+    date: dt.date
+    ticker: str
+    side: Literal["buy", "sell"]
+    rank: int
+    band: str
+    display_score: float
+    confidence: int
+    config_hash: str
+    entry_price: float | None
+    entry_date: dt.date | None
+    outcomes: dict[str, TrackRecordOutcome | None]
+
+
+class HistogramBinOut(_Out):
+    """Excess-return bin `[from_pct, to_pct)` in percent; a null edge is open ended."""
+
+    from_pct: float | None
+    to_pct: float | None
+    count: int
+
+
+class Distribution(_Out):
+    """Excess-return histogram of one side and horizon (same filters as `stats`)."""
+
+    side: Literal["buy", "sell"]
+    horizon_days: int
+    bins: list[HistogramBinOut]
+
+
+class TrackRecordResponse(_Out):
+    """`GET /api/v1/track-record`: statistics, distributions and a page of past picks."""
+
+    filters: TrackRecordFilters
+    benchmark: str
+    stats: list[TrackRecordStat]
+    distributions: list[Distribution]
+    picks: list[TrackRecordPick]
+    picks_total: int
+    limit: int
+    offset: int
+    disclaimer: str
+
+
+class BacktestListItem(_Out):
+    """A backtest run in the list."""
+
+    id: str
+    from_date: dt.date
+    to_date: dt.date
+    config_hash: str
+    state: str
+    created_at: dt.datetime
+    finished_at: dt.datetime | None
+    tickers: int
+
+
+class BacktestListResponse(_Out):
+    """`GET /api/v1/backtests`. Always hypothetical."""
+
+    items: list[BacktestListItem]
+    hypothetical: Literal[True] = True
+    label: str
+    disclaimer: str
+
+
+class EquityPointOut(_Out):
+    """One point of the hypothetical equity curve."""
+
+    date: dt.date
+    strategy: float
+    benchmark: float
+
+
+class BacktestDetailResponse(_Out):
+    """`GET /api/v1/backtests/{id}`. Always hypothetical."""
+
+    id: str
+    from_date: dt.date
+    to_date: dt.date
+    config: ConfigRef
+    state: str
+    stats: list[TrackRecordStat]
+    equity_curve: list[EquityPointOut]
+    picks_count: int
+    hypothetical: Literal[True] = True
+    label: str
+    disclaimer: str

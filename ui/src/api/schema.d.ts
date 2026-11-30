@@ -7,6 +7,46 @@
  */
 
 export interface paths {
+    "/api/v1/backtests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hypothetical backtest runs
+         * @description Backtest runs, newest first. Always labeled hypothetical (ADR-029).
+         */
+        get: operations["backtests_api_v1_backtests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backtests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One hypothetical backtest
+         * @description Statistics (same shape as the track record) and equity curve of one backtest.
+         */
+        get: operations["backtest_detail_api_v1_backtests__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/scoring": {
         parameters: {
             query?: never;
@@ -203,6 +243,29 @@ export interface paths {
          * @description OHLCV bars in `[from, to]` (default: the latest window) with chart overlays.
          */
         get: operations["ticker_bars_api_v1_tickers__symbol__bars_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/track-record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Track record: statistics and every past pick
+         * @description Hit rate, mean and median excess, worst pick and sample size per side and horizon.
+         *
+         *     Statistics and distributions cover every pick that matches the filters; `picks` is one page
+         *     of them, newest first. An empty range answers 200 with zeros and `n` 0.
+         */
+        get: operations["track_record_api_v1_track_record_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -470,6 +533,92 @@ export interface components {
             ticker: string;
         };
         /**
+         * BacktestDetailResponse
+         * @description `GET /api/v1/backtests/{id}`. Always hypothetical.
+         */
+        BacktestDetailResponse: {
+            config: components["schemas"]["ConfigRef"];
+            /** Disclaimer */
+            disclaimer: string;
+            /** Equity Curve */
+            equity_curve: components["schemas"]["EquityPointOut"][];
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * Hypothetical
+             * @default true
+             * @constant
+             */
+            hypothetical: true;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Picks Count */
+            picks_count: number;
+            /** State */
+            state: string;
+            /** Stats */
+            stats: components["schemas"]["TrackRecordStat"][];
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+        };
+        /**
+         * BacktestListItem
+         * @description A backtest run in the list.
+         */
+        BacktestListItem: {
+            /** Config Hash */
+            config_hash: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /** Id */
+            id: string;
+            /** State */
+            state: string;
+            /** Tickers */
+            tickers: number;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+        };
+        /**
+         * BacktestListResponse
+         * @description `GET /api/v1/backtests`. Always hypothetical.
+         */
+        BacktestListResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Hypothetical
+             * @default true
+             * @constant
+             */
+            hypothetical: true;
+            /** Items */
+            items: components["schemas"]["BacktestListItem"][];
+            /** Label */
+            label: string;
+        };
+        /**
          * BarOut
          * @description One OHLCV bar. `t` is a date (1d, 1w) or a UTC timestamp (5m).
          */
@@ -623,6 +772,36 @@ export interface components {
             functions: components["schemas"]["DemoFunction"][];
         };
         /**
+         * Distribution
+         * @description Excess-return histogram of one side and horizon (same filters as `stats`).
+         */
+        Distribution: {
+            /** Bins */
+            bins: components["schemas"]["HistogramBinOut"][];
+            /** Horizon Days */
+            horizon_days: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+        };
+        /**
+         * EquityPointOut
+         * @description One point of the hypothetical equity curve.
+         */
+        EquityPointOut: {
+            /** Benchmark */
+            benchmark: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Strategy */
+            strategy: number;
+        };
+        /**
          * Excluded
          * @description A ticker left out of the run and why.
          */
@@ -696,6 +875,18 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HistogramBinOut
+         * @description Excess-return bin `[from_pct, to_pct)` in percent; a null edge is open ended.
+         */
+        HistogramBinOut: {
+            /** Count */
+            count: number;
+            /** From Pct */
+            from_pct: number | null;
+            /** To Pct */
+            to_pct: number | null;
         };
         /**
          * Invalidation
@@ -1194,6 +1385,140 @@ export interface components {
             id: string;
         };
         /**
+         * TrackRecordFilters
+         * @description The filters the response was computed with (null means not filtered).
+         */
+        TrackRecordFilters: {
+            /** Band */
+            band?: string | null;
+            /** Config */
+            config?: string | null;
+            /** From */
+            from?: string | null;
+            /** Side */
+            side?: string | null;
+            /** To */
+            to?: string | null;
+        };
+        /**
+         * TrackRecordOutcome
+         * @description Forward return of a pick at one horizon, in percent.
+         */
+        TrackRecordOutcome: {
+            /** Benchmark Pct */
+            benchmark_pct: number;
+            /** Excess Pct */
+            excess_pct: number;
+            /** Pick Pct */
+            pick_pct: number;
+        };
+        /**
+         * TrackRecordPick
+         * @description A past pick with its measured outcomes; a horizon not yet measured is null.
+         */
+        TrackRecordPick: {
+            /** Band */
+            band: string;
+            /** Confidence */
+            confidence: number;
+            /** Config Hash */
+            config_hash: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Display Score */
+            display_score: number;
+            /** Entry Date */
+            entry_date: string | null;
+            /** Entry Price */
+            entry_price: number | null;
+            /** Outcomes */
+            outcomes: {
+                [key: string]: components["schemas"]["TrackRecordOutcome"] | null;
+            };
+            /** Rank */
+            rank: number;
+            /** Recommendation Id */
+            recommendation_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /** Ticker */
+            ticker: string;
+        };
+        /**
+         * TrackRecordResponse
+         * @description `GET /api/v1/track-record`: statistics, distributions and a page of past picks.
+         */
+        TrackRecordResponse: {
+            /** Benchmark */
+            benchmark: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /** Distributions */
+            distributions: components["schemas"]["Distribution"][];
+            filters: components["schemas"]["TrackRecordFilters"];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Picks */
+            picks: components["schemas"]["TrackRecordPick"][];
+            /** Picks Total */
+            picks_total: number;
+            /** Stats */
+            stats: components["schemas"]["TrackRecordStat"][];
+        };
+        /**
+         * TrackRecordStat
+         * @description Statistics of one side and horizon, overall (`band` null) or for one band.
+         *
+         *     With `n` 0 every number is 0 and `worst` is null.
+         */
+        TrackRecordStat: {
+            /** Band */
+            band: string | null;
+            /** Hit Rate */
+            hit_rate: number;
+            /** Horizon Days */
+            horizon_days: number;
+            /** Mean Excess Pct */
+            mean_excess_pct: number;
+            /** Median Excess Pct */
+            median_excess_pct: number;
+            /** N */
+            n: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /** Small Sample */
+            small_sample: boolean;
+            worst: components["schemas"]["TrackRecordWorst"] | null;
+        };
+        /**
+         * TrackRecordWorst
+         * @description Worst pick of a group: lowest excess for a buy, highest excess for a sell.
+         */
+        TrackRecordWorst: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Excess Pct */
+            excess_pct: number;
+            /** Recommendation Id */
+            recommendation_id: string;
+            /** Ticker */
+            ticker: string;
+        };
+        /**
          * TransitionOut
          * @description One state transition.
          */
@@ -1252,6 +1577,68 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    backtests_api_v1_backtests_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backtest_detail_api_v1_backtests__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     scoring_config_api_v1_config_scoring_get: {
         parameters: {
             query?: never;
@@ -1578,6 +1965,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_record_api_v1_track_record_get: {
+        parameters: {
+            query?: {
+                /** @description First trade date. */
+                from?: string | null;
+                /** @description Last trade date. */
+                to?: string | null;
+                side?: ("buy" | "sell") | null;
+                band?: ("Strong Buy" | "Buy" | "Neutral, leaning up" | "Neutral, leaning down" | "Sell" | "Strong Sell") | null;
+                config?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackRecordResponse"];
                 };
             };
             /** @description Validation Error */
