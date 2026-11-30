@@ -8,6 +8,7 @@ Sprint 1 adds db migrate, ingest, and watchlist. Sprint 3 adds run daily (ADR-06
 
 import json
 import re
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from enum import IntEnum
@@ -28,9 +29,14 @@ if TYPE_CHECKING:
     from datetime import date
 
     from supertrends.runs.dates import TradeDateError
-    from supertrends.runs.orchestrator import RunOutcome
+    from supertrends.runs.orchestrator import RunDeps, RunOutcome
+    from supertrends.settings import Settings
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
+# Touched by `supertrends worker` before each poll (ADR-075); the Compose worker healthcheck
+# runs `supertrends healthcheck --heartbeat` on it.
+WORKER_HEARTBEAT = Path("/tmp/supertrends-worker.heartbeat")  # noqa: S108 (tmpfs, not shared)
+DEFAULT_HEARTBEAT_MAX_AGE_SECONDS = 900.0
 CONFIG_INVALID_EXIT = 2
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 
@@ -43,6 +49,8 @@ watchlist_app = typer.Typer(help="Watchlist operations (local mode only).")
 app.add_typer(watchlist_app, name="watchlist")
 run_app = typer.Typer(help="Daily runs (local mode executes inline).")
 app.add_typer(run_app, name="run")
+demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEMO=1).")
+app.add_typer(demo_app, name="demo")
 
 
 class HealthExit(IntEnum):
@@ -116,8 +124,27 @@ def _seed_on_first_start() -> None:
 def healthcheck(
     url: Annotated[str, typer.Option(help="Base URL of the API.")] = "http://127.0.0.1:8080",
     timeout: Annotated[float, typer.Option(help="Seconds.")] = DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS,
+    heartbeat: Annotated[
+        Path | None,
+        typer.Option(help="Check this worker heartbeat file instead of the API (ADR-075)."),
+    ] = None,
+    max_age: Annotated[
+        float, typer.Option(help="Seconds a heartbeat stays fresh.")
+    ] = DEFAULT_HEARTBEAT_MAX_AGE_SECONDS,
 ) -> None:
-    """GET {url}/readyz. Exit 0 ready, 3 not ready, 1 unreachable."""
+    """GET {url}/readyz, or with --heartbeat check the file age. Exit 0 ready, 3 not ready
+    (stale heartbeat), 1 unreachable (no heartbeat)."""
+    if heartbeat is not None:
+        try:
+            age = time.time() - heartbeat.stat().st_mtime
+        except OSError as exc:
+            typer.echo(f"unreachable: no heartbeat at {heartbeat}", err=True)
+            raise typer.Exit(HealthExit.UNREACHABLE) from exc
+        if age > max_age:
+            typer.echo(f"not ready: heartbeat stale ({age:.0f} s)", err=True)
+            raise typer.Exit(HealthExit.NOT_READY)
+        typer.echo("ok")
+        return
     try:
         with httpx.Client(timeout=timeout) as client:
             response = client.get(f"{url.rstrip('/')}/readyz")
@@ -557,6 +584,27 @@ def run_daily(
     _report_run(outcome, picks, trade_date, as_json=as_json)
 
 
+def _worker_deps(settings: "Settings") -> "RunDeps":
+    """Run dependencies for the worker and the demo seed: the scored watchlist (ADR-020)."""
+    from supertrends.data.providers.registry import (  # noqa: PLC0415
+        fundamentals_provider,
+        market_provider,
+    )
+    from supertrends.runs import orchestrator  # noqa: PLC0415
+
+    try:
+        cfg = load_scoring_config(Path(settings.scoring_config))
+    except ConfigError as exc:
+        typer.echo(f"invalid scoring config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    return orchestrator.RunDeps(
+        market=market_provider(settings),
+        fundamentals=fundamentals_provider(settings),
+        config=cfg,
+        queued_timeout_seconds=settings.queued_run_timeout_seconds,
+    )
+
+
 @app.command()
 def worker(
     poll_seconds: Annotated[
@@ -580,25 +628,11 @@ def worker(
     from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
 
     from supertrends.data import db  # noqa: PLC0415
-    from supertrends.data.providers.registry import (  # noqa: PLC0415
-        fundamentals_provider,
-        market_provider,
-    )
-    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+    from supertrends.runs import service  # noqa: PLC0415
     from supertrends.runs import worker as worker_loop  # noqa: PLC0415
 
     settings = load_settings()
-    try:
-        cfg = load_scoring_config(Path(settings.scoring_config))
-    except ConfigError as exc:
-        typer.echo(f"invalid scoring config: {exc}", err=True)
-        raise typer.Exit(RunExit.USAGE) from exc
-    deps = orchestrator.RunDeps(
-        market=market_provider(settings),
-        fundamentals=fundamentals_provider(settings),
-        config=cfg,
-        queued_timeout_seconds=settings.queued_run_timeout_seconds,
-    )
+    deps = _worker_deps(settings)
     engine = db.create_db_engine(settings)
 
     def next_queued() -> "RunOutcome | None":
@@ -628,12 +662,80 @@ def worker(
                 next_queued,
                 poll_seconds=poll_seconds or settings.worker_poll_seconds,
                 stop=stop,
+                beat=WORKER_HEARTBEAT.touch,
             )
         finally:
             for sig, handler in previous.items():
                 signal.signal(sig, handler)
     finally:
         engine.dispose()
+
+
+DEMO_DAYS = 60
+
+
+@demo_app.command("seed")
+def demo_seed(
+    days: Annotated[
+        int, typer.Option("--days", min=1, help="Trading days of history to replay.")
+    ] = DEMO_DAYS,
+) -> None:
+    """Replay the last N XNYS sessions through the daily orchestrator (demo mode only).
+
+    Seeds the watchlist, then runs each session oldest first with trigger `demo`, skipping a
+    date that already has a published run, so a restarted seed resumes. The sessions end at
+    SUPERTRENDS_FIXTURE_END_DATE (default: the last completed session). Exit 0 all published,
+    1 a run failed, 2 not in demo mode or invalid settings, 3 database unreachable.
+    """
+    from datetime import date, timedelta  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import calendar, db  # noqa: PLC0415
+    from supertrends.data import watchlist as wl  # noqa: PLC0415
+    from supertrends.runs import orchestrator, service  # noqa: PLC0415
+
+    try:
+        settings = load_settings()
+    except ConfigError as exc:
+        typer.echo(f"invalid settings: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    if not settings.demo:
+        typer.echo("demo seed runs only with SUPERTRENDS_DEMO=1", err=True)
+        raise typer.Exit(RunExit.USAGE)
+    deps = _worker_deps(settings)
+    end = (
+        date.fromisoformat(settings.fixture_end_date)
+        if settings.fixture_end_date
+        else calendar.last_completed_session()
+    )
+    # Twice the calendar span of N sessions always holds N sessions (about 252 per 365 days).
+    span = timedelta(days=days * 2 + 14)
+    sessions = calendar.sessions_between(end - span, end)[-days:]
+    engine = db.create_db_engine(settings)
+    published = 0
+    failed = False
+    try:
+        wl.seed_if_empty(wl.PermissiveResolver())
+        for day in sessions:
+            if service.published_run_for_date(engine, day) is not None:
+                typer.echo(f"{day} already published")
+                continue
+            outcome = orchestrator.execute_run(engine, deps, trade_date=day, trigger="demo")
+            detail = f" ({outcome.error_code})" if outcome.error_code else ""
+            typer.echo(f"{day} {outcome.status}{detail}")
+            if outcome.status == "published":
+                published += 1
+            else:
+                failed = True
+    except SQLAlchemyError as exc:
+        typer.echo(f"database error: {type(exc).__name__}", err=True)
+        raise typer.Exit(RunExit.NOT_NOW) from exc
+    finally:
+        engine.dispose()
+    if failed:
+        raise typer.Exit(RunExit.FAILED)
+    typer.echo(f"demo seeded: {published} runs published, latest {end}")
 
 
 def main() -> None:
