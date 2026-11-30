@@ -98,7 +98,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Golden | pytest | `tests/golden/` | `make test` | under 30 s |
 | Integration | pytest with testcontainers (Postgres) | `tests/integration/` | `make coverage`, CI `integration-tests` | under 5 min |
 | Contract | pytest, schemathesis or jsonschema against `docs/openapi.json`; provider contract suite | `tests/integration/contract/` | CI `integration-tests` | under 2 min |
-| E2E | Playwright | `ui/tests/e2e/` | CI `e2e-tests` against `make up` | under 10 min |
+| E2E | Playwright | `ui/tests/e2e/stack/` against the stack (`make e2e`), `ui/tests/e2e/mocked/` with every API call mocked (`npm run e2e:mocked`) | CI `e2e-tests` against `make up` (stack, screenshots and traces of failures in the `e2e-results` artifact); mocked runs locally | under 10 min |
 | Smoke | pytest | `tests/smoke/` | `make smoke` against `SMOKE_BASE_URL` | under 3 min |
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
@@ -1409,37 +1409,37 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness: `tokens.css` carries every DESIGN 2.3 color with the same value in both themes, dark is the default, type and spacing scales, no external asset, reduced motion and focus ring rules; `ui/src/styles/tokens.test.ts` | FR-7xx, S4-T01 | Automated |
 | TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store: theme and overlays persist, selected date and token are memory only, the token goes to its own key only after the warning is acknowledged; `ui/src/store/ui.test.ts`, `ui/src/routes/Settings.test.tsx` | FR-7xx, S4-T02, S4-T06 | Automated |
 | TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client from `docs/openapi.json` (`make openapi`, `generate-api-client.sh --check` in `make check`): problem mapping, bearer header on mutations, one hook per endpoint; `ui/src/lib/api/*.test.ts*` | FR-7xx, S4-T02 | Automated |
-| TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | US-001, FR-7xx | Automated |
+| TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-001, FR-7xx | Automated |
 | TS-UI-006 | `e2e_us001_today_one_buy_shows_one_card_and_no_more_qualifying_buys_line` | Never pad in UI; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | US-001, FR-7xx | Automated |
 | TS-UI-007 | `e2e_us001_today_empty_side_shows_nearest_miss_line` | Nearest miss; `ui/src/routes/Today.test.tsx`, `ui/src/components/PickCard.test.tsx` | FR-7xx | Automated |
 | TS-UI-008 | `e2e_us001_today_buy_and_sell_distinguishable_in_grayscale` | Not color alone; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | NFR-011, S4-T03 | Automated |
 | TS-UI-009 | `e2e_us001_today_card_shows_flags_event_risk_and_estimated_order_flow` | Flags; `ui/src/components/PickCard.test.tsx` | FR-7xx | Automated |
 | TS-UI-010 | `e2e_us001_today_card_shows_day_n_on_the_list_and_group_membership` | Card fields; `ui/src/components/PickCard.test.tsx`, `ui/src/routes/Today.test.tsx` | FR-7xx | Automated |
 | TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | FR-7xx, S4-T03 | Automated |
-| TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present); `ui/src/components/PickCard.test.tsx` | US-002, FR-7xx | Automated |
+| TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present); `ui/src/components/PickCard.test.tsx`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-002, FR-7xx | Automated |
 | TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible | US-003 | Deferred |
-| TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-004 | Automated |
+| TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | US-004 | Automated |
 | TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays | US-005 | Deferred |
 | TS-UI-016 | `e2e_us005_chart_supertrend_series_length_and_last_value_match_api` | Overlay matches API | US-005, S4-T04 | Deferred |
 | TS-UI-017 | `e2e_us005_chart_overlay_toggle_persists_per_browser` | Persistence | S4-T04 | Deferred |
 | TS-UI-018 | `e2e_us005_chart_keyboard_reachable_and_data_table_alternative_present` | Accessibility of chart | NFR-011, S4-T04 | Deferred |
 | TS-UI-019 | `e2e_us005_chart_subpanels_macd_rsi_volume_rendered` | Sub-panels | FR-7xx | Deferred |
-| TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, S4-T05 | Automated |
+| TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | US-006, S4-T05 | Automated |
 | TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, US-020 | Automated |
-| TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | S4-T05 | Automated |
-| TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation | US-007 | Deferred |
+| TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | S4-T05 | Automated |
+| TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` (card) | US-007 | Automated |
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
 | TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
 | TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime | US-009, S5-T06 | Deferred |
 | TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk | US-010, S5-T06 | Deferred |
-| TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | US-011, S4-T06 | Automated |
-| TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | US-011 | Automated |
-| TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | S4-T06 | Automated |
-| TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse; `ui/src/routes/Today.test.tsx` | US-012, FR-7xx | Automated |
+| TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
+| TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011 | Automated |
+| TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | S4-T06 | Automated |
+| TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse; `ui/src/routes/Today.test.tsx`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-012, FR-7xx | Automated |
 | TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings) | FR-7xx, S4 checklist | Deferred |
 | TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state with title, detail, request ID and a working Retry; render errors hit AppErrorBoundary; `ui/src/routes/routes.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, S4-T02 | Automated |
-| TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer | A§9, FR-7xx | Deferred |
+| TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer on Today, the date route and Watchlist; against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | A§9, FR-7xx | Automated |
 | TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice, project statement, license link and version in the footer; `ui/src/components/AppShell.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | A§9 | Automated |
 | TS-UI-037 | `e2e_ui_settings_no_secret_rendered_token_in_memory_by_default` | Secrets; `ui/src/routes/SettingsScreen.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | NFR-009, S4-T06 | Automated |
 | TS-UI-038 | `e2e_ui_settings_token_in_local_storage_requires_warning_acknowledgement` | Optional persistence; `ui/src/routes/SettingsScreen.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | S4-T06 | Automated |
@@ -1449,10 +1449,10 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-042 | `e2e_ui_stale_data_banner_shown_when_latest_run_older_than_last_session` | Stale state | FR-7xx, US-020 | Deferred |
 | TS-UI-043 | `e2e_ui_narrative_source_tag_shows_model_name_or_template` | Tag | FR-7xx, S5-T06 | Deferred |
 | TS-UI-044 | `e2e_ui_narrative_rendered_as_plain_text_script_tag_inert` | XSS | A§9 | Deferred |
-| TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean | A§9, S4-T07 | Deferred |
+| TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean: no console error or CSP refusal on each route; against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | A§9, S4-T07 | Automated |
 | TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag: `daily_estimate_flow` maps to "Estimated order flow: daily estimate" with the 0.6 weight tooltip; `ui/src/components/DataQualityTag.test.tsx` | FR-7xx, S4-T01 | Automated |
 | TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html` | S4-T09 | Deferred |
-| TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme toggle dark, light, system on `data-theme`, persisted; `ui/src/components/AppShell.test.tsx` (unit; the e2e pass is S4-T08) | FR-7xx, DESIGN | Automated |
+| TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme toggle dark, light, system on `data-theme`, persisted; `ui/src/components/AppShell.test.tsx` and against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | FR-7xx, DESIGN | Automated |
 | TS-UI-049 | `e2e_ui_visual_regression_today_and_ticker_light_and_dark_baseline` | Screenshot comparison | FR-7xx | Skipped: pixel baselines are brittle across OS and font rendering; manual: review `demo-report/` screenshots in section 12 and attach to the release PR |
 
 ### 10.13 CLI (TS-CLI)
