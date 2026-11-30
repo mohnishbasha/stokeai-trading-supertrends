@@ -2619,7 +2619,7 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds, integration (Postgres service), e2e (Playwright on Compose: `make image`, `make up`, `make e2e`; the global setup publishes a run for the last completed session, failure screenshots upload as `e2e-results`), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
+| `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds (Postgres service, so integration tests count), integration (Postgres service), e2e (Playwright on Compose: `make image`, `make up`, `make e2e`; the global setup publishes a run for the last completed session, failure screenshots upload as `e2e-results`), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
 | `kind-e2e.yml` | PR touching `src/`, `deploy/`, `Dockerfile`; push to `staging` | kind install, Helm tests, smoke suite, upgrade and rollback test |
 | `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag) | multi-arch build, Trivy, push to GHCR, cosign sign, SBOM and provenance |
 | `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |
