@@ -1111,9 +1111,9 @@ Every distinct config hash is stored in `config_versions` with the full document
 On each run, fill `entry_price` for picks whose next session has opened and compute forward returns at 1, 5, 10, 20 trading days for the pick and SPY. Outcomes are append-only per (recommendation, horizon).
 
 **Acceptance criteria:**
-- [ ] returns match hand-computed values on the fixture dataset
-- [ ] splits between entry and exit are handled through adjusted prices
-- [ ] an outcome is never computed before its horizon has closed
+- [x] returns match hand-computed values on the fixture dataset (`test_unit_outcomes_forward_returns_1_5_10_20_match_handcomputed_on_fixture`, #223)
+- [x] splits between entry and exit are handled through adjusted prices (`test_unit_outcomes_split_between_entry_and_exit_uses_adjusted_prices`, `test_it_outcomes_split_after_fill_rescales_entry_and_records_factor`)
+- [x] an outcome is never computed before its horizon has closed (`test_unit_outcomes_missing_exit_bar_defers_the_outcome` and the TS-TRK-001 to 008 integration tests)
 
 ### S6-T02: Statistics service and API
 
@@ -1126,8 +1126,8 @@ On each run, fill `entry_price` for picks whose next session has opened and comp
 `GET /api/v1/track-record?from=&to=&side=&band=`: hit rate, mean and median excess return, worst pick, sample size, per horizon; "small sample" flag below 20.
 
 **Acceptance criteria:**
-- [ ] statistics match a reference computed with pandas in the test
-- [ ] empty ranges return zeros with sample size 0, not errors
+- [x] statistics match a reference computed with pandas in the test (`test_unit_stats_hit_rate_mean_median_worst_match_pandas_reference`, `test_it_track_record_stats_match_pandas_reference_overall_and_by_band`, #222)
+- [x] empty ranges return zeros with sample size 0, not errors (TS-TRK-009 to 020, #222)
 
 ### S6-T03: Backtest engine
 
@@ -1140,9 +1140,9 @@ On each run, fill `entry_price` for picks whose next session has opened and comp
 `supertrends backtest` as specified: replays the daily loop over stored history through the same factor, composite, and selection code (no separate implementation), with point-in-time fundamentals and next-open entries. Writes results to a separate `backtests` schema and never touches published recommendations. Outputs JSON and a Markdown summary.
 
 **Acceptance criteria:**
-- [ ] a backtest over the fixture dataset reproduces the live run's picks for the same dates
-- [ ] a deliberately leaky indicator injected in a test is caught by the no-look-ahead check
-- [ ] runtime for 2 years and 20 tickers under 3 minutes on 2 cores
+- [x] a backtest over the fixture dataset reproduces the live run's picks for the same dates (`test_it_backtest_fixture_dataset_reproduces_live_run_picks_for_same_dates`; `recommendations` unchanged, #227)
+- [x] a deliberately leaky indicator injected in a test is caught by the no-look-ahead check (`test_it_backtest_leaky_indicator_injected_is_caught_by_lookahead_check`, #227)
+- [x] runtime for 2 years and 20 tickers under 3 minutes on 2 cores (91.6 s and 99.1 s measured, single process; the 180 s assertion runs only without coverage tracing, which takes about 225 s)
 
 ### S6-T04: Track Record screen
 
@@ -1155,9 +1155,9 @@ On each run, fill `entry_price` for picks whose next session has opened and comp
 Summary tiles per side and horizon with sample sizes, a table of every past pick with outcome columns, filters by date range, side, band, and config version, an excess-return distribution chart, and a clearly separated "Backtest (hypothetical)" tab.
 
 **Acceptance criteria:**
-- [ ] e2e for US-008 passes
-- [ ] losing picks are shown with the same prominence as winners
-- [ ] backtest figures are never shown without the "hypothetical" label
+- [x] e2e for US-008 passes (5 mocked specs and 2 stack specs, #226)
+- [x] losing picks are shown with the same prominence as winners (`TrackRecord.test.tsx` and a computed-style equality check in the mocked e2e)
+- [x] backtest figures are never shown without the "hypothetical" label (`BacktestFigures.test.tsx` covers every backtest figure component; the API, CLI and Markdown outputs carry `hypothetical: true`)
 
 ### S6-T05: Observability
 
@@ -1170,9 +1170,9 @@ Summary tiles per side and horizon with sample sizes, a table of every past pick
 Metrics: `supertrends_run_duration_seconds`, `supertrends_run_state_total{state}`, `supertrends_tickers_scored`, `supertrends_tickers_excluded{reason}`, `supertrends_data_freshness_seconds`, `supertrends_provider_requests_total{provider,status}`, `supertrends_provider_rate_limited_total`, `supertrends_narrative_total{source,result}`, `supertrends_narrative_tokens{kind}`, `supertrends_picks_published{side}`. A Grafana dashboard JSON in `deploy/dashboards/` and PrometheusRule alerts: no published run for the latest completed session by 19:00 ET, data stale, provider error rate above 20 percent for 15 minutes, narrative fallback rate above 50 percent for a run.
 
 **Acceptance criteria:**
-- [ ] metrics are emitted and scraped in the kind install (ServiceMonitor optional there)
-- [ ] the dashboard JSON loads in Grafana without errors
-- [ ] alert rules pass `promtool check rules`
+- [x] metrics are emitted and scraped in the kind install (ServiceMonitor optional there) (2026-11-30: after a CronJob run in kind, `/metrics` on the host port served `supertrends_run_state_total`, `run_duration_seconds`, `tickers_scored`, `tickers_excluded`, `picks_published`, `narrative_total`, `narrative_tokens` and `data_freshness_seconds`. That was a curl scrape: no Prometheus server runs in kind)
+- [x] the dashboard JSON loads in Grafana without errors (`make obs-check`: imported into grafana/grafana:13.3.2, status success)
+- [x] alert rules pass `promtool check rules` (6 rules, plus `promtool test rules`; CI job `observability`, #224)
 
 ### S6-T06: Data retention and backup notes
 
@@ -1185,19 +1185,19 @@ Metrics: `supertrends_run_duration_seconds`, `supertrends_run_state_total{state}
 Retention job: intraday bars older than 90 days are deleted; daily bars, recommendations, and outcomes are kept forever. `supertrends db backup` wraps `pg_dump` to a file path. Document restore.
 
 **Acceptance criteria:**
-- [ ] retention never deletes rows referenced by a recommendation's evidence window
-- [ ] backup and restore round-trip in an integration test
+- [x] retention never deletes rows referenced by a recommendation's evidence window (`test_it_retention_never_deletes_rows_in_a_recommendation_evidence_window`, `test_it_retention_protects_windows_of_recommendations_older_than_ten_sessions`; ADR-105, #225)
+- [x] backup and restore round-trip in an integration test (`test_it_backup_pg_dump_restore_roundtrip_preserves_recommendations`: `pg_dump` then `pg_restore` into a second database; CI installs `postgresql-client-17` to match the server, #225)
 
 ### Sprint 6 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
-- [ ] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint
-- [ ] Outcomes and statistics verified against reference computations
-- [ ] Backtest reproduces live picks on the fixture dataset
-- [ ] Track Record screen shows winners and losers with sample sizes
-- [ ] Metrics, dashboard, and alert rules validated
-- [ ] Image builds, chart installs on kind, smoke suite passes against it
-- [ ] Spec docs audited
-- [ ] Retrospective written; tag `sprint-6-complete` pushed
+- [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (2026-11-30, sprint-end branch: 0 failed. The "Track record and backtest" row passes with 8 statistics rows, n up to 85, and a hypothetical 13-pick backtest. The narrative row first failed on that day's data, with the template quoting confidence 76.4 against the API's 76; fixed in #228)
+- [x] Outcomes and statistics verified against reference computations (hand-computed forward returns; pandas reference for every statistic, overall and by band)
+- [x] Backtest reproduces live picks on the fixture dataset (`test_it_backtest_fixture_dataset_reproduces_live_run_picks_for_same_dates`)
+- [x] Track Record screen shows winners and losers with sample sizes (n beside every statistic, a Small sample badge under 20, losers with the same prominence; US-008 e2e)
+- [x] Metrics, dashboard, and alert rules validated (`make obs-check`, and `/metrics` in kind after a CronJob run. The fallback alert fires on template-only installs, logged as GD-030)
+- [x] Image builds, chart installs on kind, smoke suite passes against it (2026-11-30, sprint-end branch: helm-lint, helm test Succeeded, smoke 11 passed and 2 skipped; `KIND_NODE_IMAGE=kindest/node:v1.34.0`)
+- [x] Spec docs audited (PRD FR-601 to 613 and FR-910 match the code and `config/scoring.yaml`: horizons 1, 5, 10, 20, `small_sample` 20, hit definition, 5-session equity curve, 90-day intraday and 30-day `provider_calls` retention. ADR-100 to 105 are folded into the ARCHITECTURE decision log)
+- [ ] Retrospective written; tag `sprint-6-complete` pushed (retrospective written. The tag waits on the owner merges and the promotion to `staging`, GD-029)
 
 ---
 
