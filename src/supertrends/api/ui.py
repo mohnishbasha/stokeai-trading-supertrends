@@ -3,8 +3,8 @@
 """Static UI bundle with cache headers and SPA fallback (ARCHITECTURE 6.1 "Static UI routes").
 
 Hashed files under `/assets/` are immutable for a year; everything else (index.html, favicon)
-is revalidated with `no-cache`. A GET that matches no file and has no file extension returns
-index.html with 200 so deep links survive a refresh. API, MCP, probe, and docs paths never fall
+is revalidated with `no-cache`. A GET that matches no file and has no file extension (or lies
+under `/ticker/`, where symbols like BRK.B contain a dot) returns index.html with 200 so deep links survive a refresh. API, MCP, probe, and docs paths never fall
 back: they keep their problem+json 404.
 """
 
@@ -30,6 +30,11 @@ _NO_FALLBACK_PREFIXES = (
 )
 
 
+# Client routes whose last segment may hold a dot (symbols such as BRK.B), so a missing file
+# there still falls back to index.html.
+_DOTTED_CLIENT_PREFIXES = ("ticker/",)
+
+
 def _reserved(path: str) -> bool:
     first = path.lstrip("/").split("/", 1)[0]
     return first in _NO_FALLBACK_PREFIXES
@@ -45,7 +50,8 @@ class SpaStaticFiles(StaticFiles):
             response = await super().get_response(path, scope)
         except HTTPException as exc:
             last = path.rsplit("/", 1)[-1]
-            if exc.status_code != 404 or "." in last or _reserved(path):
+            dotted_ok = path.startswith(_DOTTED_CLIENT_PREFIXES)
+            if exc.status_code != 404 or ("." in last and not dotted_ok) or _reserved(path):
                 raise
             response = await super().get_response("index.html", scope)
         if response.status_code in (200, 304):
