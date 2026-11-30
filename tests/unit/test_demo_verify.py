@@ -155,7 +155,7 @@ def test_demo_verify_main_exits_nonzero_on_fail_and_writes_the_report(
     for fake, code in ((FakeDemo(), 0), (FakeDemo(broken="sum"), 1)):
         monkeypatch.setattr(dv, "_client", lambda base, f=fake: _client(f))
         report = tmp_path / f"r{code}"
-        assert dv.main(["--base-url", "http://demo", "--report", str(report)]) == code
+        assert dv.main(["--base-url", "http://demo", "--report", str(report), "--no-ui"]) == code
         html = (report / "index.html").read_text()
         assert "DEMO DATA: synthetic prices, not real markets" in html
         assert ("FAIL" in html) is (code == 1)

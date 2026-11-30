@@ -3,6 +3,7 @@
 import { Route, Routes } from "react-router";
 import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { AppShell } from "../components/AppShell";
+import { Demo } from "./Demo";
 import { NotFound } from "./NotFound";
 import { Runs } from "./Runs";
 import { Settings } from "./Settings";
@@ -23,6 +24,7 @@ export function AppRoutes() {
           <Route path="/track-record" element={<TrackRecord />} />
           <Route path="/runs" element={<Runs />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/demo" element={<Demo />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
       </AppErrorBoundary>
