@@ -1435,8 +1435,8 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
 | TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
-| TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime | US-009, S5-T06 | Deferred |
-| TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk | US-010, S5-T06 | Deferred |
+| TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime; `ui/src/routes/Ticker.test.tsx`, `ui/src/components/RegimeBadge.test.tsx`, `ui/src/lib/regime.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts` | US-009, S5-T06 | Automated |
+| TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; API fields `tests/unit/api/test_read_api.py` | US-010, S5-T06 | Automated |
 | TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
 | TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011 | Automated |
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | S4-T06 | Automated |

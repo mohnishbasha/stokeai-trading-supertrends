@@ -6,7 +6,10 @@ import { BandBadge } from "../components/Badge";
 import { Disclaimer } from "../components/Disclaimer";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
+import { EventRiskFlag } from "../components/EventRisk";
 import { LevelList } from "../components/LevelList";
+import { NarrativeSource } from "../components/NarrativeSource";
+import { RegimeBadge } from "../components/RegimeBadge";
 import { Skeleton } from "../components/Skeleton";
 import { StaleBanner } from "../components/StaleBanner";
 import { TrendRibbon } from "../components/TrendRibbon";
@@ -69,7 +72,17 @@ function Summary({ analysis, pick }: { analysis: AnalysisResponse; pick: Pick | 
         {analysis.confidence === null ? null : <span className="ticker-summary__confidence">Confidence {formatInteger(analysis.confidence)}</span>}
       </p>
       <p className="ticker-summary__trend">{supertrendLine(analysis)}</p>
+      <p className="ticker-summary__flags">
+        <RegimeBadge regime={analysis.regime} />
+        {analysis.event_risk ? <EventRiskFlag days={analysis.days_to_earnings} /> : null}
+      </p>
       <TrendRibbon ribbon={analysis.ribbon} barsSinceFlip={analysis.supertrend.bars_since_flip} />
+      {analysis.narrative === null ? null : (
+        <div className="narrative">
+          <p>{analysis.narrative.text}</p>
+          <NarrativeSource narrative={analysis.narrative} />
+        </div>
+      )}
     </section>
   );
 }

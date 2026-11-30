@@ -1290,7 +1290,8 @@ Response 200:
   "levels": {"support": [215.1, 208.7], "resistance": [229.5, 236.0], "fib": {"61.8": 214.2}, "cloud_34_50": [206.3, 210.8], "next_target": 236.0},
   "invalidation": {"level": 212.4, "rule": "daily close below the Supertrend line"},
   "expected_1d_move": 4.1,
-  "fundamentals": {"quality": "ok", "valuation_basis": "trailing_pe", "days_to_earnings": 12, "sub_scores": {}},
+  "event_risk": false, "days_to_earnings": 12,
+  "fundamentals": {"score": 42.0, "quality": "ok", "items": [{"name": "revenue_growth_score", "value": 12.0, "unit": "points", "reason": "Revenue growth YoY 12.0%"}]},
   "order_flow": {"label": "estimated order flow", "quality": "intraday_estimate"},
   "narrative": {"text": "...", "source": "template", "model": null},
   "ribbon": "UUUUDDDUUU",
@@ -1298,7 +1299,7 @@ Response 200:
   "disclaimer": "..."
 }
 ```
-`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
+`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. `event_risk` is true when the stored flags carry `event_risk` (FR-319); `days_to_earnings` is the trading-day countdown stored with the fundamentals factor evidence (S5-T04), null when no date is known; `fundamentals` is the stored factor as scored (null for an excluded or `not_in_run` ticker) and its `items` are the stored evidence items. All three are read from stored rows, never recomputed (S5-T06). Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`
 Auth: none. `tf` is `1d` (default), `1w`, or `5m`; `from`, `to` dates (default: last 252 sessions ending at the latest stored bar; max span 1260 sessions for `1d`/`1w`, 30 sessions for `5m`).

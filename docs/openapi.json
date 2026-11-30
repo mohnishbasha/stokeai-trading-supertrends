@@ -158,6 +158,17 @@
             "title": "Date",
             "type": "string"
           },
+          "days_to_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Earnings"
+          },
           "disclaimer": {
             "title": "Disclaimer",
             "type": "string"
@@ -172,6 +183,10 @@
               }
             ],
             "title": "Display Score"
+          },
+          "event_risk": {
+            "title": "Event Risk",
+            "type": "boolean"
           },
           "exclusion_reason": {
             "anyOf": [
@@ -206,6 +221,16 @@
             "items": {},
             "title": "Flags",
             "type": "array"
+          },
+          "fundamentals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundamentalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "market_regime": {
             "anyOf": [
@@ -310,6 +335,9 @@
           "factors",
           "adjustments",
           "flags",
+          "event_risk",
+          "days_to_earnings",
+          "fundamentals",
           "supertrend",
           "ripster",
           "expected_1d_move",
@@ -713,6 +741,85 @@
           "reasons"
         ],
         "title": "FactorOut",
+        "type": "object"
+      },
+      "FundamentalItem": {
+        "description": "One stored fundamentals evidence item (a named sub-score with its reason).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "reason"
+        ],
+        "title": "FundamentalItem",
+        "type": "object"
+      },
+      "FundamentalsOut": {
+        "description": "The fundamentals factor as scored: score, quality and its evidence items (S5-T06).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FundamentalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "score",
+          "quality",
+          "items"
+        ],
+        "title": "FundamentalsOut",
         "type": "object"
       },
       "GroupResponse": {

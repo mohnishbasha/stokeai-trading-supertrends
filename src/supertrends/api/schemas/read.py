@@ -213,6 +213,23 @@ class FactorOut(_Out):
     reasons: list[str]
 
 
+class FundamentalItem(_Out):
+    """One stored fundamentals evidence item (a named sub-score with its reason)."""
+
+    name: str
+    value: float | int | str | bool | None
+    unit: str
+    reason: str
+
+
+class FundamentalsOut(_Out):
+    """The fundamentals factor as scored: score, quality and its evidence items (S5-T06)."""
+
+    score: float | None
+    quality: str
+    items: list[FundamentalItem]
+
+
 class Thresholds(_Out):
     """The buy and sell display-score thresholds applied to the ticker."""
 
@@ -263,6 +280,9 @@ class AnalysisResponse(_Out):
     factors: list[FactorOut]
     adjustments: list[Any]
     flags: list[Any]
+    event_risk: bool
+    days_to_earnings: int | None
+    fundamentals: FundamentalsOut | None
     supertrend: SupertrendBlock
     ripster: RipsterBlock
     expected_1d_move: float | None
