@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-212",
+        "object": "chat.completion",
+        "created": 1796020658,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down this justification. The user wants a 3-5 sentence justification for a bullish stock pick. They provided specific data points, so I need to use only those facts.\n\nFirst, the daily Supertrend is up, flipped 6 bars ago, weekly up, and line at 967.29. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 967.29 on a daily close below the Supertrend line. The next target is 1051.37. Flags include data_degraded and estimated_order_flow. Contributions are supertrend +19.2, ripster +10.2, macd +5.4, etc. The largest in direction is the supertrend and ripster. The largest opposing factor is mean reversion (-2.5 points). Need to avoid words like guaranteed, will, can't lose, and price target beyond next_target. No markdown, no lists, no HTML"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-36",
+        "object": "chat.completion",
+        "created": 1796020660,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the user mentioned the EV08 stock on February 2, 2023, with a bullish label. The score is 70.3, band Buy, confidence 70.6. The daily Supertrend is up, flipped 6 bars ago, weekly up, line 967.29. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 967.29 on a daily close below the Supertrend line. Next target is 1051.37, flags include data_degraded and estimated_order_flow. Contributions are supertrend +19.2, ripster +10.2, macd +5.4, etc. The largest in direction is the Supertrend and Ripster, and the largest opposing"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 590
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    }
+  ]
+}

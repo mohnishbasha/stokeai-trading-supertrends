@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-930",
+        "object": "chat.completion",
+        "created": 1796020479,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "This stock is a bullish pick because the daily Supertrend state is down, flipped 19 bars ago, and the weekly trend is up, with the line at 1026.66. The close is above the 34/50 EMA cloud, adding 30 points. The largest contributions in the pick's direction are the divergence (+12.6 points) and the Ripster EMA clouds (+5.7 points). The largest opposing factor is the Supertrend (-7.3 points), which argues against the pick as the daily trend is down, conflicting with the weekly trend."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 636,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 121,
+          "total_tokens": 757
+        }
+      }
+    }
+  ]
+}

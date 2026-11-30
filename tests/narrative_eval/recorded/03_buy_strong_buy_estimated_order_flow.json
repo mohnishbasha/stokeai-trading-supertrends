@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-435",
+        "object": "chat.completion",
+        "created": 1796020438,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock is a Strong Buy with a confidence level of 77.5, indicating a high degree of bullishness. The daily Supertrend is up, flipped 27 bars ago, and the weekly trend is also up, which aligns with the daily trend. The close is above the 34/50 EMA cloud, adding 30 points, and the 5/12 cloud is bullish, adding 20 points. The largest contributions to this bullishness are the Supertrend (+23.0 points) and the Ripster EMA clouds (+13.0 points). The next target is 223.80."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 558,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 128,
+          "total_tokens": 686
+        }
+      }
+    }
+  ]
+}

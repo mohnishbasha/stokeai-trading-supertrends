@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-941",
+        "object": "chat.completion",
+        "created": 1796020683,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break this down. The user wants a justification for a stock pick with specific criteria. First, I need to check the evidence provided. The EV13 2023-01-20 side is a bullish label. The display score is 60.6, band neutral, leaning up, confidence 29.0. The Supertrend is down, flipped 19 bars ago, weekly up, line 1026.66. Close above the 34/50 EMA cloud, cloud stack bullish. Invalidation is 1026.66 on a daily close below the Supertrend line. Next target is 1049.51.\n\nFirst sentence: The Supertrend is down, flipped 19 bars ago, weekly up, line 1026.66. Close above the 34/50 EMA cloud, cloud stack bullish. Invalidation is 1026.66 on a daily close below the Sup"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 695,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 915
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-568",
+        "object": "chat.completion",
+        "created": 1796020685,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of data, so I need to parse through it carefully.\n\nFirst, the pick is EV13 on January 20, 2023, with a bullish label. The score is 60.6, band neutral, leaning up, confidence 29.0. The daily Supertrend is down, flipped 19 bars ago, weekly up, line 1026.66. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 1026.66 on a daily close below the Supertrend line. Next target is 1049.51, and there are flags like data_degraded, degraded_data, estimated_order_flow. Contributions include divergence, ripster, macd, levels, flow, fibonacci, sma, volatility, volume_osc, mean_reversion, supertrend."
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 695,
+          "prompt_tokens_details": {
+            "cached_tokens": 694
+          },
+          "completion_tokens": 220,
+          "total_tokens": 915
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-666",
+        "object": "chat.completion",
+        "created": 1796020652,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick using only the provided evidence. The user specified that I should use facts and numbers from the evidence, not add any extra information, and avoid price targets beyond next_target. Also, no markdown, no lists, and no guarantees or wills.\n\nFirst, I need to check the evidence. The user provided the EV07 2023-02-02 side buy with specific stats: display score 70.3, band Buy, confidence 70.6, regime transitional. The daily Supertrend is up, flipped 6 bars ago, weekly up, line 967.29. Close above 34/50 EMA cloud, cloud stack bullish. Invalidation level is 967.29 on a daily close below the Supertrend line. Next target is 1051.37, flags include estimated_order_flow, contributions from supertrend, ripster, etc., and the largest"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 587,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 807
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-920",
+        "object": "chat.completion",
+        "created": 1796020655,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to make sure I use only the facts and numbers given.\n\nFirst, the user mentioned the EV07 stock on February 2, 2023, with a bullish label. The display score is 70.3, confidence 70.6, and the Supertrend is up. The close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 967.29 on a daily close below the Supertrend line. The next target is 1051.37, and there are contributions from the Supertrend, Ripster, MACD, SMA, Fibonacci, flow, levels, divergence, volatility, mean reversion, and volume.\n\nI need to structure this into three parts: daily Supertrend state and close against the EMA cloud, the two largest contributions in the direction, the"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 587,
+          "prompt_tokens_details": {
+            "cached_tokens": 586
+          },
+          "completion_tokens": 220,
+          "total_tokens": 807
+        }
+      }
+    }
+  ]
+}

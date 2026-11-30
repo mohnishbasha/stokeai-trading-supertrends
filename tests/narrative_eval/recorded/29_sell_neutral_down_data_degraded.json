@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-954",
+        "object": "chat.completion",
+        "created": 1796020565,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV28 stock is currently displaying a bearish trend, as evidenced by the daily Supertrend state being down and the close sitting below the 34/50 EMA cloud. The largest contributions to this trend are the Supertrend (-9.8 points) and the Ripster EMA clouds (-6.5 points), which further reinforce the bearish signal. However, the presence of support and resistance levels, with nearest support 1.06 ATR below the close and nearest resistance 3.03 ATR above the close, may argue against a strong bearish continuation, with a room above versus below of 2.87 to 1."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 569,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 135,
+          "total_tokens": 704
+        }
+      }
+    }
+  ]
+}

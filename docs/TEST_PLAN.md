@@ -1223,8 +1223,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-011 | `unit_narrative_request_max_completion_tokens_220_enforced` | Completion cap in the request | NFR-012 | Automated |
 | TS-NAR-012 | `unit_narrative_prompt_over_budget_fixture_fails_ci_check` | The check can fail | NFR-012 | Automated |
 | TS-NAR-013 | `unit_narrative_metrics_prompt_and_completion_tokens_emitted` | `supertrends_narrative_tokens{kind}` | NFR-012, A§11 | Deferred |
-| TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Skipped: needs a live model endpoint, and no test may call the network in CI; manual: run `make narrative-eval` against the Stoke gateway (or a local OpenAI-compatible mock for the command itself) and record acceptance, mean tokens, latency |
-| TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI | FR-5xx, S5-T03 | Deferred |
+| TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Manual: `make narrative-eval` against the Stoke gateway is an owner item (no gateway reachable from the agent). The command itself is tested against a local mock (TS-NAR-206), and local `llama3.2` scored 30/30 (recorded in `docs/NARRATIVE_EVAL.md`) |
+| TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI (`test_eval_no_stored_narrative_in_either_set_has_an_unmatched_number`) | FR-5xx, S5-T03 | Automated |
 | TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Automated |
 | TS-NAR-017 | `unit_numeric_guard_number_matching_within_rounding_accepts` | 212.4 versus 212.40 | FR-5xx | Deferred |
 | TS-NAR-018 | `unit_numeric_guard_percent_and_decimal_formats_extracted` | `3.2%`, `1,234.5`, `-4` | FR-5xx | Deferred |
@@ -1271,6 +1271,14 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-181 | `it_narrative_rejected_twice_counts_rejected_and_stores_reasons` | Two rejected drafts: stored `template`, model and reasons kept, counters `llm/rejected` x2 | FR-5xx, S5-T02 | Automated |
 | TS-NAR-182 | `unit_narrative_prompt_error_skips_retry_and_falls_back` | A prompt over budget is deterministic, so no retry | NFR-012, S5-T02 | Automated |
 | TS-NAR-183 | `unit_narrative_template_output_passes_whole_validation_chain` | Template text passes plain, length, banned and numeric checks | FR-5xx, S5-T02 | Automated |
+| TS-NAR-201 | `eval_set_has_30_schema_valid_documents_covering_bands_sides_flags` | Every band, both sides, every flag, every market regime | FR-515, S5-T03 | Automated |
+| TS-NAR-202 | `eval_recorded_llama_meets_acceptance_target_with_no_unmatched_numbers` | Replayed `llama3.2` responses: acceptance >= 90 percent | FR-515, S5-T03 | Automated |
+| TS-NAR-203 | `eval_recorded_weak_model_falls_back_to_template_and_never_raises` | Replayed `qwen3:0.6b` (empty completions, short drafts): 30 template fallbacks | FR-515, S5-T02, S5-T03 | Automated |
+| TS-NAR-204 | `eval_no_stored_narrative_in_either_set_has_an_unmatched_number` | Numeric guard over every published narrative | FR-515, S5-T03 | Automated |
+| TS-NAR-205 | `eval_unrecorded_attempt_is_a_connect_error_and_falls_back` | Endpoint down: `source: template` | FR-515, S5-T02 | Automated |
+| TS-NAR-206 | `eval_live_command_against_local_openai_compatible_mock` | `make narrative-eval` reports acceptance, tokens, latency and records | FR-515, S5-T03 | Automated |
+| TS-NAR-207 | `eval_live_command_without_endpoint_exits_2` | Missing endpoint configuration | FR-515 | Automated |
+| TS-NAR-208 | `eval_set_prompts_fit_the_token_budget` | NFR-012 on the 30 documents | NFR-012, S5-T03 | Automated |
 
 ### 10.9 Track record (TS-TRK)
 

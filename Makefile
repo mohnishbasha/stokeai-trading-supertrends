@@ -35,7 +35,7 @@ BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --buil
 export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build build-release check test coverage dev up down smoke e2e demo demo-verify demo-down run-daily openapi \
+.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi \
         version-sync image image-multiarch image-push image-scan image-verify \
         helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
@@ -63,13 +63,16 @@ check: ## Lint, format check, type-check (Python and TypeScript)
 	./scripts/check-versions.sh
 
 test: ## Unit tests
-	uv run pytest tests/unit tests/golden -q
+	uv run pytest tests/unit tests/golden tests/narrative_eval -q
 	npm --prefix ui run test -- --run
 
 coverage: ## Coverage with thresholds
-	uv run pytest tests/unit tests/golden tests/integration --cov=src/supertrends --cov-report=term --cov-report=xml
+	uv run pytest tests/unit tests/golden tests/narrative_eval tests/integration --cov=src/supertrends --cov-report=term --cov-report=xml
 	npm --prefix ui run test -- --run --coverage
 	uv run python scripts/check_coverage.py .coverage-thresholds.toml
+
+narrative-eval: ## Live narrative evaluation against SUPERTRENDS_LLM_BASE_URL and SUPERTRENDS_LLM_MODEL
+	uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)
 
 dev: ## Native dev: Postgres in Compose, API and UI on the host with reload
 	@echo "make dev: not available until Sprint 1"

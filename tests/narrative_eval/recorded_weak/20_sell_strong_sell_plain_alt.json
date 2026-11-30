@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-543",
+        "object": "chat.completion",
+        "created": 1796020708,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell position on EV19 with specific details. The user provided a lot of information, so I need to make sure I use only the facts and numbers given.\n\nFirst, the daily Supertrend is down, flipped 5 bars ago, and weekly down. Close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 1243.00 on a daily close above the Supertrend line. The next target is 959.25, and there are contributions from the Supertrend, Ripster, etc., but I need to check if they mention those. The user also provided the largest in direction, which are the Supertrend and Ripster. \n\nI need to structure this into three parts: daily Supertrend, contributions, invalidation, and next target. Make sure to use only the numbers and not add any extra info. Avoid words like guaranteed, will, can't lose,"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 592,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 812
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-380",
+        "object": "chat.completion",
+        "created": 1796020710,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV19 with specific details. First, I need to check the provided evidence and structure it into three parts: daily Supertrend, contributions, invalidation, and next level.\n\nThe user mentioned the daily Supertrend is down, flipped 5 bars ago, weekly down, and the Supertrend line is at 1243.00. Also, the close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 1243.00 on a daily close above the Supertrend line. The next target is 959.25, and there are contributions from the Supertrend, Ripster, etc., along with levels and other factors.\n\nI need to make sure I use only the facts and numbers from the evidence. Avoid adding any numbers or claims not present. Also, no price target beyond next_target. The user specified a bearish label, so I should"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 592,
+          "prompt_tokens_details": {
+            "cached_tokens": 591
+          },
+          "completion_tokens": 220,
+          "total_tokens": 812
+        }
+      }
+    }
+  ]
+}

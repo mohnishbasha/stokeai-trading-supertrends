@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-715",
+        "object": "chat.completion",
+        "created": 1796020446,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "This stock is a bullish pick due to the daily Supertrend being up, which agrees with the daily trend, and the Ripster EMA clouds being above the 34/50 cloud, adding 30 points. The Supertrend line is also at 243.19, which is the invalidation level. The estimated order flow flags suggest a strong buying interest."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 555,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 76,
+          "total_tokens": 631
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-903",
+        "object": "chat.completion",
+        "created": 1796020718,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell position using only the provided evidence. The user specified to use facts and numbers, not add any extra info, and to avoid price targets beyond next_target. Also, no markdown, no lists, and no guarantees or will.\n\nFirst, the daily Supertrend is down, flipped 11 bars ago, weekly down, and line 886.21. Close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 886.21 on a daily close above the Supertrend line. The next target is 777.67, and the contributions are listed. The largest in direction is the Supertrend and Ripster EMA clouds. The largest opposing factor is the support and resistance points. The user also mentioned that the invalidation level is 886.21, which is the same as the Supertrend line.\n\nI need to structure this in three sentences."
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 593,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 813
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-784",
+        "object": "chat.completion",
+        "created": 1796020721,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell position on EV21 with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the daily Supertrend is down, flipped 11 bars ago, and weekly down. The close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 886.21 on a daily close above the Supertrend line. The next target is 777.67, and there are contributions from the Supertrend, Ripster, SMA, etc. The largest in direction is the Supertrend and Ripster, and the arguments against are support and resistance points.\n\nI need to structure this into three sentences. Start with the Supertrend and its direction. Then mention the contributions and the largest opposing factor. Finally, the invalidation level. Make sure to use only the facts and numbers provided, no price or advice. Avoid words like guaranteed, will,"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 593,
+          "prompt_tokens_details": {
+            "cached_tokens": 592
+          },
+          "completion_tokens": 220,
+          "total_tokens": 813
+        }
+      }
+    }
+  ]
+}

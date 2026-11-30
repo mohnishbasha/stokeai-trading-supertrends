@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-171",
+        "object": "chat.completion",
+        "created": 1796020533,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV22 stock is currently in a bearish trend, as indicated by the daily Supertrend being down and flipped 11 bars ago. The largest contributions to this trend are the Supertrend (-23.0 points) and the Ripster EMA clouds (-11.7 points), with the latter contributing an additional 20 points due to the close being below the 34/50 cloud. The largest opposing factor is the support and resistance levels, which are 3.48 to 1 above versus below the current close, but this is not strong enough to argue against the bearish trend. The next target is 777.67."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 559,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 132,
+          "total_tokens": 691
+        }
+      }
+    }
+  ]
+}

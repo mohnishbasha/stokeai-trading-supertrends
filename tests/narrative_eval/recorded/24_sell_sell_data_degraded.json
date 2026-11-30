@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-145",
+        "object": "chat.completion",
+        "created": 1796020538,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "This stock is being sold due to a bearish daily Supertrend state, where the close sits below the 34/50 EMA cloud. The largest contributions in the pick's direction are the Supertrend (-23.0 points) and the Ripster EMA clouds (-11.7 points). The largest opposing factor is the support and resistance level, where the nearest support is 1.49 ATR below the close and the nearest resistance is 5.18 ATR above the close, creating a room above versus below of 3.48 to 1."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 563,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 118,
+          "total_tokens": 681
+        }
+      }
+    }
+  ]
+}
