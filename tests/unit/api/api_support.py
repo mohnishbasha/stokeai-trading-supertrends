@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from supertrends.api import deps
 from supertrends.api.app import create_app
+from supertrends.runs.overlays import overlay_keys
 from supertrends.runs.reads import (
     AnalysisRows,
     BarRow,
@@ -33,7 +34,6 @@ from supertrends.runs.service import (
     TransitionView,
     TriggerResult,
 )
-from supertrends.runs.overlays import overlay_keys
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, load_scoring_config
 from supertrends.settings import Settings
 

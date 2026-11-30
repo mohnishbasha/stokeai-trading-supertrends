@@ -168,7 +168,7 @@ class RecommendationsResponse(_Out):
 
 
 class RankingItem(_Out):
-    """One ranked ticker."""
+    """One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty."""
 
     rank: int
     ticker: str
@@ -184,6 +184,7 @@ class RankingItem(_Out):
     flags: list[str]
     groups: list[str]
     picked: Literal["buy", "sell", "also_qualified"] | None
+    ribbon: str
 
 
 class RankingsResponse(_Out):
@@ -266,6 +267,7 @@ class AnalysisResponse(_Out):
     expected_1d_move: float | None
     picked: PickedRef | None
     narrative: NarrativeOut | None
+    ribbon: str
     disclaimer: str
 
 
@@ -281,7 +283,12 @@ class BarOut(_Out):
 
 
 class BarsResponse(_Out):
-    """Bars and chart overlays for a ticker (FR-804). Overlay points carry `t` plus value fields."""
+    """Bars and chart overlays for a ticker (FR-804, ARCHITECTURE 6.1).
+
+    Every overlay key is always present (an empty list when there is nothing to draw). Time series
+    points carry `t` plus value fields; `fibonacci`, `support` and `resistance` are the levels as
+    of the last bar and carry no `t`. Overlays are presentation only and never feed a score.
+    """
 
     ticker: str
     tf: Literal["1d", "1w", "5m"]

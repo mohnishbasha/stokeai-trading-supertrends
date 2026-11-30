@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 from datetime import date, timedelta
 from pathlib import Path
@@ -26,14 +27,14 @@ from supertrends.scoring.config import load_scoring_config
 CONFIG = load_scoring_config(Path(__file__).resolve().parents[3] / "config" / "scoring.yaml")
 
 
-def _series(count: int = 260) -> OhlcvSeries:
+def _series(count: int = 260, amplitude: float = 6.0) -> OhlcvSeries:
     days: list[date] = []
     day = date(2025, 1, 6)
     while len(days) < count:
         if day.weekday() < 5:
             days.append(day)
         day += timedelta(days=1)
-    close = np.array([100 + i * 0.2 + 6 * math.sin(i / 5) for i in range(count)])
+    close = np.array([100 + i * 0.2 + amplitude * math.sin(i / 5) for i in range(count)])
     return OhlcvSeries(days, close - 0.5, close + 1.5, close - 1.5, close, np.full(count, 1e6))
 
 
@@ -79,9 +80,7 @@ def test_supertrend_flips_mark_every_direction_change() -> None:
     out = compute_overlays(_series(), CONFIG)
     points = out["supertrend"]
     flips = out["supertrend_flips"]
-    expected = [
-        (b["t"], b["dir"]) for a, b in zip(points, points[1:], strict=False) if a["dir"] != b["dir"]
-    ]
+    expected = [(b["t"], b["dir"]) for a, b in itertools.pairwise(points) if a["dir"] != b["dir"]]
     assert expected, "the fixture must flip at least once"
     assert [(f["t"], f["dir"]) for f in flips] == expected
     by_t = {p["t"]: p for p in points}
@@ -142,7 +141,7 @@ def test_volume_flow_split_sums_to_volume_and_is_labelled_estimated() -> None:
 
 
 def test_fibonacci_levels_have_ratio_price_and_kind() -> None:
-    levels = compute_overlays(_series(), CONFIG)["fibonacci"]
+    levels = compute_overlays(_series(amplitude=25.0), CONFIG)["fibonacci"]
     assert levels
     assert {lv["kind"] for lv in levels} == {"retracement", "extension"}
     assert [lv["ratio"] for lv in levels if lv["kind"] == "retracement"] == [
@@ -162,7 +161,8 @@ def test_support_resistance_strength_word_matches_numeric() -> None:
     for key in ("support", "resistance"):
         for lv in out[key]:
             assert set(lv) == {"price", "strength", "strength_label", "touches", "kind"}
-            word = "strong" if lv["strength"] >= 2.5 else "moderate" if lv["strength"] >= 1.5 else "weak"
+            strength = lv["strength"]
+            word = "strong" if strength >= 2.5 else "moderate" if strength >= 1.5 else "weak"
             assert lv["strength_label"] == word
     assert all(lv["price"] <= close for lv in out["support"])
     assert all(lv["price"] > close for lv in out["resistance"])

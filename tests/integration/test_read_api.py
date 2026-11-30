@@ -227,7 +227,7 @@ def _seed(engine: Engine) -> None:
             Narrative(recommendation_id=REC_ID, text="Up.", source="template", prompt_version="t1")
         )
         for i, day in enumerate(_weekdays(TRADE_DATE, 320)):
-            price = 100.0 + i * 0.3 + 5 * math.sin(i / 7)
+            price = 100.0 + i * 0.3 + 25 * math.sin(i / 7)
             s.add(
                 BarDaily(
                     symbol="ORCL",
@@ -318,7 +318,9 @@ def test_it_ticker_analysis_scored_excluded_and_unknown(client: TestClient) -> N
     assert body["expected_1d_move"] == 4.12
     assert body["ripster"]["c3_top"] == 210.8
     assert body["picked"]["recommendation_id"] == REC_ID
-    assert body["ribbon"] == client.get("/api/v1/recommendations/latest").json()["buys"][0]["ribbon"]
+    assert (
+        body["ribbon"] == client.get("/api/v1/recommendations/latest").json()["buys"][0]["ribbon"]
+    )
     excluded = client.get("/api/v1/tickers/ABC/analysis").json()
     assert (excluded["status"], excluded["exclusion_reason"]) == ("excluded", "stale")
     absent = client.get("/api/v1/tickers/QQQ/analysis")

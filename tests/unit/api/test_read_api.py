@@ -322,6 +322,8 @@ def test_contract_api_ticker_bars_without_stored_bars_returns_empty_list() -> No
     assert body["bars"] == []
     assert body["from"] is None
     assert body["to"] is None
+    assert set(body["overlays"]) == set(overlay_keys(load_scoring_config(CONFIG_PATH)))
+    assert all(points == [] for points in body["overlays"].values())
 
 
 def test_contract_api_runs_list_pagination_bounded() -> None:
