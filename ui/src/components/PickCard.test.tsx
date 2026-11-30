@@ -42,7 +42,7 @@ describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
     renderCard();
     expect(screen.getByRole("link", { name: "ORCL" })).toHaveAttribute("href", "/ticker/ORCL");
     expect(screen.getByText("Oracle Corp")).toBeInTheDocument();
-    expect(screen.getByText("Strong Buy")).toBeInTheDocument();
+    expect(document.querySelector(".badge--buy")).toHaveTextContent("Strong Buy");
     expect(screen.getByText("84.0")).toBeInTheDocument();
     expect(screen.getByText("Confidence 71 of 100")).toBeInTheDocument();
     expect(document.querySelector('[data-shape="up"]')).not.toBeNull();
@@ -50,7 +50,8 @@ describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
 
   it("uses the down shape and the word Sell for a sell pick", () => {
     renderCard(buildPick({ side: "sell", band: "Sell", ticker: "ZZZ", display_score: 22 }));
-    const badge = screen.getByText("Sell").closest(".badge");
+    const badge = document.querySelector(".badge--sell");
+    expect(badge).toHaveTextContent("Sell");
     expect(badge?.querySelector('[data-shape="down"]')).not.toBeNull();
     expect(badge?.querySelector('[data-shape="up"]')).toBeNull();
   });

@@ -1,0 +1,198 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+/* Today screen (DESIGN 9.1): run band, pick cards (C-19), nearest miss (C-22), group filter (C-24). */
+
+.run-band {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  padding: var(--s-3) var(--s-4);
+  margin-bottom: var(--s-4);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.run-band__item {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.group-filter {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+}
+
+.group-view {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.group-view__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.group-view__row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.picks {
+  display: grid;
+  gap: var(--s-6);
+}
+
+.picks__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.picks__side--buy .picks__heading {
+  color: var(--buy, inherit);
+}
+
+.picks__side--sell .picks__heading {
+  color: var(--sell, inherit);
+}
+
+.picks__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--s-4);
+}
+
+.pick-card {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  border-top-width: 3px;
+}
+
+/* Side is carried by the glyph and word; the border style is a third, non-color cue. */
+.pick-card--buy {
+  border-top-style: solid;
+}
+
+.pick-card--sell {
+  border-top-style: dashed;
+}
+
+.pick-card__header {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+
+.pick-card__ticker {
+  font-size: 1.25rem;
+  font-weight: var(--fw-600);
+}
+
+.pick-card__name {
+  font-size: 0.8125rem;
+  color: var(--text-1);
+}
+
+.pick-card__score {
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+}
+
+.pick-card__meter {
+  display: block;
+  height: 0.375rem;
+  width: 8rem;
+  background: var(--bg-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.pick-card__meter > span {
+  display: block;
+  height: 100%;
+  background: var(--text-1);
+}
+
+.pick-card p {
+  margin: 0;
+}
+
+.pick-card__caption,
+.pick-card__days,
+.narrative__source {
+  font-size: 0.8125rem;
+  color: var(--text-1);
+}
+
+.narrative__source {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.pick-card__more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  background: none;
+  border: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: var(--s-1) 0;
+}
+
+.pick-card .factors {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.pick-card__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.flag--event,
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0.125rem var(--s-2);
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 0.8125rem;
+}
+
+.flag--event {
+  background: var(--accent-soft);
+  color: var(--text-0);
+}
+
+.nearest-miss {
+  margin-top: var(--s-3);
+  color: var(--text-1);
+}
+
+.nearest-miss p {
+  margin: 0 0 var(--s-1);
+}

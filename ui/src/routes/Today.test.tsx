@@ -85,8 +85,8 @@ describe("Today screen (S4-T03)", () => {
     renderApp("/");
     const buys = await screen.findByRole("region", { name: "Buys" });
     const sells = screen.getByRole("region", { name: "Sells" });
-    const buyBadge = within(buys).getAllByText("Buy")[0]?.closest(".badge");
-    const sellBadge = within(sells).getAllByText("Sell")[0]?.closest(".badge");
+    const buyBadge = buys.querySelector(".badge--buy");
+    const sellBadge = sells.querySelector(".badge--sell");
     expect(buyBadge?.querySelector('[data-shape="up"]')).not.toBeNull();
     expect(sellBadge?.querySelector('[data-shape="down"]')).not.toBeNull();
     expect(within(buys).getByRole("heading", { level: 2 }).querySelector('[data-shape="up"]')).not.toBeNull();
