@@ -1279,6 +1279,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-206 | `eval_live_command_against_local_openai_compatible_mock` | `make narrative-eval` reports acceptance, tokens, latency and records | FR-515, S5-T03 | Automated |
 | TS-NAR-207 | `eval_live_command_without_endpoint_exits_2` | Missing endpoint configuration | FR-515 | Automated |
 | TS-NAR-208 | `eval_set_prompts_fit_the_token_budget` | NFR-012 on the 30 documents | NFR-012, S5-T03 | Automated |
+| TS-NAR-209 | `unit_narrative_template_quotes_confidence_as_the_api_integer` | Template quotes confidence as the API's rounded integer, so the demo numeric check over API values matches | FR-327, FR-5xx, S6 demo | Automated |
 
 ### 10.9 Track record (TS-TRK)
 
