@@ -816,7 +816,7 @@ Filled in at sprint end on 2026-11-29, on the tip of the stacked PRs (#178, #179
 - [x] Image builds, chart installs on kind, smoke suite passes against it (in CI) (`build-image` and `ci / kind-e2e` green on #179; the same loop passed locally)
 - [x] Scoring and selection coverage at or above 92 percent (`scoring` 99 percent, 1,537 statements; `selection` 100 percent, 305 statements)
 - [x] Spec docs audited (#181: TEST_PLAN TS-OPS-011, TS-OPS-029, and TS-DEP-045 moved from Deferred to Automated with their real tests; GATE_DEBT GD-003 resolved; DESIGN unchanged, no UI this sprint)
-- [ ] Retrospective written; tag `sprint-3-complete` pushed (retrospective written in #181; the tag waits on the merges, GD-019)
+- [x] Retrospective written; tag `sprint-3-complete` pushed (retrospective in #181; tag on `staging` a284835 after #193 and smoke 10 passed, 2 skipped, 2026-11-29)
 
 ---
 
