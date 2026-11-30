@@ -435,7 +435,7 @@ Counts are on the sprint-end branch. Sprint 4's end is in parentheses.
 
 | Type | Count | Notes |
 |---|---|---|
-| Python unit | 129 (1,619 to 1,748) | Provider, prompt and budget, guard, validator and writer, fundamentals inputs and sub-scores, thresholds and market regime, analysis API fields, config versioning, and the demo checks |
+| Python unit | 132 (1,619 to 1,751) | Provider, prompt and budget, guard, validator and writer, fundamentals inputs and sub-scores, thresholds and market regime, analysis API fields, config versioning, and the demo checks |
 | Golden | 0 (9) | Unchanged |
 | Narrative eval | 9 (0) | `tests/narrative_eval`: the set's coverage, two recorded replays, guard over both, a down endpoint, the live command against a local mock, and the token budget |
 | Integration | 10 (69 to 79) | LLM-mock, down-endpoint and rejected-twice runs, narrative isolation from scoring, point-in-time fundamentals, ETFs and days to earnings, the market regime in a run, and config versions |
@@ -443,7 +443,7 @@ Counts are on the sprint-end branch. Sprint 4's end is in parentheses.
 | UI unit (Vitest) | 12 (520 to 532) | RegimeBadge, EventRisk, NarrativeSource, Ticker and PickCard |
 | Playwright, mocked | 3 (25 to 28) | US-009 and US-010 on the Ticker screen |
 
-With Postgres, `make coverage` gives 1,836 passed and 7 skipped.
+With Postgres, `make coverage` gives 1,839 passed and 6 skipped.
 
 ### Coverage delta
 
