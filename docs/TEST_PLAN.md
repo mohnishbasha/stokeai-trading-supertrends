@@ -1641,6 +1641,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-148 | `smoke_ui_shell_served` | `/` serves the UI shell | 9.1 check 7, S3-T12 | Automated |
 | TS-DEP-149 | `smoke_ui_root_shows_as_of_date_and_disclaimer` | Skipped until the Today screen exists (S4) | 9.1 check 7 | Skipped: Today screen arrives in Sprint 4; manual: open `/` and read the as-of date and disclaimer |
 | TS-DEP-150 | `smoke_track_record_responds_with_sample_sizes` | Skipped until `GET /api/v1/track-record` exists (S6) | 9.1 check 6 | Skipped: track record arrives in Sprint 6; manual: `curl -fsS $BASE/api/v1/track-record` |
+| TS-DEP-151 | `unit_dependabot_never_bumps_the_postgres_major` | Compose Postgres stays on the major that CI and the chart pin; majors are an owner decision | fix | Automated |
 
 ### 10.17 Security (TS-SEC)
 

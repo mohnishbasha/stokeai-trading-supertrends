@@ -38,7 +38,8 @@ updates:
     directory: /deploy/compose
     target-branch: develop
     schedule: { interval: weekly }
-    # Compose, CI, and the chart pin the same Postgres 17 digest (TS-DEP-111); a major bump needs a data migration.
+    # One Postgres major everywhere (CI, chart, Compose; TS-DEP-111). A major upgrade needs
+    # pg_upgrade and a new data mount layout (18+), so it is an owner decision, not a bump.
     ignore:
       - dependency-name: postgres
         update-types: ["version-update:semver-major"]

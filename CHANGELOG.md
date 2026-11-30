@@ -53,6 +53,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Compose Postgres back on 17 (the CI and chart pin, TS-DEP-111); the Dependabot bump to 19 (#172) broke `make up` because 18+ images reject a data mount at `/var/lib/postgresql/data`. Dependabot now skips Postgres majors (TS-DEP-151).
 - UI: TypeScript back to ^5.9.3, since typescript-eslint 8 supports only TypeScript <6.1 and the Dependabot bump to 7.0.2 broke `npm ci`.
 
 ### Scoring
