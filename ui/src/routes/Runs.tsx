@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { useQueryClient } from "@tanstack/react-query";
-import { Fragment, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useId, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { Button } from "../components/Button";
 import { Disclaimer } from "../components/Disclaimer";
@@ -106,7 +106,7 @@ export function Runs() {
   const [marketClosed, setMarketClosed] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
-  const handled = useRef(new Set<string>());
+  const [handled, setHandled] = useState<string | null>(null);
 
   const items = query.data?.items;
   const listActive = items?.find((r) => ACTIVE_RUN_STATES.has(r.state));
@@ -116,15 +116,18 @@ export function Runs() {
   const stillActive = activeId !== null && (polled === undefined || ACTIVE_RUN_STATES.has(polled.state));
   const inProgress = stillActive || conflict || trigger.isPending;
 
-  // A run that reached a terminal state: announce, refetch the table, release the button.
-  useEffect(() => {
-    if (activeId === null || polled === undefined || ACTIVE_RUN_STATES.has(polled.state) || handled.current.has(activeId)) return;
-    handled.current.add(activeId);
-    if (polled.state === "published") setMessage(`Run published for ${polled.trade_date}`);
+  // A run that reached a terminal state: announce it and release the button (state adjusted during
+  // render, once per run), then refetch the table.
+  const finished = activeId !== null && polled !== undefined && !ACTIVE_RUN_STATES.has(polled.state) ? activeId : null;
+  if (finished !== null && finished !== handled) {
+    setHandled(finished);
+    if (polled?.state === "published") setMessage(`Run published for ${polled.trade_date}`);
     setTracked(null);
     setConflict(false);
-    void qc.invalidateQueries({ queryKey: ["runs"] });
-  }, [activeId, polled, qc]);
+  }
+  useEffect(() => {
+    if (handled !== null) void qc.invalidateQueries({ queryKey: ["runs"] });
+  }, [handled, qc]);
 
   useEffect(() => {
     if (message === null) return;
@@ -139,7 +142,6 @@ export function Runs() {
       {
         onSuccess: (data) => {
           if (data.state === "queued") {
-            handled.current.delete(data.run_id);
             setTracked({ id: data.run_id, tradeDate: data.trade_date });
           } else setMarketClosed(true);
         },
