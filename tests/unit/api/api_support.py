@@ -37,6 +37,8 @@ from supertrends.runs.service import (
 )
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, load_scoring_config
 from supertrends.settings import Settings
+from supertrends.trackrecord.queries import BacktestDetail, BacktestSummary
+from supertrends.trackrecord.stats import PickRecord
 
 TOKEN = "contract-token"  # noqa: S105
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
@@ -195,6 +197,8 @@ class FakeStore:
     bar_rows: list[BarRow] = field(default_factory=list)
     config_versions: dict[str, ConfigVersionRow] = field(default_factory=dict)
     trigger_result: TriggerResult | None = None
+    track_picks: list[PickRecord] = field(default_factory=list)
+    backtests: dict[str, BacktestDetail] = field(default_factory=dict)
     calls: list[tuple[Any, ...]] = field(default_factory=list)
 
     def latest_published(self) -> RunView | None:
@@ -266,6 +270,32 @@ class FakeStore:
 
     def config_version(self, digest: str) -> ConfigVersionRow | None:
         return self.config_versions.get(digest)
+
+    def track_record_picks(
+        self,
+        *,
+        start: date | None,
+        end: date | None,
+        side: str | None,
+        band: str | None,
+        config: str | None,
+    ) -> list[PickRecord]:
+        self.calls.append(("track_record_picks", start, end, side, band, config))
+        return [
+            p
+            for p in self.track_picks
+            if (start is None or p.trade_date >= start)
+            and (end is None or p.trade_date <= end)
+            and (side is None or p.side == side)
+            and (band is None or p.band == band)
+            and (config is None or p.config_hash == config)
+        ]
+
+    def backtest_list(self, limit: int) -> list[BacktestSummary]:
+        return [b.summary for b in self.backtests.values()][:limit]
+
+    def backtest_detail(self, backtest_id: str) -> BacktestDetail | None:
+        return self.backtests.get(backtest_id)
 
     def trigger(self, config: ScoringConfig, trade_date: date) -> TriggerResult:
         self.calls.append(("trigger", trade_date))

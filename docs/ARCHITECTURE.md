@@ -1422,8 +1422,9 @@ No disclaimer (no picks). Errors: 404 `not-found`.
 Auth: token. Body `{"date": "2026-11-13"}` (optional; `{}` allowed).
 Responses: 202 `{"run_id": "01JCX...", "state": "queued", "trade_date": "2026-11-13"}` with `Location`; 200 `{"run_id": null, "state": "market_closed", "trade_date": "2026-11-14"}` (ADR-022). Errors: 401, 409 `run-in-progress` (body includes `active_run_id`), 409 `session-not-complete`, 422 `not-a-trading-date` / `date-in-future`, 429.
 
-#### GET `/api/v1/track-record?from=&to=&side=&band=&config=`
-Auth: none. `side` `buy` | `sell` (default both); `band` one of the six band names; `config` a config hash; `from`/`to` dates on `trade_date` (default all).
+#### GET `/api/v1/track-record?from=&to=&side=&band=&config=&limit=&offset=` (ADR-101)
+Auth: none. `from`/`to` dates on `trade_date` (inclusive, default all; `from` after `to` is 422); `side` `buy` | `sell` (default both); `band` one of `Strong Buy`, `Buy`, `Neutral, leaning up`, `Neutral, leaning down`, `Sell`, `Strong Sell`; `config` a config hash (`sha256:` plus 64 hex), matched against the hash of the run that published the pick; `limit` 1..500 default 100 and `offset` >= 0 page only `picks`. Unknown parameters are 422.
+Only picks of currently published runs count (a superseded run's picks are excluded). Statistics and `distributions` cover every pick that matches the filters, never only the page. Percent values are percent (`0.41` is 0.41 percent); `hit_rate` is a fraction.
 Response 200:
 ```json
 {
@@ -1434,13 +1435,16 @@ Response 200:
      "hit_rate": 0.548, "mean_excess_pct": 0.41, "median_excess_pct": 0.22,
      "worst": {"ticker": "XYZ", "date": "2026-10-02", "excess_pct": -9.81, "recommendation_id": "01J..."}}
   ],
-  "picks": [{"recommendation_id": "01J...", "date": "2026-10-02", "ticker": "XYZ", "side": "buy", "band": "Buy",
-             "display_score": 71.2, "confidence": 58, "config_hash": "sha256:...", "entry_price": 51.2,
+  "distributions": [{"side": "buy", "horizon_days": 5,
+                     "bins": [{"from_pct": null, "to_pct": -10.0, "count": 1}, {"from_pct": -10.0, "to_pct": -9.0, "count": 0}]}],
+  "picks": [{"recommendation_id": "01J...", "date": "2026-10-02", "ticker": "XYZ", "side": "buy", "rank": 1, "band": "Buy",
+             "display_score": 71.2, "confidence": 58, "config_hash": "sha256:...", "entry_price": 51.2, "entry_date": "2026-10-05",
              "outcomes": {"1": {"pick_pct": -1.2, "benchmark_pct": 0.1, "excess_pct": -1.3}, "5": null, "10": null, "20": null}}],
+  "picks_total": 84, "limit": 100, "offset": 0,
   "disclaimer": "..."
 }
 ```
-`stats` contains one row per side x horizon overall, then per band. Empty ranges return `n: 0` and null statistics, not an error. Errors: 422.
+`stats` holds, for each requested side and each horizon 1, 5, 10, 20, one overall row (`band` null) followed by one row per band that has picks of that side (sorted by band name). Every row carries `n`, and `small_sample` is true when `n` is below `track_record.small_sample` (20). A buy is a hit when `excess` > 0, a sell when `excess` < 0, and exactly 0 is a hit on neither side. `mean_excess_pct` and `median_excess_pct` are the raw excess (pick minus SPY), not sign-flipped for sells. `worst` is the lowest excess for a buy and the highest excess for a sell, null when `n` is 0. `distributions` has one entry per requested side and horizon with 22 fixed bins `[from_pct, to_pct)` of 1 percentage point from -10 to +10 plus open-ended bins (null edge) below and above; they count the same samples as `n`. `picks` is newest first (trade date descending, then side, then rank), includes picks whose outcomes are not yet measured (`null` per horizon), and holds losers and winners alike. Empty ranges return 200 with `n: 0`, `hit_rate`, `mean_excess_pct` and `median_excess_pct` of 0, `worst: null`, `small_sample: true`, and `picks: []`. Errors: 422.
 
 #### GET `/api/v1/backtests?limit=` (ADR-025)
 Auth: none. `limit` 1..100 default 20. Response 200 `{"items": [{"id", "from_date", "to_date", "config_hash", "state", "created_at", "finished_at", "tickers"}], "hypothetical": true, "label": "Backtest (hypothetical)", "disclaimer": "..."}`.
