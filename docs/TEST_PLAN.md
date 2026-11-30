@@ -1292,18 +1292,18 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-TRK-006 | `unit_outcomes_split_between_entry_and_exit_uses_adjusted_prices` | Corporate action | FR-6xx | Deferred |
 | TS-TRK-007 | `it_outcomes_append_only_per_recommendation_and_horizon` | No update of an outcome | FR-6xx, A§5 | Deferred |
 | TS-TRK-008 | `it_outcomes_rerun_is_idempotent_no_duplicate_rows` | Repeat run | FR-6xx | Deferred |
-| TS-TRK-009 | `unit_stats_buy_hit_is_positive_excess_return_vs_spy` | Buy hit | FR-6xx | Deferred |
-| TS-TRK-010 | `unit_stats_sell_hit_is_negative_excess_return_vs_spy` | Sell hit | FR-6xx | Deferred |
-| TS-TRK-011 | `unit_stats_excess_return_exactly_zero_is_not_a_hit_either_side` | Zero handling defined | FR-6xx | Deferred |
-| TS-TRK-012 | `unit_stats_hit_rate_mean_median_worst_match_pandas_reference` | Reference computation | FR-6xx, S6-T02 | Deferred |
-| TS-TRK-013 | `unit_stats_sample_size_reported_next_to_every_statistic` | n beside each stat | FR-6xx | Deferred |
-| TS-TRK-014 | `unit_stats_sample_19_labeled_small_sample` | Boundary under 20 | FR-6xx | Deferred |
-| TS-TRK-015 | `unit_stats_sample_20_not_labeled_small_sample` | Boundary 20 | FR-6xx | Deferred |
-| TS-TRK-016 | `unit_stats_group_by_side_horizon_overall_and_by_band` | Groupings | FR-6xx | Deferred |
-| TS-TRK-017 | `unit_stats_empty_range_returns_zeros_sample_size_0_not_error` | Empty range | FR-6xx, S6-T02 | Deferred |
-| TS-TRK-018 | `unit_stats_worst_pick_reported_per_side_per_horizon` | Worst pick | FR-6xx | Deferred |
-| TS-TRK-019 | `contract_api_track_record_filters_from_to_side_band_config_version` | Filter params and validation | FR-6xx, A§6.1 | Deferred |
-| TS-TRK-020 | `unit_stats_losing_picks_included_with_same_weight_as_winners` | No survivorship filter | FR-6xx | Deferred |
+| TS-TRK-009 | `unit_stats_buy_hit_is_positive_excess_return_vs_spy` | Buy hit | FR-6xx | Automated |
+| TS-TRK-010 | `unit_stats_sell_hit_is_negative_excess_return_vs_spy` | Sell hit | FR-6xx | Automated |
+| TS-TRK-011 | `unit_stats_excess_return_exactly_zero_is_not_a_hit_either_side` | Zero handling defined | FR-6xx | Automated |
+| TS-TRK-012 | `unit_stats_hit_rate_mean_median_worst_match_pandas_reference` | Reference computation | FR-6xx, S6-T02 | Automated |
+| TS-TRK-013 | `unit_stats_sample_size_reported_next_to_every_statistic` | n beside each stat | FR-6xx | Automated |
+| TS-TRK-014 | `unit_stats_sample_19_labeled_small_sample` | Boundary under 20 | FR-6xx | Automated |
+| TS-TRK-015 | `unit_stats_sample_20_not_labeled_small_sample` | Boundary 20 | FR-6xx | Automated |
+| TS-TRK-016 | `unit_stats_group_by_side_horizon_overall_and_by_band` | Groupings | FR-6xx | Automated |
+| TS-TRK-017 | `unit_stats_empty_range_returns_zeros_sample_size_0_not_error` | Empty range (also `contract_api_track_record_empty_range_is_200_with_zeros`, `it_track_record_empty_range_returns_zeros`) | FR-6xx, S6-T02 | Automated |
+| TS-TRK-018 | `unit_stats_worst_pick_reported_per_side_per_horizon` | Worst pick | FR-6xx | Automated |
+| TS-TRK-019 | `contract_api_track_record_filters_from_to_side_band_config_version` | Filter params and validation (also `it_track_record_filters_by_date_side_band_and_config`, `test_it_track_record_stats_match_pandas_reference_overall_and_by_band`) | FR-6xx, A§6.1 | Automated |
+| TS-TRK-020 | `unit_stats_losing_picks_included_with_same_weight_as_winners` | No survivorship filter | FR-6xx | Automated |
 | TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` holds one row per distinct hash, insert is idempotent | FR-331, S5-T07 | Automated |
 | TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | `GET /api/v1/config/scoring/{hash}` returns the stored document (also `test_contract_api_config_scoring_by_hash_*` for 404 and 422) | FR-332, US-012, US-013, S5-T07 | Automated |
 | TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scripts/check_scoring_version.py` against temp git repos: weight change without bump fails, with bump passes, comment-only passes, lowered version fails (`tests/unit/test_check_scoring_version.py`); wired into `ci / lint-and-typecheck` | FR-331, S5-T07 | Automated |
