@@ -828,7 +828,7 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 
 **Data sources.**
 - `GET /api/v1/tickers/{symbol}/analysis?date=`: factor table, evidence, levels, regime, narrative.
-- `GET /api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`: bars and overlay series (Supertrend, SMAs).
+- `GET /api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`: bars and every overlay series of section 6.1 (ARCHITECTURE 6.1, ADR-076); the `ribbon` string comes from the analysis payload.
 - `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time.
 - `GET /api/v1/watchlist`: group membership.
 

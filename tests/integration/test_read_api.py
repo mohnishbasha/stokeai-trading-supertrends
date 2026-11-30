@@ -13,8 +13,10 @@ import os
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
+import sqlalchemy as sa
 from alembic import command
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
@@ -39,6 +41,7 @@ from supertrends.data.models import (
     WatchlistItem,
 )
 from supertrends.runs.narrator import DISCLAIMER
+from supertrends.runs.reads import PgStore
 from supertrends.runs.repo import ensure_config_version
 from supertrends.scoring.config import FACTOR_IDS, load_scoring_config
 from supertrends.settings import Settings
@@ -224,7 +227,7 @@ def _seed(engine: Engine) -> None:
             Narrative(recommendation_id=REC_ID, text="Up.", source="template", prompt_version="t1")
         )
         for i, day in enumerate(_weekdays(TRADE_DATE, 320)):
-            price = 100.0 + i * 0.3 + 5 * math.sin(i / 7)
+            price = 100.0 + i * 0.3 + 25 * math.sin(i / 7)
             s.add(
                 BarDaily(
                     symbol="ORCL",
@@ -280,7 +283,7 @@ def test_it_latest_recommendations_from_postgres(client: TestClient) -> None:
     assert pick["recommendation_id"] == REC_ID
     assert pick["expected_1d_move"] == 4.12
     assert set(pick["ribbon"]) <= {"U", "D"}
-    assert len(pick["ribbon"]) == 10
+    assert len(pick["ribbon"]) == 60
     assert pick["narrative"]["source"] == "template"
     assert body["also_qualified"][0]["ticker"] == "VOO"
     assert body["also_qualified"][0]["display_score"] == 77.9
@@ -297,6 +300,9 @@ def test_it_rankings_groups_and_paging(client: TestClient) -> None:
     assert [i["picked"] for i in body["items"]] == ["buy", "also_qualified"]
     assert body["items"][0]["groups"] == ["ai-infra"]
     assert body["total"] == 2
+    assert len(body["items"][0]["ribbon"]) == 60
+    assert set(body["items"][0]["ribbon"]) <= {"U", "D"}
+    assert body["items"][1]["ribbon"] == ""  # VOO has no stored bars
     grouped = client.get("/api/v1/rankings?group=ai-infra").json()
     assert [i["ticker"] for i in grouped["items"]] == ["ORCL"]
     assert grouped["total"] == 1
@@ -312,6 +318,9 @@ def test_it_ticker_analysis_scored_excluded_and_unknown(client: TestClient) -> N
     assert body["expected_1d_move"] == 4.12
     assert body["ripster"]["c3_top"] == 210.8
     assert body["picked"]["recommendation_id"] == REC_ID
+    assert (
+        body["ribbon"] == client.get("/api/v1/recommendations/latest").json()["buys"][0]["ribbon"]
+    )
     excluded = client.get("/api/v1/tickers/ABC/analysis").json()
     assert (excluded["status"], excluded["exclusion_reason"]) == ("excluded", "stale")
     absent = client.get("/api/v1/tickers/QQQ/analysis")
@@ -327,7 +336,18 @@ def test_it_bars_daily_weekly_intraday_with_overlays(client: TestClient) -> None
     assert daily["overlays"]["sma_20"]
     assert {"top", "bot", "dir"} <= set(daily["overlays"]["ripster_c3"][-1])
     assert daily["overlays"]["supertrend"][-1]["dir"] in (1, -1)
+    overlays = daily["overlays"]
+    for key in ("ripster_c1", "ripster_c4", "ripster_c5", "macd", "rsi", "volume_flow"):
+        assert overlays[key], key
+    assert overlays["ripster_c1"][-1]["state"] in {"bullish", "bearish"}
+    assert overlays["macd"][-1]["t"] == "2026-11-13"
+    assert {"line", "signal", "hist"} <= set(overlays["macd"][-1])
+    assert overlays["volume_flow"][-1]["label"] == "estimated"
+    assert overlays["fibonacci"]
+    assert overlays["support"] or overlays["resistance"]
+    assert all(p["t"] <= "2026-11-13" for k in ("rsi", "macd") for p in overlays[k])
     weekly = client.get("/api/v1/tickers/ORCL/bars?tf=1w&from=2026-01-01").json()
+    assert weekly["overlays"]["macd"]
     assert 40 < len(weekly["bars"]) < 60
     ranged = client.get("/api/v1/tickers/ORCL/bars?from=2026-11-10&to=2026-11-13").json()
     assert [b["t"] for b in ranged["bars"]] == [
@@ -338,7 +358,16 @@ def test_it_bars_daily_weekly_intraday_with_overlays(client: TestClient) -> None
     ]
     intraday = client.get("/api/v1/tickers/ORCL/bars?tf=5m").json()
     assert intraday["bars"][0]["t"] == "2026-11-13T14:30:00Z"
+    narrow = client.get("/api/v1/tickers/ORCL/bars?from=2026-11-10&to=2026-11-12").json()
+    assert narrow["overlays"]["rsi"][-1]["t"] == "2026-11-12"
+    assert [p["t"] for p in narrow["overlays"]["volume_flow"]] == [
+        "2026-11-10",
+        "2026-11-11",
+        "2026-11-12",
+    ]
+    assert narrow["overlays"]["fibonacci"] != []
     voo = client.get("/api/v1/tickers/VOO/bars").json()
+    assert set(voo["overlays"]) == set(daily["overlays"])
     assert voo["bars"] == []
 
 
@@ -360,3 +389,22 @@ def test_it_runs_list_detail_and_trigger(client: TestClient) -> None:
 def test_it_config_scoring(client: TestClient) -> None:
     body = client.get("/api/v1/config/scoring").json()
     assert body["hash"].startswith("sha256:")
+
+
+def test_it_rankings_ribbon_is_60_sessions_from_postgres(engine: Engine) -> None:
+    store = PgStore(engine, load_scoring_config(CONFIG))
+    seen: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        seen.append(statement)
+
+    sa.event.listen(engine, "before_cursor_execute", record)
+    try:
+        ribbons = store.ribbons(["ORCL", "VOO", "NOPE"], TRADE_DATE)
+    finally:
+        sa.event.remove(engine, "before_cursor_execute", record)
+    assert set(ribbons) == {"ORCL"}
+    assert len(ribbons["ORCL"]) == 60
+    assert set(ribbons["ORCL"]) <= {"U", "D"}
+    assert len([q for q in seen if "bars_daily" in q]) == 1
+    assert store.ribbons([], TRADE_DATE) == {}

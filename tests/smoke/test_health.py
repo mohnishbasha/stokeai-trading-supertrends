@@ -41,3 +41,14 @@ def test_smoke_ui_root_shows_as_of_date_and_disclaimer() -> None:
 def test_smoke_track_record_responds_with_sample_sizes() -> None:
     """TS-DEP-150: skipped until GET /api/v1/track-record exists (Sprint 6)."""
     pytest.skip("GET /api/v1/track-record arrives with the track record in Sprint 6")
+
+
+def test_smoke_ui_deep_link_returns_shell_with_csp(client: httpx.Client) -> None:
+    """TS-DEP-159: `/` and a deep link return the shell, with the strict CSP."""
+    for path in ("/", "/ticker/NVDA"):
+        response = client.get(path).raise_for_status()
+        assert '<div id="root">' in response.text
+        csp = response.headers["content-security-policy"]
+        assert "script-src 'self'" in csp
+        assert "connect-src 'self'" in csp
+        assert "unsafe-inline" not in csp
