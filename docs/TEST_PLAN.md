@@ -1219,9 +1219,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-007 | `unit_narrative_template_every_number_appears_in_evidence_document` | Template passes its own guard | FR-5xx, S3-T08 | Automated |
 | TS-NAR-008 | `unit_narrative_template_three_to_five_sentences` | Length | FR-5xx | Automated |
 | TS-NAR-009 | `unit_narrative_template_no_opposing_factor_omits_line_without_inventing` | No factor argues against | FR-5xx | Automated |
-| TS-NAR-010 | `unit_narrative_prompt_token_budget_all_30_fixtures_at_most_900_tokens` | NFR-012 prompt side | NFR-012, S5-T01 | Deferred |
-| TS-NAR-011 | `unit_narrative_request_max_completion_tokens_220_enforced` | Completion cap in the request | NFR-012 | Deferred |
-| TS-NAR-012 | `unit_narrative_prompt_over_budget_fixture_fails_ci_check` | The check can fail | NFR-012 | Deferred |
+| TS-NAR-010 | `unit_narrative_prompt_token_budget_all_30_fixtures_at_most_900_tokens` | NFR-012 prompt side | NFR-012, S5-T01 | Automated |
+| TS-NAR-011 | `unit_narrative_request_max_completion_tokens_220_enforced` | Completion cap in the request | NFR-012 | Automated |
+| TS-NAR-012 | `unit_narrative_prompt_over_budget_fixture_fails_ci_check` | The check can fail | NFR-012 | Automated |
 | TS-NAR-013 | `unit_narrative_metrics_prompt_and_completion_tokens_emitted` | `supertrends_narrative_tokens{kind}` | NFR-012, A§11 | Deferred |
 | TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Skipped: needs a live model endpoint, and no test may call the network in CI; manual: run `make narrative-eval` against the Stoke gateway (or a local OpenAI-compatible mock for the command itself) and record acceptance, mean tokens, latency |
 | TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI | FR-5xx, S5-T03 | Deferred |
@@ -1242,11 +1242,11 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-030 | `it_narrative_stored_record_has_source_model_name_and_prompt_version` | Stored fields | FR-5xx, S5-T01 | Deferred |
 | TS-NAR-031 | `it_narrative_metrics_count_accepted_rejected_fallback` | `supertrends_narrative_total{source,result}` | FR-5xx, A§11 | Deferred |
 | TS-NAR-032 | `it_narrative_failure_never_changes_score_rank_or_selection` | Link to determinism 7.1 item 5 | NFR-002 | Deferred |
-| TS-NAR-033 | `unit_narrative_prompt_excludes_provider_supplied_strings_company_names_news` | Prompt injection control | FR-5xx, A§9 | Deferred |
+| TS-NAR-033 | `unit_narrative_prompt_excludes_provider_supplied_strings_company_names_news` | Prompt injection control | FR-5xx, A§9 | Automated |
 | TS-NAR-034 | `unit_narrative_output_rendered_as_plain_text_html_and_markdown_links_escaped` | Untrusted output | FR-5xx, A§9 | Deferred |
-| TS-NAR-035 | `unit_narrative_provider_base_url_only_from_config_not_request_input` | SSRF control | A§9 | Deferred |
+| TS-NAR-035 | `unit_narrative_provider_base_url_only_from_config_not_request_input` | SSRF control | A§9 | Automated |
 | TS-NAR-036 | `it_narrative_mock_endpoint_run_publishes_llm_narratives` | Sprint 5 checklist item | FR-5xx | Deferred |
-| TS-NAR-037 | `unit_narrative_prompt_versioned_in_prompts_directory_version_in_record` | Prompt versioning | FR-5xx | Deferred |
+| TS-NAR-037 | `unit_narrative_prompt_versioned_in_prompts_directory_version_in_record` | Prompt versioning | FR-5xx | Automated |
 | TS-NAR-038 | `unit_narrative_disclaimer_present_in_every_narrative_payload` | Disclaimer attached | FR-5xx, A§9 | Deferred |
 | TS-NAR-039 | `unit_evidence_build_includes_ripster_block_and_levels_cloud_34_50` | `ripster` block and `levels.cloud_34_50` validate against the committed schema | FR-5xx, S3-T14 | Automated |
 | TS-NAR-101 | `unit_evidence_build_is_json_serializable_pure_and_deterministic` | Plain JSON, no NaN, no argument mutation, same input same bytes | FR-5xx, S3-T08 | Automated |
