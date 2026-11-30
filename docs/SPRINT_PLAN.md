@@ -1090,7 +1090,7 @@ Every distinct config hash is stored in `config_versions` with the full document
 - [x] Dynamic weights sum to 100 in every tested combination (unit property test, and the demo weights row)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (2026-11-30, integrated tip: helm test Succeeded, smoke 11 passed and 2 skipped; local kind v0.30 needs `KIND_NODE_IMAGE=kindest/node:v1.34.0`)
 - [x] Spec docs audited (PRD scoring section matches the code and `config/scoring.yaml`: weights, regime cutoffs and every multiplier cell, event rule, bands, thresholds and shifts, fundamentals anchors, confidence, selection; PRD valuation line now points at ADR-027 for trailing P/E)
-- [ ] Retrospective written; tag `sprint-5-complete` pushed (retrospective written; the tag waits on the owner merges and the staging promotion, GD-027)
+- [x] Retrospective written; tag `sprint-5-complete` pushed (on `staging` 51da782, after smoke 11 passed and 2 skipped; GD-027 resolved)
 
 ---
 

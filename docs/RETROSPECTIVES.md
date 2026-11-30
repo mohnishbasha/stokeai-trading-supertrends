@@ -400,6 +400,8 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,028 to 8,469 
 
 All seven tasks are implemented test-first. S5-T01, S5-T02, and S5-T07 are merged on `develop` (#212, #215, #213), and #50, #51, and #56 are closed. The agent's `gh pr merge` was denied again on 2026-11-30, so #214 (T04), #216 (T05), #217 (T06), #218 (T03), and the sprint-end docs PR wait on the owner (docs/OWNER_CHECKLIST.md #33, GD-027). Until they merge, #52 to #55 stay open, `develop` is not promoted to `staging`, and `sprint-5-complete` is not pushed. The figures below were measured on the sprint-end branch, which merges every Sprint 5 PR.
 
+**Closed 2026-11-30:** the owner merged #214, #216, #217, #218 and #219, then the promotion #220. Issues #50 to #56 are closed. Smoke on `staging` 51da782 passed (11 passed, 2 skipped: no published run before `test_run.py`, and the Sprint 6 track record), and `sprint-5-complete` is pushed on that commit (GD-027 resolved). After #214 merged, #216 to #219 each needed a develop merge for the ARCHITECTURE ADR block; the ADRs for parallel tasks should go in separate files under `docs/adr/` so they stop colliding.
+
 ### What was built
 
 | Task | Issue | PR | Summary |
