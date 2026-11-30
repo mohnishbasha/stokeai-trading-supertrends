@@ -17,7 +17,6 @@ from typing import TextIO
 
 import structlog
 from fastapi import FastAPI, Request, Response
-from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -26,6 +25,8 @@ from supertrends.api.metrics import HttpMetrics
 from supertrends.api.middleware import ObservabilityMiddleware
 from supertrends.api.problems import ProblemError, install_problem_handlers
 from supertrends.api.router import api_router
+from supertrends.api.security_headers import SecurityHeadersMiddleware
+from supertrends.api.ui import SpaStaticFiles
 from supertrends.data import db
 from supertrends.logs import configure_logging
 from supertrends.settings import Settings, load_settings
@@ -62,6 +63,7 @@ def create_app(
     app.state.engine = None
     install_problem_handlers(app)
     app.add_middleware(ObservabilityMiddleware, settings=settings, metrics=metrics)
+    app.add_middleware(SecurityHeadersMiddleware)  # outermost: also covers 421 and 500
 
     @app.get("/healthz")
     def healthz() -> dict[str, str]:
@@ -90,7 +92,7 @@ def create_app(
 
     static = ui_dir or Path(os.environ.get("SUPERTRENDS_UI_DIR", DEFAULT_UI_DIR))
     if static.is_dir():
-        app.mount("/", StaticFiles(directory=static, html=True), name="ui")
+        app.mount("/", SpaStaticFiles(directory=static, html=True), name="ui")
 
     return app
 
