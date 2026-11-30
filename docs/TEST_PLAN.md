@@ -1225,27 +1225,27 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-013 | `unit_narrative_metrics_prompt_and_completion_tokens_emitted` | `supertrends_narrative_tokens{kind}` | NFR-012, A§11 | Deferred |
 | TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Skipped: needs a live model endpoint, and no test may call the network in CI; manual: run `make narrative-eval` against the Stoke gateway (or a local OpenAI-compatible mock for the command itself) and record acceptance, mean tokens, latency |
 | TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI | FR-5xx, S5-T03 | Deferred |
-| TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Deferred |
+| TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Automated |
 | TS-NAR-017 | `unit_numeric_guard_number_matching_within_rounding_accepts` | 212.4 versus 212.40 | FR-5xx | Deferred |
 | TS-NAR-018 | `unit_numeric_guard_percent_and_decimal_formats_extracted` | `3.2%`, `1,234.5`, `-4` | FR-5xx | Deferred |
-| TS-NAR-019 | `unit_numeric_guard_number_words_and_digits_both_checked` | "three bars" matches bars_since_flip 3 | FR-5xx | Deferred |
-| TS-NAR-020 | `unit_numeric_guard_price_target_beyond_next_target_rejected` | No targets beyond `next_target` | FR-5xx | Deferred |
-| TS-NAR-021 | `unit_banned_phrases_guaranteed_rejected` | Forbidden word | FR-5xx, S5-T02 | Deferred |
-| TS-NAR-022 | `unit_banned_phrases_will_rejected_word_boundary_aware` | "will" rejected, "willing" and "Williams" not falsely rejected | FR-5xx | Deferred |
-| TS-NAR-023 | `unit_banned_phrases_cant_lose_variants_rejected` | `can't lose`, `cannot lose`, curly apostrophe | FR-5xx | Deferred |
-| TS-NAR-024 | `unit_banned_phrases_position_size_options_leverage_advice_rejected` | Advice terms | FR-5xx | Deferred |
-| TS-NAR-025 | `unit_narrative_length_check_two_sentences_rejected_six_rejected` | 3 to 5 | FR-5xx | Deferred |
-| TS-NAR-026 | `it_narrative_llm_timeout_8s_retry_once_temperature_0_then_template` | Timeout path | FR-5xx, S5-T02 | Deferred |
-| TS-NAR-027 | `it_narrative_llm_endpoint_error_500_falls_back_to_template_run_publishes` | Error path | FR-5xx, US-019 | Deferred |
-| TS-NAR-028 | `it_narrative_llm_rejected_first_accepted_on_retry_source_llm` | Retry success | FR-5xx | Deferred |
-| TS-NAR-029 | `it_narrative_llm_rejected_twice_source_template_model_recorded` | Both attempts rejected | FR-5xx | Deferred |
-| TS-NAR-030 | `it_narrative_stored_record_has_source_model_name_and_prompt_version` | Stored fields | FR-5xx, S5-T01 | Deferred |
-| TS-NAR-031 | `it_narrative_metrics_count_accepted_rejected_fallback` | `supertrends_narrative_total{source,result}` | FR-5xx, A§11 | Deferred |
-| TS-NAR-032 | `it_narrative_failure_never_changes_score_rank_or_selection` | Link to determinism 7.1 item 5 | NFR-002 | Deferred |
+| TS-NAR-019 | `unit_numeric_guard_number_words_and_digits_both_checked` | "three bars" matches bars_since_flip 3 | FR-5xx | Automated |
+| TS-NAR-020 | `unit_numeric_guard_price_target_beyond_next_target_rejected` | No targets beyond `next_target` | FR-5xx | Automated |
+| TS-NAR-021 | `unit_banned_phrases_guaranteed_rejected` | Forbidden word | FR-5xx, S5-T02 | Automated |
+| TS-NAR-022 | `unit_banned_phrases_will_rejected_word_boundary_aware` | "will" rejected, "willing" and "Williams" not falsely rejected | FR-5xx | Automated |
+| TS-NAR-023 | `unit_banned_phrases_cant_lose_variants_rejected` | `can't lose`, `cannot lose`, curly apostrophe | FR-5xx | Automated |
+| TS-NAR-024 | `unit_banned_phrases_position_size_options_leverage_advice_rejected` | Advice terms | FR-5xx | Automated |
+| TS-NAR-025 | `unit_narrative_length_check_two_sentences_rejected_six_rejected` | 3 to 5 | FR-5xx | Automated |
+| TS-NAR-026 | `it_narrative_llm_timeout_8s_retry_once_temperature_0_then_template` | Timeout path | FR-5xx, S5-T02 | Automated |
+| TS-NAR-027 | `it_narrative_llm_endpoint_error_500_falls_back_to_template_run_publishes` | Error path | FR-5xx, US-019 | Automated |
+| TS-NAR-028 | `it_narrative_llm_rejected_first_accepted_on_retry_source_llm` | Retry success | FR-5xx | Automated |
+| TS-NAR-029 | `it_narrative_llm_rejected_twice_source_template_model_recorded` | Both attempts rejected | FR-5xx | Automated |
+| TS-NAR-030 | `it_narrative_stored_record_has_source_model_name_and_prompt_version` | Stored fields | FR-5xx, S5-T01 | Automated |
+| TS-NAR-031 | `it_narrative_metrics_count_accepted_rejected_fallback` | `supertrends_narrative_total{source,result}` | FR-5xx, A§11 | Automated |
+| TS-NAR-032 | `it_narrative_failure_never_changes_score_rank_or_selection` | Link to determinism 7.1 item 5 | NFR-002 | Automated |
 | TS-NAR-033 | `unit_narrative_prompt_excludes_provider_supplied_strings_company_names_news` | Prompt injection control | FR-5xx, A§9 | Automated |
 | TS-NAR-034 | `unit_narrative_output_rendered_as_plain_text_html_and_markdown_links_escaped` | Untrusted output | FR-5xx, A§9 | Deferred |
 | TS-NAR-035 | `unit_narrative_provider_base_url_only_from_config_not_request_input` | SSRF control | A§9 | Automated |
-| TS-NAR-036 | `it_narrative_mock_endpoint_run_publishes_llm_narratives` | Sprint 5 checklist item | FR-5xx | Deferred |
+| TS-NAR-036 | `it_narrative_mock_endpoint_run_publishes_llm_narratives` | Sprint 5 checklist item | FR-5xx | Automated |
 | TS-NAR-037 | `unit_narrative_prompt_versioned_in_prompts_directory_version_in_record` | Prompt versioning | FR-5xx | Automated |
 | TS-NAR-038 | `unit_narrative_disclaimer_present_in_every_narrative_payload` | Disclaimer attached | FR-5xx, A§9 | Deferred |
 | TS-NAR-039 | `unit_evidence_build_includes_ripster_block_and_levels_cloud_34_50` | `ripster` block and `levels.cloud_34_50` validate against the committed schema | FR-5xx, S3-T14 | Automated |
@@ -1267,6 +1267,10 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-152 | `unit_evidence_ripster_block_null_fields_stay_null_never_zero` | Nulls stay None | FR-5xx, S3-T14 | Automated |
 | TS-NAR-153 | `unit_evidence_ripster_block_is_json_serializable_and_pure` | Plain JSON types, no aliasing or mutation | FR-5xx, S3-T14 | Automated |
 | TS-NAR-154 | `unit_evidence_ripster_block_from_computed_snapshot_matches_its_fields` | On a real snapshot every key equals the snapshot field | FR-5xx, S3-T14 | Automated |
+| TS-NAR-180 | `it_narrative_endpoint_unreachable_publishes_with_source_template` | Connection refused: run publishes, every narrative `source: template`, counters `llm/error` x2 and `template/fallback` per pick | FR-5xx, US-019, S5-T02 | Automated |
+| TS-NAR-181 | `it_narrative_rejected_twice_counts_rejected_and_stores_reasons` | Two rejected drafts: stored `template`, model and reasons kept, counters `llm/rejected` x2 | FR-5xx, S5-T02 | Automated |
+| TS-NAR-182 | `unit_narrative_prompt_error_skips_retry_and_falls_back` | A prompt over budget is deterministic, so no retry | NFR-012, S5-T02 | Automated |
+| TS-NAR-183 | `unit_narrative_template_output_passes_whole_validation_chain` | Template text passes plain, length, banned and numeric checks | FR-5xx, S5-T02 | Automated |
 
 ### 10.9 Track record (TS-TRK)
 
@@ -1292,9 +1296,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-TRK-018 | `unit_stats_worst_pick_reported_per_side_per_horizon` | Worst pick | FR-6xx | Deferred |
 | TS-TRK-019 | `contract_api_track_record_filters_from_to_side_band_config_version` | Filter params and validation | FR-6xx, A§6.1 | Deferred |
 | TS-TRK-020 | `unit_stats_losing_picks_included_with_same_weight_as_winners` | No survivorship filter | FR-6xx | Deferred |
-| TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` | FR-6xx, S5-T07 | Deferred |
-| TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | Config lookup by hash | FR-6xx, US-012, US-013 | Deferred |
-| TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scoring.version` rule | FR-6xx, S5-T07 | Deferred |
+| TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` holds one row per distinct hash, insert is idempotent | FR-331, S5-T07 | Automated |
+| TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | `GET /api/v1/config/scoring/{hash}` returns the stored document (also `test_contract_api_config_scoring_by_hash_*` for 404 and 422) | FR-332, US-012, US-013, S5-T07 | Automated |
+| TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scripts/check_scoring_version.py` against temp git repos: weight change without bump fails, with bump passes, comment-only passes, lowered version fails (`tests/unit/test_check_scoring_version.py`); wired into `ci / lint-and-typecheck` | FR-331, S5-T07 | Automated |
 
 ### 10.10 Backtest (TS-BKT)
 
