@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { TOKEN_STORAGE_KEY, useUiStore } from "../store/ui";
 import { buildConfig } from "../test/fixtures";
@@ -12,8 +12,11 @@ const document_ = {
   provider: { name: "fixture", secret_ref: "LEAK-4" },
 };
 
-function configRegion() {
-  return screen.findByRole("region", { name: "Scoring config (read only)" });
+/** The config region once its data has loaded. */
+async function configRegion() {
+  const region = await screen.findByRole("region", { name: "Scoring config (read only)" });
+  await waitFor(() => expect(region).not.toHaveAttribute("aria-busy"));
+  return region;
 }
 
 describe("Settings scoring config (read only)", () => {
@@ -32,11 +35,12 @@ describe("Settings scoring config (read only)", () => {
 
   it("renders no secret-looking keys or their values (TS-UI-037)", async () => {
     renderApp("/settings");
-    await configRegion();
-    const html = document.body.innerHTML;
+    const region = await configRegion();
+    const html = region.innerHTML;
     for (const leaked of ["api_key", "auth_token", "password", "secret_ref", "LEAK"]) {
       expect(html).not.toContain(leaked);
     }
+    expect(document.body.textContent ?? "").not.toContain("LEAK");
     expect(html).toContain("model-x");
     expect(screen.getByText("Fields that look like secrets are hidden.")).toBeInTheDocument();
   });

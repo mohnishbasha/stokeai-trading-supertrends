@@ -12,8 +12,10 @@ vi.mock("../lib/runSteps", async (original) => ({ ...(await original<typeof impo
 const SECRET = "tok-s3cret-runs";
 const queued = { run_id: "run-2", state: "queued", trade_date: "2026-11-14" };
 
-function runNow() {
-  return screen.findByRole("button", { name: "Run now" });
+/** The Run now button once the history has loaded. */
+async function runNow() {
+  await screen.findByRole("table", { name: "Runs" });
+  return screen.getByRole("button", { name: "Run now" });
 }
 
 describe("Runs history (TS-UI-033)", () => {
@@ -83,7 +85,7 @@ describe("Runs history (TS-UI-033)", () => {
   it("keeps Run now visible but disabled while history loads and when it fails", async () => {
     mockApi({ "GET /api/v1/runs": () => new Promise<Response>(() => undefined) });
     const first = renderApp("/runs");
-    const button = await runNow();
+    const button = await screen.findByRole("button", { name: "Run now" });
     expect(button).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Checking run status")).toBeInTheDocument();
     first.unmount();
@@ -91,7 +93,7 @@ describe("Runs history (TS-UI-033)", () => {
     mockApi({ "GET /api/v1/runs": () => problemResponse({ detail: "boom" }) });
     renderApp("/runs");
     expect(await screen.findByText("Could not load run history")).toBeInTheDocument();
-    expect(await runNow()).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByRole("button", { name: "Run now" })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText("Run status unknown")).toBeInTheDocument();
   });
 });
