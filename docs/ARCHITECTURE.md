@@ -810,6 +810,8 @@ Runs as the post-publication step of every successful daily run (and is also cal
 2. For each recommendation with an entry price and each horizon h in {1, 5, 10, 20}: if no outcome row exists and exit session h has closed and has a stored bar, compute `pick_return = close(exit) / entry_price - 1` with adjusted prices, where the entry session counts as session 1 and the exit session is session h (ADR-036), the same for SPY over the same sessions (SPY entry at the same open), and `excess_return = pick_return - benchmark_return`. Insert one `outcomes` row. Splits between entry and exit are handled because all bars are adjusted, and adjusted history is refetched on a new split.
 3. Statistics (`GET /api/v1/track-record`) are computed on read from `recommendations` joined with `outcomes`: hit rate (buy hit when excess > 0, sell hit when excess < 0), mean and median excess, worst pick, sample size, `small_sample` when n < 20; per side, per horizon, overall and by band, filterable by config hash.
 
+Implementation (S6-T01, ADR-100): `trackrecord/returns.py` holds the pure math (`window_return`, `forward_return`, `exit_session`, `next_session`) that the backtest reuses; `trackrecord/outcomes.py` holds `fill_entry_prices`, `compute_outcomes` and `refresh_outcomes`. The orchestrator calls `refresh_outcomes` after `publish`, wrapped so any error is logged and never fails the run. The cut-off `as_of` is the last completed session (at `RunDeps.now`), so no outcome exists before its exit session has closed. Outcome inserts use `ON CONFLICT DO NOTHING` on `(recommendation_id, horizon_days)`.
+
 Entry price adjustment note: `entry_price` is stored as the adjusted open known at fill time. If a later split re-adjusts history, outcome computation uses the stored bar series consistently adjusted at computation time and rescales `entry_price` by the cumulative split factor between fill and computation, recorded in the outcome row (`adjustment_factor`).
 
 ---
@@ -2956,7 +2958,7 @@ stokeai-trading-supertrends/
     data/           models.py  repo.py  ingest.py  calendar.py  quality.py  retention.py (+)
                     providers/  base.py  fixture.py  massive.py  alternate.py  registry.py
     runs/           orchestrator.py  state.py  publish.py  worker.py (+)  reaper.py (+)
-    trackrecord/    outcomes.py  stats.py  backtest.py
+    trackrecord/    returns.py (pure forward-return math)  outcomes.py  stats.py  backtest.py
     api/            app.py  deps.py  routes/  schemas.py  security.py  static.py
                     services.py (+ shared service functions, section 2)  problems.py (+)
     mcp/            server.py  tools.py

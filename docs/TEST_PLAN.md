@@ -1284,14 +1284,14 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-TRK-001 | `it_outcomes_entry_price_is_next_session_open` | `entry_price` set when the next session has opened | FR-6xx, S6-T01 | Deferred |
-| TS-TRK-002 | `it_outcomes_entry_price_not_set_before_next_session_opens` | No early fill | FR-6xx | Deferred |
-| TS-TRK-003 | `unit_outcomes_forward_returns_1_5_10_20_match_handcomputed_on_fixture` | Horizons | FR-6xx, S6-T01 | Deferred |
-| TS-TRK-004 | `unit_outcomes_spy_return_same_window_as_pick` | Benchmark window alignment | FR-6xx | Deferred |
-| TS-TRK-005 | `unit_outcomes_not_computed_before_horizon_session_has_closed` | Horizon not yet closed | FR-6xx, NFR-007 | Deferred |
-| TS-TRK-006 | `unit_outcomes_split_between_entry_and_exit_uses_adjusted_prices` | Corporate action | FR-6xx | Deferred |
-| TS-TRK-007 | `it_outcomes_append_only_per_recommendation_and_horizon` | No update of an outcome | FR-6xx, A§5 | Deferred |
-| TS-TRK-008 | `it_outcomes_rerun_is_idempotent_no_duplicate_rows` | Repeat run | FR-6xx | Deferred |
+| TS-TRK-001 | `test_it_outcomes_entry_price_is_next_session_open` | `entry_price` set when the next session has opened | FR-6xx, S6-T01 | Automated |
+| TS-TRK-002 | `test_it_outcomes_entry_price_not_set_before_next_session_opens` | No early fill | FR-6xx | Automated |
+| TS-TRK-003 | `test_unit_outcomes_forward_returns_1_5_10_20_match_handcomputed_on_fixture` | Horizons | FR-6xx, S6-T01 | Automated |
+| TS-TRK-004 | `test_unit_outcomes_spy_return_same_window_as_pick` | Benchmark window alignment | FR-6xx | Automated |
+| TS-TRK-005 | `test_unit_outcomes_not_computed_before_horizon_session_has_closed` | Horizon not yet closed | FR-6xx, NFR-007 | Automated |
+| TS-TRK-006 | `test_unit_outcomes_split_between_entry_and_exit_uses_adjusted_prices` | Corporate action | FR-6xx | Automated |
+| TS-TRK-007 | `test_it_outcomes_append_only_per_recommendation_and_horizon` | No update of an outcome | FR-6xx, A§5 | Automated |
+| TS-TRK-008 | `test_it_outcomes_rerun_is_idempotent_no_duplicate_rows` | Repeat run | FR-6xx | Automated |
 | TS-TRK-009 | `unit_stats_buy_hit_is_positive_excess_return_vs_spy` | Buy hit | FR-6xx | Deferred |
 | TS-TRK-010 | `unit_stats_sell_hit_is_negative_excess_return_vs_spy` | Sell hit | FR-6xx | Deferred |
 | TS-TRK-011 | `unit_stats_excess_return_exactly_zero_is_not_a_hit_either_side` | Zero handling defined | FR-6xx | Deferred |

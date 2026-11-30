@@ -66,6 +66,7 @@ from supertrends.scoring.factors import default_registry
 from supertrends.scoring.weights import NoScorableFactorsError
 from supertrends.selection import Exclusion, PriorPicks, select
 from supertrends.selection.ranking import Selection
+from supertrends.trackrecord.outcomes import refresh_outcomes
 from supertrends.version import get_commit, get_version
 
 __all__ = [
@@ -436,9 +437,18 @@ def drive_run(  # noqa: PLR0913 - keyword-only run identity and callback
         detail = "terminated" if isinstance(exc, RunTerminated) else "interrupted"
         _fail(engine, work, deps, ErrorCode.INTERNAL, detail)
         raise
+    _measure_outcomes(engine, deps)
     if progress is not None:
         progress(run_id, RunState.PUBLISHED)
     return RunOutcome(status="published", trade_date=trade_date, run_id=run_id, summary=summary)
+
+
+def _measure_outcomes(engine: Engine, deps: RunDeps) -> None:
+    """Post-publication outcome tracking (section 4.5); failures are logged, never fail the run."""
+    try:
+        refresh_outcomes(engine, now=deps.now)
+    except Exception:
+        log.exception("outcome tracking failed; the next run retries")
 
 
 def _failed(
