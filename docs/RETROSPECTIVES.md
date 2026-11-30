@@ -229,9 +229,11 @@ The owner merged #144 (closing #143) and the promotion PR #145 on 2026-11-16, so
 - **What did not:** The sprint-end docs were written before the scope was final, so they had to be revised. Merge permission is still the single blocker for closing out the sprint.
 - **What to change:** When a spec PR adds a task to a past sprint, open that task's issue and its PR in the same session, so the sprint does not reopen days later.
 
-## Sprint 3: Scoring and Selection (work done 2026-11-17 to 2026-11-29)
+## Sprint 3: Scoring and Selection (work done 2026-11-17 to 2026-11-29; closed 2026-11-29)
 
 S3-T01 to S3-T10 and S3-T14 are merged on `develop`, and their issues are closed. S3-T11 to S3-T13 are implemented test-first in open, stacked PRs. None of those is merged, because the agent's `gh pr merge` and `gh pr close` were denied again (docs/OWNER_CHECKLIST.md #28, GD-019). So issues #38, #39, and #40 stay open with implementation comments, `develop` is not promoted to `staging`, and the `sprint-3-complete` tag is not pushed. The figures below were measured on the tip of the stack (#181, built on #180).
+
+**Closeout (2026-11-29).** The owner then merged #180 and the rest of the stack, and the agent closed #38 to #40. #193 (`develop` to `staging`) conflicted on every file Sprint 3 touched because the Sprint 2 promotion #145 had been squash-merged, so #194 linked the histories with an `-s ours` merge that left the content unchanged. The owner merged #194, #193, and #195. On `staging` a284835 the agent rebuilt the image, ran `make up && make smoke` (10 passed, 2 skipped), and pushed `sprint-3-complete` on that commit. GD-019 is resolved.
 
 ### What was built
 
@@ -293,6 +295,7 @@ With Postgres, total coverage stayed at 97 percent while the code grew from 4,56
 
 - Merging and closing PRs were denied again, and Sprint 2's lesson (test `gh pr merge` on day one) was not applied at sprint start. Four End Protocol steps are blocked again (GD-019).
 - After a context compaction, the agent took its own runner process for a parallel session and opened #176 and #177 as duplicates of work it had already done. That cost a round of rework and two more owner actions.
+- The Sprint 2 promotion was squash-merged, which cut `staging` off from `develop` and blocked the Sprint 3 promotion until #194. Promotions must be ordinary merge commits.
 - Dependabot #172 bumped Compose Postgres to 19, which broke `make up` for the smoke runs. #178 had to undo it outside any task.
 - GD-013 (the VIX rule) slipped for the third time, and again it had no task (GD-017).
 - Local kind v0.30 cannot load images into the node image the cluster pins (containerd config version 4), so the local loop needed `KIND_NODE_IMAGE=kindest/node:v1.34.0`. The host ports 8080 and 8090 were taken by other projects, so `DEMO_PORT` and `SUPERTRENDS_HOST_PORT` had to be set by hand.
