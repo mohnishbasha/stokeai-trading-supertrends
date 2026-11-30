@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from supertrends.errors import ConfigError
 from supertrends.scoring.config import config_hash, json_schema, load_scoring_config
-from supertrends.settings import Settings, load_settings
+from supertrends.settings import load_settings
 from supertrends.version import LICENSE_NOTICE, get_commit, get_version, source_url
 
 if TYPE_CHECKING:
@@ -30,11 +30,11 @@ if TYPE_CHECKING:
 
     from supertrends.runs.dates import TradeDateError
     from supertrends.runs.orchestrator import RunDeps, RunOutcome
-
+    from supertrends.settings import Settings
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
-# Touched by `supertrends worker` before each poll and on each run state (ADR-075); the
-# Compose worker healthcheck runs `supertrends healthcheck --heartbeat` on it.
+# Touched by `supertrends worker` before each poll (ADR-075); the Compose worker healthcheck
+# runs `supertrends healthcheck --heartbeat` on it.
 WORKER_HEARTBEAT = Path("/tmp/supertrends-worker.heartbeat")  # noqa: S108 (tmpfs, not shared)
 DEFAULT_HEARTBEAT_MAX_AGE_SECONDS = 900.0
 CONFIG_INVALID_EXIT = 2
@@ -584,8 +584,8 @@ def run_daily(
     _report_run(outcome, picks, trade_date, as_json=as_json)
 
 
-def _worker_deps(settings: Settings) -> "RunDeps":
-    """Run dependencies for the worker: the scored watchlist, as for the CronJob (ADR-020)."""
+def _worker_deps(settings: "Settings") -> "RunDeps":
+    """Run dependencies for the worker and the demo seed: the scored watchlist (ADR-020)."""
     from supertrends.data.providers.registry import (  # noqa: PLC0415
         fundamentals_provider,
         market_provider,
@@ -605,87 +605,70 @@ def _worker_deps(settings: Settings) -> "RunDeps":
     )
 
 
-def _report_worker_run(outcome: "RunOutcome") -> None:
-    detail = f" ({outcome.error_code})" if outcome.error_code else ""
-    day = outcome.trade_date.isoformat()
-    typer.echo(f"run {outcome.run_id} for {day}: {outcome.status}{detail}")
-
-
 @app.command()
 def worker(
     poll_seconds: Annotated[
-        int | None,
-        typer.Option(
-            "--poll-seconds",
-            min=1,
-            help="Idle poll interval (default SUPERTRENDS_WORKER_POLL_SECONDS).",
-        ),
+        float | None,
+        typer.Option("--poll-seconds", help="Seconds between polls (default: settings)."),
     ] = None,
     once: Annotated[
         bool, typer.Option("--once", help="Process at most one queued run, then exit.")
     ] = False,
 ) -> None:
-    """Execute runs queued by `POST /api/v1/runs` through the daily orchestrator (ADR-020).
+    """Execute runs queued by `POST /api/v1/runs` (ADR-020, ADR-075).
 
-    Polls for the oldest queued run; when one finished, polls again at once, otherwise sleeps
-    the poll interval. SIGTERM while idle exits 0; during a run it stops the run (the next
-    executor fails it as `abandoned`) and exits 1. With `--once`: exit 0 idle or published,
-    1 failed, 3 database unreachable.
+    Runs the same orchestrator and lock as `run daily`. `--once` exits 0 after one poll
+    (`published <run_id>`, `failed <run_id>`, or `idle`); without it the loop runs until SIGTERM.
     """
+    import logging  # noqa: PLC0415
     import signal  # noqa: PLC0415
+    import threading  # noqa: PLC0415
     from types import FrameType  # noqa: PLC0415
 
     from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
 
     from supertrends.data import db  # noqa: PLC0415
-    from supertrends.runs import orchestrator, service  # noqa: PLC0415
-    from supertrends.runs.state import RunState  # noqa: PLC0415
+    from supertrends.runs import service  # noqa: PLC0415
+    from supertrends.runs import worker as worker_loop  # noqa: PLC0415
 
     settings = load_settings()
     deps = _worker_deps(settings)
-    state = {"busy": False, "stop": False}
-
-    def progress(run_id: str, run_state: RunState) -> None:
-        WORKER_HEARTBEAT.touch()
-        typer.echo(f"{run_id} {run_state.value}")
-
-    def on_sigterm(signum: int, frame: FrameType | None) -> None:
-        if state["busy"]:
-            raise orchestrator.RunTerminated
-        state["stop"] = True
-
-    previous = signal.signal(signal.SIGTERM, on_sigterm)
     engine = db.create_db_engine(settings)
+
+    def next_queued() -> "RunOutcome | None":
+        return service.run_next_queued(engine, deps)
+
     try:
-        while not state["stop"]:
-            WORKER_HEARTBEAT.touch()
-            state["busy"] = True
+        if once:
             try:
-                outcome = service.run_next_queued(engine, deps, progress=progress)
+                outcome = next_queued()
             except SQLAlchemyError as exc:
                 typer.echo(f"database error: {type(exc).__name__}", err=True)
-                if once:
-                    raise typer.Exit(RunExit.NOT_NOW) from exc
-                outcome = None
-            finally:
-                state["busy"] = False
-            if outcome is not None:
-                _report_worker_run(outcome)
-            if once:
-                if outcome is None:
-                    typer.echo("no queued run")
-                elif outcome.status == "failed":
-                    raise typer.Exit(RunExit.FAILED)
-                return
-            if outcome is None and not state["stop"]:
-                time.sleep(poll_seconds or settings.worker_poll_seconds)
-    except orchestrator.RunTerminated as exc:
-        typer.echo("run terminated", err=True)
-        raise typer.Exit(RunExit.FAILED) from exc
+                raise typer.Exit(RunExit.NOT_NOW) from exc
+            if outcome is None:
+                typer.echo("idle")
+            else:
+                typer.echo(f"{outcome.status} {outcome.run_id}")
+            return
+        logging.basicConfig(level=logging.INFO)
+        stop = threading.Event()
+
+        def on_sigterm(signum: int, frame: FrameType | None) -> None:
+            stop.set()
+
+        previous = {s: signal.signal(s, on_sigterm) for s in (signal.SIGTERM, signal.SIGINT)}
+        try:
+            worker_loop.run_worker(
+                next_queued,
+                poll_seconds=poll_seconds or settings.worker_poll_seconds,
+                stop=stop,
+                beat=WORKER_HEARTBEAT.touch,
+            )
+        finally:
+            for sig, handler in previous.items():
+                signal.signal(sig, handler)
     finally:
-        signal.signal(signal.SIGTERM, previous)
         engine.dispose()
-    typer.echo("worker stopped")
 
 
 DEMO_DAYS = 60

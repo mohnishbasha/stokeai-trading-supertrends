@@ -155,10 +155,6 @@ jobs:
       - name: Smoke suite against the cluster
         run: |
           uv sync --locked
-          # The chart generated the write token at install time; mask it before it can be logged.
-          SUPERTRENDS_API_TOKEN="$(kubectl --context kind-supertrends -n supertrends get secret supertrends-credentials -o jsonpath='{.data.SUPERTRENDS_API_TOKEN}' | base64 -d)"
-          echo "::add-mask::${SUPERTRENDS_API_TOKEN}"
-          export SUPERTRENDS_API_TOKEN
           make smoke
       - name: Diagnostics
         if: failure()

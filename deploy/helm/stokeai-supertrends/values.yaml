@@ -30,6 +30,14 @@ service:
   port: 8080
   nodePort: null
 
+# Executes manual runs queued by POST /api/v1/runs (ADR-020). Always one replica, Recreate strategy.
+worker:
+  enabled: true
+  terminationGracePeriodSeconds: 60
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "2", memory: 1536Mi }
+
 dailyRun:
   enabled: true
   schedule: "30 17 * * 1-5"
@@ -40,17 +48,6 @@ dailyRun:
   backoffLimit: 1
   resources:
     requests: { cpu: 500m, memory: 512Mi }
-    limits: { cpu: "2", memory: 1536Mi }
-
-# Executes runs queued by POST /api/v1/runs (ADR-020). One replica whatever replicaCount is (0
-# when replicaCount is 0); the Recreate strategy never runs two executors at once. The limits
-# equal dailyRun.resources.limits because the worker runs the same orchestrator.
-worker:
-  enabled: true
-  pollSeconds: 5
-  terminationGracePeriodSeconds: 30
-  resources:
-    requests: { cpu: 100m, memory: 256Mi }
     limits: { cpu: "2", memory: 1536Mi }
 
 migration:
