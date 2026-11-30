@@ -375,7 +375,7 @@ EPS growth YoY (latest quarter)           +/- 20    linear: -20% -> -20, +30% ->
 gross margin change vs 4 quarters ago     +/- 15    linear: -3pt -> -15, +3pt -> +15
 free cash flow margin (TTM)               +/- 15    linear: -5% -> -15, +20% -> +15
 net debt / EBITDA                         +/- 10    <= 1 -> +10, >= 4 -> -10, linear between
-valuation: forward P/E (or EV/Sales when earnings are negative) percentile vs own 3-year history
+valuation: forward P/E (or EV/Sales when earnings are negative) percentile vs own 3-year history (as built: trailing P/E until a forward-estimate source is chosen; ADR-027)
                                           +/- 20    10th pct -> +20, 90th pct -> -20
 score = clip(sum, -100, 100)
 ```

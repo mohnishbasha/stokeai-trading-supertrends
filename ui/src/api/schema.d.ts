@@ -27,6 +27,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/config/scoring/{hash}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A stored scoring config by hash
+         * @description The exact config document that produced a run or recommendation (FR-332).
+         */
+        get: operations["scoring_config_by_hash_api_v1_config_scoring__hash__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/demo": {
         parameters: {
             query?: never;
@@ -409,10 +429,14 @@ export interface components {
              * Format: date
              */
             date: string;
+            /** Days To Earnings */
+            days_to_earnings: number | null;
             /** Disclaimer */
             disclaimer: string;
             /** Display Score */
             display_score: number | null;
+            /** Event Risk */
+            event_risk: boolean;
             /** Exclusion Reason */
             exclusion_reason: string | null;
             /** Expected 1D Move */
@@ -421,6 +445,7 @@ export interface components {
             factors: components["schemas"]["FactorOut"][];
             /** Flags */
             flags: unknown[];
+            fundamentals: components["schemas"]["FundamentalsOut"] | null;
             /** Market Regime */
             market_regime: string | null;
             /** Name */
@@ -521,6 +546,25 @@ export interface components {
             version: number;
         };
         /**
+         * ConfigVersionResponse
+         * @description A stored scoring config, looked up by the hash a run or recommendation recorded.
+         */
+        ConfigVersionResponse: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /** Hash */
+            hash: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * CreateGroupRequest
          * @description Body of POST /watchlist/groups.
          */
@@ -607,6 +651,32 @@ export interface components {
             score: number | null;
             /** Weight */
             weight: number | null;
+        };
+        /**
+         * FundamentalItem
+         * @description One stored fundamentals evidence item (a named sub-score with its reason).
+         */
+        FundamentalItem: {
+            /** Name */
+            name: string;
+            /** Reason */
+            reason: string;
+            /** Unit */
+            unit: string;
+            /** Value */
+            value: number | string | boolean | null;
+        };
+        /**
+         * FundamentalsOut
+         * @description The fundamentals factor as scored: score, quality and its evidence items (S5-T06).
+         */
+        FundamentalsOut: {
+            /** Items */
+            items: components["schemas"]["FundamentalItem"][];
+            /** Quality */
+            quality: string;
+            /** Score */
+            score: number | null;
         };
         /**
          * GroupResponse
@@ -1198,6 +1268,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConfigResponse"];
+                };
+            };
+        };
+    };
+    scoring_config_by_hash_api_v1_config_scoring__hash__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConfigVersionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -21,6 +21,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import httpx
 import jsonschema
 import pytest
 import sqlalchemy as sa
@@ -28,11 +29,12 @@ from alembic import command
 from sqlalchemy import Engine
 
 from supertrends.data import db
-from supertrends.data.models import Narrative, Recommendation, Run
+from supertrends.data.models import MetricCounter, Narrative, Recommendation, Run
 from supertrends.data.providers.fixture import FixtureFundamentals, FixtureProvider, FixtureUniverse
 from supertrends.narrative.evidence import evidence_schema
+from supertrends.narrative.provider import OpenAICompatibleProvider
 from supertrends.runs import orchestrator, service
-from supertrends.runs.narrator import MinimalNarrator, NarratedPick, PickContext
+from supertrends.runs.narrator import LlmNarrator, MinimalNarrator, NarratedPick, PickContext
 from supertrends.runs.orchestrator import RunDeps, RunOutcome, execute_run
 from supertrends.runs.state import RunState
 from supertrends.scoring.config import ScoringConfig, load_scoring_config
@@ -434,3 +436,157 @@ def test_it_runs_daily_twice_from_clean_databases_identical_picks(
         assert picks
         results.append((picks, out.summary["config_hash"]))
     assert results[0] == results[1]
+
+
+def test_it_runs_market_regime_computed_from_benchmarks_and_adjustments_stored(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """TS-REG-030: SPY and QQQ are not in the run's symbols yet set `runs.market_regime`."""
+    assert "SPY" not in SYMBOLS
+    assert "QQQ" not in SYMBOLS
+    out = execute_run(engine, _deps(universe, config), trade_date=END)
+    assert out.status == "published", out.error_detail
+    with engine.connect() as conn:
+        regime = conn.scalar(sa.select(Run.market_regime).where(Run.id == out.run_id))
+        rows = conn.execute(
+            sa.text(
+                "SELECT symbol, regime, adjustments, buy_threshold, sell_threshold "
+                "FROM ticker_scores WHERE run_id = :r AND adjustments IS NOT NULL"
+            ),
+            {"r": out.run_id},
+        ).all()
+    assert regime in {"risk_on", "risk_off", "neutral"}
+    assert rows
+    fired = [a for r in rows for a in r.adjustments]
+    assert any("regime" in a for a in fired)
+    for r in rows:
+        buy = float(r.buy_threshold)
+        assert buy == 65 + 5 * sum("buy threshold +5" in a for a in r.adjustments)
+        assert float(r.sell_threshold) == 35 - 5 * sum(
+            "sell threshold -5" in a for a in r.adjustments
+        )
+
+
+_VALID_LLM_TEXT = (
+    "The daily Supertrend leads this pick and the close sits against the 34/50 EMA cloud. "
+    "The largest contributions come from the trend factors in the pick's direction. "
+    "The invalidation rule is stated in the evidence."
+)
+
+
+def _llm_narrator(handler: Any) -> Any:
+    provider = OpenAICompatibleProvider(
+        base_url="http://llm.test/v1", model="mock-1", transport=httpx.MockTransport(handler)
+    )
+    return LlmNarrator(provider, timeout_s=2.0)
+
+
+def _ok_handler(request: Any) -> Any:
+    body = {
+        "model": "mock-1",
+        "choices": [{"message": {"content": _VALID_LLM_TEXT}}],
+        "usage": {"prompt_tokens": 500, "completion_tokens": 60},
+    }
+    return httpx.Response(200, json=body)
+
+
+def _counters(engine: Engine) -> dict[tuple[str, str], float]:
+    with engine.connect() as conn:
+        rows = conn.execute(
+            sa.select(MetricCounter.labels, MetricCounter.value).where(
+                MetricCounter.name == "supertrends_narrative_total"
+            )
+        ).all()
+    return {(r.labels["source"], r.labels["result"]): r.value for r in rows}
+
+
+def test_it_narrative_mock_endpoint_run_publishes_llm_narratives(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """TS-NAR-036, TS-NAR-030, TS-NAR-031 (accepted)."""
+    out = execute_run(
+        engine, _deps(universe, config, narrator=_llm_narrator(_ok_handler)), trade_date=END
+    )
+    assert out.status == "published", out.error_detail
+    assert out.run_id is not None
+    recs = service.recommendations_for_run(engine, out.run_id)
+    assert recs
+    assert out.summary["narrative_llm"] == len(recs)
+    with engine.connect() as conn:
+        rows = conn.execute(sa.select(Narrative)).all()
+    assert len(rows) == len(recs)
+    for row in rows:
+        assert (row.source, row.model, row.prompt_version) == ("llm", "mock-1", "v1")
+        assert (row.tokens_in, row.tokens_out, row.attempts) == (500, 60, 1)
+    assert _counters(engine) == {("llm", "accepted"): float(len(recs))}
+
+
+def test_it_narrative_endpoint_unreachable_publishes_with_source_template(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """S5-T02 acceptance, TS-NAR-027, TS-OPS-016 shape, TS-NAR-031 (fallback)."""
+
+    def refused(request: Any) -> Any:
+        raise httpx.ConnectError("refused", request=request)
+
+    out = execute_run(
+        engine, _deps(universe, config, narrator=_llm_narrator(refused)), trade_date=END
+    )
+    assert out.status == "published", out.error_detail
+    assert out.run_id is not None
+    recs = service.recommendations_for_run(engine, out.run_id)
+    assert all(r.narrative is not None and r.narrative.source == "template" for r in recs)
+    assert out.summary["narrative_template"] == len(recs)
+    n = float(len(recs))
+    assert _counters(engine) == {("llm", "error"): 2 * n, ("template", "fallback"): n}
+
+
+def test_it_narrative_rejected_twice_counts_rejected_and_stores_reasons(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """TS-NAR-029 and TS-NAR-031 (rejected)."""
+
+    def bad(request: Any) -> Any:
+        body = {"model": "mock-1", "choices": [{"message": {"content": "It will rise 999.5."}}]}
+        return httpx.Response(200, json=body)
+
+    out = execute_run(engine, _deps(universe, config, narrator=_llm_narrator(bad)), trade_date=END)
+    assert out.status == "published", out.error_detail
+    with engine.connect() as conn:
+        rows = conn.execute(sa.select(Narrative)).all()
+    assert rows
+    for row in rows:
+        assert (row.source, row.model, row.attempts) == ("template", "mock-1", 2)
+        assert "banned:will" in row.rejection_reasons
+    n = float(len(rows))
+    assert _counters(engine) == {("llm", "rejected"): 2 * n, ("template", "fallback"): n}
+
+
+def test_it_narrative_failure_never_changes_score_rank_or_selection(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """TS-NAR-032: template, valid LLM, invalid LLM and a timeout give identical picks."""
+
+    def timeout(request: Any) -> Any:
+        raise httpx.ReadTimeout("slow", request=request)
+
+    def bad(request: Any) -> Any:
+        return httpx.Response(200, json={"choices": [{"message": {"content": "Guaranteed."}}]})
+
+    seen = []
+    for narrator in (
+        None,
+        _llm_narrator(_ok_handler),
+        _llm_narrator(bad),
+        _llm_narrator(timeout),
+    ):
+        if seen:  # one published run per date: start each variant from a clean schema
+            _downgrade(engine)
+            db.migrate(engine)
+        kw = {} if narrator is None else {"narrator": narrator}
+        out = execute_run(engine, _deps(universe, config, **kw), trade_date=END)
+        assert out.status == "published", out.error_detail
+        assert out.run_id is not None
+        seen.append([(p[0], p[1], p[2], p[3], p[4], p[5]) for p in _picks(engine, out.run_id)])
+    assert seen[0]
+    assert all(s == seen[0] for s in seen[1:])

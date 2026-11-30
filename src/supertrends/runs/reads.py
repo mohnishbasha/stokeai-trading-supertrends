@@ -23,6 +23,7 @@ from supertrends.data.db import session_scope
 from supertrends.data.models import (
     BarDaily,
     BarIntraday,
+    ConfigVersion,
     FactorScore,
     IndicatorSnapshot,
     Run,
@@ -49,6 +50,7 @@ __all__ = [
     "AnalysisRows",
     "BarRow",
     "BarsData",
+    "ConfigVersionRow",
     "FactorRow",
     "PgStore",
     "PickExtras",
@@ -62,6 +64,16 @@ __all__ = [
 RIBBON_HISTORY_BARS = 400  # Supertrend warm-up plus the 60-session ribbon
 RIBBON_HISTORY_DAYS = 640  # calendar days that always cover RIBBON_HISTORY_BARS sessions
 ATR_DECIMALS = 2
+
+
+@dataclass(frozen=True)
+class ConfigVersionRow:
+    """A stored scoring config document (FR-331, FR-332)."""
+
+    hash: str
+    version: int
+    document: dict[str, Any]
+    first_seen_at: datetime
 
 
 @dataclass(frozen=True)
@@ -154,6 +166,7 @@ class FactorRow:
     contribution: float
     quality: str
     items: list[Mapping[str, Any]]
+    context: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -223,6 +236,14 @@ class PgStore:
     def list_runs(self, limit: int, before: str | None) -> list[RunView]:
         """Runs newest first."""
         return service.list_runs(self._engine, limit=limit, before=before)
+
+    def config_version(self, digest: str) -> ConfigVersionRow | None:
+        """The stored config document for a hash, or None when never used by a run."""
+        with session_scope(self._engine) as session:
+            row = session.get(ConfigVersion, digest)
+            if row is None:
+                return None
+            return ConfigVersionRow(row.hash, row.version, dict(row.document), row.first_seen_at)
 
     def get_run(self, run_id: str) -> RunView | None:
         """One run with its transitions."""
@@ -421,6 +442,7 @@ class PgStore:
                     contribution=f.contribution,
                     quality=f.quality,
                     items=list((f.evidence or {}).get("items", [])),
+                    context=dict((f.evidence or {}).get("context") or {}),
                 )
                 for f in factors
             ],

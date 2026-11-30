@@ -990,8 +990,8 @@ Filled in at sprint end on 2026-11-29, on the sprint-end branch `docs/s4-sprint-
 `NarrativeProvider` protocol with two implementations: `template` (from Sprint 3) and `openai_compatible` (httpx, `SUPERTRENDS_LLM_BASE_URL`, `SUPERTRENDS_LLM_MODEL`, optional `SUPERTRENDS_LLM_API_KEY`). The system prompt and user prompt template live in `src/supertrends/narrative/prompts/` and are versioned. The user prompt contains a compact rendering of the evidence document only.
 
 **Acceptance criteria:**
-- [ ] token budget test (NFR-012) passes on the fixture set
-- [ ] the prompt version is stored with each narrative
+- [x] token budget test (NFR-012) passes on the fixture set (`test_unit_narrative_prompt_token_budget_all_30_fixtures_at_most_900_tokens`; also the 30 evaluation documents, TS-NAR-208)
+- [x] the prompt version is stored with each narrative (`narratives.prompt_version`, #212)
 
 ### S5-T02: Numeric guard and fallback
 
@@ -1004,10 +1004,10 @@ Filled in at sprint end on 2026-11-29, on the sprint-end branch `docs/s4-sprint-
 Implement the numeric guard, banned-phrase check, length check (3 to 5 sentences), retry once at temperature 0, then template fallback. Timeouts and errors never fail the run.
 
 **Acceptance criteria:**
-- [ ] a narrative containing a number not in the evidence is rejected
-- [ ] a banned phrase is rejected
-- [ ] with the endpoint unreachable the run publishes with `source: template`
-- [ ] metrics count accepted, rejected, and fallback narratives
+- [x] a narrative containing a number not in the evidence is rejected (`test_unit_numeric_guard_number_not_in_evidence_rejects`, #215)
+- [x] a banned phrase is rejected (`test_unit_banned_phrases_*`, #215)
+- [x] with the endpoint unreachable the run publishes with `source: template` (`test_it_narrative_endpoint_unreachable_publishes_with_source_template`)
+- [x] metrics count accepted, rejected, and fallback narratives (`supertrends_narrative_total{source,result}`, ADR-091)
 
 ### S5-T03: Narrative evaluation set
 
@@ -1020,8 +1020,8 @@ Implement the numeric guard, banned-phrase check, length check (3 to 5 sentences
 `tests/narrative_eval/`: 30 evidence documents covering every band, both sides, every flag. A recorded-response test runs in CI. A live evaluation command `make narrative-eval` runs against a configured endpoint and reports acceptance rate, mean tokens, and latency; target acceptance at or above 90 percent on the Stoke model. Record the result in `docs/NARRATIVE_EVAL.md`.
 
 **Acceptance criteria:**
-- [ ] CI test green on recorded responses
-- [ ] the live command works against a local OpenAI-compatible mock
+- [x] CI test green on recorded responses (`llama3.2` 30/30 and `qwen3:0.6b` 0/30 replayed, #218; the Stoke-model run is owner item #32, GD-028)
+- [x] the live command works against a local OpenAI-compatible mock (TS-NAR-206, and live against local Ollama)
 
 ### S5-T04: Fundamentals ingestion and factor 11
 
@@ -1034,9 +1034,9 @@ Implement the numeric guard, banned-phrase check, length check (3 to 5 sentences
 Ingest quarterly financials and earnings dates through `FundamentalsProvider`, store point-in-time (each row has `known_at`, so backtests never see a number early), compute the sub-scores and factor score, handle ETFs and stale data.
 
 **Acceptance criteria:**
-- [ ] one test row per sub-score rule
-- [ ] a backtest date before `known_at` does not see the row
-- [ ] QQQ gets quality `missing` and its weight is redistributed
+- [x] one test row per sub-score rule (`tests/unit/scoring/test_factor_fundamentals.py`, #214)
+- [x] a backtest date before `known_at` does not see the row (`test_it_scr_177_as_of_before_known_at_does_not_see_the_row`)
+- [x] QQQ gets quality `missing` and its weight is redistributed (`test_etf_weight_is_redistributed_across_the_other_factors`, `test_it_scr_176_*`)
 
 ### S5-T05: Regime detection and dynamic weights
 
@@ -1049,10 +1049,10 @@ Ingest quarterly financials and earnings dates through `FundamentalsProvider`, s
 Per-ticker regime from ADX, market regime from the benchmarks, the multiplier table, event and fundamentals adjustments, threshold adjustments, renormalization, and the stored list of adjustments that fired.
 
 **Acceptance criteria:**
-- [ ] weights always sum to 100 after adjustment
-- [ ] each multiplier cell in the table has a test
-- [ ] threshold adjustments stack as specified
-- [ ] the evidence document lists adjustments
+- [x] weights always sum to 100 after adjustment (`test_weights_always_sum_to_100`)
+- [x] each multiplier cell in the table has a test (`test_multiplier_table_every_cell`)
+- [x] threshold adjustments stack as specified (65+5+5=75 and 35-5-5=25, `tests/unit/scoring/test_thresholds.py`, #216)
+- [x] the evidence document lists adjustments (`test_unit_evidence_build_includes_adjustments_flags_and_config_hash`)
 
 ### S5-T06: Surface regimes and fundamentals in the UI
 
@@ -1065,7 +1065,7 @@ Per-ticker regime from ADX, market regime from the benchmarks, the multiplier ta
 Regime badges, "weights adjusted" explanation with before and after weights, earnings countdown and `event_risk` flag, fundamentals summary panel, narrative source tag (LLM model name or template).
 
 **Acceptance criteria:**
-- [ ] e2e for US-009 and US-010 pass
+- [x] e2e for US-009 and US-010 pass (TS-UI-027 and TS-UI-028 in `ui/tests/e2e/mocked/ticker.spec.ts`, 28 of 28 mocked e2e on the integrated tip; no `make up` stack spec, because the fixture data has no ranging ticker or earnings date: GD-026)
 
 ### S5-T07: Config versioning
 
@@ -1078,19 +1078,19 @@ Regime badges, "weights adjusted" explanation with before and after weights, ear
 Every distinct config hash is stored in `config_versions` with the full document. `scoring.version` must be bumped when weights, thresholds, or formulas change; a CI check compares the hash of `config/scoring.yaml` on the PR against `develop` and fails if the hash changed without a version bump.
 
 **Acceptance criteria:**
-- [ ] the CI check fails on a weight change without a bump
-- [ ] any past recommendation can display the exact config that produced it
+- [x] the CI check fails on a weight change without a bump (`scripts/check_scoring_version.py`, TS-TRK-023)
+- [x] any past recommendation can display the exact config that produced it (`GET /api/v1/config/scoring/{hash}`, TS-TRK-021, TS-TRK-022)
 
 ### Sprint 5 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
-- [ ] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint
-- [ ] Runs publish LLM narratives against a mock endpoint and template narratives when it is down
-- [ ] Numeric guard tests pass; no narrative in the evaluation set contains an unmatched number
-- [ ] Fundamentals are point-in-time; ETFs handled
-- [ ] Dynamic weights sum to 100 in every tested combination
-- [ ] Image builds, chart installs on kind, smoke suite passes against it
-- [ ] Spec docs audited (PRD scoring section matches the code and `config/scoring.yaml`)
-- [ ] Retrospective written; tag `sprint-5-complete` pushed
+- [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (0 failed; the narrative and dynamic-weights rows now PASS. The spec'd LLM-mock, ranging and earnings-window demo cases are GD-026)
+- [x] Runs publish LLM narratives against a mock endpoint and template narratives when it is down (`test_it_narrative_mock_endpoint_run_publishes_llm_narratives`, `test_it_narrative_endpoint_unreachable_publishes_with_source_template`)
+- [x] Numeric guard tests pass; no narrative in the evaluation set contains an unmatched number (TS-NAR-204, 0 unmatched in both recordings)
+- [x] Fundamentals are point-in-time; ETFs handled (TS-SCR-176, TS-SCR-177)
+- [x] Dynamic weights sum to 100 in every tested combination (unit property test, and the demo weights row)
+- [x] Image builds, chart installs on kind, smoke suite passes against it (2026-11-30, integrated tip: helm test Succeeded, smoke 11 passed and 2 skipped; local kind v0.30 needs `KIND_NODE_IMAGE=kindest/node:v1.34.0`)
+- [x] Spec docs audited (PRD scoring section matches the code and `config/scoring.yaml`: weights, regime cutoffs and every multiplier cell, event rule, bands, thresholds and shifts, fundamentals anchors, confidence, selection; PRD valuation line now points at ADR-027 for trailing P/E)
+- [ ] Retrospective written; tag `sprint-5-complete` pushed (retrospective written; the tag waits on the owner merges and the staging promotion, GD-027)
 
 ---
 

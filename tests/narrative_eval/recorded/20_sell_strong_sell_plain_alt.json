@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-744",
+        "object": "chat.completion",
+        "created": 1796020519,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock is in a bearish regime trending state, with the daily Supertrend down and flipped 5 bars ago. The close is below the 34/50 EMA cloud, with a stack of bearish clouds. The largest contributors to this bearish trend are the Supertrend (-27.0 points) and the Ripster EMA clouds (-13.0 points), totaling 40 points of bearish momentum. The largest opposing factor is the support and resistance level, which is 3.60 ATR above the close, indicating a room for the price to move above. The invalidation level is 1243.00, which is a daily close above the Supertrend line."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 563,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 144,
+          "total_tokens": 707
+        }
+      }
+    }
+  ]
+}

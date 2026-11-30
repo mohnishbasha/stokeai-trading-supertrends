@@ -873,6 +873,8 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 +------------------------------------------------------------------------------------------------+
 ```
 
+**Implementation notes (S5-T06).** The Summary block on Ticker shows the regime badge (`RegimeBadge`: word plus shape for Trending, Ranging, Transitional), the Event risk flag with the earnings distance ("Event risk: earnings in 3 trading days", from `days_to_earnings`) and, for a pick, the narrative with its source tag (the model name for LLM text, "Template" otherwise; `NarrativeSource`, shared with the PickCard). RegimePanel lists "Weights adjusted: ..." and the base versus adjusted weights table (rows whose weight moved are bold and read "(changed)" to screen readers). The Fundamentals panel lists the stored evidence reasons (`analysis.fundamentals.items`) and the earnings countdown ("Earnings in 3 trading days"). PickCards use the same RegimeBadge and the bare "Event risk" chip, because the Pick payload carries no earnings distance; the distance is on the Ticker screen. None of these values feeds scoring, ranking or selection.
+
 **Phone layout.** Header block, ribbon, then the chart (full width, 4:3) with a compact overlay toggle row that scrolls horizontally, then a stack of DisclosureSections: Factors, Regime and adjustments, Fundamentals, Key levels, Narrative, Score history, each closed by default except Narrative and Key levels. Sub-panels (volume, MACD, RSI) are toggles, off by default on phone except volume.
 
 **Interactions.**

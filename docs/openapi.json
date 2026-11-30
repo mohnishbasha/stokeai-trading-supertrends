@@ -158,6 +158,17 @@
             "title": "Date",
             "type": "string"
           },
+          "days_to_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Earnings"
+          },
           "disclaimer": {
             "title": "Disclaimer",
             "type": "string"
@@ -172,6 +183,10 @@
               }
             ],
             "title": "Display Score"
+          },
+          "event_risk": {
+            "title": "Event Risk",
+            "type": "boolean"
           },
           "exclusion_reason": {
             "anyOf": [
@@ -206,6 +221,16 @@
             "items": {},
             "title": "Flags",
             "type": "array"
+          },
+          "fundamentals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundamentalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "market_regime": {
             "anyOf": [
@@ -310,6 +335,9 @@
           "factors",
           "adjustments",
           "flags",
+          "event_risk",
+          "days_to_earnings",
+          "fundamentals",
           "supertrend",
           "ripster",
           "expected_1d_move",
@@ -499,6 +527,37 @@
         "title": "ConfigResponse",
         "type": "object"
       },
+      "ConfigVersionResponse": {
+        "description": "A stored scoring config, looked up by the hash a run or recommendation recorded.",
+        "properties": {
+          "document": {
+            "additionalProperties": true,
+            "title": "Document",
+            "type": "object"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "hash",
+          "document",
+          "first_seen_at"
+        ],
+        "title": "ConfigVersionResponse",
+        "type": "object"
+      },
       "CreateGroupRequest": {
         "additionalProperties": false,
         "description": "Body of POST /watchlist/groups.",
@@ -682,6 +741,85 @@
           "reasons"
         ],
         "title": "FactorOut",
+        "type": "object"
+      },
+      "FundamentalItem": {
+        "description": "One stored fundamentals evidence item (a named sub-score with its reason).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "reason"
+        ],
+        "title": "FundamentalItem",
+        "type": "object"
+      },
+      "FundamentalsOut": {
+        "description": "The fundamentals factor as scored: score, quality and its evidence items (S5-T06).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FundamentalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "score",
+          "quality",
+          "items"
+        ],
+        "title": "FundamentalsOut",
         "type": "object"
       },
       "GroupResponse": {
@@ -2263,6 +2401,47 @@
           }
         },
         "summary": "The active scoring config"
+      }
+    },
+    "/api/v1/config/scoring/{hash}": {
+      "get": {
+        "description": "The exact config document that produced a run or recommendation (FR-332).",
+        "operationId": "scoring_config_by_hash_api_v1_config_scoring__hash__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "title": "Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigVersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A stored scoring config by hash"
       }
     },
     "/api/v1/demo": {

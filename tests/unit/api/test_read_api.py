@@ -19,8 +19,9 @@ from supertrends.api.openapi import render_openapi
 from supertrends.runs import dates
 from supertrends.runs.narrator import DISCLAIMER
 from supertrends.runs.overlays import overlay_keys
+from supertrends.runs.reads import AnalysisRows, ConfigVersionRow, FactorRow
 from supertrends.runs.service import TriggerResult
-from supertrends.scoring.config import FACTOR_IDS, load_scoring_config
+from supertrends.scoring.config import FACTOR_IDS, config_hash, load_scoring_config
 from tests.unit.api.api_support import (
     ACTIVE_ID,
     AUTH,
@@ -34,6 +35,7 @@ from tests.unit.api.api_support import (
     make_client,
     make_store,
     problem,
+    score_row,
 )
 
 LATEST = "/api/v1/recommendations/latest"
@@ -477,6 +479,29 @@ def test_contract_api_config_scoring_returns_active_config_and_hash() -> None:
     assert body["loaded_at"]
 
 
+def test_contract_api_config_scoring_by_hash_returns_stored_document() -> None:
+    client, store = make_client()
+    cfg = load_scoring_config(CONFIG_PATH)
+    digest = config_hash(cfg)
+    store.config_versions[digest] = ConfigVersionRow(
+        hash=digest,
+        version=cfg.scoring.version,
+        document=cfg.model_dump(mode="json"),
+        first_seen_at=datetime(2026, 11, 1, tzinfo=UTC),
+    )
+    body = client.get(f"/api/v1/config/scoring/{digest}").json()
+    assert body["hash"] == digest
+    assert body["version"] == cfg.scoring.version
+    assert body["document"] == cfg.model_dump(mode="json")
+    assert body["first_seen_at"].startswith("2026-11-01")
+
+
+def test_contract_api_config_scoring_by_hash_unknown_is_404_and_malformed_is_422() -> None:
+    client, _ = make_client()
+    problem(client.get(f"/api/v1/config/scoring/sha256:{'0' * 64}"), 404, "config-not-found")
+    problem(client.get("/api/v1/config/scoring/not-a-hash"), 422, "validation-error")
+
+
 def test_contract_api_openapi_document_matches_committed_docs_openapi_json() -> None:
     committed = (Path(__file__).resolve().parents[3] / "docs" / "openapi.json").read_text()
     assert committed == render_openapi(), "run `make openapi` and commit docs/openapi.json"
@@ -490,6 +515,7 @@ def test_contract_api_openapi_document_matches_committed_docs_openapi_json() -> 
         "/api/v1/runs",
         "/api/v1/runs/{run_id}",
         "/api/v1/config/scoring",
+        "/api/v1/config/scoring/{hash}",
     ):
         assert path in paths
 
@@ -513,3 +539,43 @@ def test_contract_api_read_errors_use_problem_json_with_request_id() -> None:
     assert response.headers["x-request-id"] == body["request_id"]
     assert NOW  # clock fixture is injected, not read from the system
     assert make_store().latest_published() is not None
+
+
+def test_contract_api_analysis_carries_earnings_countdown_event_risk_and_fundamentals() -> None:
+    """S5-T06: days_to_earnings, event_risk and the fundamentals items come from stored rows."""
+    client, store = make_client()
+    rows = store.analysis_by_key[(RUN_ID, "ORCL")]
+    factors = [
+        FactorRow(
+            f.id,
+            f.score,
+            f.weight,
+            f.contribution,
+            f.quality,
+            [
+                {
+                    "name": "revenue_growth_score",
+                    "value": 12.5,
+                    "unit": "points",
+                    "reason": "Revenue up",
+                }
+            ]
+            if f.id == "fundamentals"
+            else f.items,
+            {"days_to_earnings": 3} if f.id == "fundamentals" else {},
+        )
+        for f in rows.factors
+    ]
+    flagged = score_row(adjustments=["trending regime", "earnings in 3 days"], flags=["event_risk"])
+    store.analysis_by_key[(RUN_ID, "ORCL")] = AnalysisRows(flagged, factors, rows.snapshot)
+    body = client.get("/api/v1/tickers/ORCL/analysis").json()
+    assert body["days_to_earnings"] == 3
+    assert body["event_risk"] is True
+    assert body["fundamentals"]["quality"] == "ok"
+    assert body["fundamentals"]["items"] == [
+        {"name": "revenue_growth_score", "value": 12.5, "unit": "points", "reason": "Revenue up"}
+    ]
+    plain = client.get("/api/v1/tickers/ABC/analysis?date=2026-11-13").json()
+    assert plain["days_to_earnings"] is None
+    assert plain["event_risk"] is False
+    assert plain["fundamentals"] is None

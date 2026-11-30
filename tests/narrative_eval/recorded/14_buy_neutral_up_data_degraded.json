@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-441",
+        "object": "chat.completion",
+        "created": 1796020485,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock is displaying a bullish daily Supertrend state, with the close sitting above the 34/50 EMA cloud. The largest contributions in the stock's direction are the divergence (+12.6 points) and the Ripster EMA clouds (+5.7 points), with the latter adding 30 points due to the close being above the 5/12 cloud and the 5/12 cloud being fully above the 34/50 cloud. The largest opposing factor is the Supertrend (-7.3 points), which is down, but this is offset by the weekly trend being up. The invalidation level is 1026.66."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 640,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 134,
+          "total_tokens": 774
+        }
+      }
+    }
+  ]
+}

@@ -678,6 +678,41 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The main bundle grows by about 170 KB minified and passes Vite's 500 KB warning; splitting the Ticker route into a lazy chunk is a follow-up. Library upgrades are confined to `engine.ts` and `engine.test.ts`. Markers use arrows, not triangles (DESIGN 6.1 updated). No chart output feeds scoring, ranking or selection.
 - **Status:** Accepted pending owner confirmation.
 
+### ADR-090: Narrative provider, versioned prompts and the OpenAI-compatible request shape (S5-T01)
+- **Context:** Sprint 5 adds the LLM narrative path (PRD 7.17, ARCHITECTURE 7.8, NFR-012) behind the Sprint 3 template. The endpoint is the OpenAI-compatible gateway in front of vLLM on Stoke.
+- **Decision:** `narrative/provider.py` defines `NarrativeProvider` (`generate(evidence, *, temperature, timeout_s) -> NarrativeDraft`, `status()`), with `TemplateProvider` and `OpenAICompatibleProvider` (httpx, synchronous like the orchestrator). Request shape, checked against the official OpenAI Chat Completions reference and the vLLM OpenAI-compatible server docs on 2026-11-30: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions`, JSON body `model`, `messages` (`system` then `user`), `max_tokens`, `temperature`; optional `Authorization: Bearer`; the answer is read from `choices[0].message.content`, tokens from `usage.prompt_tokens` and `usage.completion_tokens`, model from `model`. OpenAI marks `max_tokens` deprecated in favor of `max_completion_tokens` (and o-series models reject it); vLLM and the Stoke gateway accept `max_tokens`, so the spec field is kept, and a switch is a one-line change in `request_body` if the gateway changes. Prompts live in `narrative/prompts/<version>.system.txt` and `<version>.user.txt`; `PROMPT_VERSION` (`v1`) is stored with each narrative (`template-v1` for the template). The user prompt is `prompt.render_evidence`: a compact rendering of whitelisted evidence fields (labels, numbers, engine-written reasons, a ticker matching a strict pattern), so no provider-supplied string reaches the model. Token budget: estimate `ceil(chars / 3) + 4` per message (no tokenizer dependency, conservative), 900 prompt tokens, `max_tokens` 220; over budget drops reasons per factor (3, 2, 1, 0) and then raises `PromptOverBudget`, which the provider reports as `NarrativeProviderError("prompt")` for the fallback (S5-T02).
+- **Alternatives rejected:** The `openai` SDK (a large dependency for one POST); tiktoken (model-specific, an extra dependency, and the gateway model's tokenizer differs anyway); rendering the whole evidence JSON (about 5.7 KB, over budget).
+- **Consequences:** The estimate over-counts on purpose, so real usage is below budget. Prompt wording changes bump `PROMPT_VERSION` and add new files; old versions stay for recorded-response tests. No draft feeds scoring, ranking or selection.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-091: Narrative validation chain, retry, fallback and counters (S5-T02)
+- **Context:** PRD 7.17 and TEST_PLAN section 8 require every LLM narrative to pass the numeric guard, a banned-phrase check and a length check, with one retry and a template fallback, and no narrative failure may fail a run (section 4.1).
+- **Decision:** `narrative/validate.py` returns rejection codes (`plain:*`, `length:n`, `length:chars`, `banned:*`, `number:v`, `number_word:w`); `narrative/writer.py` `write_narrative` runs attempt 1 at temperature 0.3 and attempt 2 at 0.0, then stores the template narrative (`source: template`, the attempted model name and `attempts` kept, reasons in `narratives.rejection_reasons`). A timeout, HTTP or shape error, or any unexpected exception is a failed attempt; a prompt that cannot be built (over budget) skips the retry. Banned phrases are word-boundary regexes: guarantee, will, can't/cannot lose (straight and curly apostrophes), position size or sizing, option(s), leverage, shorting and short selling. Number words from one to one hundred directly before a unit noun (bars, sessions, days, weeks, points, percent, ATR) are checked against the evidence like digits. Whitespace in a draft is collapsed to single spaces before validation and storage. `runs.narrator.LlmNarrator` wraps the writer; `narrator_for(settings)` picks `TemplateNarrator` or `LlmNarrator` from `SUPERTRENDS_NARRATIVE_PROVIDER` and the CLI `run daily` and worker pass it in `RunDeps`. Counters: `NarrativeText.outcomes` lists `(source, result)` pairs and `publish` increments `supertrends_narrative_total{source,result}` for each inside the publish transaction: `llm` with `accepted`, `rejected`, `timeout` or `error` per attempt, `template` with `accepted` (template provider) or `fallback`. The earlier placeholder result `ok` is replaced by `accepted`.
+- **Alternatives rejected:** Counting only the final outcome (hides retry rate and timeouts); failing the pick on a bad narrative (violates run safety); a validation score instead of hard checks (the numeric guard is binary by spec).
+- **Consequences:** Worst case per pick is two timeouts (16 s at the default 8 s), so an unreachable endpoint on a 5-pick run costs at most 80 s before publishing; a long-term outage should switch the provider to `template`. The gauge `supertrends_narrative_tokens{kind}` (TS-NAR-013) is still deferred until the run-side metrics collector exists. No narrative or counter feeds scoring, ranking or selection (TS-NAR-032).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-095: Fundamentals inputs derived at score time from point-in-time rows (S5-T04)
+- **Context:** Factor 11 (FR-314, FR-315) needs growth, margin, leverage and valuation-percentile inputs, `days_to_earnings`, and FR-115 requires that live scoring and backtests see only rows with `known_at` at or before the scoring date.
+- **Decision:** No new table or migration. `data/fundamentals_store.py` reads `fundamentals` rows with `known_at` before the end of the scoring day (UTC) and `bars_daily` closes, and `scoring/fundamentals_inputs.py` (pure) derives the factor inputs: YoY against the quarter 365 days earlier (+/- 25 days), TTM over four quarters, EBITDA as the `ebitda` metric when present, else `operating_margin x revenue` (an approximation), and the valuation percentile over 3 years of daily closes where each day uses only quarters known that day (trailing P/E, or EV/Sales when TTM EPS is not positive; ADR-027; at least 60 samples). ETFs (`tickers.type = 'etf'`) get `{etf: true}` and score `missing`. `days_to_earnings` counts XNYS sessions after the run date up to the next stored earnings date, is stored in the fundamentals `factor_scores.evidence.context`, and never enters the score; it drives the event weight multiplier and the `event_risk` flag only. `earnings_calendar.known_at` is not filtered, because the date is a schedule, not a restated value.
+- **Alternatives rejected:** a derived-inputs table (a second copy of point-in-time data that can drift); computing inside the factor (needs DB access in pure scoring code).
+- **Consequences:** The weekly and day-after-earnings refresh schedule (TS-SCR-179) is not implemented here and is carried in GD-023. No LLM output reaches this path.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-096: Regime, market regime and threshold shifts are applied in the run (S5-T05)
+- **Context:** The weights module and the regime table existed but the Sprint 3 run injected no regime, and no threshold shift or market regime existed (FR-317 to FR-322).
+- **Decision:** `_score` classifies each ticker from its daily ADX (`runs.pipeline.ticker_regime`) and passes it as `FactorContext.regime`. `data/market_regime.py` computes the daily Supertrend direction of QQQ and SPY from stored bars (ingested on every run, so they need not be on the watchlist, and no snapshot is written for them), `scoring/thresholds.py` maps the pair to `risk_off`, `risk_on` or `neutral`, and the result is written to `runs.market_regime` and passed as `FactorContext.market_regime`. `score_ticker` adds the additive buy and sell threshold shifts (market regime plus the fundamentals score, none when fundamentals are `missing`) to `ScoreCard`, and appends each shift to `adjustments`, after the weight adjustments. `SelectionInput` carries the shifts, so selection and the stored `buy_threshold` and `sell_threshold` agree. The evidence document lists `adjustments` and takes `market_regime` from the card. Order of operations is unchanged: base, regime, event (fundamentals only), quality, drop missing, renormalize to 100.
+- **Alternatives rejected:** a separate shift table (the shifts are derived, and the card already persists in `ticker_scores`); computing the market regime in the API (it must be fixed per run).
+- **Consequences:** Runs now score with regime multipliers, so scores differ from Sprint 3 and 4 runs of the same data. `scoring.version` is unchanged here because `config/scoring.yaml` is unchanged (the rules were already in the PRD); the owner of S5-T07 decides on any bump. No LLM output reaches this path.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-097: Narrative evaluation runs the production writer over a recorded set (S5-T03)
+- **Context:** FR-515 needs 30 evidence documents, a recorded-response CI test, and a live command that reports acceptance rate, mean tokens and latency. ARCHITECTURE first named a `scripts/narrative_eval.py` that wrote `docs/NARRATIVE_EVAL.md` directly.
+- **Decision:** `supertrends.narrative.evaluation` runs each document through `write_narrative` (the same validate, retry and fallback path as the daily run), so the evaluation measures what users would see. It also re-checks every stored text with the numeric guard. The 30 documents are generated by `tests/narrative_eval/build_set.py` from synthetic bars through the real scoring pipeline. A `RecordingTransport` saves raw chat-completion responses (`--record`), and a `ReplayTransport` serves them in CI. Two sets are committed: `recorded/` (`llama3.2`, the acceptance path) and `recorded_weak/` (`qwen3:0.6b`, the rejection and fallback path), both recorded from local Ollama on 2026-11-30. The command prints JSON and does not edit docs; `docs/NARRATIVE_EVAL.md` records results by hand with the model and date.
+- **Alternatives rejected:** hand-written fake responses (they test the fake, not a model); a script that rewrites the doc (a live run must not change tracked files).
+- **Consequences:** The Stoke-model run (target >= 90 percent) needs the gateway and is an owner item. Recordings are regenerated when the prompt version changes. No LLM output reaches scoring, ranking or selection.
+- **Status:** Accepted pending owner confirmation.
+
 ---
 
 ## 4. Data Flows
@@ -1261,7 +1296,8 @@ Response 200:
   "levels": {"support": [215.1, 208.7], "resistance": [229.5, 236.0], "fib": {"61.8": 214.2}, "cloud_34_50": [206.3, 210.8], "next_target": 236.0},
   "invalidation": {"level": 212.4, "rule": "daily close below the Supertrend line"},
   "expected_1d_move": 4.1,
-  "fundamentals": {"quality": "ok", "valuation_basis": "trailing_pe", "days_to_earnings": 12, "sub_scores": {}},
+  "event_risk": false, "days_to_earnings": 12,
+  "fundamentals": {"score": 42.0, "quality": "ok", "items": [{"name": "revenue_growth_score", "value": 12.0, "unit": "points", "reason": "Revenue growth YoY 12.0%"}]},
   "order_flow": {"label": "estimated order flow", "quality": "intraday_estimate"},
   "narrative": {"text": "...", "source": "template", "model": null},
   "ribbon": "UUUUDDDUUU",
@@ -1269,7 +1305,7 @@ Response 200:
   "disclaimer": "..."
 }
 ```
-`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
+`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. `event_risk` is true when the stored flags carry `event_risk` (FR-319); `days_to_earnings` is the trading-day countdown stored with the fundamentals factor evidence (S5-T04), null when no date is known; `fundamentals` is the stored factor as scored (null for an excluded or `not_in_run` ticker) and its `items` are the stored evidence items. All three are read from stored rows, never recomputed (S5-T06). Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`
 Auth: none. `tf` is `1d` (default), `1w`, or `5m`; `from`, `to` dates (default: last 252 sessions ending at the latest stored bar; max span 1260 sessions for `1d`/`1w`, 30 sessions for `5m`).
@@ -1416,7 +1452,7 @@ Auth: none. Response 200 `{"id", "from_date", "to_date", "config": {"version", "
 Auth: none. Response 200 `{"version": 1, "hash": "sha256:...", "document": { /* validated scoring.yaml as JSON */ }, "loaded_at": "..."}`.
 
 #### GET `/api/v1/config/scoring/{hash}` (ADR-025)
-Auth: none. `hash` is `sha256:<64 hex>`. Response 200 `{"version", "hash", "document", "first_seen_at"}`. Errors: 404, 422.
+Auth: none. `hash` is `sha256:<64 hex>`. Response 200 `{"version", "hash", "document", "first_seen_at"}`. Errors: 404 (`config-not-found`), 422. Implemented in S5-T07 over `config_versions` (`PgStore.config_version`).
 
 #### GET `/api/v1/status`
 Auth: none.
@@ -1714,6 +1750,7 @@ class NarrativeDraft:
     model: str | None
     tokens_in: int | None
     tokens_out: int | None
+    prompt_version: str   # `v1`... for LLM drafts, `template-v1` for the template
 
 class NarrativeProvider(Protocol):
     name: Literal["template", "openai_compatible"]
@@ -1724,7 +1761,7 @@ def write_narrative(evidence: EvidenceDocument, provider: NarrativeProvider, set
     """Attempt 1 at temperature 0.3, attempt 2 at 0.0, then template. Never raises."""
 ```
 
-- `openai_compatible`: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions` with `model`, `messages` (versioned system prompt plus compact evidence rendering), `max_tokens = 220`, `temperature`. Optional `Authorization: Bearer <SUPERTRENDS_LLM_API_KEY>`. Timeout `SUPERTRENDS_LLM_TIMEOUT_SECONDS` (default 8).
+- `openai_compatible`: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions` with `model`, `messages` (versioned system prompt from `narrative/prompts/` plus compact evidence rendering, ADR-090), `max_tokens = 220`, `temperature`. Optional `Authorization: Bearer <SUPERTRENDS_LLM_API_KEY>`. Timeout `SUPERTRENDS_LLM_TIMEOUT_SECONDS` (default 8).
 - Prompt budget: the rendered prompt must be at most 900 tokens (counted with a fixed tokenizer approximation in code, tested in CI on the fixture set); if over budget, lower-ranked factor reasons are dropped from the rendering until it fits.
 - Validation chain on every draft: plain text only (no Markdown links, no HTML), 3 to 5 sentences, max 1200 characters, banned phrases ("guaranteed", "will", "can't lose", position size, options, leverage terms), numeric guard (every number in the text matches an evidence value within rounding to the displayed precision). Rejection reasons are recorded in `narratives.rejection_reasons`.
 - `template`: deterministic, built from the evidence document in the required order (Supertrend state and the Ripster 34/50 cloud bias, two largest positive contributions, largest opposing factor, invalidation level); always passes the numeric guard (tested).
@@ -1873,7 +1910,7 @@ This section mirrors the Build and Deployment, Versioning, Environment Model, an
 | Chart appends the in-cluster Service DNS names to `SUPERTRENDS_ALLOWED_HOSTS`; probes and `/metrics` are exempt from the Host check. | `_helpers.tpl`, `deployment-api.yaml` | ADR-024 |
 | Values keys named in the profile table but missing from the seed values are defined: `llmMock` (template `deployment-llm-mock.yaml`, kind only), `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
 | Secret keys: the chart reads the `existingSecret` keys exactly as named in the seed values and owner commands (`SUPERTRENDS_API_TOKEN`, `SUPERTRENDS_MASSIVE_API_KEY`, `SUPERTRENDS_LLM_API_KEY`, `SUPERTRENDS_DATABASE_URL`, optional `SUPERTRENDS_FUNDAMENTALS_API_KEY`) via `envFrom`. Section 9.3 lists logical key names; the env var names are authoritative. | `deployment-*.yaml`, `cronjob-daily-run.yaml` | none (clarification) |
-| Make target `narrative-eval` (S5-T03): `uv run python scripts/narrative_eval.py --report docs/NARRATIVE_EVAL.md`, needs `SUPERTRENDS_LLM_BASE_URL`. | Makefile | none (named by S5-T03) |
+| Make target `narrative-eval` (S5-T03): `uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)`, needs `SUPERTRENDS_LLM_BASE_URL` and `SUPERTRENDS_LLM_MODEL`; prints a JSON report (`--record DIR` saves raw responses, `--texts` includes the narratives); results are copied into `docs/NARRATIVE_EVAL.md` by hand (ADR-097). | Makefile | none (named by S5-T03) |
 | Retention runs after each daily run (no extra CronJob). | none | ADR-031 |
 | Metrics from the CronJob and worker are persisted to Postgres and exposed by the API, so ServiceMonitor targets only the API Service. | `servicemonitor.yaml` | ADR-023 |
 | Root `Makefile` adds `export IMAGE VERSION` so Compose can substitute `${IMAGE}:${VERSION}`. | Makefile | none (needed for Compose) |
@@ -2173,6 +2210,8 @@ Demo matrix (extend it in the same PR as any new function):
 As built in Sprint 3 (S3-T13): the seed service runs `supertrends demo seed [--days 60]`, which seeds the watchlist from `config/watchlist.demo.yaml` (the fixture universe plus `FXZ`, a symbol without fixture bars, which every run excludes with reason `no_data`), then replays the sessions ending at `SUPERTRENDS_FIXTURE_END_DATE` (default: the last completed session) with trigger `demo`. It refuses to run without `SUPERTRENDS_DEMO=1`, skips dates that already have a published run, and exits 1 on a failed run. The app and the worker start after the seed completes; the API listens on `DEMO_PORT` (default 8090), so `make up` and `make demo` can run side by side. `scripts/demo_verify.py` checks each matrix row added so far and prints SKIP with the sprint for the others. The LLM mock joins with the narrative LLM layer (Sprint 5). The fixture universe does not yet give 3 buys and 2 sells by construction (GATE_DEBT GD-021).
 
 As built in Sprint 4 (S4-T09): the matrix and its checks live in `supertrends.demo.matrix` (each row also names the UI route that shows it), and `scripts/demo_verify.py` is a thin CLI over it. `GET /api/v1/demo` (section 6.1) runs the same checks read-only (`verify(..., mutate=False)`: the watchlist row lists groups and symbols instead of the add / remove round trip) over loopback to the app itself and caches the result for 30 s; it answers 204 No Content when `SUPERTRENDS_DEMO` is off (the UI also treats a 404 as off). The UI calls it once per session (`useDemo`, `ui/src/lib/api/demo.ts`): in demo mode the AppShell shows the sticky `DemoBanner` (a region landmark named "Demo mode") above the header on every route and adds a "Demo" nav link; the `/demo` route (`ui/src/routes/Demo.tsx`) shows the matrix with a status shape and word per row, a link to each screen, and the sprint, and is the not-found screen outside demo mode. `make demo-verify` then runs the demo Playwright config (`ui/playwright.demo.config.ts`, spec `ui/tests/e2e/demo/screens.spec.ts`, no web server, `DEMO_BASE_URL`) through `supertrends.demo.report`: one full-page screenshot per screen (Today, Ticker, Watchlist, Track record, Runs, Settings, Demo tour) into `demo-report/screens/`, each asserted to show the banner and its h1 with no loading skeleton left; the screens row is PASS only when all 7 pass, and `index.html` embeds the screenshots with relative paths. `--no-ui` skips Playwright (the screens row stays SKIP). The CI demo job installs Node, the UI dependencies, and the Chromium browser before `make demo-verify`.
+
+As built in Sprint 5 (sprint end): the narrative and dynamic-weights rows have checks. The narrative row requires every pick of the latest run to carry a narrative with source `llm` or `template` (a template names no model), and runs the numeric guard (`check_numbers`) over its text against the pick and its analysis without the narrative, so every number must come from the published values. The weights row requires the factor weights of each checked ticker to sum to 100, a known regime, the run's market regime on every analysis with its threshold shift listed in `adjustments` (`risk-on market` or `risk-off market`), buy above sell threshold, and a boolean `event_risk` that names `days_to_earnings` when set. The demo seed still runs the template provider, and its fixture tickers are all trending with no earnings dates, so the spec'd cases (one LLM-mock narrative, one forced fallback, a ranging ticker, an earnings-window pick) are carried in GATE_DEBT GD-026.
 
 `docker-compose.local.yml`: the app image (read-only root filesystem, non-root, health check using `supertrends healthcheck`), Postgres with a named volume and health check, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest and one run), and an LLM mock. `docker-compose.prod.yml`: pinned image digests, resource limits, no published database port, an internal network, and secrets from an env file outside the repository.
 
@@ -2940,7 +2979,7 @@ stokeai-trading-supertrends/
   scripts/
     check-prereqs.sh  check-versions.sh  version-sync.sh  extract-changelog.sh
     check_coverage.py  gen-third-party-licenses.sh  stoke-inventory.sh  validate-fixtures.sh  install.sh
-    demo_verify.py (+ named in Path 2)  narrative_eval.py (+ S5-T03)  check_scoring_version.py (+ S5-T07)
+    demo_verify.py (+ named in Path 2)  check_scoring_version.py (+ S5-T07)
   tests/
     unit/  integration/  smoke/  regression/  golden/  narrative_eval/  fixtures/
     contract/ (+ provider contract suites and API contract tests)
@@ -3100,7 +3139,7 @@ canonical_json = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_a
 - Computed over the validated document after parsing YAML (comments, key order, and formatting do not change the hash), with numbers normalized by the pydantic model (`3` and `3.0` for a float field hash the same). `scoring.version` is part of the document and therefore of the hash (ADR-026).
 - Each distinct hash is inserted into `config_versions` with the full document the first time it is used by a run or backtest.
 - Every run, factor result (through `runs.config_hash`), recommendation evidence document, and backtest records the hash.
-- CI check `scripts/check_scoring_version.py`: if the hash of `config/scoring.yaml` on the PR differs from `develop` and `scoring.version` did not increase, the check fails (S5-T07). Golden factor fixture changes without a version bump also fail (ADR-026).
+- CI check `scripts/check_scoring_version.py`: if the hash of `config/scoring.yaml` on the PR differs from `develop` and `scoring.version` did not increase, the check fails (S5-T07). The script compares the validated `config_hash` of the working tree with `origin/develop` (`--base-ref`), exits 1 on failure, and runs in `ci / lint-and-typecheck`. Golden factor fixture changes without a version bump also fail (ADR-026).
 - The active config source: `SUPERTRENDS_SCORING_CONFIG` path; on Kubernetes the chart renders `scoring.config` values into a ConfigMap mounted read-only at `/etc/supertrends/scoring.yaml` when non-empty, else the image default `/app/config/scoring.yaml` is used.
 
 ### 13.4 Environment settings

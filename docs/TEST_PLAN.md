@@ -966,25 +966,25 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-SCR-160 | `unit_fundamentals_score_revenue_growth_minus_10pct_gives_minus_20` | Linear anchor low | FR-3xx, S5-T04 | Deferred |
-| TS-SCR-161 | `unit_fundamentals_score_revenue_growth_plus_20pct_gives_plus_20` | Linear anchor high | FR-3xx | Deferred |
-| TS-SCR-162 | `unit_fundamentals_score_revenue_growth_plus_5pct_interpolates_linearly` | Midpoint | FR-3xx | Deferred |
-| TS-SCR-163 | `unit_fundamentals_score_revenue_growth_beyond_range_clips_at_20` | Clip | FR-3xx | Deferred |
-| TS-SCR-164 | `unit_fundamentals_score_eps_growth_minus_20_to_plus_30_maps_minus_20_to_plus_20` | Anchors | FR-3xx | Deferred |
-| TS-SCR-165 | `unit_fundamentals_score_gross_margin_change_minus_3pt_to_plus_3pt_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Deferred |
-| TS-SCR-166 | `unit_fundamentals_score_fcf_margin_minus_5_to_plus_20_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Deferred |
-| TS-SCR-167 | `unit_fundamentals_score_net_debt_ebitda_le_1_gives_plus_10` | Boundary | FR-3xx | Deferred |
-| TS-SCR-168 | `unit_fundamentals_score_net_debt_ebitda_ge_4_gives_minus_10` | Boundary | FR-3xx | Deferred |
-| TS-SCR-169 | `unit_fundamentals_score_net_debt_ebitda_2_5_interpolates_linearly` | Between | FR-3xx | Deferred |
-| TS-SCR-170 | `unit_fundamentals_score_valuation_10th_percentile_gives_plus_20` | Valuation anchor | FR-3xx | Deferred |
-| TS-SCR-171 | `unit_fundamentals_score_valuation_90th_percentile_gives_minus_20` | Valuation anchor | FR-3xx | Deferred |
-| TS-SCR-172 | `unit_fundamentals_score_negative_earnings_uses_ev_sales_percentile` | Valuation basis switch | FR-3xx | Deferred |
-| TS-SCR-173 | `unit_fundamentals_score_sum_clipped_to_minus_100_and_100` | Sum of sub-scores clip | FR-3xx | Deferred |
-| TS-SCR-174 | `unit_fundamentals_score_etf_quality_missing_no_score` | QQQ, SPY | FR-3xx | Deferred |
-| TS-SCR-175 | `unit_fundamentals_score_older_than_120_days_quality_degraded_weight_halved` | Boundary 120 versus 121 days | FR-3xx | Deferred |
-| TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Deferred |
-| TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Deferred |
-| TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Deferred |
+| TS-SCR-160 | `unit_fundamentals_score_revenue_growth_minus_10pct_gives_minus_20` | Linear anchor low | FR-3xx, S5-T04 | Automated |
+| TS-SCR-161 | `unit_fundamentals_score_revenue_growth_plus_20pct_gives_plus_20` | Linear anchor high | FR-3xx | Automated |
+| TS-SCR-162 | `unit_fundamentals_score_revenue_growth_plus_5pct_interpolates_linearly` | Midpoint | FR-3xx | Automated |
+| TS-SCR-163 | `unit_fundamentals_score_revenue_growth_beyond_range_clips_at_20` | Clip | FR-3xx | Automated |
+| TS-SCR-164 | `unit_fundamentals_score_eps_growth_minus_20_to_plus_30_maps_minus_20_to_plus_20` | Anchors | FR-3xx | Automated |
+| TS-SCR-165 | `unit_fundamentals_score_gross_margin_change_minus_3pt_to_plus_3pt_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Automated |
+| TS-SCR-166 | `unit_fundamentals_score_fcf_margin_minus_5_to_plus_20_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Automated |
+| TS-SCR-167 | `unit_fundamentals_score_net_debt_ebitda_le_1_gives_plus_10` | Boundary | FR-3xx | Automated |
+| TS-SCR-168 | `unit_fundamentals_score_net_debt_ebitda_ge_4_gives_minus_10` | Boundary | FR-3xx | Automated |
+| TS-SCR-169 | `unit_fundamentals_score_net_debt_ebitda_2_5_interpolates_linearly` | Between | FR-3xx | Automated |
+| TS-SCR-170 | `unit_fundamentals_score_valuation_10th_percentile_gives_plus_20` | Valuation anchor | FR-3xx | Automated |
+| TS-SCR-171 | `unit_fundamentals_score_valuation_90th_percentile_gives_minus_20` | Valuation anchor | FR-3xx | Automated |
+| TS-SCR-172 | `unit_fundamentals_score_negative_earnings_uses_ev_sales_percentile` | Valuation basis switch | FR-3xx | Automated |
+| TS-SCR-173 | `unit_fundamentals_score_sum_clipped_to_minus_100_and_100` | Sum of sub-scores clip | FR-3xx | Automated |
+| TS-SCR-174 | `unit_fundamentals_score_etf_quality_missing_no_score` | QQQ, SPY | FR-3xx | Automated |
+| TS-SCR-175 | `unit_fundamentals_score_older_than_120_days_quality_degraded_weight_halved` | Boundary 120 versus 121 days | FR-3xx | Automated |
+| TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Automated |
+| TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Automated |
+| TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Automated |
 | TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Deferred |
 
 #### 10.4.12 Factor 12: Ripster EMA Clouds
@@ -1049,22 +1049,22 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-REG-012 | `unit_weights_event_adjust_days_to_earnings_6_no_change` | Boundary: 6 | FR-3xx | Automated |
 | TS-REG-013 | `unit_weights_event_adjust_sets_event_risk_flag` | `event_risk` flag | FR-3xx, US-010 | Automated |
 | TS-REG-014 | `unit_weights_event_adjust_applied_after_regime_before_renormalize` | Order of operations | FR-3xx | Automated |
-| TS-REG-015 | `unit_thresholds_fundamentals_score_minus_40_raises_buy_threshold_5` | Boundary: `<= -40` | FR-3xx | Deferred |
-| TS-REG-016 | `unit_thresholds_fundamentals_score_minus_39_no_buy_shift` | Just above | FR-3xx | Deferred |
-| TS-REG-017 | `unit_thresholds_fundamentals_score_plus_40_lowers_sell_threshold_5` | Boundary: `>= +40` | FR-3xx | Deferred |
-| TS-REG-018 | `unit_market_regime_both_benchmarks_down_is_risk_off_buy_plus_5` | QQQ and SPY down | FR-3xx | Deferred |
-| TS-REG-019 | `unit_market_regime_both_benchmarks_up_is_risk_on_sell_minus_5` | Both up | FR-3xx | Deferred |
-| TS-REG-020 | `unit_market_regime_mixed_is_neutral_no_change` | One up one down | FR-3xx | Deferred |
-| TS-REG-021 | `unit_thresholds_adjustments_stack_risk_off_plus_weak_fundamentals_buy_75` | 65 + 5 + 5 | FR-3xx, S5-T05 | Deferred |
-| TS-REG-022 | `unit_thresholds_adjustments_stack_risk_on_plus_strong_fundamentals_sell_25` | 35 - 5 - 5 | FR-3xx | Deferred |
-| TS-REG-023 | `unit_regime_adjustments_list_records_every_fired_adjustment` | Stored list includes regime, earnings, threshold shifts | FR-3xx, FR-5xx | Deferred |
+| TS-REG-015 | `unit_thresholds_fundamentals_score_minus_40_raises_buy_threshold_5` | Boundary: `<= -40` | FR-3xx | Automated |
+| TS-REG-016 | `unit_thresholds_fundamentals_score_minus_39_no_buy_shift` | Just above | FR-3xx | Automated |
+| TS-REG-017 | `unit_thresholds_fundamentals_score_plus_40_lowers_sell_threshold_5` | Boundary: `>= +40` | FR-3xx | Automated |
+| TS-REG-018 | `unit_market_regime_both_benchmarks_down_is_risk_off_buy_plus_5` | QQQ and SPY down | FR-3xx | Automated |
+| TS-REG-019 | `unit_market_regime_both_benchmarks_up_is_risk_on_sell_minus_5` | Both up | FR-3xx | Automated |
+| TS-REG-020 | `unit_market_regime_mixed_is_neutral_no_change` | One up one down | FR-3xx | Automated |
+| TS-REG-021 | `unit_thresholds_adjustments_stack_risk_off_plus_weak_fundamentals_buy_75` | 65 + 5 + 5 | FR-3xx, S5-T05 | Automated |
+| TS-REG-022 | `unit_thresholds_adjustments_stack_risk_on_plus_strong_fundamentals_sell_25` | 35 - 5 - 5 | FR-3xx | Automated |
+| TS-REG-023 | `unit_regime_adjustments_list_records_every_fired_adjustment` | Stored list includes regime, earnings, threshold shifts | FR-3xx, FR-5xx | Automated |
 | TS-REG-024 | `prop_weights_after_any_adjustment_combination_sum_to_100` | All combinations of regime, event, missing factors | FR-3xx, S5-T05 | Automated |
 | TS-REG-025 | `unit_weights_missing_factor_redistributes_proportionally_across_others` | ETF fundamentals missing | FR-3xx | Automated |
 | TS-REG-026 | `unit_weights_degraded_factor_weight_halved_then_renormalized` | Fundamentals older than 120 days | FR-3xx | Automated |
 | TS-REG-027 | `unit_weights_daily_estimate_flow_multiplier_0_6_then_renormalized` | Flow weight times 0.6 | FR-3xx | Automated |
 | TS-REG-028 | `unit_weights_all_but_one_factor_missing_remaining_weight_100` | Extreme redistribution | FR-3xx | Automated |
 | TS-REG-029 | `unit_weights_sprint3_defaults_all_multipliers_1_fundamentals_missing_paths_exist` | Code paths exist with injected values | FR-3xx, S3-T05 | Automated |
-| TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Deferred |
+| TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Automated |
 | TS-REG-031 | `unit_weights_base_ripster_is_10_and_supertrend_is_20` | New base weights: supertrend 20, sma 7, macd 8, divergence 9, mean_reversion 7, fibonacci 5, levels 7, volatility 4, volume_osc 6, flow 9, fundamentals 8, ripster 10 | FR-3xx, A§13, S3-T14 | Automated |
 | TS-REG-032 | `unit_weights_multiplier_ripster_trending_1_20_ranging_0_70_transitional_1_00` | Ripster row of the regime table | FR-3xx, S5-T05 | Automated |
 | TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Deferred |
@@ -1219,34 +1219,34 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-007 | `unit_narrative_template_every_number_appears_in_evidence_document` | Template passes its own guard | FR-5xx, S3-T08 | Automated |
 | TS-NAR-008 | `unit_narrative_template_three_to_five_sentences` | Length | FR-5xx | Automated |
 | TS-NAR-009 | `unit_narrative_template_no_opposing_factor_omits_line_without_inventing` | No factor argues against | FR-5xx | Automated |
-| TS-NAR-010 | `unit_narrative_prompt_token_budget_all_30_fixtures_at_most_900_tokens` | NFR-012 prompt side | NFR-012, S5-T01 | Deferred |
-| TS-NAR-011 | `unit_narrative_request_max_completion_tokens_220_enforced` | Completion cap in the request | NFR-012 | Deferred |
-| TS-NAR-012 | `unit_narrative_prompt_over_budget_fixture_fails_ci_check` | The check can fail | NFR-012 | Deferred |
+| TS-NAR-010 | `unit_narrative_prompt_token_budget_all_30_fixtures_at_most_900_tokens` | NFR-012 prompt side | NFR-012, S5-T01 | Automated |
+| TS-NAR-011 | `unit_narrative_request_max_completion_tokens_220_enforced` | Completion cap in the request | NFR-012 | Automated |
+| TS-NAR-012 | `unit_narrative_prompt_over_budget_fixture_fails_ci_check` | The check can fail | NFR-012 | Automated |
 | TS-NAR-013 | `unit_narrative_metrics_prompt_and_completion_tokens_emitted` | `supertrends_narrative_tokens{kind}` | NFR-012, A§11 | Deferred |
-| TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Skipped: needs a live model endpoint, and no test may call the network in CI; manual: run `make narrative-eval` against the Stoke gateway (or a local OpenAI-compatible mock for the command itself) and record acceptance, mean tokens, latency |
-| TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI | FR-5xx, S5-T03 | Deferred |
-| TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Deferred |
+| TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Manual: `make narrative-eval` against the Stoke gateway is an owner item (no gateway reachable from the agent). The command itself is tested against a local mock (TS-NAR-206), and local `llama3.2` scored 30/30 (recorded in `docs/NARRATIVE_EVAL.md`) |
+| TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI (`test_eval_no_stored_narrative_in_either_set_has_an_unmatched_number`) | FR-5xx, S5-T03 | Automated |
+| TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Automated |
 | TS-NAR-017 | `unit_numeric_guard_number_matching_within_rounding_accepts` | 212.4 versus 212.40 | FR-5xx | Deferred |
 | TS-NAR-018 | `unit_numeric_guard_percent_and_decimal_formats_extracted` | `3.2%`, `1,234.5`, `-4` | FR-5xx | Deferred |
-| TS-NAR-019 | `unit_numeric_guard_number_words_and_digits_both_checked` | "three bars" matches bars_since_flip 3 | FR-5xx | Deferred |
-| TS-NAR-020 | `unit_numeric_guard_price_target_beyond_next_target_rejected` | No targets beyond `next_target` | FR-5xx | Deferred |
-| TS-NAR-021 | `unit_banned_phrases_guaranteed_rejected` | Forbidden word | FR-5xx, S5-T02 | Deferred |
-| TS-NAR-022 | `unit_banned_phrases_will_rejected_word_boundary_aware` | "will" rejected, "willing" and "Williams" not falsely rejected | FR-5xx | Deferred |
-| TS-NAR-023 | `unit_banned_phrases_cant_lose_variants_rejected` | `can't lose`, `cannot lose`, curly apostrophe | FR-5xx | Deferred |
-| TS-NAR-024 | `unit_banned_phrases_position_size_options_leverage_advice_rejected` | Advice terms | FR-5xx | Deferred |
-| TS-NAR-025 | `unit_narrative_length_check_two_sentences_rejected_six_rejected` | 3 to 5 | FR-5xx | Deferred |
-| TS-NAR-026 | `it_narrative_llm_timeout_8s_retry_once_temperature_0_then_template` | Timeout path | FR-5xx, S5-T02 | Deferred |
-| TS-NAR-027 | `it_narrative_llm_endpoint_error_500_falls_back_to_template_run_publishes` | Error path | FR-5xx, US-019 | Deferred |
-| TS-NAR-028 | `it_narrative_llm_rejected_first_accepted_on_retry_source_llm` | Retry success | FR-5xx | Deferred |
-| TS-NAR-029 | `it_narrative_llm_rejected_twice_source_template_model_recorded` | Both attempts rejected | FR-5xx | Deferred |
-| TS-NAR-030 | `it_narrative_stored_record_has_source_model_name_and_prompt_version` | Stored fields | FR-5xx, S5-T01 | Deferred |
-| TS-NAR-031 | `it_narrative_metrics_count_accepted_rejected_fallback` | `supertrends_narrative_total{source,result}` | FR-5xx, A§11 | Deferred |
-| TS-NAR-032 | `it_narrative_failure_never_changes_score_rank_or_selection` | Link to determinism 7.1 item 5 | NFR-002 | Deferred |
-| TS-NAR-033 | `unit_narrative_prompt_excludes_provider_supplied_strings_company_names_news` | Prompt injection control | FR-5xx, A§9 | Deferred |
+| TS-NAR-019 | `unit_numeric_guard_number_words_and_digits_both_checked` | "three bars" matches bars_since_flip 3 | FR-5xx | Automated |
+| TS-NAR-020 | `unit_numeric_guard_price_target_beyond_next_target_rejected` | No targets beyond `next_target` | FR-5xx | Automated |
+| TS-NAR-021 | `unit_banned_phrases_guaranteed_rejected` | Forbidden word | FR-5xx, S5-T02 | Automated |
+| TS-NAR-022 | `unit_banned_phrases_will_rejected_word_boundary_aware` | "will" rejected, "willing" and "Williams" not falsely rejected | FR-5xx | Automated |
+| TS-NAR-023 | `unit_banned_phrases_cant_lose_variants_rejected` | `can't lose`, `cannot lose`, curly apostrophe | FR-5xx | Automated |
+| TS-NAR-024 | `unit_banned_phrases_position_size_options_leverage_advice_rejected` | Advice terms | FR-5xx | Automated |
+| TS-NAR-025 | `unit_narrative_length_check_two_sentences_rejected_six_rejected` | 3 to 5 | FR-5xx | Automated |
+| TS-NAR-026 | `it_narrative_llm_timeout_8s_retry_once_temperature_0_then_template` | Timeout path | FR-5xx, S5-T02 | Automated |
+| TS-NAR-027 | `it_narrative_llm_endpoint_error_500_falls_back_to_template_run_publishes` | Error path | FR-5xx, US-019 | Automated |
+| TS-NAR-028 | `it_narrative_llm_rejected_first_accepted_on_retry_source_llm` | Retry success | FR-5xx | Automated |
+| TS-NAR-029 | `it_narrative_llm_rejected_twice_source_template_model_recorded` | Both attempts rejected | FR-5xx | Automated |
+| TS-NAR-030 | `it_narrative_stored_record_has_source_model_name_and_prompt_version` | Stored fields | FR-5xx, S5-T01 | Automated |
+| TS-NAR-031 | `it_narrative_metrics_count_accepted_rejected_fallback` | `supertrends_narrative_total{source,result}` | FR-5xx, A§11 | Automated |
+| TS-NAR-032 | `it_narrative_failure_never_changes_score_rank_or_selection` | Link to determinism 7.1 item 5 | NFR-002 | Automated |
+| TS-NAR-033 | `unit_narrative_prompt_excludes_provider_supplied_strings_company_names_news` | Prompt injection control | FR-5xx, A§9 | Automated |
 | TS-NAR-034 | `unit_narrative_output_rendered_as_plain_text_html_and_markdown_links_escaped` | Untrusted output | FR-5xx, A§9 | Deferred |
-| TS-NAR-035 | `unit_narrative_provider_base_url_only_from_config_not_request_input` | SSRF control | A§9 | Deferred |
-| TS-NAR-036 | `it_narrative_mock_endpoint_run_publishes_llm_narratives` | Sprint 5 checklist item | FR-5xx | Deferred |
-| TS-NAR-037 | `unit_narrative_prompt_versioned_in_prompts_directory_version_in_record` | Prompt versioning | FR-5xx | Deferred |
+| TS-NAR-035 | `unit_narrative_provider_base_url_only_from_config_not_request_input` | SSRF control | A§9 | Automated |
+| TS-NAR-036 | `it_narrative_mock_endpoint_run_publishes_llm_narratives` | Sprint 5 checklist item | FR-5xx | Automated |
+| TS-NAR-037 | `unit_narrative_prompt_versioned_in_prompts_directory_version_in_record` | Prompt versioning | FR-5xx | Automated |
 | TS-NAR-038 | `unit_narrative_disclaimer_present_in_every_narrative_payload` | Disclaimer attached | FR-5xx, A§9 | Deferred |
 | TS-NAR-039 | `unit_evidence_build_includes_ripster_block_and_levels_cloud_34_50` | `ripster` block and `levels.cloud_34_50` validate against the committed schema | FR-5xx, S3-T14 | Automated |
 | TS-NAR-101 | `unit_evidence_build_is_json_serializable_pure_and_deterministic` | Plain JSON, no NaN, no argument mutation, same input same bytes | FR-5xx, S3-T08 | Automated |
@@ -1267,6 +1267,18 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-152 | `unit_evidence_ripster_block_null_fields_stay_null_never_zero` | Nulls stay None | FR-5xx, S3-T14 | Automated |
 | TS-NAR-153 | `unit_evidence_ripster_block_is_json_serializable_and_pure` | Plain JSON types, no aliasing or mutation | FR-5xx, S3-T14 | Automated |
 | TS-NAR-154 | `unit_evidence_ripster_block_from_computed_snapshot_matches_its_fields` | On a real snapshot every key equals the snapshot field | FR-5xx, S3-T14 | Automated |
+| TS-NAR-180 | `it_narrative_endpoint_unreachable_publishes_with_source_template` | Connection refused: run publishes, every narrative `source: template`, counters `llm/error` x2 and `template/fallback` per pick | FR-5xx, US-019, S5-T02 | Automated |
+| TS-NAR-181 | `it_narrative_rejected_twice_counts_rejected_and_stores_reasons` | Two rejected drafts: stored `template`, model and reasons kept, counters `llm/rejected` x2 | FR-5xx, S5-T02 | Automated |
+| TS-NAR-182 | `unit_narrative_prompt_error_skips_retry_and_falls_back` | A prompt over budget is deterministic, so no retry | NFR-012, S5-T02 | Automated |
+| TS-NAR-183 | `unit_narrative_template_output_passes_whole_validation_chain` | Template text passes plain, length, banned and numeric checks | FR-5xx, S5-T02 | Automated |
+| TS-NAR-201 | `eval_set_has_30_schema_valid_documents_covering_bands_sides_flags` | Every band, both sides, every flag, every market regime | FR-515, S5-T03 | Automated |
+| TS-NAR-202 | `eval_recorded_llama_meets_acceptance_target_with_no_unmatched_numbers` | Replayed `llama3.2` responses: acceptance >= 90 percent | FR-515, S5-T03 | Automated |
+| TS-NAR-203 | `eval_recorded_weak_model_falls_back_to_template_and_never_raises` | Replayed `qwen3:0.6b` (empty completions, short drafts): 30 template fallbacks | FR-515, S5-T02, S5-T03 | Automated |
+| TS-NAR-204 | `eval_no_stored_narrative_in_either_set_has_an_unmatched_number` | Numeric guard over every published narrative | FR-515, S5-T03 | Automated |
+| TS-NAR-205 | `eval_unrecorded_attempt_is_a_connect_error_and_falls_back` | Endpoint down: `source: template` | FR-515, S5-T02 | Automated |
+| TS-NAR-206 | `eval_live_command_against_local_openai_compatible_mock` | `make narrative-eval` reports acceptance, tokens, latency and records | FR-515, S5-T03 | Automated |
+| TS-NAR-207 | `eval_live_command_without_endpoint_exits_2` | Missing endpoint configuration | FR-515 | Automated |
+| TS-NAR-208 | `eval_set_prompts_fit_the_token_budget` | NFR-012 on the 30 documents | NFR-012, S5-T03 | Automated |
 
 ### 10.9 Track record (TS-TRK)
 
@@ -1292,9 +1304,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-TRK-018 | `unit_stats_worst_pick_reported_per_side_per_horizon` | Worst pick | FR-6xx | Deferred |
 | TS-TRK-019 | `contract_api_track_record_filters_from_to_side_band_config_version` | Filter params and validation | FR-6xx, A§6.1 | Deferred |
 | TS-TRK-020 | `unit_stats_losing_picks_included_with_same_weight_as_winners` | No survivorship filter | FR-6xx | Deferred |
-| TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` | FR-6xx, S5-T07 | Deferred |
-| TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | Config lookup by hash | FR-6xx, US-012, US-013 | Deferred |
-| TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scoring.version` rule | FR-6xx, S5-T07 | Deferred |
+| TS-TRK-021 | `it_config_versions_every_distinct_hash_stored_with_full_document` | `config_versions` holds one row per distinct hash, insert is idempotent | FR-331, S5-T07 | Automated |
+| TS-TRK-022 | `it_recommendation_displays_exact_config_that_produced_it` | `GET /api/v1/config/scoring/{hash}` returns the stored document (also `test_contract_api_config_scoring_by_hash_*` for 404 and 422) | FR-332, US-012, US-013, S5-T07 | Automated |
+| TS-TRK-023 | `unit_config_version_check_weight_change_without_bump_fails_ci_script` | `scripts/check_scoring_version.py` against temp git repos: weight change without bump fails, with bump passes, comment-only passes, lowered version fails (`tests/unit/test_check_scoring_version.py`); wired into `ci / lint-and-typecheck` | FR-331, S5-T07 | Automated |
 
 ### 10.10 Backtest (TS-BKT)
 
@@ -1431,8 +1443,8 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
 | TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
-| TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime | US-009, S5-T06 | Deferred |
-| TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk | US-010, S5-T06 | Deferred |
+| TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime; `ui/src/routes/Ticker.test.tsx`, `ui/src/components/RegimeBadge.test.tsx`, `ui/src/lib/regime.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts` | US-009, S5-T06 | Automated |
+| TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; API fields `tests/unit/api/test_read_api.py` | US-010, S5-T06 | Automated |
 | TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
 | TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011 | Automated |
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | S4-T06 | Automated |
@@ -1595,7 +1607,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: section 9.4 commands, record digest and result in the release PR |
 | TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published` |
 | TS-DEP-032 | `demo_compose_runs_app_worker_and_a_one_shot_seed_in_demo_mode`, `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data`, `make_demo_builds_starts_and_prints_the_url`, `ci_demo_job_runs_make_demo_then_demo_verify_and_uploads_the_report` | Demo mode: Compose wiring, demo watchlist with one excluded ticker, `make demo` ends with the URL; CI job `demo` runs it live and logs the duration (3-minute budget) | A§10, S3-T13 | Automated |
-| TS-DEP-033 | `demo_verify_all_sprint_3_rows_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, later-sprint rows SKIP, exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed | A§10, S3-T13, S4-T09 | Automated |
+| TS-DEP-033 | `demo_verify_rows_up_to_sprint_5_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, rows checked by Sprint 5 PASS (narrative numeric guard and source, weights sum to 100 with regime, market-regime shift and event risk; the broken narrative and weights fakes FAIL only their row), later-sprint rows SKIP, exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed | A§10, S3-T13, S4-T09 | Automated |
 | TS-DEP-034 | `unit_demo_mode_cannot_use_a_real_provider`, `unit_demo_seed_requires_demo_mode` | Guard: demo mode with a real provider is a configuration error; the seed refuses to run without `SUPERTRENDS_DEMO=1` | A§10, S3-T13 | Automated |
 | TS-DEP-035 | `unit_demo_seed_replays_the_last_60_sessions_in_order`, `unit_demo_seed_skips_published_dates_and_honours_days`, `unit_demo_seed_failed_run_exits_1`, `demo_verify_replayed_history_needs_60_published_days` | Seed: the last 60 XNYS sessions oldest first with trigger `demo`, resumable, a failed run exits 1; the live replay through the real orchestrator is CI job `demo` (matrix row "Replayed history") | A§10, S3-T13 | Automated |
 | TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction` | Synthetic tickers constructed for it | A§10, S3-T13 | Deferred: the fixture universe gives 1 buy and 2 sells; reshaping it changes the golden hashes (GATE_DEBT GD-021) |

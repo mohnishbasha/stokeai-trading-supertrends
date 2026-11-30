@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-377",
+        "object": "chat.completion",
+        "created": 1796020742,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell order in EV26 on 2023-02-15, using only the provided evidence. The user specified to use facts and numbers from the evidence, avoid adding any extra info, and not mention guaranteed, will, or can't lose. Also, no price target beyond next_target, and no markdown or lists.\n\nFirst, the daily Supertrend is down, flipped 3 bars ago, weekly up, line 1029.48. Close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 1029.48 on a daily close above the Supertrend line. Next target is 954.39. Flags include estimated_order_flow and event_risk. Contributions are supertrend -9.8, ripster -6.5, etc. The largest in direction is the Supertrend and Ripster EMA clouds, arguing against it"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 594,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 814
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-578",
+        "object": "chat.completion",
+        "created": 1796020744,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV26 with specific details. First, I need to check the provided evidence to extract the relevant facts.\n\nThe user mentioned the daily Supertrend is down, flipped 3 bars ago, weekly up, line 1029.48. Close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 1029.48 on a daily close above the Supertrend line. Next target is 954.39. Flags include estimated_order_flow and event_risk. Contributions are supertrend -9.8, ripster -6.5, etc. The largest in direction is the Supertrend and Ripster EMA clouds, and the largest opposing factor is the support and resistance.\n\nI need to structure this into three sentences. Start with the Supertrend and its direction. Then mention the EMA cloud and invalidation. Finally, the largest opposing factor and invalid"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 594,
+          "prompt_tokens_details": {
+            "cached_tokens": 593
+          },
+          "completion_tokens": 220,
+          "total_tokens": 814
+        }
+      }
+    }
+  ]
+}

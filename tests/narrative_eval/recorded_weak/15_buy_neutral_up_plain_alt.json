@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-750",
+        "object": "chat.completion",
+        "created": 1796020687,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick, using only the provided evidence. The user specified to avoid certain phrases and structure the response in a particular way.\n\nFirst, the daily Supertrend is down, flipped 12 bars ago, and weekly up. The close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 1029.48 on a daily close below the Supertrend line. The next target is 1044.25, and there are contributions from levels, ripster, divergence, etc. The largest in direction is the support and resistance with 6.9 points, and the Ripster EMA clouds with 6.5 points. The largest opposing factor is the Supertrend's negative points.\n\nI need to make sure I use only the facts and numbers provided. Avoid adding any numbers or claims not in the evidence. Also, keep it concise. Let me check the structure: first the Supertrend"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 587,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 807
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-753",
+        "object": "chat.completion",
+        "created": 1796020690,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the pick is EV14 on 2023-02-28, with a bullish label. The score is 58.8, band neutral, leaning up, confidence 40.3. The Supertrend is down, flipped 12 bars ago, weekly up, line 1029.48. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 1029.48 on a daily close below the Supertrend line. Next target is 1044.25, and flags include estimated_order_flow. Contributions are levels +6.9, ripster +6.5, etc., and the largest in direction is the support and resistance with 6.9 points and the Ripster EMA clouds adding 6"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 587,
+          "prompt_tokens_details": {
+            "cached_tokens": 586
+          },
+          "completion_tokens": 220,
+          "total_tokens": 807
+        }
+      }
+    }
+  ]
+}

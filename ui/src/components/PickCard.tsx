@@ -8,6 +8,9 @@ import type { Pick } from "../lib/api/types";
 import { pluralize } from "../lib/format";
 import { orderFlowLevelFromFlags, type OrderFlowLevel } from "../lib/quality";
 import { Badge } from "./Badge";
+import { EventRiskFlag } from "./EventRisk";
+import { NarrativeSource } from "./NarrativeSource";
+import { RegimeBadge } from "./RegimeBadge";
 import { DataQualityTag } from "./DataQualityTag";
 import { FactorBar } from "./FactorBar";
 import { Glyph } from "./Glyph";
@@ -27,7 +30,6 @@ type Props = {
 };
 
 const HANDLED_FLAGS: ReadonlySet<string> = new Set(["event_risk", "estimated_order_flow", "daily_estimate_flow"]);
-const REGIME_WORD: Readonly<Record<string, string>> = { trending: "Trending", ranging: "Ranging", transitional: "Transitional" };
 
 /** "strong_buy" and "Strong Buy" both read "Strong Buy". */
 function bandLabel(band: string, side: "buy" | "sell"): string {
@@ -66,18 +68,10 @@ function NarrativeBlock({ narrative }: { narrative: Pick["narrative"] }) {
   if (narrative === null || narrative === undefined) {
     return <p className="narrative narrative--empty">No narrative stored for this pick</p>;
   }
-  const template = narrative.source === "template";
   return (
     <div className="narrative">
       <p>{narrative.text}</p>
-      <p className="narrative__source">
-        {template ? <Badge kind="info" label="Template" /> : null}
-        <span>
-          {template
-            ? "Template text (the language model was unavailable or its draft was rejected)"
-            : `Written by a language model (${narrative.model ?? "unknown model"}) from the computed evidence`}
-        </span>
-      </p>
+      <NarrativeSource narrative={narrative} />
     </div>
   );
 }
@@ -115,7 +109,6 @@ export function PickCard({ pick, name, groups, date }: Props) {
   const maxAbs = Math.max(0, ...shown.map((f) => Math.abs(f.contribution)));
   const flow = orderFlowLevel(pick.flags);
   const otherFlags = pick.flags.filter((f) => !HANDLED_FLAGS.has(f));
-  const regime = pick.regime === null || pick.regime === undefined ? null : (REGIME_WORD[pick.regime] ?? pick.regime);
   const flip = flipWord(pick.supertrend.bars_since_flip);
   const caption = [`Supertrend ${dirWord(pick.supertrend.dir_d)} (daily)`, `${dirWord(pick.supertrend.dir_w)} (weekly)`, flip]
     .filter((p): p is string => p !== null)
@@ -180,14 +173,9 @@ export function PickCard({ pick, name, groups, date }: Props) {
           cloud3450={Array.isArray(levels["cloud_34_50"]) ? (levels["cloud_34_50"] as unknown[]).map(numberOrNull) : null}
         />
         <div className="pick-card__flags">
-          {pick.flags.includes("event_risk") ? (
-            <span className="flag flag--event">
-              <Glyph shape="warn" />
-              <span>Event risk</span>
-            </span>
-          ) : null}
+          {pick.flags.includes("event_risk") ? <EventRiskFlag /> : null}
           {flow !== null ? <DataQualityTag kind="order_flow" level={flow} /> : null}
-          {regime !== null ? <span className="chip">{regime}</span> : null}
+          <RegimeBadge regime={pick.regime} />
           {otherFlags.map((f) => (
             <span key={f} className="chip">
               {f.replace(/_/g, " ")}

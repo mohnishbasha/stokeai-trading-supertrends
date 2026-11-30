@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-188",
+        "object": "chat.completion",
+        "created": 1796020555,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock has a bearish label due to the daily Supertrend being down, flipped 3 bars ago, and the close sitting below the 34/50 EMA cloud, cloud stack bearish. The largest contributions in the pick's direction are the Supertrend (-9.8 points) and the Ripster EMA clouds (-6.5 points), which indicate a bearish trend. The largest opposing factor is the support and resistance, with room above versus below being 2.87 to 1, which argues against a continuation of the bearish trend. The invalidation level is 1029.48 on a daily close above the Supertrend line."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 569,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 138,
+          "total_tokens": 707
+        }
+      }
+    }
+  ]
+}

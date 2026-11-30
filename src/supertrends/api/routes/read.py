@@ -326,6 +326,31 @@ def _factor_outs(rows: Sequence[Any], weights: Mapping[str, Any] | None) -> list
     return out
 
 
+def _fundamentals_row(rows: Sequence[Any]) -> Any | None:
+    return next((f for f in rows if f.id == "fundamentals"), None)
+
+
+def _days_to_earnings(rows: Sequence[Any]) -> int | None:
+    """Trading days to the next earnings date, stored with the fundamentals factor (S5-T04)."""
+    row = _fundamentals_row(rows)
+    days = None if row is None else row.context.get("days_to_earnings")
+    return days if isinstance(days, int) and not isinstance(days, bool) else None
+
+
+def _fundamentals_out(rows: Sequence[Any]) -> m.FundamentalsOut | None:
+    row = _fundamentals_row(rows)
+    if row is None:
+        return None
+    items = [
+        m.FundamentalItem(
+            name=str(i["name"]), value=i.get("value"), unit=str(i["unit"]), reason=str(i["reason"])
+        )
+        for i in row.items
+        if i.get("name") and i.get("unit") and i.get("reason")
+    ]
+    return m.FundamentalsOut(score=row.score, quality=row.quality, items=items)
+
+
 @router.get(
     "/tickers/{symbol}/analysis",
     response_model=m.AnalysisResponse,
@@ -372,6 +397,9 @@ def ticker_analysis(
             factors=[],
             adjustments=[],
             flags=[],
+            event_risk=False,
+            days_to_earnings=None,
+            fundamentals=None,
             supertrend=m.SupertrendBlock(),
             ripster=m.RipsterBlock(),
             expected_1d_move=None,
@@ -398,6 +426,9 @@ def ticker_analysis(
         factors=_factor_outs(rows.factors, s.weights),
         adjustments=s.adjustments,
         flags=s.flags,
+        event_risk="event_risk" in s.flags,
+        days_to_earnings=_days_to_earnings(rows.factors),
+        fundamentals=_fundamentals_out(rows.factors),
         supertrend=m.SupertrendBlock(
             dir_d=s.st_dir_d,
             dir_w=s.st_dir_w,
@@ -604,4 +635,25 @@ def scoring_config(request: Request, cfg: ScoringConfigDep, now: ClockDep) -> m.
         hash=config_hash(cfg),
         document=cfg.model_dump(mode="json"),
         loaded_at=loaded,
+    )
+
+
+CONFIG_HASH_PATTERN = r"^sha256:[0-9a-f]{64}$"
+
+
+@router.get(
+    "/config/scoring/{hash}",
+    response_model=m.ConfigVersionResponse,
+    summary="A stored scoring config by hash",
+)
+def scoring_config_by_hash(
+    store: StoreDep,
+    hash: Annotated[str, Path(pattern=CONFIG_HASH_PATTERN)],
+) -> m.ConfigVersionResponse:
+    """The exact config document that produced a run or recommendation (FR-332)."""
+    row = store.config_version(hash)
+    if row is None:
+        raise ProblemError(404, "config-not-found", f"No scoring config is stored for {hash}.")
+    return m.ConfigVersionResponse(
+        version=row.version, hash=row.hash, document=row.document, first_seen_at=row.first_seen_at
     )

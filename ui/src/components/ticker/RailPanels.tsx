@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import type { AnalysisResponse } from "../../lib/api/types";
 import { factorLabel, humanize } from "../../lib/factors";
 import { formatScore } from "../../lib/format";
+import { earningsCountdownText, regimeLabel, weightRows } from "../../lib/regime";
+import { RegimeBadge } from "../RegimeBadge";
 
 type Props = { analysis: AnalysisResponse };
 
@@ -12,12 +14,13 @@ function adjustmentText(adjustments: readonly unknown[]): string {
   return words.length === 0 ? "No weight adjustments fired." : `Weights adjusted: ${words.join(", ")}.`;
 }
 
-/** Regime, market regime and the weight adjustments that fired, with base vs adjusted weights. */
+/** Regime, market regime and the weight adjustments that fired, with weights before and after. */
 export function RegimePanel({ analysis }: Props) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const regime = humanize(analysis.regime);
+  const regime = regimeLabel(analysis.regime);
   const market = humanize(analysis.market_regime);
+  const rows = weightRows(analysis.factors);
   return (
     <section aria-label="Regime" className="card ticker-rail__section">
       <h2>Regime</h2>
@@ -25,11 +28,11 @@ export function RegimePanel({ analysis }: Props) {
         <p>No regime data for this date</p>
       ) : (
         <p>
-          {regime === "" ? "Ticker regime n/a" : regime}. Market: {market === "" ? "n/a" : market}
+          {regime === "" ? "Ticker regime n/a" : <RegimeBadge regime={analysis.regime} />}. Market: {market === "" ? "n/a" : market}
         </p>
       )}
       <p>{adjustmentText(analysis.adjustments)}</p>
-      {analysis.factors.length > 0 ? (
+      {rows.length > 0 ? (
         <>
           <button type="button" className="disclosure" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
             Show base vs adjusted weights
@@ -49,11 +52,14 @@ export function RegimePanel({ analysis }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {analysis.factors.map((f) => (
-                  <tr key={f.id}>
-                    <th scope="row">{factorLabel(f.id)}</th>
-                    <td className="num mono">{formatScore(f.base_weight)}</td>
-                    <td className="num mono">{formatScore(f.weight)}</td>
+                {rows.map((r) => (
+                  <tr key={r.id} data-changed={r.changed ? "true" : "false"}>
+                    <th scope="row">{factorLabel(r.id)}</th>
+                    <td className="num mono">{formatScore(r.base)}</td>
+                    <td className="num mono">
+                      {formatScore(r.adjusted)}
+                      {r.changed ? <span className="sr-only"> (changed)</span> : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -69,12 +75,14 @@ export const FUNDAMENTALS_UNAVAILABLE =
   "No fundamentals for this ticker. Its weight was redistributed across the other factors.";
 
 /**
- * The fundamentals factor as scored. The analysis payload carries no fundamentals snapshot or
- * known-at date yet, so this shows the factor's score, quality and reasons.
+ * The fundamentals factor as scored: score, quality, the earnings countdown and the stored
+ * sub-score evidence (`analysis.fundamentals`, point-in-time as of the run).
  */
 export function FundamentalsSummary({ analysis }: Props) {
   const f = analysis.factors.find((x) => x.id === "fundamentals");
   const missing = f === undefined || f.score === null || f.quality === "missing";
+  const countdown = earningsCountdownText(analysis.days_to_earnings);
+  const items = analysis.fundamentals?.items ?? [];
   return (
     <section aria-label="Fundamentals" className="card ticker-rail__section">
       <h2>Fundamentals</h2>
@@ -85,7 +93,13 @@ export function FundamentalsSummary({ analysis }: Props) {
           <p>
             Fundamentals score {formatScore(f.score)}, quality {f.quality}
           </p>
-          {f.reasons.length > 0 ? (
+          {items.length > 0 ? (
+            <ul className="fundamentals-items">
+              {items.map((i) => (
+                <li key={i.name}>{i.reason}</li>
+              ))}
+            </ul>
+          ) : f.reasons.length > 0 ? (
             <ul>
               {f.reasons.map((r) => (
                 <li key={r}>{r}</li>
@@ -94,6 +108,7 @@ export function FundamentalsSummary({ analysis }: Props) {
           ) : null}
         </>
       )}
+      {countdown === null ? null : <p className="ticker-earnings">{countdown}</p>}
     </section>
   );
 }

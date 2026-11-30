@@ -306,3 +306,18 @@
     height: 22rem;
   }
 }
+
+.ticker-summary__flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.ticker-earnings {
+  color: var(--text-1);
+}
+
+.ticker-table tr[data-changed="true"] td {
+  font-weight: 600;
+}
