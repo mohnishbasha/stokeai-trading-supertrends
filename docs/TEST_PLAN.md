@@ -402,6 +402,8 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-WL-013 | `unit_watchlist_add_duplicate_symbol_returns_409_no_second_row` | Adding an existing symbol returns 409 `already-exists` (A§6.1) and writes no second row | FR-0xx | Automated |
 | TS-WL-014 | `unit_watchlist_validation_fixture_provider_permissive_regex_accepts_synthetic` | The fixture provider uses the permissive regex path | FR-0xx, S1-T07 | Automated |
 | TS-WL-015 | `it_watchlist_seed_second_start_does_not_reseed_or_duplicate` | Seeding runs on first start only and is idempotent | FR-0xx | Automated |
+| TS-WL-016 | `unit_watchlist_fixture_seed_lists_the_synthetic_universe` | `config/watchlist.fixture.yaml` holds FXA to FXL with the SPY and QQQ stand-ins, exactly the fixture universe | ADR-075, S3-T12 | Automated |
+| TS-WL-017 | `unit_watchlist_seed_path_follows_the_setting` | `SUPERTRENDS_WATCHLIST_SEED` picks the seed file; unset keeps `config/watchlist.seed.yaml`; a missing file names the path | ADR-075, S3-T12 | Automated |
 
 ### 10.2 Ingestion and data (TS-ING)
 
@@ -1540,6 +1542,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-138 | `chart_daily_run_cronjob_calls_the_no_date_command` | The CronJob runs `supertrends run daily` with no `--date` | FR-905, S3-T10 | Automated |
 | TS-OPS-139 | `unit_runs_make_run_daily_calls_the_cli_locally_or_in_compose` | `make run-daily` uses `uv run` with a database URL, else the Compose app | FR-905, S3-T10 | Automated |
 | TS-OPS-140 | `unit_runs_make_run_daily_passes_date` | `DATE=` becomes `--date` | FR-905, S3-T10 | Automated |
+| TS-OPS-141 | `unit_cli_healthcheck_heartbeat_fresh_0_stale_3_missing_1` | `supertrends healthcheck --heartbeat FILE [--max-age S]`: fresh exits 0, stale 3, missing 1 | ADR-075, S3-T12 | Automated |
 
 ### 10.16 Deployment and packaging (TS-DEP)
 
@@ -1642,6 +1645,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-149 | `smoke_ui_root_shows_as_of_date_and_disclaimer` | Skipped until the Today screen exists (S4) | 9.1 check 7 | Skipped: Today screen arrives in Sprint 4; manual: open `/` and read the as-of date and disclaimer |
 | TS-DEP-150 | `smoke_track_record_responds_with_sample_sizes` | Skipped until `GET /api/v1/track-record` exists (S6) | 9.1 check 6 | Skipped: track record arrives in Sprint 6; manual: `curl -fsS $BASE/api/v1/track-record` |
 | TS-DEP-151 | `unit_dependabot_never_bumps_the_postgres_major` | Compose Postgres stays on the major that CI and the chart pin; majors are an owner decision | fix | Automated |
+| TS-DEP-152 | `unit_worker_loop_beats_before_every_poll` | The worker touches its heartbeat before each poll | ADR-075, S3-T12 | Automated |
+| TS-DEP-153 | `unit_compose_worker_heartbeat_healthcheck_fixture_watchlist` | The Compose worker healthcheck reads the heartbeat on its tmpfs; app and worker seed the fixture watchlist | ADR-075, S3-T12 | Automated |
+| TS-DEP-154 | `chart_kind_profile_seeds_the_fixture_watchlist_only` | kind sets `SUPERTRENDS_WATCHLIST_SEED`; the default profile leaves it unset | ADR-075, S3-T12 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
