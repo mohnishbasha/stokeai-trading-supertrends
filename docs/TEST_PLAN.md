@@ -103,7 +103,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
-| Accessibility | axe via Playwright | `ui/tests/e2e/a11y/` | CI `e2e-tests` | under 3 min |
+| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/stack/a11y.spec.ts`; component axe checks in vitest | CI `e2e-tests` | under 3 min |
 | Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
 
 ---
@@ -1443,7 +1443,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice, project statement, license link and version in the footer; `ui/src/components/AppShell.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | A§9 | Automated |
 | TS-UI-037 | `e2e_ui_settings_no_secret_rendered_token_in_memory_by_default` | Secrets; `ui/src/routes/SettingsScreen.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | NFR-009, S4-T06 | Automated |
 | TS-UI-038 | `e2e_ui_settings_token_in_local_storage_requires_warning_acknowledgement` | Optional persistence; `ui/src/routes/SettingsScreen.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | S4-T06 | Automated |
-| TS-UI-039 | `e2e_ui_today_first_meaningful_paint_under_1_5s_against_kind_install` | NFR-003 | NFR-003, S4 checklist | Deferred |
+| TS-UI-039 | `e2e_ui_today_first_meaningful_paint_under_1_5s_against_kind_install` | NFR-003: first pick card or empty-side line visible under 1.5 s from navigation; against `make up`: `ui/tests/e2e/stack/perf.spec.ts`. The same spec runs against kind with `SMOKE_BASE_URL` set to the kind host port | NFR-003, S4 checklist | Automated |
 | TS-UI-040 | `e2e_ui_demo_banner_present_on_every_route_when_demo_mode_absent_otherwise` | Banner | S4-T09 | Deferred |
 | TS-UI-041 | `e2e_ui_demo_tour_lists_every_function_in_demo_matrix_with_status` | `/demo` | S4-T09 | Deferred |
 | TS-UI-042 | `e2e_ui_stale_data_banner_shown_when_latest_run_older_than_last_session` | Stale state | FR-7xx, US-020 | Deferred |

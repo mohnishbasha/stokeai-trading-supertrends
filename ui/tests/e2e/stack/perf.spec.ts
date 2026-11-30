@@ -16,6 +16,5 @@ test("e2e_ui_today_first_meaningful_paint_under_1_5s", async ({ page }) => {
   ).toBeVisible({ timeout: 10_000 });
   const elapsed = Date.now() - start;
   test.info().annotations.push({ type: "first-meaningful-paint-ms", description: String(elapsed) });
-  console.log(`today first meaningful paint: ${elapsed} ms`);
   expect(elapsed).toBeLessThan(BUDGET_MS);
 });
