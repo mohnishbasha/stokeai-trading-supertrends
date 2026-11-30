@@ -391,6 +391,29 @@ def test_it_config_scoring(client: TestClient) -> None:
     assert body["hash"].startswith("sha256:")
 
 
+def test_it_config_versions_every_distinct_hash_stored_with_full_document(
+    client: TestClient, engine: Engine
+) -> None:
+    """TS-TRK-021 and TS-TRK-022: idempotent storage, and the config behind a run by its hash."""
+    cfg = load_scoring_config(CONFIG)
+    changed = cfg.model_copy(update={"scoring": cfg.scoring.model_copy(update={"version": 99})})
+    with _sessions(engine)() as s, s.begin():
+        digest = ensure_config_version(s, cfg)
+        assert ensure_config_version(s, cfg) == digest  # idempotent
+        other = ensure_config_version(s, changed)
+    assert other != digest
+    with _sessions(engine)() as s:
+        rows = s.execute(sa.text("select hash, version from config_versions")).all()
+    assert sorted(r.hash for r in rows).count(digest) == 1
+    assert {digest, other} <= {r.hash for r in rows}
+    run_hash = client.get("/api/v1/recommendations/latest").json()["config"]["hash"]
+    body = client.get(f"/api/v1/config/scoring/{run_hash}").json()
+    assert body["hash"] == run_hash
+    assert body["document"] == cfg.model_dump(mode="json")
+    assert body["first_seen_at"]
+    assert client.get(f"/api/v1/config/scoring/sha256:{'0' * 64}").status_code == 404
+
+
 def test_it_rankings_ribbon_is_60_sessions_from_postgres(engine: Engine) -> None:
     store = PgStore(engine, load_scoring_config(CONFIG))
     seen: list[str] = []

@@ -605,3 +605,24 @@ def scoring_config(request: Request, cfg: ScoringConfigDep, now: ClockDep) -> m.
         document=cfg.model_dump(mode="json"),
         loaded_at=loaded,
     )
+
+
+CONFIG_HASH_PATTERN = r"^sha256:[0-9a-f]{64}$"
+
+
+@router.get(
+    "/config/scoring/{hash}",
+    response_model=m.ConfigVersionResponse,
+    summary="A stored scoring config by hash",
+)
+def scoring_config_by_hash(
+    store: StoreDep,
+    hash: Annotated[str, Path(pattern=CONFIG_HASH_PATTERN)],
+) -> m.ConfigVersionResponse:
+    """The exact config document that produced a run or recommendation (FR-332)."""
+    row = store.config_version(hash)
+    if row is None:
+        raise ProblemError(404, "config-not-found", f"No scoring config is stored for {hash}.")
+    return m.ConfigVersionResponse(
+        version=row.version, hash=row.hash, document=row.document, first_seen_at=row.first_seen_at
+    )

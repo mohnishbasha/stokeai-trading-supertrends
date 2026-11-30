@@ -19,6 +19,7 @@ from supertrends.runs.reads import (
     AnalysisRows,
     BarRow,
     BarsData,
+    ConfigVersionRow,
     FactorRow,
     PickExtras,
     RankingPage,
@@ -192,6 +193,7 @@ class FakeStore:
     rankings_by_run: dict[str, RankingPage] = field(default_factory=dict)
     groups: set[str] = field(default_factory=set)
     bar_rows: list[BarRow] = field(default_factory=list)
+    config_versions: dict[str, ConfigVersionRow] = field(default_factory=dict)
     trigger_result: TriggerResult | None = None
     calls: list[tuple[Any, ...]] = field(default_factory=list)
 
@@ -261,6 +263,9 @@ class FakeStore:
 
     def get_run(self, run_id: str) -> RunView | None:
         return self.runs.get(run_id)
+
+    def config_version(self, digest: str) -> ConfigVersionRow | None:
+        return self.config_versions.get(digest)
 
     def trigger(self, config: ScoringConfig, trade_date: date) -> TriggerResult:
         self.calls.append(("trigger", trade_date))
