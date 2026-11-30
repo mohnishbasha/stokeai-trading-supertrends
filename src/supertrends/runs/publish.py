@@ -99,7 +99,8 @@ def _publish_once(
                     rejection_reasons=list(text.rejection_reasons),
                 )
             )
-            increment_counter(session, NARRATIVE_TOTAL, {"source": text.source, "result": "ok"})
+            for source, result in text.outcomes or ((text.source, "accepted"),):
+                increment_counter(session, NARRATIVE_TOTAL, {"source": source, "result": result})
     previous = session.scalar(
         sa.select(Run.id)
         .where(
