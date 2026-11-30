@@ -13,7 +13,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 from collections.abc import Mapping, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.dependencies.models import Dependant
@@ -31,6 +31,7 @@ from supertrends.runs.narrator import DISCLAIMER
 from supertrends.runs.overlays import empty_overlays
 from supertrends.runs.service import RecommendationView, RunView
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, config_hash
+from supertrends.trackrecord import stats as tr
 
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 ULID_PATTERN = r"^[0-9A-HJKMNP-TV-Z]{26}$"
@@ -656,4 +657,185 @@ def scoring_config_by_hash(
         raise ProblemError(404, "config-not-found", f"No scoring config is stored for {hash}.")
     return m.ConfigVersionResponse(
         version=row.version, hash=row.hash, document=row.document, first_seen_at=row.first_seen_at
+    )
+
+
+TRACK_RECORD_PAGE_MAX = 500
+BACKTEST_LABEL = "Backtest (hypothetical)"
+BENCHMARK = "SPY"
+BandName = Literal[
+    "Strong Buy", "Buy", "Neutral, leaning up", "Neutral, leaning down", "Sell", "Strong Sell"
+]
+
+
+def _stat_out(row: tr.StatRow) -> m.TrackRecordStat:
+    worst = row.worst
+    return m.TrackRecordStat(
+        side=row.side,
+        horizon_days=row.horizon_days,
+        band=row.band,
+        n=row.n,
+        small_sample=row.small_sample,
+        hit_rate=row.hit_rate,
+        mean_excess_pct=row.mean_excess_pct,
+        median_excess_pct=row.median_excess_pct,
+        worst=None
+        if worst is None
+        else m.TrackRecordWorst(
+            ticker=worst.ticker,
+            date=worst.date,
+            excess_pct=worst.excess_pct,
+            recommendation_id=worst.recommendation_id,
+        ),
+    )
+
+
+def _pick_out(p: tr.PickRecord) -> m.TrackRecordPick:
+    outcomes: dict[str, m.TrackRecordOutcome | None] = {}
+    for h in tr.HORIZONS:
+        o = p.outcomes.get(h)
+        outcomes[str(h)] = (
+            None
+            if o is None
+            else m.TrackRecordOutcome(
+                pick_pct=o.pick_return * tr.PCT,
+                benchmark_pct=o.benchmark_return * tr.PCT,
+                excess_pct=o.excess_return * tr.PCT,
+            )
+        )
+    return m.TrackRecordPick(
+        recommendation_id=p.recommendation_id,
+        date=p.trade_date,
+        ticker=p.symbol,
+        side=p.side,
+        rank=p.rank,
+        band=p.band,
+        display_score=p.display_score,
+        confidence=_confidence(p.confidence),
+        config_hash=p.config_hash,
+        entry_price=p.entry_price,
+        entry_date=p.entry_date,
+        outcomes=outcomes,
+    )
+
+
+def _distributions(picks: Sequence[tr.PickRecord], sides: Sequence[str]) -> list[m.Distribution]:
+    return [
+        m.Distribution(
+            side=side,
+            horizon_days=h,
+            bins=[
+                m.HistogramBinOut(from_pct=b.from_pct, to_pct=b.to_pct, count=b.count)
+                for b in tr.excess_histogram(picks, side, h)
+            ],
+        )
+        for side in sides
+        for h in tr.HORIZONS
+    ]
+
+
+@router.get(
+    "/track-record",
+    response_model=m.TrackRecordResponse,
+    response_model_by_alias=True,
+    summary="Track record: statistics and every past pick",
+)
+def track_record(  # noqa: PLR0913, PLR0917 (FastAPI parameters)
+    store: StoreDep,
+    cfg: ScoringConfigDep,
+    from_: Annotated[dt.date | None, Query(alias="from", description="First trade date.")] = None,
+    to: Annotated[dt.date | None, Query(description="Last trade date.")] = None,
+    side: Literal["buy", "sell"] | None = None,
+    band: BandName | None = None,
+    config: Annotated[str | None, Query(pattern=r"^sha256:[0-9a-f]{64}$")] = None,
+    limit: Annotated[int, Query(ge=1, le=TRACK_RECORD_PAGE_MAX)] = 100,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> m.TrackRecordResponse:
+    """Hit rate, mean and median excess, worst pick and sample size per side and horizon.
+
+    Statistics and distributions cover every pick that matches the filters; `picks` is one page
+    of them, newest first. An empty range answers 200 with zeros and `n` 0.
+    """
+    if from_ is not None and to is not None and from_ > to:
+        raise _invalid("query", "from", "`from` must not be after `to`.")
+    picks = store.track_record_picks(start=from_, end=to, side=side, band=band, config=config)
+    sides = (side,) if side else tr.SIDES
+    return m.TrackRecordResponse(
+        filters=m.TrackRecordFilters(from_=from_, to=to, side=side, band=band, config=config),
+        benchmark=BENCHMARK,
+        stats=[
+            _stat_out(r)
+            for r in tr.compute_stats(
+                picks, sides=sides, small_sample_n=cfg.track_record.small_sample
+            )
+        ],
+        distributions=_distributions(picks, sides),
+        picks=[_pick_out(p) for p in picks[offset : offset + limit]],
+        picks_total=len(picks),
+        limit=limit,
+        offset=offset,
+        disclaimer=DISCLAIMER,
+    )
+
+
+@router.get(
+    "/backtests",
+    response_model=m.BacktestListResponse,
+    summary="Hypothetical backtest runs",
+)
+def backtests(
+    store: StoreDep, limit: Annotated[int, Query(ge=1, le=100)] = 20
+) -> m.BacktestListResponse:
+    """Backtest runs, newest first. Always labeled hypothetical (ADR-029)."""
+    return m.BacktestListResponse(
+        items=[
+            m.BacktestListItem(
+                id=b.id,
+                from_date=b.from_date,
+                to_date=b.to_date,
+                config_hash=b.config_hash,
+                state=b.state,
+                created_at=b.created_at,
+                finished_at=b.finished_at,
+                tickers=b.tickers,
+            )
+            for b in store.backtest_list(limit)
+        ],
+        label=BACKTEST_LABEL,
+        disclaimer=DISCLAIMER,
+    )
+
+
+@router.get(
+    "/backtests/{id}",
+    response_model=m.BacktestDetailResponse,
+    summary="One hypothetical backtest",
+)
+def backtest_detail(
+    store: StoreDep,
+    cfg: ScoringConfigDep,
+    id: Annotated[str, Path(pattern=ULID_PATTERN)],
+) -> m.BacktestDetailResponse:
+    """Statistics (same shape as the track record) and equity curve of one backtest."""
+    detail = store.backtest_detail(id)
+    if detail is None:
+        raise ProblemError(404, "not-found", f"No backtest {id}.")
+    s = detail.summary
+    return m.BacktestDetailResponse(
+        id=s.id,
+        from_date=s.from_date,
+        to_date=s.to_date,
+        config=m.ConfigRef(version=detail.config_version, hash=s.config_hash),
+        state=s.state,
+        stats=[
+            _stat_out(r)
+            for r in tr.compute_stats(detail.picks, small_sample_n=cfg.track_record.small_sample)
+        ],
+        equity_curve=[
+            m.EquityPointOut(date=e.date, strategy=e.strategy, benchmark=e.benchmark)
+            for e in detail.equity_curve
+        ],
+        picks_count=len(detail.picks),
+        label=BACKTEST_LABEL,
+        disclaimer=DISCLAIMER,
     )

@@ -22,6 +22,8 @@ from supertrends.runs.reads import (
 )
 from supertrends.runs.service import RecommendationView, RunView, TriggerResult
 from supertrends.scoring.config import ScoringConfig
+from supertrends.trackrecord.queries import BacktestDetail, BacktestSummary
+from supertrends.trackrecord.stats import PickRecord
 
 __all__ = ["ReadStore"]
 
@@ -47,4 +49,15 @@ class ReadStore(Protocol):
     def list_runs(self, limit: int, before: str | None) -> list[RunView]: ...
     def get_run(self, run_id: str) -> RunView | None: ...
     def config_version(self, digest: str) -> ConfigVersionRow | None: ...
+    def track_record_picks(
+        self,
+        *,
+        start: date | None,
+        end: date | None,
+        side: str | None,
+        band: str | None,
+        config: str | None,
+    ) -> list[PickRecord]: ...
+    def backtest_list(self, limit: int) -> list[BacktestSummary]: ...
+    def backtest_detail(self, backtest_id: str) -> BacktestDetail | None: ...
     def trigger(self, config: ScoringConfig, trade_date: date) -> TriggerResult: ...
