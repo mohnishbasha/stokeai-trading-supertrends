@@ -302,8 +302,16 @@ def _traced() -> bool:
 def test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes(
     engine: Engine, config: ScoringConfig
 ) -> None:
-    """TS-BKT-010 (NFR): 2 years (504 sessions) and 20 tickers, one process, under 180 s."""
+    """TS-BKT-010 (NFR): 2 years (504 sessions) and 20 tickers, one process, under 180 s.
+
+    Skipped under coverage: line tracing slows pure Python 2 to 3 times (about 225 s), so the run
+    proves nothing there and pushed the CI coverage job past its timeout. The untraced
+    `integration-tests` job asserts the budget.
+    """
     import time  # noqa: PLC0415
+
+    if _traced():
+        pytest.skip("TS-BKT-010 budget is measured untraced (integration-tests job)")
 
     big = FixtureUniverse(seed=SEED, end_date=END, permissive=True)
     symbols = [f"PF{i:02d}" for i in range(20)]
@@ -330,9 +338,4 @@ def test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes(
     )
     assert result.state == "completed", result.error_detail
     assert result.summary["sessions"] == 504
-    if _traced():
-        # line tracing (make coverage) slows pure Python 2 to 3 times: the budget is measured
-        # by an untraced run of this file: pytest tests/integration/test_backtest.py
-        print(f"TS-BKT-010: budget not asserted under coverage ({elapsed:.1f} s)")  # noqa: T201
-        return
     assert elapsed < PERF_BUDGET_SECONDS

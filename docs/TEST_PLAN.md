@@ -1322,7 +1322,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-BKT-007 | `test_unit_backtest_equity_curve_matches_handcomputed_numbers` | Curve definition (hand-computed 110, 121 versus 101) | FR-6xx | Automated |
 | TS-BKT-008 | `test_unit_backtest_write_report_writes_json_and_markdown_to_file_dir_or_default` and `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` | Outputs | FR-6xx | Automated |
 | TS-BKT-009 | `test_unit_backtest_json_report_is_labelled_hypothetical_with_disclaimer`, `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` and `test_it_backtest_read_api_returns_what_the_writer_stored` | Label on every surface (the API routes always return `hypothetical: true`, S6-T02) | FR-6xx | Automated |
-| TS-BKT-010 | `test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes` | Runtime budget: 504 sessions x 20 tickers, 180 s limit, single process (91.6 s measured); runs with the integration suite | FR-6xx, S6-T03 | Automated |
+| TS-BKT-010 | `test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes` | Runtime budget: 504 sessions x 20 tickers, 180 s limit, single process (91.6 s measured); asserted in the untraced `integration-tests` job and skipped under coverage tracing | FR-6xx, S6-T03 | Automated |
 | TS-BKT-011 | `test_unit_backtest_cli_from_after_to_is_a_usage_error` | Argument validation (exit 2) | FR-6xx, A§6.2 | Automated |
 | TS-BKT-012 | `test_it_backtest_other_config_records_its_own_hash` | `--config` path | FR-6xx | Automated |
 | TS-BKT-013 | `test_unit_backtest_non_trading_dates_are_skipped_and_empty_ranges_rejected` | Calendar | FR-6xx | Automated |

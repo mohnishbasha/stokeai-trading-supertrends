@@ -226,7 +226,7 @@ jobs:
 
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     # Postgres so integration tests count toward coverage (DB-backed trackrecord code, S6-T01).
     services:
       postgres:
