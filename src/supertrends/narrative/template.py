@@ -85,7 +85,7 @@ def _lead(doc: Mapping[str, Any]) -> str:
     return (
         f"{doc['ticker']} is a {label} pick: {supertrend} and {cloud_text}, "
         f"with a display score of {doc['display_score']:.1f} ({doc['band']}) "
-        f"and confidence {doc['confidence']:.1f}."
+        f"and confidence {round(doc['confidence'])}."
     )
 
 
