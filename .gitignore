@@ -8,7 +8,7 @@ dist/
 .pytest_cache/
 
 # TypeScript
-node_modules/
+node_modules
 ui/dist/
 *.tsbuildinfo
 
