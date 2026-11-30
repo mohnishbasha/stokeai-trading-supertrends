@@ -273,6 +273,8 @@ jobs:
       - name: Install the Playwright browser
         working-directory: ui
         run: npx playwright install --with-deps chromium
+      - name: Playwright against the built UI with a mocked API
+        run: npm --prefix ui run e2e:mocked
       - name: Build the image and start the stack
         run: |
           make image

@@ -98,7 +98,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Golden | pytest | `tests/golden/` | `make test` | under 30 s |
 | Integration | pytest with testcontainers (Postgres) | `tests/integration/` | `make coverage`, CI `integration-tests` | under 5 min |
 | Contract | pytest, schemathesis or jsonschema against `docs/openapi.json`; provider contract suite | `tests/integration/contract/` | CI `integration-tests` | under 2 min |
-| E2E | Playwright | `ui/tests/e2e/stack/` against the stack (`make e2e`), `ui/tests/e2e/mocked/` with every API call mocked (`npm run e2e:mocked`) | CI `e2e-tests` against `make up` (stack, screenshots and traces of failures in the `e2e-results` artifact); mocked runs locally | under 10 min |
+| E2E | Playwright | `ui/tests/e2e/stack/` against the stack (`make e2e`), `ui/tests/e2e/mocked/` with every API call mocked (`npm run e2e:mocked`) | CI `e2e-tests` against `make up` (stack, screenshots and traces of failures in the `e2e-results` artifact) after the mocked suite | under 10 min |
 | Smoke | pytest | `tests/smoke/` | `make smoke` against `SMOKE_BASE_URL` | under 3 min |
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
