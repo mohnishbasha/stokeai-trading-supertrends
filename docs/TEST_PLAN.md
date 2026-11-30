@@ -966,25 +966,25 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-SCR-160 | `unit_fundamentals_score_revenue_growth_minus_10pct_gives_minus_20` | Linear anchor low | FR-3xx, S5-T04 | Deferred |
-| TS-SCR-161 | `unit_fundamentals_score_revenue_growth_plus_20pct_gives_plus_20` | Linear anchor high | FR-3xx | Deferred |
-| TS-SCR-162 | `unit_fundamentals_score_revenue_growth_plus_5pct_interpolates_linearly` | Midpoint | FR-3xx | Deferred |
-| TS-SCR-163 | `unit_fundamentals_score_revenue_growth_beyond_range_clips_at_20` | Clip | FR-3xx | Deferred |
-| TS-SCR-164 | `unit_fundamentals_score_eps_growth_minus_20_to_plus_30_maps_minus_20_to_plus_20` | Anchors | FR-3xx | Deferred |
-| TS-SCR-165 | `unit_fundamentals_score_gross_margin_change_minus_3pt_to_plus_3pt_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Deferred |
-| TS-SCR-166 | `unit_fundamentals_score_fcf_margin_minus_5_to_plus_20_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Deferred |
-| TS-SCR-167 | `unit_fundamentals_score_net_debt_ebitda_le_1_gives_plus_10` | Boundary | FR-3xx | Deferred |
-| TS-SCR-168 | `unit_fundamentals_score_net_debt_ebitda_ge_4_gives_minus_10` | Boundary | FR-3xx | Deferred |
-| TS-SCR-169 | `unit_fundamentals_score_net_debt_ebitda_2_5_interpolates_linearly` | Between | FR-3xx | Deferred |
-| TS-SCR-170 | `unit_fundamentals_score_valuation_10th_percentile_gives_plus_20` | Valuation anchor | FR-3xx | Deferred |
-| TS-SCR-171 | `unit_fundamentals_score_valuation_90th_percentile_gives_minus_20` | Valuation anchor | FR-3xx | Deferred |
-| TS-SCR-172 | `unit_fundamentals_score_negative_earnings_uses_ev_sales_percentile` | Valuation basis switch | FR-3xx | Deferred |
-| TS-SCR-173 | `unit_fundamentals_score_sum_clipped_to_minus_100_and_100` | Sum of sub-scores clip | FR-3xx | Deferred |
-| TS-SCR-174 | `unit_fundamentals_score_etf_quality_missing_no_score` | QQQ, SPY | FR-3xx | Deferred |
-| TS-SCR-175 | `unit_fundamentals_score_older_than_120_days_quality_degraded_weight_halved` | Boundary 120 versus 121 days | FR-3xx | Deferred |
-| TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Deferred |
-| TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Deferred |
-| TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Deferred |
+| TS-SCR-160 | `unit_fundamentals_score_revenue_growth_minus_10pct_gives_minus_20` | Linear anchor low | FR-3xx, S5-T04 | Automated |
+| TS-SCR-161 | `unit_fundamentals_score_revenue_growth_plus_20pct_gives_plus_20` | Linear anchor high | FR-3xx | Automated |
+| TS-SCR-162 | `unit_fundamentals_score_revenue_growth_plus_5pct_interpolates_linearly` | Midpoint | FR-3xx | Automated |
+| TS-SCR-163 | `unit_fundamentals_score_revenue_growth_beyond_range_clips_at_20` | Clip | FR-3xx | Automated |
+| TS-SCR-164 | `unit_fundamentals_score_eps_growth_minus_20_to_plus_30_maps_minus_20_to_plus_20` | Anchors | FR-3xx | Automated |
+| TS-SCR-165 | `unit_fundamentals_score_gross_margin_change_minus_3pt_to_plus_3pt_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Automated |
+| TS-SCR-166 | `unit_fundamentals_score_fcf_margin_minus_5_to_plus_20_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Automated |
+| TS-SCR-167 | `unit_fundamentals_score_net_debt_ebitda_le_1_gives_plus_10` | Boundary | FR-3xx | Automated |
+| TS-SCR-168 | `unit_fundamentals_score_net_debt_ebitda_ge_4_gives_minus_10` | Boundary | FR-3xx | Automated |
+| TS-SCR-169 | `unit_fundamentals_score_net_debt_ebitda_2_5_interpolates_linearly` | Between | FR-3xx | Automated |
+| TS-SCR-170 | `unit_fundamentals_score_valuation_10th_percentile_gives_plus_20` | Valuation anchor | FR-3xx | Automated |
+| TS-SCR-171 | `unit_fundamentals_score_valuation_90th_percentile_gives_minus_20` | Valuation anchor | FR-3xx | Automated |
+| TS-SCR-172 | `unit_fundamentals_score_negative_earnings_uses_ev_sales_percentile` | Valuation basis switch | FR-3xx | Automated |
+| TS-SCR-173 | `unit_fundamentals_score_sum_clipped_to_minus_100_and_100` | Sum of sub-scores clip | FR-3xx | Automated |
+| TS-SCR-174 | `unit_fundamentals_score_etf_quality_missing_no_score` | QQQ, SPY | FR-3xx | Automated |
+| TS-SCR-175 | `unit_fundamentals_score_older_than_120_days_quality_degraded_weight_halved` | Boundary 120 versus 121 days | FR-3xx | Automated |
+| TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Automated |
+| TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Automated |
+| TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Automated |
 | TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Deferred |
 
 #### 10.4.12 Factor 12: Ripster EMA Clouds
@@ -1049,22 +1049,22 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-REG-012 | `unit_weights_event_adjust_days_to_earnings_6_no_change` | Boundary: 6 | FR-3xx | Automated |
 | TS-REG-013 | `unit_weights_event_adjust_sets_event_risk_flag` | `event_risk` flag | FR-3xx, US-010 | Automated |
 | TS-REG-014 | `unit_weights_event_adjust_applied_after_regime_before_renormalize` | Order of operations | FR-3xx | Automated |
-| TS-REG-015 | `unit_thresholds_fundamentals_score_minus_40_raises_buy_threshold_5` | Boundary: `<= -40` | FR-3xx | Deferred |
-| TS-REG-016 | `unit_thresholds_fundamentals_score_minus_39_no_buy_shift` | Just above | FR-3xx | Deferred |
-| TS-REG-017 | `unit_thresholds_fundamentals_score_plus_40_lowers_sell_threshold_5` | Boundary: `>= +40` | FR-3xx | Deferred |
-| TS-REG-018 | `unit_market_regime_both_benchmarks_down_is_risk_off_buy_plus_5` | QQQ and SPY down | FR-3xx | Deferred |
-| TS-REG-019 | `unit_market_regime_both_benchmarks_up_is_risk_on_sell_minus_5` | Both up | FR-3xx | Deferred |
-| TS-REG-020 | `unit_market_regime_mixed_is_neutral_no_change` | One up one down | FR-3xx | Deferred |
-| TS-REG-021 | `unit_thresholds_adjustments_stack_risk_off_plus_weak_fundamentals_buy_75` | 65 + 5 + 5 | FR-3xx, S5-T05 | Deferred |
-| TS-REG-022 | `unit_thresholds_adjustments_stack_risk_on_plus_strong_fundamentals_sell_25` | 35 - 5 - 5 | FR-3xx | Deferred |
-| TS-REG-023 | `unit_regime_adjustments_list_records_every_fired_adjustment` | Stored list includes regime, earnings, threshold shifts | FR-3xx, FR-5xx | Deferred |
+| TS-REG-015 | `unit_thresholds_fundamentals_score_minus_40_raises_buy_threshold_5` | Boundary: `<= -40` | FR-3xx | Automated |
+| TS-REG-016 | `unit_thresholds_fundamentals_score_minus_39_no_buy_shift` | Just above | FR-3xx | Automated |
+| TS-REG-017 | `unit_thresholds_fundamentals_score_plus_40_lowers_sell_threshold_5` | Boundary: `>= +40` | FR-3xx | Automated |
+| TS-REG-018 | `unit_market_regime_both_benchmarks_down_is_risk_off_buy_plus_5` | QQQ and SPY down | FR-3xx | Automated |
+| TS-REG-019 | `unit_market_regime_both_benchmarks_up_is_risk_on_sell_minus_5` | Both up | FR-3xx | Automated |
+| TS-REG-020 | `unit_market_regime_mixed_is_neutral_no_change` | One up one down | FR-3xx | Automated |
+| TS-REG-021 | `unit_thresholds_adjustments_stack_risk_off_plus_weak_fundamentals_buy_75` | 65 + 5 + 5 | FR-3xx, S5-T05 | Automated |
+| TS-REG-022 | `unit_thresholds_adjustments_stack_risk_on_plus_strong_fundamentals_sell_25` | 35 - 5 - 5 | FR-3xx | Automated |
+| TS-REG-023 | `unit_regime_adjustments_list_records_every_fired_adjustment` | Stored list includes regime, earnings, threshold shifts | FR-3xx, FR-5xx | Automated |
 | TS-REG-024 | `prop_weights_after_any_adjustment_combination_sum_to_100` | All combinations of regime, event, missing factors | FR-3xx, S5-T05 | Automated |
 | TS-REG-025 | `unit_weights_missing_factor_redistributes_proportionally_across_others` | ETF fundamentals missing | FR-3xx | Automated |
 | TS-REG-026 | `unit_weights_degraded_factor_weight_halved_then_renormalized` | Fundamentals older than 120 days | FR-3xx | Automated |
 | TS-REG-027 | `unit_weights_daily_estimate_flow_multiplier_0_6_then_renormalized` | Flow weight times 0.6 | FR-3xx | Automated |
 | TS-REG-028 | `unit_weights_all_but_one_factor_missing_remaining_weight_100` | Extreme redistribution | FR-3xx | Automated |
 | TS-REG-029 | `unit_weights_sprint3_defaults_all_multipliers_1_fundamentals_missing_paths_exist` | Code paths exist with injected values | FR-3xx, S3-T05 | Automated |
-| TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Deferred |
+| TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Automated |
 | TS-REG-031 | `unit_weights_base_ripster_is_10_and_supertrend_is_20` | New base weights: supertrend 20, sma 7, macd 8, divergence 9, mean_reversion 7, fibonacci 5, levels 7, volatility 4, volume_osc 6, flow 9, fundamentals 8, ripster 10 | FR-3xx, A§13, S3-T14 | Automated |
 | TS-REG-032 | `unit_weights_multiplier_ripster_trending_1_20_ranging_0_70_transitional_1_00` | Ripster row of the regime table | FR-3xx, S5-T05 | Automated |
 | TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Deferred |
@@ -1443,8 +1443,8 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
 | TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
-| TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime | US-009, S5-T06 | Deferred |
-| TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk | US-010, S5-T06 | Deferred |
+| TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime; `ui/src/routes/Ticker.test.tsx`, `ui/src/components/RegimeBadge.test.tsx`, `ui/src/lib/regime.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts` | US-009, S5-T06 | Automated |
+| TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; API fields `tests/unit/api/test_read_api.py` | US-010, S5-T06 | Automated |
 | TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
 | TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011 | Automated |
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | S4-T06 | Automated |

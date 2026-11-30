@@ -16,7 +16,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
@@ -26,7 +26,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from supertrends.data.db import session_scope
+from supertrends.data.fundamentals_store import load_fundamentals_context
 from supertrends.data.ingest import BENCHMARKS, ingest
+from supertrends.data.market_regime import compute_market_regime
 from supertrends.data.models import (
     BarDaily,
     FactorScore,
@@ -147,6 +149,7 @@ class _Work:
     excluded: list[Exclusion] = field(default_factory=list)
     provider_errors: dict[str, list[str]] = field(default_factory=dict)
     scored: list[pipeline.ScoredTicker] = field(default_factory=list)
+    market_regime: str | None = None
     selection: Selection | None = None
     narrative_counts: dict[str, int] = field(default_factory=dict)
     started: float = field(default_factory=time.monotonic)
@@ -234,8 +237,24 @@ def _score(
     engine: Engine, deps: RunDeps, work: _Work, snapshots: Mapping[str, Mapping[str, Any]]
 ) -> None:
     factors = deps.registry.ordered(deps.config)
-    context = FactorContext(config=deps.config, as_of=work.trade_date)
+    with session_scope(engine) as session:
+        work.market_regime = compute_market_regime(session, work.trade_date, deps.config)
+        session.execute(
+            sa.update(Run).where(Run.id == work.run_id).values(market_regime=work.market_regime)
+        )
+    base = FactorContext(
+        config=deps.config, as_of=work.trade_date, market_regime=work.market_regime
+    )
+    with session_scope(engine) as session:
+        inputs = load_fundamentals_context(session, list(_remaining(work)), work.trade_date)
     for symbol in _remaining(work):
+        fund = inputs[symbol]
+        context = replace(
+            base,
+            regime=pipeline.ticker_regime(snapshots[symbol], deps.config),
+            fundamentals=fund.fundamentals,
+            days_to_earnings=fund.days_to_earnings,
+        )
         try:
             work.scored.append(
                 pipeline.score_one(

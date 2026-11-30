@@ -166,6 +166,7 @@ class FactorRow:
     contribution: float
     quality: str
     items: list[Mapping[str, Any]]
+    context: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -441,6 +442,7 @@ class PgStore:
                     contribution=f.contribution,
                     quality=f.quality,
                     items=list((f.evidence or {}).get("items", [])),
+                    context=dict((f.evidence or {}).get("context") or {}),
                 )
                 for f in factors
             ],

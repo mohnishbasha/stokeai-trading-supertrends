@@ -332,6 +332,36 @@ describe("right rail", () => {
     expect(f).toHaveTextContent("Revenue growth above peers");
   });
 
+  it("shows the regime badge, the earnings countdown, the event risk flag and the narrative source (S5-T06)", async () => {
+    const a = analysis({
+      event_risk: true,
+      days_to_earnings: 3,
+      flags: ["event_risk"],
+      narrative: { text: "Trend is up.", source: "llm", model: "mock-model-1" },
+    });
+    a.factors[3] = { id: "fundamentals", score: 42, weight: 8, base_weight: 8, contribution: 3.4, quality: "ok", reasons: [] };
+    a.fundamentals = { score: 42, quality: "ok", items: [{ name: "revenue_growth_score", value: 12, unit: "points", reason: "Revenue growth above peers" }] };
+    setup("/ticker/AAPL", { "GET /api/v1/tickers/:symbol/analysis": a });
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(within(summary).getByText("Trending")).toBeInTheDocument();
+    expect(within(summary).getByText("Event risk: earnings in 3 trading days")).toBeInTheDocument();
+    expect(within(summary).getByText("Trend is up.")).toBeInTheDocument();
+    expect(within(summary).getByText(/Written by a language model \(mock-model-1\)/)).toBeInTheDocument();
+    const f = screen.getByRole("region", { name: "Fundamentals" });
+    expect(f).toHaveTextContent("Earnings in 3 trading days");
+    expect(f).toHaveTextContent("Revenue growth above peers");
+    expect(screen.getByRole("region", { name: "Disclaimer" })).toHaveTextContent(FIXTURE_DISCLAIMER);
+  });
+
+  it("tags a template narrative and shows no event flag when none fired", async () => {
+    setup("/ticker/AAPL", {
+      "GET /api/v1/tickers/:symbol/analysis": analysis({ narrative: { text: "Template words.", source: "template", model: null } }),
+    });
+    const summary = await screen.findByRole("region", { name: "Summary" });
+    expect(within(summary).getByText(/Template text/)).toBeInTheDocument();
+    expect(within(summary).queryByText(/Event risk/)).toBeNull();
+  });
+
   it("states that score history is not served by the API yet", async () => {
     setup();
     const h = await screen.findByRole("region", { name: "Score history" });

@@ -686,12 +686,25 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The estimate over-counts on purpose, so real usage is below budget. Prompt wording changes bump `PROMPT_VERSION` and add new files; old versions stay for recorded-response tests. No draft feeds scoring, ranking or selection.
 - **Status:** Accepted pending owner confirmation.
 
-
 ### ADR-091: Narrative validation chain, retry, fallback and counters (S5-T02)
 - **Context:** PRD 7.17 and TEST_PLAN section 8 require every LLM narrative to pass the numeric guard, a banned-phrase check and a length check, with one retry and a template fallback, and no narrative failure may fail a run (section 4.1).
 - **Decision:** `narrative/validate.py` returns rejection codes (`plain:*`, `length:n`, `length:chars`, `banned:*`, `number:v`, `number_word:w`); `narrative/writer.py` `write_narrative` runs attempt 1 at temperature 0.3 and attempt 2 at 0.0, then stores the template narrative (`source: template`, the attempted model name and `attempts` kept, reasons in `narratives.rejection_reasons`). A timeout, HTTP or shape error, or any unexpected exception is a failed attempt; a prompt that cannot be built (over budget) skips the retry. Banned phrases are word-boundary regexes: guarantee, will, can't/cannot lose (straight and curly apostrophes), position size or sizing, option(s), leverage, shorting and short selling. Number words from one to one hundred directly before a unit noun (bars, sessions, days, weeks, points, percent, ATR) are checked against the evidence like digits. Whitespace in a draft is collapsed to single spaces before validation and storage. `runs.narrator.LlmNarrator` wraps the writer; `narrator_for(settings)` picks `TemplateNarrator` or `LlmNarrator` from `SUPERTRENDS_NARRATIVE_PROVIDER` and the CLI `run daily` and worker pass it in `RunDeps`. Counters: `NarrativeText.outcomes` lists `(source, result)` pairs and `publish` increments `supertrends_narrative_total{source,result}` for each inside the publish transaction: `llm` with `accepted`, `rejected`, `timeout` or `error` per attempt, `template` with `accepted` (template provider) or `fallback`. The earlier placeholder result `ok` is replaced by `accepted`.
 - **Alternatives rejected:** Counting only the final outcome (hides retry rate and timeouts); failing the pick on a bad narrative (violates run safety); a validation score instead of hard checks (the numeric guard is binary by spec).
 - **Consequences:** Worst case per pick is two timeouts (16 s at the default 8 s), so an unreachable endpoint on a 5-pick run costs at most 80 s before publishing; a long-term outage should switch the provider to `template`. The gauge `supertrends_narrative_tokens{kind}` (TS-NAR-013) is still deferred until the run-side metrics collector exists. No narrative or counter feeds scoring, ranking or selection (TS-NAR-032).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-095: Fundamentals inputs derived at score time from point-in-time rows (S5-T04)
+- **Context:** Factor 11 (FR-314, FR-315) needs growth, margin, leverage and valuation-percentile inputs, `days_to_earnings`, and FR-115 requires that live scoring and backtests see only rows with `known_at` at or before the scoring date.
+- **Decision:** No new table or migration. `data/fundamentals_store.py` reads `fundamentals` rows with `known_at` before the end of the scoring day (UTC) and `bars_daily` closes, and `scoring/fundamentals_inputs.py` (pure) derives the factor inputs: YoY against the quarter 365 days earlier (+/- 25 days), TTM over four quarters, EBITDA as the `ebitda` metric when present, else `operating_margin x revenue` (an approximation), and the valuation percentile over 3 years of daily closes where each day uses only quarters known that day (trailing P/E, or EV/Sales when TTM EPS is not positive; ADR-027; at least 60 samples). ETFs (`tickers.type = 'etf'`) get `{etf: true}` and score `missing`. `days_to_earnings` counts XNYS sessions after the run date up to the next stored earnings date, is stored in the fundamentals `factor_scores.evidence.context`, and never enters the score; it drives the event weight multiplier and the `event_risk` flag only. `earnings_calendar.known_at` is not filtered, because the date is a schedule, not a restated value.
+- **Alternatives rejected:** a derived-inputs table (a second copy of point-in-time data that can drift); computing inside the factor (needs DB access in pure scoring code).
+- **Consequences:** The weekly and day-after-earnings refresh schedule (TS-SCR-179) is not implemented here and is carried in GD-023. No LLM output reaches this path.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-096: Regime, market regime and threshold shifts are applied in the run (S5-T05)
+- **Context:** The weights module and the regime table existed but the Sprint 3 run injected no regime, and no threshold shift or market regime existed (FR-317 to FR-322).
+- **Decision:** `_score` classifies each ticker from its daily ADX (`runs.pipeline.ticker_regime`) and passes it as `FactorContext.regime`. `data/market_regime.py` computes the daily Supertrend direction of QQQ and SPY from stored bars (ingested on every run, so they need not be on the watchlist, and no snapshot is written for them), `scoring/thresholds.py` maps the pair to `risk_off`, `risk_on` or `neutral`, and the result is written to `runs.market_regime` and passed as `FactorContext.market_regime`. `score_ticker` adds the additive buy and sell threshold shifts (market regime plus the fundamentals score, none when fundamentals are `missing`) to `ScoreCard`, and appends each shift to `adjustments`, after the weight adjustments. `SelectionInput` carries the shifts, so selection and the stored `buy_threshold` and `sell_threshold` agree. The evidence document lists `adjustments` and takes `market_regime` from the card. Order of operations is unchanged: base, regime, event (fundamentals only), quality, drop missing, renormalize to 100.
+- **Alternatives rejected:** a separate shift table (the shifts are derived, and the card already persists in `ticker_scores`); computing the market regime in the API (it must be fixed per run).
+- **Consequences:** Runs now score with regime multipliers, so scores differ from Sprint 3 and 4 runs of the same data. `scoring.version` is unchanged here because `config/scoring.yaml` is unchanged (the rules were already in the PRD); the owner of S5-T07 decides on any bump. No LLM output reaches this path.
 - **Status:** Accepted pending owner confirmation.
 
 ### ADR-097: Narrative evaluation runs the production writer over a recorded set (S5-T03)
@@ -1284,7 +1297,8 @@ Response 200:
   "levels": {"support": [215.1, 208.7], "resistance": [229.5, 236.0], "fib": {"61.8": 214.2}, "cloud_34_50": [206.3, 210.8], "next_target": 236.0},
   "invalidation": {"level": 212.4, "rule": "daily close below the Supertrend line"},
   "expected_1d_move": 4.1,
-  "fundamentals": {"quality": "ok", "valuation_basis": "trailing_pe", "days_to_earnings": 12, "sub_scores": {}},
+  "event_risk": false, "days_to_earnings": 12,
+  "fundamentals": {"score": 42.0, "quality": "ok", "items": [{"name": "revenue_growth_score", "value": 12.0, "unit": "points", "reason": "Revenue growth YoY 12.0%"}]},
   "order_flow": {"label": "estimated order flow", "quality": "intraday_estimate"},
   "narrative": {"text": "...", "source": "template", "model": null},
   "ribbon": "UUUUDDDUUU",
@@ -1292,7 +1306,7 @@ Response 200:
   "disclaimer": "..."
 }
 ```
-`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
+`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. `event_risk` is true when the stored flags carry `event_risk` (FR-319); `days_to_earnings` is the trading-day countdown stored with the fundamentals factor evidence (S5-T04), null when no date is known; `fundamentals` is the stored factor as scored (null for an excluded or `not_in_run` ticker) and its `items` are the stored evidence items. All three are read from stored rows, never recomputed (S5-T06). Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`
 Auth: none. `tf` is `1d` (default), `1w`, or `5m`; `from`, `to` dates (default: last 252 sessions ending at the latest stored bar; max span 1260 sessions for `1d`/`1w`, 30 sessions for `5m`).

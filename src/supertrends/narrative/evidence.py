@@ -206,7 +206,7 @@ def build_evidence(  # noqa: PLR0913 - one pick's inputs, all keyword-only
         "confidence": _r(card.confidence, 1),
         "band": card.band.value,
         "regime": card.regime,
-        "market_regime": market_regime,
+        "market_regime": market_regime if market_regime is not None else card.market_regime,
         "supertrend": {
             "dir_d": _i(st.get("direction")),
             "dir_w": _i(_sub(snapshot, "weekly", "supertrend_direction")),
