@@ -39,6 +39,7 @@ from supertrends.data.models import (
 )
 from supertrends.data.providers.base import FundamentalsProvider, MarketDataProvider
 from supertrends.data.quality import Quality
+from supertrends.data.retention import prune
 from supertrends.data.snapshots import compute_and_store, read_snapshot
 from supertrends.errors import IngestError
 from supertrends.runs import pipeline
@@ -53,6 +54,7 @@ from supertrends.runs.publish import PublishItem, publish
 from supertrends.runs.repo import (
     active_run,
     ensure_config_version,
+    increment_counter,
     insert_run,
     reap,
     run_lock,
@@ -82,6 +84,8 @@ __all__ = [
 ]
 
 log = logging.getLogger(__name__)
+
+RETENTION_FAILED_TOTAL = "supertrends_retention_failed_total"
 
 Progress = Callable[[str, RunState], None]
 OutcomeStatus = Literal["published", "failed", "already_running"]
@@ -438,6 +442,7 @@ def drive_run(  # noqa: PLR0913 - keyword-only run identity and callback
         _fail(engine, work, deps, ErrorCode.INTERNAL, detail)
         raise
     _measure_outcomes(engine, deps)
+    _retention(engine)
     if progress is not None:
         progress(run_id, RunState.PUBLISHED)
     return RunOutcome(status="published", trade_date=trade_date, run_id=run_id, summary=summary)
@@ -449,6 +454,19 @@ def _measure_outcomes(engine: Engine, deps: RunDeps) -> None:
         refresh_outcomes(engine, now=deps.now)
     except Exception:
         log.exception("outcome tracking failed; the next run retries")
+
+
+def _retention(engine: Engine) -> None:
+    """Post-publication retention (ADR-031). A failure is logged and counted, never raised."""
+    try:
+        prune(engine)
+    except Exception:
+        log.exception("retention failed; the run stays published")
+        try:
+            with session_scope(engine) as session:
+                increment_counter(session, RETENTION_FAILED_TOTAL, {})
+        except SQLAlchemyError:
+            log.exception("could not count the retention failure")
 
 
 def _failed(

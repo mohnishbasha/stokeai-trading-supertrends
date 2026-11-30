@@ -239,6 +239,46 @@ def db_migrate(
     typer.echo(f"revision {applied}")
 
 
+@db_app.command("backup")
+def db_backup(
+    out: Annotated[Path, typer.Option("--out", help="File to write (mode 0600).")],
+) -> None:
+    """Dump the database with `pg_dump --format=custom` to a file. Exit 1 on failure."""
+    from supertrends.data.backup import BackupError, backup  # noqa: PLC0415
+
+    url = load_settings().database_url.get_secret_value()
+    try:
+        size = backup(url, out)
+    except BackupError as exc:
+        typer.echo(f"backup failed: {exc}", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"{out} {size} bytes")
+
+
+@db_app.command("prune")
+def db_prune(
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Count, do not delete.")] = False,
+) -> None:
+    """Apply data retention (ADR-031) and print rows deleted per table."""
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.data.retention import prune  # noqa: PLC0415
+
+    engine = db.create_db_engine()
+    try:
+        result = prune(engine, dry_run=dry_run)
+    except SQLAlchemyError as exc:
+        typer.echo(f"database error: {type(exc).__name__}", err=True)
+        raise typer.Exit(HealthExit.NOT_READY) from exc
+    finally:
+        engine.dispose()
+    verb = "would delete" if dry_run else "deleted"
+    typer.echo(
+        f"{verb} bars_intraday={result.bars_intraday} provider_calls={result.provider_calls}"
+    )
+
+
 @contextmanager
 def _watchlist_session() -> Iterator[Session]:
     from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415 (keeps CLI start-up fast)

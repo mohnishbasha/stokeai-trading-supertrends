@@ -2848,6 +2848,20 @@ Do not add a technical-analysis library (TA-Lib, pandas-ta) as a runtime depende
 | Flux | the version running on Stoke |
 
 
+### 10.24 Backup and restore
+
+Backup: `supertrends db backup --out PATH` (custom-format `pg_dump`, file mode 0600; ADR-105). The connection comes from `SUPERTRENDS_DATABASE_URL` and is passed to `pg_dump` through `PG*` environment variables, never argv. The image does not contain `pg_dump`; run the command from a host or a `postgres:17` container that has it (or the operator workstation). Use `pg_dump` and `pg_restore` of version 17 or newer; a 15 client cannot dump a 17 server.
+
+Restore into an empty database (the server version must be the same major or newer):
+
+```bash
+createdb -h HOST -U USER supertrends_restored
+PGPASSWORD=... pg_restore --no-owner --exit-on-error -h HOST -U USER -d supertrends_restored backup.dump
+SUPERTRENDS_DATABASE_URL=postgresql+psycopg://USER:...@HOST/supertrends_restored supertrends db migrate   # prints the revision; no-op at head
+```
+
+Restore over a live database only after stopping the API, worker, and CronJob; add `--clean --if-exists` to replace existing objects. The append-only triggers are part of the dump and are restored with it. The integration test `it_backup_pg_dump_restore_roundtrip_preserves_recommendations` exercises this path. Retention (ADR-031, ADR-105) runs after each daily run and as `supertrends db prune [--dry-run]`.
+
 ---
 
 ## 11. Observability
