@@ -1418,15 +1418,15 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter | FR-7xx, S4-T03 | Deferred |
 | TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present) | US-002, FR-7xx | Deferred |
 | TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible | US-003 | Deferred |
-| TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management | US-004 | Deferred |
+| TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-004 | Automated |
 | TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays | US-005 | Deferred |
 | TS-UI-016 | `e2e_us005_chart_supertrend_series_length_and_last_value_match_api` | Overlay matches API | US-005, S4-T04 | Deferred |
 | TS-UI-017 | `e2e_us005_chart_overlay_toggle_persists_per_browser` | Persistence | S4-T04 | Deferred |
 | TS-UI-018 | `e2e_us005_chart_keyboard_reachable_and_data_table_alternative_present` | Accessibility of chart | NFR-011, S4-T04 | Deferred |
 | TS-UI-019 | `e2e_us005_chart_subpanels_macd_rsi_volume_rendered` | Sub-panels | FR-7xx | Deferred |
-| TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings | US-006, S4-T05 | Deferred |
-| TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions | US-006, US-020 | Deferred |
-| TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error | S4-T05 | Deferred |
+| TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, S4-T05 | Automated |
+| TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, US-020 | Automated |
+| TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | S4-T05 | Automated |
 | TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation | US-007 | Deferred |
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |

@@ -948,6 +948,8 @@ Columns are sortable with the header buttons (`aria-sort`). Phone: rows become s
 - Published picks are marked "Pick: buy" or "Pick: sell". Ranked rows are not otherwise highlighted.
 - A ticker excluded for stale or insufficient data is listed under Excluded with its reason, never scored and never silently dropped.
 
+**Implementation notes (S4-T05).** The rankings API has no relative volume or data quality field, so the Data column shows the row flags (for example "low liquidity") or "ok" and the RelV column is omitted until the API adds it. Ties keep the server rank order (the stable sort has no alphabetical second key). Per-ticker group editing and Remove are in a "Manage tickers" list under the table (and Remove beside each excluded ticker); there is no row menu or ConfirmDialog yet. The group and date controls are local state, not URL parameters, and rows load 50 at a time (maximum 200) with "Load more".
+
 **States.**
 
 | State | Appearance and exact copy |

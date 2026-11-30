@@ -27,7 +27,7 @@ describe("sortRankings", () => {
   });
 
   it("sorts by rank by default order", () => {
-    const shuffled = [rows[2]!, rows[0]!, rows[1]!];
+    const shuffled = [row("C", 70, 3), row("A", 70, 1), row("B", 80, 2)];
     expect(tickers(sortRankings(shuffled, { key: "rank", dir: "asc" }))).toEqual(["A", "B", "C"]);
   });
 

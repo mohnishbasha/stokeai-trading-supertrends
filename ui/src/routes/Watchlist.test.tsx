@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { screen, waitFor, within } from "@testing-library/react";
+import { seriousViolations, THEMES } from "../test/axe";
 import {
   buildProblem,
   buildRankingItem,
@@ -43,12 +44,16 @@ const rankings = () =>
     ],
   });
 
+function rowOf(scope: HTMLElement, symbol: string): HTMLElement {
+  return within(scope).getByRole("link", { name: symbol }).closest("tr") as HTMLElement;
+}
+
 function tableOrder(): string[] {
   const table = screen.getByRole("table", { name: /ranking/i });
   return within(table)
     .getAllByRole("row")
     .slice(1)
-    .map((r) => within(r).getAllByRole("link")[0]!.textContent ?? "");
+    .map((r) => within(r).getAllByRole("link")[0]?.textContent ?? "");
 }
 
 async function open(extra: Record<string, Handler | object> = {}, route = "/watchlist") {
@@ -66,8 +71,7 @@ describe("Watchlist ranking table", () => {
   it("shows a row per ticker with score, band, confidence, direction, regime, ribbon and a link", async () => {
     await open();
     const table = screen.getByRole("table", { name: /ranking/i });
-    const nvda = within(table).getByRole("link", { name: "NVDA" }).closest("tr")!;
-    expect(nvda).toHaveAttribute;
+    const nvda = rowOf(table, "NVDA");
     expect(within(table).getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/ticker/NVDA");
     expect(within(nvda).getByText("84.0")).toBeInTheDocument();
     expect(within(nvda).getByText("Strong Buy")).toBeInTheDocument();
@@ -75,7 +79,7 @@ describe("Watchlist ranking table", () => {
     expect(within(nvda).getByText(/Up, 41 bars/)).toBeInTheDocument();
     expect(within(nvda).getByText(/trend/i)).toBeInTheDocument();
     expect(within(nvda).getByRole("img", { name: /up/i })).toBeInTheDocument();
-    const orcl = within(table).getByRole("link", { name: "ORCL" }).closest("tr")!;
+    const orcl = rowOf(table, "ORCL");
     expect(within(orcl).getByText(/Up, 1 bar\b/)).toBeInTheDocument();
     expect(within(orcl).getByText(/low liquidity/i)).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Disclaimer" })).toBeInTheDocument();
@@ -134,7 +138,7 @@ describe("Watchlist ranking table", () => {
   it("shows an empty ranking message without hiding the watchlist", async () => {
     mockApi({ "GET /api/v1/watchlist": watchlist(), "GET /api/v1/rankings": buildRankings({ items: [], total: 0 }) });
     renderApp("/watchlist");
-    expect(await screen.findByText(/No ranked tickers/)).toBeInTheDocument();
+    expect(await screen.findByText("No ranked tickers")).toBeInTheDocument();
   });
 
   it("shows a ranking error with the API detail and keeps the manage list", async () => {
@@ -221,7 +225,7 @@ describe("Watchlist management", () => {
       },
     });
     const list = screen.getByRole("list", { name: "Manage tickers" });
-    const row = within(list).getByText("ORCL").closest("li")!;
+    const row = within(list).getByText("ORCL").closest("li") as HTMLElement;
     await user.click(within(row).getByRole("checkbox", { name: "Fab 7" }));
     await waitFor(() => expect(body).toEqual({ groups: ["semis", "fab-7"] }));
   });
@@ -242,4 +246,17 @@ describe("Watchlist states", () => {
     renderApp("/watchlist");
     expect(document.querySelector(".skeleton")).not.toBeNull();
   });
+});
+
+describe("Watchlist accessibility", () => {
+  afterEach(() => {
+    delete document.documentElement.dataset["theme"];
+  });
+
+  for (const theme of THEMES) {
+    it(`${theme}: has no serious or critical axe violations`, async () => {
+      const { container } = await open();
+      expect(await seriousViolations(container, theme)).toEqual([]);
+    });
+  }
 });
