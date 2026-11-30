@@ -56,6 +56,9 @@ jobs:
         run: |
           uv run supertrends config export-openapi --output /tmp/openapi.json
           diff -u docs/openapi.json /tmp/openapi.json
+      - name: scoring.version bump (FR-331)
+        # Fails when config/scoring.yaml changed in content without a scoring.version bump.
+        run: uv run python scripts/check_scoring_version.py --base-ref origin/develop
       - name: Validate fixtures
         run: ./scripts/validate-fixtures.sh
       - name: Dependency licenses

@@ -19,6 +19,7 @@ __all__ = [
     "BarsResponse",
     "ConfigRef",
     "ConfigResponse",
+    "ConfigVersionResponse",
     "Excluded",
     "NearestMiss",
     "Pick",
@@ -421,3 +422,12 @@ class ConfigResponse(_Out):
     hash: str
     document: dict[str, Any]
     loaded_at: dt.datetime
+
+
+class ConfigVersionResponse(_Out):
+    """A stored scoring config, looked up by the hash a run or recommendation recorded."""
+
+    version: int
+    hash: str
+    document: dict[str, Any]
+    first_seen_at: dt.datetime
