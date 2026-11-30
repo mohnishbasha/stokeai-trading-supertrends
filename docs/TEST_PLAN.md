@@ -1440,9 +1440,9 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, US-020 | Automated |
 | TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | S4-T05 | Automated |
 | TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation: the card shows the level and rule (`ui/src/components/PickCard.test.tsx`), and the Ticker draws and lists the level from the published pick (`ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`); against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` (card) and `us003-ticker.spec.ts` (Ticker) | US-007 | Automated |
-| TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
-| TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
-| TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
+| TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record; `ui/src/routes/TrackRecord.test.tsx`, `ui/src/components/StatTile.test.tsx`, `ui/src/lib/trackRecord.test.ts`, `ui/tests/e2e/mocked/track-record.spec.ts`; against `make up`: `ui/tests/e2e/stack/us008-track-record.spec.ts` | US-008, S6-T04 | Automated |
+| TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty; `ui/src/routes/TrackRecord.test.tsx` (identical row class, no dimming, same badge class, shape and word), `ui/src/components/OutcomeBadge.test.tsx`, `ui/tests/e2e/mocked/track-record.spec.ts` (computed style equal for hits and misses); against `make up`: `ui/tests/e2e/stack/us008-track-record.spec.ts` | US-008, S6-T04 | Automated |
+| TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label; `ui/src/components/BacktestFigures.test.tsx` (the word "hypothetical" asserted on every backtest figure component), `ui/src/routes/TrackRecord.test.tsx`, `ui/tests/e2e/mocked/track-record.spec.ts`; against `make up`: `ui/tests/e2e/stack/us008-track-record.spec.ts` | US-008, S6-T04 | Automated |
 | TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime; `ui/src/routes/Ticker.test.tsx`, `ui/src/components/RegimeBadge.test.tsx`, `ui/src/lib/regime.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts` | US-009, S5-T06 | Automated |
 | TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; API fields `tests/unit/api/test_read_api.py` | US-010, S5-T06 | Automated |
 | TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
@@ -1865,7 +1865,7 @@ Run against the staging build (and, for items marked P, again on production afte
 - [ ] Narrative for three picks read by a human: no number or claim absent from the factor table; no certainty language
 - [ ] LLM gateway down (scale to zero or block in staging): the run still publishes with template narratives and the UI shows the `template` source tag
 - [ ] Stale data case: stop ingestion for one ticker; it is excluded, flagged, and never scored
-- [ ] Track Record screen: sample sizes beside every statistic, "small sample" label under 20, losing picks as prominent as winners, backtest tab labeled hypothetical
+- [ ] Track Record screen (automated by TS-UI-024 to TS-UI-026; confirm by eye on staging): sample sizes beside every statistic, "small sample" label under 20, losing picks as prominent as winners, backtest tab labeled hypothetical
 
 ### 12.4 UI, accessibility, and honesty
 
