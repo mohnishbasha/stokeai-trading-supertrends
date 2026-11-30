@@ -193,16 +193,15 @@ describe("Runs", () => {
     mockApi({ "GET /api/v1/runs": () => problemResponse({ detail: "boom" }) });
     renderApp("/runs");
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Could not load runs");
+    expect(alert).toHaveTextContent("Could not load run history");
     expect(within(alert).getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 
-  it("disables Run now without a token and explains why", async () => {
+  it("keeps Run now enabled without a token so pressing it can prompt for one", async () => {
     mockApi({ "GET /api/v1/runs": runs });
     renderApp("/runs");
-    const button = await screen.findByRole("button", { name: "Run now" });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByText("Set an API token in Settings to start a run.")).toBeInTheDocument();
+    await screen.findByRole("table", { name: "Runs" });
+    expect(screen.getByRole("button", { name: "Run now" })).not.toHaveAttribute("aria-disabled");
   });
 });
 
