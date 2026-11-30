@@ -34,8 +34,12 @@ def _fake_ui(failing: str = "") -> Any:
         for name in dr.SCREEN_NAMES:
             (shots / f"{name}.png").write_bytes(PNG)
             status = "failed" if name == failing else "passed"
-            result = {"name": name, "path": "/" if name == "today" else f"/{name}",
-                      "status": status, "error": "h1 missing" if status == "failed" else ""}  # fmt: skip
+            result = {
+                "name": name,
+                "path": "/" if name == "today" else f"/{name}",
+                "status": status,
+                "error": "h1 missing" if status == "failed" else "",
+            }
             (shots / f"{name}.json").write_text(json.dumps(result))
         return 1 if failing else 0
 
@@ -75,7 +79,7 @@ def test_screens_row_fails_when_a_screen_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(dv, "run_ui", _fake_ui(failing="settings"))
-    code, report = _main(tmp_path, monkeypatch)
+    code, _report = _main(tmp_path, monkeypatch)
     assert code == 1
     out = capsys.readouterr().out
     line = next(x for x in out.splitlines() if SCREENS_ROW in x)

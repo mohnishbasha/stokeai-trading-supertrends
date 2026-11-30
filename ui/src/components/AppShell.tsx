@@ -3,9 +3,11 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
 import { LICENSE_NOTICE, PROJECT_STATEMENT } from "../App";
+import { useDemo } from "../lib/api/demo";
 import { APP_VERSION, LICENSE_URL, PRODUCT_NAME } from "../lib/appInfo";
 import { nextTheme, prefersLightScheme, resolveTheme, themeToggleLabel } from "../lib/theme";
 import { useUiStore } from "../store/ui";
+import { DemoBanner } from "./DemoBanner";
 import { Glyph } from "./Glyph";
 
 const NAV_ITEMS: ReadonlyArray<{ to: string; label: string }> = [
@@ -15,6 +17,7 @@ const NAV_ITEMS: ReadonlyArray<{ to: string; label: string }> = [
   { to: "/runs", label: "Runs" },
   { to: "/settings", label: "Settings" },
 ];
+const DEMO_NAV_ITEM = { to: "/demo", label: "Demo" } as const;
 
 /** Applies the chosen theme to <html data-theme>, following the OS when "system". */
 function useApplyTheme(): void {
@@ -54,19 +57,22 @@ function ThemeToggle() {
   );
 }
 
-/** DESIGN C-13. Renders immediately and never waits on data. */
+/** DESIGN C-13. Renders immediately and never waits on data; the DemoBanner (C-16) joins in demo mode. */
 export function AppShell({ children }: { children: ReactNode }) {
   useApplyTheme();
   useRouteFocus();
+  const { isDemo } = useDemo();
+  const navItems = isDemo ? [...NAV_ITEMS, DEMO_NAV_ITEM] : NAV_ITEMS;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
+      {isDemo ? <DemoBanner /> : null}
       <header className="shell__header">
         <span className="shell__product">{PRODUCT_NAME}</span>
         <nav aria-label="Primary" className="shell__nav">
-          {NAV_ITEMS.map((item) => (
+          {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === "/"} className="shell__navlink">
               {item.label}
             </NavLink>

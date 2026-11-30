@@ -1,0 +1,285 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+"""The demo matrix (ARCHITECTURE section 10, Demo mode) and its checks against the API.
+
+One `Result` per function, in matrix order: PASS, FAIL with the reason, or SKIP for a function
+whose check a later sprint adds (extend MATRIX, SCREENS and CHECKS in the same PR as the
+function). `verify(..., mutate=False)` is the read-only variant `GET /api/v1/demo` runs for the
+`/demo` tour: the watchlist row checks the groups and the listing without the add / remove
+round trip. Used by `scripts/demo_verify.py` (`make demo-verify`) and the API.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+import httpx
+
+BANNER = "DEMO DATA: synthetic prices, not real markets"
+DEFAULT_BASE_URL = "http://localhost:8090"
+FACTOR_COUNT = 12
+ANALYSED_TICKERS = 3
+HISTORY_DAYS = 60
+MAX_BUYS, MAX_SELLS = 3, 2
+ROUND_TRIP_SYMBOL = "ZZDEMO"
+PAGE = 200
+
+INGEST = "Ingest and data quality flags"
+FACTORS = "All 12 factors scored, contributions sum to the composite"
+PICKS = "Top 3 buys and top 2 sells, duplicate guard"
+SUPERTREND = "Supertrend line, direction, flip age"
+WATCHLIST = "Watchlist groups and add / remove"
+HISTORY = "Replayed history (60 trading days)"
+SCREENS_ROW = "Today, Ticker, Watchlist, Runs, Settings screens"
+NARRATIVE = "Narrative with numeric guard and template fallback"
+WEIGHTS = "Dynamic weights and event risk"
+TRACK_RECORD = "Track record and backtest"
+PARITY = "CLI and MCP parity with the API"
+
+# (function, sprint that adds its check), in the order of the ARCHITECTURE demo matrix.
+MATRIX: list[tuple[str, int]] = [
+    (INGEST, 3),
+    (FACTORS, 3),
+    (PICKS, 3),
+    (SUPERTREND, 3),
+    (SCREENS_ROW, 4),
+    (NARRATIVE, 5),
+    (WEIGHTS, 5),
+    (TRACK_RECORD, 6),
+    (PARITY, 7),
+    (WATCHLIST, 3),
+    (HISTORY, 3),
+]
+SPRINT_3 = [name for name, sprint in MATRIX if sprint == 3]
+
+# The UI route that shows each function (the `/demo` tour links to it). TICKER_SCREEN becomes
+# the Ticker screen of the first checked ticker, or Today when the latest run scored none.
+TICKER_SCREEN = "/ticker/{ticker}"
+SCREENS: dict[str, str] = {
+    INGEST: "/runs",
+    FACTORS: TICKER_SCREEN,
+    PICKS: "/",
+    SUPERTREND: TICKER_SCREEN,
+    SCREENS_ROW: "/",
+    NARRATIVE: TICKER_SCREEN,
+    WEIGHTS: "/",
+    TRACK_RECORD: "/track-record",
+    PARITY: "/",
+    WATCHLIST: "/watchlist",
+    HISTORY: "/runs",
+}
+# Rows checked outside the API (the screens row: Playwright in `make demo-verify`).
+UI_CHECKED = {SCREENS_ROW: "checked by make demo-verify with Playwright screenshots"}
+
+
+class CheckFailedError(Exception):
+    """A demo-matrix function did not behave as specified; the message is the reason."""
+
+
+@dataclass(frozen=True)
+class Result:
+    function: str
+    status: str  # PASS, FAIL, or SKIP
+    detail: str
+    screen: str = "/"
+
+
+@dataclass
+class Demo:
+    """The API under check, with the responses shared by several rows."""
+
+    client: httpx.Client
+    token: str
+    mutate: bool = True
+    _cache: dict[str, Any] = field(default_factory=dict)
+
+    def get(self, path: str, **params: Any) -> Any:
+        key = f"{path}?{sorted(params.items())}"
+        if key not in self._cache:
+            response = self.client.get(path, params=params or None)
+            if response.status_code != 200:
+                raise CheckFailedError(f"GET {path} returned {response.status_code}")
+            self._cache[key] = response.json()
+        return self._cache[key]
+
+    def latest(self) -> dict[str, Any]:
+        body: dict[str, Any] = self.get("/api/v1/recommendations/latest")
+        return body
+
+    def tickers(self) -> list[str]:
+        """Up to three scored tickers: the picks first, then the top of the rankings."""
+        latest = self.latest()
+        names = [p["ticker"] for p in [*latest["buys"], *latest["sells"]]]
+        ranked = self.get("/api/v1/rankings", limit=ANALYSED_TICKERS)["items"]
+        names += [r["ticker"] for r in ranked]
+        unique = list(dict.fromkeys(names))[:ANALYSED_TICKERS]
+        if not unique:
+            raise CheckFailedError("the latest run scored no ticker")
+        return unique
+
+
+def _require(condition: bool, reason: str) -> None:
+    if not condition:
+        raise CheckFailedError(reason)
+
+
+def check_ingest(demo: Demo) -> str:
+    run_id = demo.latest()["run_id"]
+    run = demo.get(f"/api/v1/runs/{run_id}")
+    _require(run["state"] == "published", f"latest run {run_id} is {run['state']}")
+    excluded = run["summary"].get("excluded") or []
+    _require(bool(excluded), "the latest run shows no excluded ticker")
+    _require(all(e.get("reason") for e in excluded), "an excluded ticker has no reason")
+    return "excluded: " + ", ".join(f"{e['ticker']} ({e['reason']})" for e in excluded)
+
+
+def check_factors(demo: Demo) -> str:
+    checked = []
+    for symbol in demo.tickers():
+        body = demo.get(f"/api/v1/tickers/{symbol}/analysis")
+        _require(body["status"] == "scored", f"{symbol} is {body['status']}")
+        _require(bool(body.get("disclaimer")), f"{symbol} analysis has no disclaimer")
+        factors = body["factors"]
+        _require(
+            len(factors) == FACTOR_COUNT or bool(body.get("flags") or body.get("adjustments")),
+            f"{symbol} has {len(factors)} factors without a stated reason",
+        )
+        for f in factors:
+            _require(f["quality"] != "missing" or bool(f["reasons"]), f"{symbol} {f['id']}")
+        total = sum(f["contribution"] for f in factors)
+        _require(
+            abs(total - body["composite"]) < 1e-6,
+            f"{symbol}: contributions sum to {total:.6f}, composite is {body['composite']}",
+        )
+        checked.append(f"{symbol} {len(factors)} factors")
+    return ", ".join(checked)
+
+
+def check_picks(demo: Demo) -> str:
+    latest = demo.latest()
+    buys = [p["ticker"] for p in latest["buys"]]
+    sells = [p["ticker"] for p in latest["sells"]]
+    _require(bool(latest.get("disclaimer")), "the latest recommendations have no disclaimer")
+    _require(len(buys) <= MAX_BUYS, f"{len(buys)} buys")
+    _require(len(sells) <= MAX_SELLS, f"{len(sells)} sells")
+    _require(bool(buys or sells), "the latest run has no pick")
+    both = sorted(set(buys) & set(sells))
+    _require(not both, f"both a buy and a sell: {', '.join(both)}")
+    _require(len(set(buys)) == len(buys) and len(set(sells)) == len(sells), "a repeated pick")
+    return f"{len(buys)} buys ({', '.join(buys)}), {len(sells)} sells ({', '.join(sells)})"
+
+
+def check_supertrend(demo: Demo) -> str:
+    checked = []
+    for symbol in demo.tickers():
+        st = demo.get(f"/api/v1/tickers/{symbol}/analysis")["supertrend"]
+        _require(st.get("dir_d") in (1, -1), f"{symbol} daily direction {st.get('dir_d')}")
+        _require(isinstance(st.get("line"), int | float), f"{symbol} has no Supertrend line")
+        _require(isinstance(st.get("bars_since_flip"), int), f"{symbol} has no flip age")
+        overlay = demo.get(f"/api/v1/tickers/{symbol}/bars")["overlays"]["supertrend"]
+        _require(bool(overlay), f"{symbol} bars have no Supertrend overlay")
+        _require(overlay[-1]["dir"] in (1, -1), f"{symbol} overlay direction {overlay[-1]['dir']}")
+        checked.append(f"{symbol} dir {st['dir_d']:+d}, {st['bars_since_flip']} bars since flip")
+    return ", ".join(checked)
+
+
+def _listed(demo: Demo) -> list[str]:
+    response = demo.client.get("/api/v1/watchlist")
+    _require(response.status_code == 200, f"GET /api/v1/watchlist {response.status_code}")
+    return [i["symbol"] for i in response.json()["items"]]
+
+
+def check_watchlist(demo: Demo) -> str:
+    auth = {"Authorization": f"Bearer {demo.token}"}
+    item = f"/api/v1/watchlist/items/{ROUND_TRIP_SYMBOL}"
+    groups = demo.client.get("/api/v1/watchlist").json().get("groups") or []
+    _require(bool(groups), "the watchlist has no groups")
+    if not demo.mutate:
+        listed = _listed(demo)
+        _require(bool(listed), "the watchlist lists no symbol")
+        return f"{len(groups)} groups, {len(listed)} symbols listed (read-only)"
+    demo.client.delete(item, headers=auth)  # leftover of an interrupted earlier check
+    body = {"symbol": ROUND_TRIP_SYMBOL}
+    anonymous = demo.client.post("/api/v1/watchlist/items", json=body)
+    _require(anonymous.status_code == 401, f"add without the token: {anonymous.status_code}")
+    added = demo.client.post("/api/v1/watchlist/items", json=body, headers=auth)
+    _require(added.status_code == 201, f"add: {added.status_code}")
+    _require(ROUND_TRIP_SYMBOL in _listed(demo), "the added symbol is not listed")
+    removed = demo.client.delete(item, headers=auth)
+    _require(removed.status_code == 204, f"remove: {removed.status_code}")
+    _require(ROUND_TRIP_SYMBOL not in _listed(demo), "the removed symbol is still listed")
+    return f"{len(groups)} groups; {ROUND_TRIP_SYMBOL} added and removed"
+
+
+def check_history(demo: Demo) -> str:
+    days: set[str] = set()
+    before: str | None = None
+    while True:
+        params: dict[str, Any] = {"limit": PAGE}
+        if before:
+            params["before"] = before
+        page = demo.get("/api/v1/runs", **params)
+        days |= {r["trade_date"] for r in page["items"] if r["state"] == "published"}
+        before = page.get("next_before")
+        if not before:
+            break
+    _require(len(days) >= HISTORY_DAYS, f"{len(days)} published trading days")
+    return f"{len(days)} published trading days"
+
+
+CHECKS: dict[str, Callable[[Demo], str]] = {
+    INGEST: check_ingest,
+    FACTORS: check_factors,
+    PICKS: check_picks,
+    SUPERTREND: check_supertrend,
+    WATCHLIST: check_watchlist,
+    HISTORY: check_history,
+}
+
+
+_FAILURES = (CheckFailedError, httpx.HTTPError, KeyError, TypeError, ValueError, IndexError)
+
+
+def _screen(demo: Demo, name: str) -> str:
+    screen = SCREENS.get(name, "/")
+    if screen != TICKER_SCREEN:
+        return screen
+    try:
+        return TICKER_SCREEN.format(ticker=demo.tickers()[0])
+    except _FAILURES:
+        return "/"
+
+
+def _check(demo: Demo, name: str, sprint: int) -> tuple[str, str]:
+    check = CHECKS.get(name)
+    if check is None:
+        return "SKIP", UI_CHECKED.get(name, f"check added in Sprint {sprint}")
+    try:
+        return "PASS", check(demo)
+    except CheckFailedError as exc:
+        return "FAIL", str(exc)
+    except _FAILURES as exc:
+        return "FAIL", f"{type(exc).__name__}: {exc}"
+
+
+def verify(client: httpx.Client, *, token: str, mutate: bool = True) -> list[Result]:
+    """One result per demo-matrix function, in matrix order, with the screen that shows it.
+
+    `mutate=False` never writes: the watchlist row skips its add / remove round trip.
+    """
+    demo = Demo(client, token, mutate=mutate)
+    results = []
+    for name, sprint in MATRIX:
+        status, detail = _check(demo, name, sprint)
+        results.append(Result(name, status, detail, _screen(demo, name)))
+    return results
+
+
+def render(results: list[Result]) -> str:
+    """The PASS / FAIL / SKIP table `make demo-verify` prints."""
+    width = max(len(r.function) for r in results)
+    lines = [f"{'STATUS':<6}  {'FUNCTION':<{width}}  DETAIL"]
+    lines += [f"{r.status:<6}  {r.function:<{width}}  {r.detail}" for r in results]
+    return "\n".join(lines)

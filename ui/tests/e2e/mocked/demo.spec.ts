@@ -46,6 +46,6 @@ test("TS-UI-041 the tour lists every demo-matrix function with its status and sc
     await expect(row).toContainText(fn.status);
     await expect(row.getByRole("link")).toHaveAttribute("href", fn.screen);
   }
-  await rows.nth(10).getByRole("link").click();
+  await rows.last().getByRole("link").click(); // Replayed history: /runs
   await expect(page.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible();
 });

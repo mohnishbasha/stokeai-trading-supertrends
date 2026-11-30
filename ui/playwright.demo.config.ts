@@ -3,7 +3,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // The visual report of `make demo-verify` (scripts/demo_verify.py): the demo spec against a
-// running demo (DEMO_BASE_URL, default http://localhost:8090). No webServer; `make demo` starts it.
+// running demo (DEMO_BASE_URL, default http://localhost:8090). No web server here; `make demo` starts it.
 export default defineConfig({
   testDir: "./tests/e2e/demo",
   fullyParallel: false,

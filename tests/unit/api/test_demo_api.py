@@ -21,7 +21,7 @@ BANNER = "DEMO DATA: synthetic prices, not real markets"
 
 
 def _app(*, demo: bool, fake: Recording | None = None) -> TestClient:
-    app = create_app(settings=Settings(demo=demo, bind="0.0.0.0:8080"))  # noqa: S104
+    app = create_app(settings=Settings(demo=demo, bind="0.0.0.0:8080"))
     if fake is not None:
 
         def factory() -> Iterator[httpx.Client]:
@@ -78,7 +78,7 @@ def test_demo_endpoint_reports_fail_with_the_reason() -> None:
 
 
 def test_self_client_targets_the_bind_port_on_loopback_with_an_allowed_host() -> None:
-    settings = Settings(bind="0.0.0.0:9123", allowed_hosts="demo.local,localhost")  # noqa: S104  # type: ignore[arg-type]
+    settings = Settings(bind="0.0.0.0:9123", allowed_hosts="demo.local,localhost")  # type: ignore[arg-type]
     client = demo_routes.self_client(settings)
     try:
         assert str(client.base_url) == "http://127.0.0.1:9123"

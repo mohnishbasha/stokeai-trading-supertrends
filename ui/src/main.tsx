@@ -8,6 +8,7 @@ import { AppRoutes } from "./routes";
 import "./styles/tokens.css";
 import "./styles/components.css";
 import "./styles/screens.css";
+import "./styles/demo.css";
 
 const root = document.getElementById("root");
 if (root === null) {

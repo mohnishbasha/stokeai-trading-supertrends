@@ -1,0 +1,44 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+/* DemoBanner (DESIGN C-16) and the /demo tour status marks (DESIGN 9.7). */
+
+.demo-banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 var(--s-5);
+  background: var(--accent-soft);
+  color: var(--text-0);
+  border-bottom: 1px solid var(--line);
+}
+
+.demo-banner__text {
+  margin: 0;
+  font-size: var(--fs-13);
+  line-height: var(--lh-18);
+  font-weight: var(--fw-600);
+}
+
+.demo-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-family: var(--font-mono);
+  font-weight: var(--fw-600);
+}
+
+.demo-status--pass {
+  color: var(--up);
+}
+
+.demo-status--fail {
+  color: var(--down);
+}
+
+.demo-status--skip {
+  color: var(--text-2);
+}
