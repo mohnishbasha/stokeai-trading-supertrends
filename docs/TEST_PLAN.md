@@ -1405,8 +1405,8 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-UI-001 | `unit_ui_components_every_state_renders_button_card_badge_dial_ribbon_bar` | Each design-system component in each state | FR-7xx, S4-T01 | Deferred |
-| TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness | FR-7xx | Deferred |
+| TS-UI-001 | `unit_ui_components_every_state_renders_button_card_badge_dial_ribbon_bar` | Each design-system component in each state (DESIGN C-01 to C-12: D, H, F, X, L, E, R, S where the spec defines them); `ui/src/components/*.test.tsx` | FR-7xx, S4-T01 | Automated |
+| TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness: `tokens.css` carries every DESIGN 2.3 color with the same value in both themes, dark is the default, type and spacing scales, no external asset, reduced motion and focus ring rules; `ui/src/styles/tokens.test.ts` | FR-7xx, S4-T01 | Automated |
 | TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store; token in memory by default | FR-7xx, S4-T06 | Deferred |
 | TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client | FR-7xx, S4-T02 | Deferred |
 | TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen | US-001, FR-7xx | Deferred |
@@ -1450,7 +1450,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-043 | `e2e_ui_narrative_source_tag_shows_model_name_or_template` | Tag | FR-7xx, S5-T06 | Deferred |
 | TS-UI-044 | `e2e_ui_narrative_rendered_as_plain_text_script_tag_inert` | XSS | A§9 | Deferred |
 | TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean | A§9, S4-T07 | Deferred |
-| TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag | FR-7xx | Deferred |
+| TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag: `daily_estimate_flow` maps to "Estimated order flow: daily estimate" with the 0.6 weight tooltip; `ui/src/components/DataQualityTag.test.tsx` | FR-7xx, S4-T01 | Automated |
 | TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html` | S4-T09 | Deferred |
 | TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme | FR-7xx, DESIGN | Deferred |
 | TS-UI-049 | `e2e_ui_visual_regression_today_and_ticker_light_and_dark_baseline` | Screenshot comparison | FR-7xx | Skipped: pixel baselines are brittle across OS and font rendering; manual: review `demo-report/` screenshots in section 12 and attach to the release PR |
@@ -1720,7 +1720,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 |---|---|---|---|---|
 | TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | axe run on `/`, `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, `/settings`, `/date/:date` | NFR-011, S4 checklist | Deferred |
 | TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same in light theme | NFR-011 | Deferred |
-| TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs | NFR-011, S4-T01 | Deferred |
+| TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs (WCAG relative luminance in `ui/src/lib/contrast.ts`, pairs from DESIGN 2.1, 2.2 and 2.5, with a negative control); `ui/src/styles/tokens.test.ts`. jsdom does not lay out or paint, so axe in vitest cannot compute contrast; the token pairs are checked here and rendered contrast is left to the Playwright axe runs (TS-A11Y-001, TS-A11Y-002) | NFR-011, S4-T01 | Automated |
 | TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | Grayscale screenshot check | NFR-011 | Deferred |
 | TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Non-color encoding | NFR-011 | Deferred |
 | TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | ARIA | NFR-011 | Deferred |
@@ -1731,6 +1731,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | `prefers-reduced-motion` | NFR-011 | Deferred |
 | TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Zoom | NFR-011 | Deferred |
 | TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR |
+| TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
 ### 10.19 Scenario count summary
 
@@ -1753,7 +1754,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
 | Security | TS-SEC | 37 |
-| Accessibility | TS-A11Y | 13 |
+| Accessibility | TS-A11Y | 14 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
 
