@@ -966,25 +966,25 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-SCR-160 | `unit_fundamentals_score_revenue_growth_minus_10pct_gives_minus_20` | Linear anchor low | FR-3xx, S5-T04 | Deferred |
-| TS-SCR-161 | `unit_fundamentals_score_revenue_growth_plus_20pct_gives_plus_20` | Linear anchor high | FR-3xx | Deferred |
-| TS-SCR-162 | `unit_fundamentals_score_revenue_growth_plus_5pct_interpolates_linearly` | Midpoint | FR-3xx | Deferred |
-| TS-SCR-163 | `unit_fundamentals_score_revenue_growth_beyond_range_clips_at_20` | Clip | FR-3xx | Deferred |
-| TS-SCR-164 | `unit_fundamentals_score_eps_growth_minus_20_to_plus_30_maps_minus_20_to_plus_20` | Anchors | FR-3xx | Deferred |
-| TS-SCR-165 | `unit_fundamentals_score_gross_margin_change_minus_3pt_to_plus_3pt_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Deferred |
-| TS-SCR-166 | `unit_fundamentals_score_fcf_margin_minus_5_to_plus_20_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Deferred |
-| TS-SCR-167 | `unit_fundamentals_score_net_debt_ebitda_le_1_gives_plus_10` | Boundary | FR-3xx | Deferred |
-| TS-SCR-168 | `unit_fundamentals_score_net_debt_ebitda_ge_4_gives_minus_10` | Boundary | FR-3xx | Deferred |
-| TS-SCR-169 | `unit_fundamentals_score_net_debt_ebitda_2_5_interpolates_linearly` | Between | FR-3xx | Deferred |
-| TS-SCR-170 | `unit_fundamentals_score_valuation_10th_percentile_gives_plus_20` | Valuation anchor | FR-3xx | Deferred |
-| TS-SCR-171 | `unit_fundamentals_score_valuation_90th_percentile_gives_minus_20` | Valuation anchor | FR-3xx | Deferred |
-| TS-SCR-172 | `unit_fundamentals_score_negative_earnings_uses_ev_sales_percentile` | Valuation basis switch | FR-3xx | Deferred |
-| TS-SCR-173 | `unit_fundamentals_score_sum_clipped_to_minus_100_and_100` | Sum of sub-scores clip | FR-3xx | Deferred |
-| TS-SCR-174 | `unit_fundamentals_score_etf_quality_missing_no_score` | QQQ, SPY | FR-3xx | Deferred |
-| TS-SCR-175 | `unit_fundamentals_score_older_than_120_days_quality_degraded_weight_halved` | Boundary 120 versus 121 days | FR-3xx | Deferred |
-| TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Deferred |
-| TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Deferred |
-| TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Deferred |
+| TS-SCR-160 | `unit_fundamentals_score_revenue_growth_minus_10pct_gives_minus_20` | Linear anchor low | FR-3xx, S5-T04 | Automated |
+| TS-SCR-161 | `unit_fundamentals_score_revenue_growth_plus_20pct_gives_plus_20` | Linear anchor high | FR-3xx | Automated |
+| TS-SCR-162 | `unit_fundamentals_score_revenue_growth_plus_5pct_interpolates_linearly` | Midpoint | FR-3xx | Automated |
+| TS-SCR-163 | `unit_fundamentals_score_revenue_growth_beyond_range_clips_at_20` | Clip | FR-3xx | Automated |
+| TS-SCR-164 | `unit_fundamentals_score_eps_growth_minus_20_to_plus_30_maps_minus_20_to_plus_20` | Anchors | FR-3xx | Automated |
+| TS-SCR-165 | `unit_fundamentals_score_gross_margin_change_minus_3pt_to_plus_3pt_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Automated |
+| TS-SCR-166 | `unit_fundamentals_score_fcf_margin_minus_5_to_plus_20_maps_minus_15_to_plus_15` | Anchors | FR-3xx | Automated |
+| TS-SCR-167 | `unit_fundamentals_score_net_debt_ebitda_le_1_gives_plus_10` | Boundary | FR-3xx | Automated |
+| TS-SCR-168 | `unit_fundamentals_score_net_debt_ebitda_ge_4_gives_minus_10` | Boundary | FR-3xx | Automated |
+| TS-SCR-169 | `unit_fundamentals_score_net_debt_ebitda_2_5_interpolates_linearly` | Between | FR-3xx | Automated |
+| TS-SCR-170 | `unit_fundamentals_score_valuation_10th_percentile_gives_plus_20` | Valuation anchor | FR-3xx | Automated |
+| TS-SCR-171 | `unit_fundamentals_score_valuation_90th_percentile_gives_minus_20` | Valuation anchor | FR-3xx | Automated |
+| TS-SCR-172 | `unit_fundamentals_score_negative_earnings_uses_ev_sales_percentile` | Valuation basis switch | FR-3xx | Automated |
+| TS-SCR-173 | `unit_fundamentals_score_sum_clipped_to_minus_100_and_100` | Sum of sub-scores clip | FR-3xx | Automated |
+| TS-SCR-174 | `unit_fundamentals_score_etf_quality_missing_no_score` | QQQ, SPY | FR-3xx | Automated |
+| TS-SCR-175 | `unit_fundamentals_score_older_than_120_days_quality_degraded_weight_halved` | Boundary 120 versus 121 days | FR-3xx | Automated |
+| TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Automated |
+| TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Automated |
+| TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Automated |
 | TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Deferred |
 
 #### 10.4.12 Factor 12: Ripster EMA Clouds

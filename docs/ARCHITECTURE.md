@@ -694,6 +694,13 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Worst case per pick is two timeouts (16 s at the default 8 s), so an unreachable endpoint on a 5-pick run costs at most 80 s before publishing; a long-term outage should switch the provider to `template`. The gauge `supertrends_narrative_tokens{kind}` (TS-NAR-013) is still deferred until the run-side metrics collector exists. No narrative or counter feeds scoring, ranking or selection (TS-NAR-032).
 - **Status:** Accepted pending owner confirmation.
 
+### ADR-095: Fundamentals inputs derived at score time from point-in-time rows (S5-T04)
+- **Context:** Factor 11 (FR-314, FR-315) needs growth, margin, leverage and valuation-percentile inputs, `days_to_earnings`, and FR-115 requires that live scoring and backtests see only rows with `known_at` at or before the scoring date.
+- **Decision:** No new table or migration. `data/fundamentals_store.py` reads `fundamentals` rows with `known_at` before the end of the scoring day (UTC) and `bars_daily` closes, and `scoring/fundamentals_inputs.py` (pure) derives the factor inputs: YoY against the quarter 365 days earlier (+/- 25 days), TTM over four quarters, EBITDA as the `ebitda` metric when present, else `operating_margin x revenue` (an approximation), and the valuation percentile over 3 years of daily closes where each day uses only quarters known that day (trailing P/E, or EV/Sales when TTM EPS is not positive; ADR-027; at least 60 samples). ETFs (`tickers.type = 'etf'`) get `{etf: true}` and score `missing`. `days_to_earnings` counts XNYS sessions after the run date up to the next stored earnings date, is stored in the fundamentals `factor_scores.evidence.context`, and never enters the score; it drives the event weight multiplier and the `event_risk` flag only. `earnings_calendar.known_at` is not filtered, because the date is a schedule, not a restated value.
+- **Alternatives rejected:** a derived-inputs table (a second copy of point-in-time data that can drift); computing inside the factor (needs DB access in pure scoring code).
+- **Consequences:** The weekly and day-after-earnings refresh schedule (TS-SCR-179) is not implemented here and is carried in GD-023. No LLM output reaches this path.
+- **Status:** Accepted pending owner confirmation.
+
 ---
 
 ## 4. Data Flows
