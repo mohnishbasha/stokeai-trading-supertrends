@@ -53,13 +53,16 @@ test("e2e_us001_today_shows_published_buys_and_sells_without_clicks", async ({ p
 test("e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view", async ({ page }) => {
   const rec = await latest();
   const pick = [...rec.buys, ...rec.sells][0];
-  test.skip(pick === undefined, "the fixture run published no picks");
+  if (pick === undefined) {
+    test.skip(true, "the fixture run published no picks");
+    return;
+  }
   await page.goto("/");
-  const card = page.getByRole("article", { name: new RegExp(`: ${pick!.ticker}$`) });
-  await expect(card.getByRole("region", { name: `Why ${pick!.ticker}` })).toBeVisible();
-  if (pick!.narrative !== null) await expect(card).toContainText(pick!.narrative.text.slice(0, 40));
+  const card = page.getByRole("article", { name: new RegExp(`: ${pick.ticker}$`) });
+  await expect(card.getByRole("region", { name: `Why ${pick.ticker}` })).toBeVisible();
+  if (pick.narrative !== null) await expect(card).toContainText(pick.narrative.text.slice(0, 40));
   await card.getByRole("button", { name: "Show all 12 factors" }).click();
-  await expect(card.getByRole("list", { name: `All factors for ${pick!.ticker}` }).getByRole("listitem")).toHaveCount(12);
+  await expect(card.getByRole("list", { name: `All factors for ${pick.ticker}` }).getByRole("listitem")).toHaveCount(12);
 });
 
 test("e2e_us007_card_shows_invalidation_level", async ({ page }) => {
