@@ -229,9 +229,11 @@ The owner merged #144 (closing #143) and the promotion PR #145 on 2026-11-16, so
 - **What did not:** The sprint-end docs were written before the scope was final, so they had to be revised. Merge permission is still the single blocker for closing out the sprint.
 - **What to change:** When a spec PR adds a task to a past sprint, open that task's issue and its PR in the same session, so the sprint does not reopen days later.
 
-## Sprint 3: Scoring and Selection (work done 2026-11-17 to 2026-11-29)
+## Sprint 3: Scoring and Selection (work done 2026-11-17 to 2026-11-29; closed 2026-11-29)
 
 S3-T01 to S3-T10 and S3-T14 are merged on `develop`, and their issues are closed. S3-T11 to S3-T13 are implemented test-first in open, stacked PRs. None of those is merged, because the agent's `gh pr merge` and `gh pr close` were denied again (docs/OWNER_CHECKLIST.md #28, GD-019). So issues #38, #39, and #40 stay open with implementation comments, `develop` is not promoted to `staging`, and the `sprint-3-complete` tag is not pushed. The figures below were measured on the tip of the stack (#181, built on #180).
+
+**Closeout (2026-11-29).** The owner then merged #180 and the rest of the stack, and the agent closed #38 to #40. #193 (`develop` to `staging`) conflicted on every file Sprint 3 touched because the Sprint 2 promotion #145 had been squash-merged, so #194 linked the histories with an `-s ours` merge that left the content unchanged. The owner merged #194, #193, and #195. On `staging` a284835 the agent rebuilt the image, ran `make up && make smoke` (10 passed, 2 skipped), and pushed `sprint-3-complete` on that commit. GD-019 is resolved.
 
 ### What was built
 
@@ -293,6 +295,7 @@ With Postgres, total coverage stayed at 97 percent while the code grew from 4,56
 
 - Merging and closing PRs were denied again, and Sprint 2's lesson (test `gh pr merge` on day one) was not applied at sprint start. Four End Protocol steps are blocked again (GD-019).
 - After a context compaction, the agent took its own runner process for a parallel session and opened #176 and #177 as duplicates of work it had already done. That cost a round of rework and two more owner actions.
+- The Sprint 2 promotion was squash-merged, which cut `staging` off from `develop` and blocked the Sprint 3 promotion until #194. Promotions must be ordinary merge commits.
 - Dependabot #172 bumped Compose Postgres to 19, which broke `make up` for the smoke runs. #178 had to undo it outside any task.
 - GD-013 (the VIX rule) slipped for the third time, and again it had no task (GD-017).
 - Local kind v0.30 cannot load images into the node image the cluster pins (containerd config version 4), so the local loop needed `KIND_NODE_IMAGE=kindest/node:v1.34.0`. The host ports 8080 and 8090 were taken by other projects, so `DEMO_PORT` and `SUPERTRENDS_HOST_PORT` had to be set by hand.
@@ -306,3 +309,89 @@ With Postgres, total coverage stayed at 97 percent while the code grew from 4,56
 - Give GD-013 a named Sprint 4 task with acceptance criteria at planning time.
 - Make `make kind-up` check the local kind version against the pinned node image and fail with the override hint. Also choose free default ports for the demo and Compose stacks.
 - Plan demo-only fixture symbols in a dedicated task, so that the demo picks can be shaped without touching the golden symbols.
+
+## Sprint 4: UI (work done 2026-11-29)
+
+All nine tasks are implemented test-first. S4-T01, S4-T07, and the API half of S4-T04 are merged on `develop` (#200, #198, #199), and #41 and #47 are closed. The owner merged the rest (#201 to #207) on 2026-11-30, and #41 to #49 are closed. The agent's `gh pr merge` is denied, so #210 (the `e2e-tests` fix below), this branch (#208), and the promotion #209 wait on the owner (docs/OWNER_CHECKLIST.md #31, GD-022). Until they merge, `develop` is not promoted to `staging` and `sprint-4-complete` is not pushed. The figures below were measured on the sprint-end branch, which merges every Sprint 4 PR.
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S4-T01 | [#41](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/41) | #200 | Design tokens for dark and light themes, plus the twelve base components with a test for every state |
+| S4-T02 | [#42](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/42) | #201 | App shell, routes, TanStack Query and Zustand, a typed client generated from `docs/openapi.json`, and the ErrorState with Retry |
+| S4-T03 | [#43](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/43) | #202 | Today screen: pick cards, nearest-miss lines, the group filter, the date route, and buy and sell that stay distinguishable in grayscale |
+| S4-T04 | [#44](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/44) | #199, #207 | Chart data API (60-session ribbon, every overlay), then the Ticker screen on Lightweight Charts, with keyboard navigation and a data table (ADR-081) |
+| S4-T05 | [#45](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/45) | #204 | Watchlist management and a ranking table with a stable sort, exclusions, and API errors shown inline |
+| S4-T06 | [#46](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/46) | #203 | Runs history with Run now and polled progress; Settings with the config hash, the theme, and a memory-only token |
+| S4-T07 | [#47](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/47) | #198 | The API image serves `ui/dist` with cache headers, an SPA fallback, and a strict CSP |
+| S4-T08 | [#48](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/48) | #205 | Playwright stories against `make up` in the CI `e2e-tests` job, axe on every route in both themes, and the Today paint budget on kind |
+| S4-T09 | [#49](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/49) | #206 | `GET /api/v1/demo`, the DEMO DATA banner, the `/demo` tour, and one screenshot per screen in `demo-report/` |
+
+Supporting PRs: #197 asked the owner for merge permission on day one (owner item #31). The sprint-end branch `docs/s4-sprint-end` holds this entry, the checklist, GD-022 to GD-025, the audit fix for TS-DEP-149, and the merge order.
+
+### Spec sections updated
+
+- `docs/ARCHITECTURE.md`:
+  - ADR-076 (ribbon and overlays), ADR-080 (tokens and component tooling), and ADR-081 (Lightweight Charts 5.3, docs checked 2026-11-29)
+  - ADR-052: dev-only npm licenses, with argparse Python-2.0 added as a reviewed exception
+  - Section 6.1 `GET /api/v1/demo`, and the endpoint count is now 28
+  - The Sprint 4 as-built note for demo mode, and the `ci.yml` row for the e2e flow
+- `docs/DESIGN.md`: C-16 and 9.7 (the demo banner and tour), plus three Ticker deviations: cloud tints use `--up`/`--down` at 15%, markers are arrows, and an excluded ticker's title reads "Not scored".
+- `docs/TEST_PLAN.md`:
+  - TS-UI-001 to TS-UI-023, 029 to 032, 034 to 041, and 045 to 048 are Automated. Each story row names its spec under `ui/tests/e2e/stack/`.
+  - The audit moved TS-DEP-149 (the smoke check on the UI root) from Skipped to Automated.
+  - TS-UI-033 and TS-UI-042 stay Deferred (GD-023).
+- `docs/PRD.md`: A-40 records the ribbon source.
+- `docs/openapi.json`: the chart payload and `/api/v1/demo` are added.
+- `docs/GATE_DEBT.md`: GD-020 narrowed to the LLM mock, GD-017 updated, and GD-022 to GD-025 added.
+- `docs/OWNER_CHECKLIST.md`: #31 now holds the merge order.
+
+### Tests added (counts by type)
+
+Counts are on the sprint-end branch. Sprint 3's end is in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 38 (1,581 to 1,619) | Chart data, UI serving and CSP, the demo matrix, report, and API, the license generator, and the CI workflow |
+| Golden | 0 (9) | Unchanged |
+| Integration | 1 (68 to 69) | The 60-session rankings ribbon read from Postgres 17 |
+| Smoke | 5 (8 to 13) | UI deep links with the CSP, and TS-DEP-149. On Compose: 12 passed, 1 skipped (the track record, Sprint 6). On kind in CI: 11 passed, 2 skipped (before TS-DEP-149) |
+| UI unit (Vitest) | 518 (2 to 520) | Components, routes, store, client, chart model and engine, sort |
+| Playwright, mocked | 25 new (0) | `ui/tests/e2e/mocked`, against `vite preview` with a mocked API. The Ticker specs run under the production CSP |
+| Playwright, `make up` | 35 new (0) | `ui/tests/e2e/stack`: 18 story and shell tests, 16 axe tests (8 routes in 2 themes), and 1 paint test |
+| Playwright, demo | 1 spec, 7 screens (0) | `ui/tests/e2e/demo`, run by `make demo-verify` |
+
+With Postgres, `make coverage` gives 1,690 passed and 7 skipped.
+
+### Coverage delta
+
+With Postgres, Python coverage stayed at 97%. The code grew from 8,028 to 8,469 statements, and 212 are missed. The UI is now measured for the first time: 95.99% of statements, 90.17% of branches, and 97.47% of lines. Every threshold in `.coverage-thresholds.toml` passes.
+
+### What worked
+
+- #197 asked the owner on day one, and the owner merged #197 to #200 within about an hour of their opening. Without that, four PRs would have been stacked.
+- Building the shell (S4-T02) first let the four screen tasks run in parallel worktrees on one data layer. Each screen merged into the e2e branch with only TEST_PLAN conflicts.
+- Every story reads the published API payload before it asserts on the screen. So the same specs pass on the 1 buy and 2 sell fixture run and will pass on a future 3 and 2 run without changes. The Run now story pins the run date, so it also works on weekends.
+- Running the mocked Ticker specs under the production CSP caught the chart library's injected attribution `<style>` before it reached the image.
+- axe on the real stack in both themes passed on the first run on every route, because the components were axe-tested from S4-T01 onward.
+
+### What did not work
+
+- Five PRs stayed open at the same time again, because merges stopped after #200. The e2e PR has to merge last, since it merges T02 to T06 and T09.
+- A local `ui/node_modules` symlink, used to share installs between worktrees, was committed: the ignore rule was `node_modules/`, which does not match a symlink. It was found and removed at integration time.
+- T08 and T09 both changed `ui/playwright.config.ts` and a test asserted one of the two layouts. The failure showed up only in the integrated `make coverage` run, not on either PR.
+- T09's demo probe answered 404 outside demo mode, and T08's stack shell spec fails on any console error. Each PR was green alone, but `e2e-tests` on `develop` went red once both merged. The integrated branch had shown the same failure, and it was not checked before the merges. #210 makes the probe answer 204.
+- Several screens are missing pieces because the API lacks the data: there is no `/status` (freshness and health), no regime on `latest`, no earnings dates, company names, or relative volume, and no score history (GD-023, GD-024).
+- GD-013 (the VIX rule) had no task for the fourth sprint in a row.
+- The main bundle is 538 KB minified. That is over Vite's 500 KB warning, because the Ticker route is not split out.
+
+### What to change
+
+- Keep asking for daily merges, and merge the integration PR (here #205) right after the PRs it contains, so it does not go stale.
+- Do not share `node_modules` between worktrees by symlink. Run `npm ci` in each worktree. The ignore rule is fixed.
+- When two tasks touch one config file, run the full integrated `make coverage` before marking either PR ready.
+- Before asking for merges, check every CI job on the integrated branch, not only on each PR, and fix what fails there first.
+- An optional-feature probe should not answer 4xx in the normal case, because the browser logs every failed resource.
+- Plan the API fields the next screens need (status, regime, earnings, company names, relative volume, score history) as one Sprint 5 API task with contract tests.
+- Give GD-013 a Sprint 5 task with acceptance criteria, and lazy-load the Ticker route.

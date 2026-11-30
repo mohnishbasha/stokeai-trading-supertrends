@@ -1,0 +1,109 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+/* Watchlist and ranking screen (DESIGN 9.3). Tokens only. */
+.wl__toolbar,
+.wl__add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+  margin-block: var(--s-3);
+}
+
+.wl__field {
+  display: grid;
+  gap: var(--s-1);
+  color: var(--text-1);
+}
+
+.wl__field input,
+.wl__field select {
+  padding: var(--s-2);
+  background: var(--bg-3);
+  color: var(--text-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  font: inherit;
+}
+
+.wl__field input[aria-invalid="true"] {
+  border-color: var(--down);
+}
+
+.wl__count,
+.wl__hint,
+.wl__rows,
+.wl__name {
+  color: var(--text-1);
+}
+
+.wl__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--down);
+}
+
+.wl__scroll {
+  overflow-x: auto;
+}
+
+.wl__table td {
+  vertical-align: middle;
+}
+
+.wl__sort {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.wl__sort-mark {
+  display: inline-block;
+  min-width: 1em;
+  font-size: 0.75em;
+}
+
+.wl__ticker {
+  font-weight: var(--fw-600);
+}
+
+.wl__pick {
+  color: var(--text-1);
+  font-size: 0.85em;
+}
+
+.wl__ribbon {
+  min-width: 10rem;
+}
+
+.wl__h2 {
+  margin-block: var(--s-4) var(--s-2);
+  font-size: 1rem;
+}
+
+.wl__excluded ul,
+.wl__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wl__list li,
+.wl__excluded li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  padding-block: var(--s-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.wl__groups {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  margin-inline-start: auto;
+}

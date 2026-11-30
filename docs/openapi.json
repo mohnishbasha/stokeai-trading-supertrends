@@ -260,6 +260,10 @@
             ],
             "title": "Regime"
           },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
           "ripster": {
             "$ref": "#/components/schemas/RipsterBlock"
           },
@@ -311,6 +315,7 @@
           "expected_1d_move",
           "picked",
           "narrative",
+          "ribbon",
           "disclaimer"
         ],
         "title": "AnalysisResponse",
@@ -356,7 +361,7 @@
         "type": "object"
       },
       "BarsResponse": {
-        "description": "Bars and chart overlays for a ticker (FR-804). Overlay points carry `t` plus value fields.",
+        "description": "Bars and chart overlays for a ticker (FR-804, ARCHITECTURE 6.1).\n\nEvery overlay key is always present (an empty list when there is nothing to draw). Time series\npoints carry `t` plus value fields; `fibonacci`, `support` and `resistance` are the levels as\nof the last bar and carry no `t`. Overlays are presentation only and never feed a score.",
         "properties": {
           "bars": {
             "items": {
@@ -520,6 +525,76 @@
           "name"
         ],
         "title": "CreateGroupRequest",
+        "type": "object"
+      },
+      "DemoFunction": {
+        "description": "One row of the demo matrix with its live status.",
+        "properties": {
+          "detail": {
+            "description": "What was checked, or why it failed or was skipped.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "function": {
+            "title": "Function",
+            "type": "string"
+          },
+          "screen": {
+            "description": "The UI route that shows the function, such as /runs.",
+            "title": "Screen",
+            "type": "string"
+          },
+          "sprint": {
+            "description": "The sprint that adds the function's check.",
+            "title": "Sprint",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "SKIP"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function",
+          "sprint",
+          "screen",
+          "status",
+          "detail"
+        ],
+        "title": "DemoFunction",
+        "type": "object"
+      },
+      "DemoResponse": {
+        "description": "Demo mode is on: the banner copy and the demo matrix, checked read-only.",
+        "properties": {
+          "banner": {
+            "title": "Banner",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/DemoFunction"
+            },
+            "title": "Functions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "banner",
+          "checked_at",
+          "functions"
+        ],
+        "title": "DemoResponse",
         "type": "object"
       },
       "Excluded": {
@@ -1049,7 +1124,7 @@
         "type": "object"
       },
       "RankingItem": {
-        "description": "One ranked ticker.",
+        "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.",
         "properties": {
           "band": {
             "title": "Band",
@@ -1127,6 +1202,10 @@
             "title": "Regime",
             "type": "string"
           },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
           "st_dir_d": {
             "anyOf": [
               {
@@ -1168,7 +1247,8 @@
           "candidate",
           "flags",
           "groups",
-          "picked"
+          "picked",
+          "ribbon"
         ],
         "title": "RankingItem",
         "type": "object"
@@ -2183,6 +2263,31 @@
           }
         },
         "summary": "The active scoring config"
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "description": "The banner and every demo-matrix function with its screen and PASS, FAIL, or SKIP.",
+        "operationId": "demo_matrix_api_v1_demo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "Demo mode is off."
+          }
+        },
+        "summary": "Demo mode and the live demo matrix",
+        "tags": [
+          "demo"
+        ]
       }
     },
     "/api/v1/rankings": {

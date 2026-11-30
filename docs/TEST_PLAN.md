@@ -98,12 +98,12 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Golden | pytest | `tests/golden/` | `make test` | under 30 s |
 | Integration | pytest with testcontainers (Postgres) | `tests/integration/` | `make coverage`, CI `integration-tests` | under 5 min |
 | Contract | pytest, schemathesis or jsonschema against `docs/openapi.json`; provider contract suite | `tests/integration/contract/` | CI `integration-tests` | under 2 min |
-| E2E | Playwright | `ui/tests/e2e/` | CI `e2e-tests` against `make up` | under 10 min |
+| E2E | Playwright | `ui/tests/e2e/stack/` against the stack (`make e2e`), `ui/tests/e2e/mocked/` with every API call mocked (`npm run e2e:mocked`) | CI `e2e-tests` against `make up` (stack, screenshots and traces of failures in the `e2e-results` artifact) after the mocked suite | under 10 min |
 | Smoke | pytest | `tests/smoke/` | `make smoke` against `SMOKE_BASE_URL` | under 3 min |
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
-| Accessibility | axe via Playwright | `ui/tests/e2e/a11y/` | CI `e2e-tests` | under 3 min |
+| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/stack/a11y.spec.ts`; component axe checks in vitest | CI `e2e-tests` | under 3 min |
 | Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
 
 ---
@@ -1382,7 +1382,22 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-119 | `overlays_have_all_keys_and_no_nan` | Overlay keys, NaN-free | FR-804, S3-T09 | Automated |
 | TS-API-120 | `overlays_sma_warmup_points_are_omitted` | Warm-up omitted | FR-804, S3-T09 | Automated |
 | TS-API-121 | `overlays_weekly_series_labels_the_last_session_of_each_week` | Weekly resample | FR-804, ADR-033, S3-T09 | Automated |
-| TS-API-122 | `overlays_ribbon_is_last_ten_directions_oldest_first` | Ribbon string | FR-801, S3-T09 | Automated |
+| TS-API-122 | `overlays_ribbon_is_last_sixty_directions_oldest_first` | Ribbon string, 60 sessions (DESIGN 5.1, ADR-076) | FR-801, S4-T04 | Automated |
+| TS-API-123 | `overlays_supertrend_flips_marks_every_direction_change` | Flip markers with direction and price | FR-804, S4-T04 | Automated |
+| TS-API-124 | `overlays_ripster_has_all_five_clouds_with_state` | `ripster_c1` to `ripster_c5`, bullish or bearish state | FR-804, S4-T04 | Automated |
+| TS-API-125 | `overlays_macd_series_matches_indicator_and_omits_warmup` | MACD line, signal, histogram | FR-804, S4-T04 | Automated |
+| TS-API-126 | `overlays_rsi_series_and_divergence_markers_have_date_kind_indicator` | RSI(14) and divergence markers | FR-804, S4-T04 | Automated |
+| TS-API-127 | `overlays_volume_flow_split_sums_to_volume_and_is_labelled_estimated` | Buy plus sell equals volume; `quality` and `label` | FR-804, S4-T04 | Automated |
+| TS-API-128 | `overlays_fibonacci_levels_have_ratio_price_and_kind` | Levels as of the last bar | FR-804, S4-T04 | Automated |
+| TS-API-129 | `overlays_support_resistance_strength_word_matches_numeric` | `strong`, `moderate`, `weak` thresholds | FR-804, S4-T04 | Automated |
+| TS-API-130 | `overlays_truncated_series_gives_same_points_no_lookahead` | Points up to t unchanged when later bars are dropped | FR-804, S4-T04 | Automated |
+| TS-API-131 | `overlays_weekly_timeframe_has_every_key` | Weekly series uses weekly pivot widths | FR-804, S4-T04 | Automated |
+| TS-API-132 | `overlays_short_history_gives_empty_lists_not_errors` | Every key present, NaN-free | FR-804, S4-T04 | Automated |
+| TS-API-133 | `contract_api_rankings_items_carry_ribbon` | `ribbon` per ranking item | FR-802, S4-T04 | Automated |
+| TS-API-134 | `contract_api_analysis_carries_ribbon_for_scored_excluded_and_not_in_run` | `ribbon` on the analysis payload | FR-803, S4-T04 | Automated |
+| TS-API-135 | `contract_api_ticker_bars_returns_every_documented_overlay_key` | Key set of the bars response | FR-804, S4-T04 | Automated |
+| TS-API-136 | `it_rankings_ribbon_is_60_sessions_from_postgres` | `PgStore.ribbons` batch, one bars query | FR-802, S4-T04 | Automated |
+| TS-API-137 | `it_bars_overlays_full_set_over_real_bars_and_range` | All overlay keys over Postgres bars, range filter, weekly | FR-804, S4-T04 | Automated |
 
 ### 10.12 UI (TS-UI)
 
@@ -1390,54 +1405,54 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-UI-001 | `unit_ui_components_every_state_renders_button_card_badge_dial_ribbon_bar` | Each design-system component in each state | FR-7xx, S4-T01 | Deferred |
-| TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness | FR-7xx | Deferred |
-| TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store; token in memory by default | FR-7xx, S4-T06 | Deferred |
-| TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client | FR-7xx, S4-T02 | Deferred |
-| TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen | US-001, FR-7xx | Deferred |
-| TS-UI-006 | `e2e_us001_today_one_buy_shows_one_card_and_no_more_qualifying_buys_line` | Never pad in UI | US-001, FR-7xx | Deferred |
-| TS-UI-007 | `e2e_us001_today_empty_side_shows_nearest_miss_line` | Nearest miss | FR-7xx | Deferred |
-| TS-UI-008 | `e2e_us001_today_buy_and_sell_distinguishable_in_grayscale` | Not color alone | NFR-011, S4-T03 | Deferred |
-| TS-UI-009 | `e2e_us001_today_card_shows_flags_event_risk_and_estimated_order_flow` | Flags | FR-7xx | Deferred |
-| TS-UI-010 | `e2e_us001_today_card_shows_day_n_on_the_list_and_group_membership` | Card fields | FR-7xx | Deferred |
-| TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter | FR-7xx, S4-T03 | Deferred |
-| TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present) | US-002, FR-7xx | Deferred |
-| TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible | US-003 | Deferred |
-| TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management | US-004 | Deferred |
-| TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays | US-005 | Deferred |
-| TS-UI-016 | `e2e_us005_chart_supertrend_series_length_and_last_value_match_api` | Overlay matches API | US-005, S4-T04 | Deferred |
-| TS-UI-017 | `e2e_us005_chart_overlay_toggle_persists_per_browser` | Persistence | S4-T04 | Deferred |
-| TS-UI-018 | `e2e_us005_chart_keyboard_reachable_and_data_table_alternative_present` | Accessibility of chart | NFR-011, S4-T04 | Deferred |
-| TS-UI-019 | `e2e_us005_chart_subpanels_macd_rsi_volume_rendered` | Sub-panels | FR-7xx | Deferred |
-| TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings | US-006, S4-T05 | Deferred |
-| TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions | US-006, US-020 | Deferred |
-| TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error | S4-T05 | Deferred |
-| TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation | US-007 | Deferred |
+| TS-UI-001 | `unit_ui_components_every_state_renders_button_card_badge_dial_ribbon_bar` | Each design-system component in each state (DESIGN C-01 to C-12: D, H, F, X, L, E, R, S where the spec defines them); `ui/src/components/*.test.tsx` | FR-7xx, S4-T01 | Automated |
+| TS-UI-002 | `unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties` | Token completeness: `tokens.css` carries every DESIGN 2.3 color with the same value in both themes, dark is the default, type and spacing scales, no external asset, reduced motion and focus ring rules; `ui/src/styles/tokens.test.ts` | FR-7xx, S4-T01 | Automated |
+| TS-UI-003 | `unit_ui_store_theme_selected_date_token_persistence_rules` | Zustand store: theme and overlays persist, selected date and token are memory only, the token goes to its own key only after the warning is acknowledged; `ui/src/store/ui.test.ts`, `ui/src/routes/Settings.test.tsx` | FR-7xx, S4-T02, S4-T06 | Automated |
+| TS-UI-004 | `unit_ui_lib_api_client_error_500_surfaces_error_state` | Typed client from `docs/openapi.json` (`make openapi`, `generate-api-client.sh --check` in `make check`): problem mapping, bearer header on mutations, one hook per endpoint; `ui/src/lib/api/*.test.ts*` | FR-7xx, S4-T02 | Automated |
+| TS-UI-005 | `e2e_us001_today_shows_three_buys_two_sells_without_clicks` | Today screen; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-001, FR-7xx | Automated |
+| TS-UI-006 | `e2e_us001_today_one_buy_shows_one_card_and_no_more_qualifying_buys_line` | Never pad in UI; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | US-001, FR-7xx | Automated |
+| TS-UI-007 | `e2e_us001_today_empty_side_shows_nearest_miss_line` | Nearest miss; `ui/src/routes/Today.test.tsx`, `ui/src/components/PickCard.test.tsx` | FR-7xx | Automated |
+| TS-UI-008 | `e2e_us001_today_buy_and_sell_distinguishable_in_grayscale` | Not color alone; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | NFR-011, S4-T03 | Automated |
+| TS-UI-009 | `e2e_us001_today_card_shows_flags_event_risk_and_estimated_order_flow` | Flags; `ui/src/components/PickCard.test.tsx` | FR-7xx | Automated |
+| TS-UI-010 | `e2e_us001_today_card_shows_day_n_on_the_list_and_group_membership` | Card fields; `ui/src/components/PickCard.test.tsx`, `ui/src/routes/Today.test.tsx` | FR-7xx | Automated |
+| TS-UI-011 | `e2e_us001_today_group_filter_reranks_without_changing_published_picks` | Group filter; `ui/src/routes/Today.test.tsx`, `ui/tests/e2e/mocked/today-screen.spec.ts` | FR-7xx, S4-T03 | Automated |
+| TS-UI-012 | `e2e_us002_card_shows_narrative_and_factor_breakdown_in_one_view` | Read a card in under 30 seconds (content present); `ui/src/components/PickCard.test.tsx`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-002, FR-7xx | Automated |
+| TS-UI-013 | `e2e_us003_ticker_shows_supertrend_direction_and_bars_since_flip` | Supertrend visible: header reads daily and weekly direction and bars since flip, with the ribbon; `ui/src/routes/Ticker.test.tsx`; against `make up`: `ui/tests/e2e/stack/us003-ticker.spec.ts` | US-003, S4-T04 | Automated |
+| TS-UI-014 | `e2e_us004_watchlist_add_remove_group_ticker_roundtrip` | Watchlist management; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | US-004 | Automated |
+| TS-UI-015 | `e2e_us005_ticker_chart_overlays_supertrend_sma_fib_levels_present` | Chart overlays: payload to series, levels, markers and clouds mapping, toggle defaults and hints, engine series per pane; `ui/src/lib/chart/model.test.ts`, `ui/src/lib/chart/engine.test.ts`, `ui/src/routes/Ticker.test.tsx`; against `make up`: `ui/tests/e2e/stack/us003-ticker.spec.ts` | US-005, S4-T04 | Automated |
+| TS-UI-016 | `e2e_us005_chart_supertrend_series_length_and_last_value_match_api` | Overlay matches API, and the chart runs under the production CSP with no violation; `ui/src/lib/chart/model.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts`; against `make up`: `ui/tests/e2e/stack/us003-ticker.spec.ts` | US-005, S4-T04 | Automated |
+| TS-UI-017 | `e2e_us005_chart_overlay_toggle_persists_per_browser` | Persistence across a reload, and Reset overlays; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; against `make up`: `ui/tests/e2e/stack/us003-ticker.spec.ts` | S4-T04 | Automated |
+| TS-UI-018 | `e2e_us005_chart_keyboard_reachable_and_data_table_alternative_present` | Accessibility of chart: arrow, Shift, Home, End and Escape keys with a live region, zoom and pan buttons, View as table; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; against `make up`: `ui/tests/e2e/stack/us003-ticker.spec.ts` | NFR-011, S4-T04 | Automated |
+| TS-UI-019 | `e2e_us005_chart_subpanels_macd_rsi_volume_rendered` | Sub-panels: volume with the estimated buy and sell split, MACD with histogram, RSI with divergence markers; `ui/src/lib/chart/engine.test.ts`, `ui/src/routes/Ticker.test.tsx` | FR-7xx, S4-T04 | Automated |
+| TS-UI-020 | `e2e_us006_rankings_table_sortable_stable_with_trend_ribbon` | Rankings; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | US-006, S4-T05 | Automated |
+| TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, US-020 | Automated |
+| TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | S4-T05 | Automated |
+| TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation: the card shows the level and rule (`ui/src/components/PickCard.test.tsx`), and the Ticker draws and lists the level from the published pick (`ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`); against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` (card) and `us003-ticker.spec.ts` (Ticker) | US-007 | Automated |
 | TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
 | TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
 | TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
 | TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime | US-009, S5-T06 | Deferred |
 | TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk | US-010, S5-T06 | Deferred |
-| TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run | US-011, S4-T06 | Deferred |
-| TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress | US-011 | Deferred |
-| TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency | S4-T06 | Deferred |
-| TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse | US-012, FR-7xx | Deferred |
-| TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings) | FR-7xx, S4 checklist | Deferred |
-| TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state | FR-7xx, S4-T02 | Deferred |
-| TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer | A§9, FR-7xx | Deferred |
-| TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice | A§9 | Deferred |
-| TS-UI-037 | `e2e_ui_settings_no_secret_rendered_token_in_memory_by_default` | Secrets | NFR-009, S4-T06 | Deferred |
-| TS-UI-038 | `e2e_ui_settings_token_in_local_storage_requires_warning_acknowledgement` | Optional persistence | S4-T06 | Deferred |
-| TS-UI-039 | `e2e_ui_today_first_meaningful_paint_under_1_5s_against_kind_install` | NFR-003 | NFR-003, S4 checklist | Deferred |
-| TS-UI-040 | `e2e_ui_demo_banner_present_on_every_route_when_demo_mode_absent_otherwise` | Banner | S4-T09 | Deferred |
-| TS-UI-041 | `e2e_ui_demo_tour_lists_every_function_in_demo_matrix_with_status` | `/demo` | S4-T09 | Deferred |
+| TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
+| TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011 | Automated |
+| TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | S4-T06 | Automated |
+| TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse; `ui/src/routes/Today.test.tsx`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-012, FR-7xx | Automated |
+| TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings). Ticker loading, no bars, bars error with Retry, excluded and not found are in `ui/src/routes/Ticker.test.tsx`; other screens pending | FR-7xx, S4 checklist | Deferred |
+| TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state with title, detail, request ID and a working Retry; render errors hit AppErrorBoundary; `ui/src/routes/routes.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, S4-T02 | Automated |
+| TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer on Today, the date route, Ticker and Watchlist; against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | A§9, FR-7xx | Automated |
+| TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice, project statement, license link and version in the footer; `ui/src/components/AppShell.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | A§9 | Automated |
+| TS-UI-037 | `e2e_ui_settings_no_secret_rendered_token_in_memory_by_default` | Secrets; `ui/src/routes/SettingsScreen.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | NFR-009, S4-T06 | Automated |
+| TS-UI-038 | `e2e_ui_settings_token_in_local_storage_requires_warning_acknowledgement` | Optional persistence; `ui/src/routes/SettingsScreen.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts` | S4-T06 | Automated |
+| TS-UI-039 | `e2e_ui_today_first_meaningful_paint_under_1_5s_against_kind_install` | NFR-003: first pick card or empty-side line visible under 1.5 s from navigation; against `make up`: `ui/tests/e2e/stack/perf.spec.ts`. The same spec runs against kind with `SMOKE_BASE_URL` set to the kind host port | NFR-003, S4 checklist | Automated |
+| TS-UI-040 | `e2e_ui_demo_banner_present_on_every_route_when_demo_mode_absent_otherwise` | Banner on every route only in demo mode (`GET /api/v1/demo` 200), sticky, a "Demo mode" region, not dismissible; no banner and no Demo link when the endpoint is 204 (or 404 from an older server), asked once, so the stack shell spec (TS-UI-036) sees no console error; `ui/src/components/DemoBanner.test.tsx`, `ui/src/routes/Demo.test.tsx`, `ui/tests/e2e/mocked/demo.spec.ts`, `tests/unit/api/test_demo_api.py` | S4-T09 | Automated |
+| TS-UI-041 | `e2e_ui_demo_tour_lists_every_function_in_demo_matrix_with_status` | `/demo`: every matrix function with status as word and shape, a link to its screen, the sprint, the counts; skeleton, error with Retry, not-found outside demo mode; read-only live checks cached 30 s; `ui/src/routes/Demo.test.tsx`, `ui/tests/e2e/mocked/demo.spec.ts`, `tests/unit/api/test_demo_api.py`, `tests/unit/test_demo_matrix.py` | S4-T09 | Automated |
 | TS-UI-042 | `e2e_ui_stale_data_banner_shown_when_latest_run_older_than_last_session` | Stale state | FR-7xx, US-020 | Deferred |
 | TS-UI-043 | `e2e_ui_narrative_source_tag_shows_model_name_or_template` | Tag | FR-7xx, S5-T06 | Deferred |
 | TS-UI-044 | `e2e_ui_narrative_rendered_as_plain_text_script_tag_inert` | XSS | A§9 | Deferred |
-| TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean | A§9, S4-T07 | Deferred |
-| TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag | FR-7xx | Deferred |
-| TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html` | S4-T09 | Deferred |
-| TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme | FR-7xx, DESIGN | Deferred |
+| TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean: no console error or CSP refusal on each route; against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | A§9, S4-T07 | Automated |
+| TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag: `daily_estimate_flow` maps to "Estimated order flow: daily estimate" with the 0.6 weight tooltip; `ui/src/components/DataQualityTag.test.tsx` | FR-7xx, S4-T01 | Automated |
+| TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html`: one full-page screenshot per screen (7) with relative paths, inline CSS, no external link or script; the screens row fails naming the screen when one fails or none is written; `--no-ui` skips; `tests/unit/test_demo_report.py`, `ui/tests/e2e/demo/screens.spec.ts` (run by `make demo-verify`) | S4-T09 | Automated |
+| TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme toggle dark, light, system on `data-theme`, persisted; `ui/src/components/AppShell.test.tsx` and against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | FR-7xx, DESIGN | Automated |
 | TS-UI-049 | `e2e_ui_visual_regression_today_and_ticker_light_and_dark_baseline` | Screenshot comparison | FR-7xx | Skipped: pixel baselines are brittle across OS and font rendering; manual: review `demo-report/` screenshots in section 12 and attach to the release PR |
 
 ### 10.13 CLI (TS-CLI)
@@ -1580,7 +1595,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: section 9.4 commands, record digest and result in the release PR |
 | TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published` |
 | TS-DEP-032 | `demo_compose_runs_app_worker_and_a_one_shot_seed_in_demo_mode`, `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data`, `make_demo_builds_starts_and_prints_the_url`, `ci_demo_job_runs_make_demo_then_demo_verify_and_uploads_the_report` | Demo mode: Compose wiring, demo watchlist with one excluded ticker, `make demo` ends with the URL; CI job `demo` runs it live and logs the duration (3-minute budget) | A§10, S3-T13 | Automated |
-| TS-DEP-033 | `demo_verify_all_sprint_3_rows_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, later-sprint rows SKIP, exit 1 on any FAIL, `demo-report/index.html` with the banner, token never printed | A§10, S3-T13 | Automated |
+| TS-DEP-033 | `demo_verify_all_sprint_3_rows_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, later-sprint rows SKIP, exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed | A§10, S3-T13, S4-T09 | Automated |
 | TS-DEP-034 | `unit_demo_mode_cannot_use_a_real_provider`, `unit_demo_seed_requires_demo_mode` | Guard: demo mode with a real provider is a configuration error; the seed refuses to run without `SUPERTRENDS_DEMO=1` | A§10, S3-T13 | Automated |
 | TS-DEP-035 | `unit_demo_seed_replays_the_last_60_sessions_in_order`, `unit_demo_seed_skips_published_dates_and_honours_days`, `unit_demo_seed_failed_run_exits_1`, `demo_verify_replayed_history_needs_60_published_days` | Seed: the last 60 XNYS sessions oldest first with trigger `demo`, resumable, a failed run exits 1; the live replay through the real orchestrator is CI job `demo` (matrix row "Replayed history") | A§10, S3-T13 | Automated |
 | TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction` | Synthetic tickers constructed for it | A§10, S3-T13 | Deferred: the fixture universe gives 1 buy and 2 sells; reshaping it changes the golden hashes (GATE_DEBT GD-021) |
@@ -1642,12 +1657,17 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-146 | `smoke_watchlist_round_trip_with_token` | Add then remove a symbol; the list reflects each step | 9.1 check 4, S3-T12 | Automated |
 | TS-DEP-147 | `smoke_watchlist_writes_without_token_are_401` | The same writes without the token are 401 and change nothing | 9.1 check 4, S3-T12 | Automated |
 | TS-DEP-148 | `smoke_ui_shell_served` | `/` serves the UI shell | 9.1 check 7, S3-T12 | Automated |
-| TS-DEP-149 | `smoke_ui_root_shows_as_of_date_and_disclaimer` | Skipped until the Today screen exists (S4) | 9.1 check 7 | Skipped: Today screen arrives in Sprint 4; manual: open `/` and read the as-of date and disclaimer |
+| TS-DEP-149 | `smoke_ui_root_shows_as_of_date_and_disclaimer` | `/` loads a bundle carrying the "As of" line and the disclaimer, and `recommendations/latest` serves the date and the disclaimer; `tests/smoke/test_health.py`. The rendered page is asserted in a browser by `ui/tests/e2e/stack/shell.spec.ts` and `us001-today.spec.ts` | 9.1 check 7 | Automated |
 | TS-DEP-150 | `smoke_track_record_responds_with_sample_sizes` | Skipped until `GET /api/v1/track-record` exists (S6) | 9.1 check 6 | Skipped: track record arrives in Sprint 6; manual: `curl -fsS $BASE/api/v1/track-record` |
 | TS-DEP-151 | `unit_dependabot_never_bumps_the_postgres_major` | Compose Postgres stays on the major that CI and the chart pin; majors are an owner decision | fix | Automated |
 | TS-DEP-152 | `unit_worker_loop_beats_before_every_poll` | The worker touches its heartbeat before each poll | ADR-075, S3-T12 | Automated |
 | TS-DEP-153 | `unit_compose_worker_heartbeat_healthcheck_fixture_watchlist` | The Compose worker healthcheck reads the heartbeat on its tmpfs; app and worker seed the fixture watchlist | ADR-075, S3-T12 | Automated |
 | TS-DEP-154 | `chart_kind_profile_seeds_the_fixture_watchlist_only` | kind sets `SUPERTRENDS_WATCHLIST_SEED`; the default profile leaves it unset | ADR-075, S3-T12 | Automated |
+| TS-DEP-155 | `unit_ui_assets_served_with_immutable_year_long_cache` | `/assets/app-abc123.js` returns 200 with `Cache-Control: public, max-age=31536000, immutable` | A§6.1, A§10, S4-T07 | Automated |
+| TS-DEP-156 | `unit_ui_index_html_served_with_no_cache` | `/` and `/index.html` return the shell with `Cache-Control: no-cache` | A§6.1, S4-T07 | Automated |
+| TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/ticker/BRK.B` (dotted symbols, SYMBOL_PATTERN), `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
+| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` and `/mcp` stay problem+json 404; `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
+| TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
@@ -1690,6 +1710,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Deferred |
 | TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md` |
 | TS-SEC-037 | `unit_network_outbound_connection_attempt_fails_blocked` | Unit tests run with sockets disabled (`pytest-socket`: `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1`); an outbound connection raises `SocketConnectBlockedError`, loopback still works | A§7, Sprint 1 checklist, S1-T02 | Automated |
+| TS-SEC-038 | `unit_security_headers_on_every_response_including_api_probe_and_error_responses` | CSP (exact string), nosniff, Referrer-Policy, COOP, Permissions-Policy on UI, API, 404, and 421 responses | A§6.1, A§9, S4-T07 | Automated |
+| TS-SEC-039 | `unit_security_csp_forbids_inline_script_and_style_and_external_connect` | The CSP has no `unsafe-inline`, `unsafe-eval`, or wildcard source; `connect-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'` | A§9, S4-T07 | Automated |
+| TS-SEC-040 | `it_security_built_index_html_has_no_inline_script_or_style` | When `ui/dist/index.html` exists (after `npm run build`), it holds no inline `<script>`, `<style>`, `style=`, or `on*=` handler | A§9, S4-T07 | Automated |
 
 ### 10.18 Accessibility (TS-A11Y)
 
@@ -1697,7 +1720,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 |---|---|---|---|---|
 | TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | axe run on `/`, `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, `/settings`, `/date/:date` | NFR-011, S4 checklist | Deferred |
 | TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same in light theme | NFR-011 | Deferred |
-| TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs | NFR-011, S4-T01 | Deferred |
+| TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs (WCAG relative luminance in `ui/src/lib/contrast.ts`, pairs from DESIGN 2.1, 2.2 and 2.5, with a negative control); `ui/src/styles/tokens.test.ts`. jsdom does not lay out or paint, so axe in vitest cannot compute contrast; the token pairs are checked here and rendered contrast is left to the Playwright axe runs (TS-A11Y-001, TS-A11Y-002) | NFR-011, S4-T01 | Automated |
 | TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | Grayscale screenshot check | NFR-011 | Deferred |
 | TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Non-color encoding | NFR-011 | Deferred |
 | TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | ARIA | NFR-011 | Deferred |
@@ -1708,6 +1731,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | `prefers-reduced-motion` | NFR-011 | Deferred |
 | TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Zoom | NFR-011 | Deferred |
 | TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR |
+| TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
 ### 10.19 Scenario count summary
 
@@ -1730,7 +1754,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
 | Security | TS-SEC | 37 |
-| Accessibility | TS-A11Y | 13 |
+| Accessibility | TS-A11Y | 14 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
 

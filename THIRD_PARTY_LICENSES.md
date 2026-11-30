@@ -13,6 +13,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | annotated-types | 0.8.0 | MIT | runtime |
 | anyio | 4.16.0 | MIT | runtime |
 | ast_serialize | 0.13.1 | MIT | dev |
+| attrs | 26.1.0 | MIT | dev |
 | boolean.py | 5.0 | BSD-2-Clause | dev |
 | CacheControl | 0.14.4 | Apache-2.0 | dev |
 | certifi | 2026.10.23 | Mozilla Public License 2.0 (MPL 2.0) | runtime |
@@ -22,15 +23,17 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | cyclonedx-python-lib | 11.12.0 | Apache Software License | dev |
 | defusedxml | 0.7.1 | Python Software Foundation License | dev |
 | exchange_calendars | 4.13.3 | Apache-2.0 | runtime |
-| fastapi | 0.163.0 | MIT | runtime |
+| fastapi | 0.165.0 | MIT | runtime |
 | filelock | 4.2.10 | MIT | dev |
 | h11 | 0.16.0 | MIT License | runtime |
 | httpcore | 1.0.9 | BSD-3-Clause | runtime |
 | httptools | 0.9.0 | MIT | runtime |
-| httpx | 0.28.1 | BSD License | runtime |
-| hypothesis | 6.170.15 | MPL-2.0 | dev |
+| httpx | 0.29.0 | BSD-3-Clause | runtime |
+| hypothesis | 6.170.17 | MPL-2.0 | dev |
 | idna | 3.20 | BSD-3-Clause | runtime |
 | iniconfig | 2.3.1 | MIT | dev |
+| jsonschema | 4.26.0 | MIT | dev |
+| jsonschema-specifications | 2025.9.1 | MIT | dev |
 | korean_lunar_calendar | 0.4.0 | MIT | runtime |
 | librt | 0.16.0 | MIT | dev |
 | license-expression | 30.4.4 | Apache-2.0 | dev |
@@ -41,7 +44,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | msgpack | 1.2.4 | Apache-2.0 | dev |
 | mypy | 2.4.1 | MIT | dev |
 | mypy_extensions | 1.2.0 | MIT | dev |
-| numpy | 2.5.4 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | runtime |
+| numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | runtime |
 | opentelemetry-api | 1.45.2 | Apache-2.0 | runtime |
 | packageurl-python | 0.17.6 | MIT License | dev |
 | packaging | 26.3 | Apache-2.0 OR BSD-2-Clause | dev |
@@ -56,9 +59,9 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | psycopg | 3.3.9 | LGPL-3.0-only | runtime |
 | psycopg-binary | 3.3.9 | LGPL-3.0-only | runtime |
 | py-serializable | 2.2.0 | Apache Software License | dev |
-| pydantic | 2.14.3 | MIT | runtime |
+| pydantic | 2.14.4 | MIT | runtime |
 | pydantic-settings | 2.16.3 | MIT | runtime |
-| pydantic_core | 2.50.4 | MIT | runtime |
+| pydantic_core | 2.50.5 | MIT | runtime |
 | Pygments | 2.21.0 | BSD-2-Clause | runtime |
 | pyluach | 2.3.0 | MIT License | runtime |
 | pyparsing | 3.3.3 | MIT | dev |
@@ -68,20 +71,22 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | pytest-socket | 0.8.1 | MIT | dev |
 | python-dateutil | 4.0.0 | BSD-3-Clause | runtime |
 | python-dotenv | 1.2.4 | BSD-3-Clause | runtime |
-| PyYAML | 6.0.3 | MIT License | runtime |
+| PyYAML | 6.0.4 | MIT License | runtime |
+| referencing | 0.37.0 | MIT | dev |
 | requests | 2.34.2 | Apache Software License | dev |
 | rich | 15.0.0 | MIT License | runtime |
-| ruff | 0.17.5 | MIT | dev |
+| rpds-py | 2026.9.1 | MIT | dev |
+| ruff | 0.17.6 | MIT | dev |
 | shellingham | 1.5.4 | ISC License (ISCL) | runtime |
 | sortedcontainers | 2.4.0 | Apache Software License | dev |
-| SQLAlchemy | 2.1.8 | MIT | runtime |
+| SQLAlchemy | 2.1.9 | MIT | runtime |
 | starlette | 1.10.0 | BSD-3-Clause | runtime |
 | structlog | 26.1.0 | MIT OR Apache-2.0 | runtime |
 | tomli | 2.5.0 | MIT | dev |
 | tomli_w | 1.2.0 | MIT License | dev |
 | toolz | 1.2.0 | BSD-3-Clause | runtime |
-| typer | 0.29.1 | MIT | runtime |
-| types-PyYAML | 6.0.12.20261113 | Apache-2.0 | dev |
+| typer | 0.29.3 | MIT | runtime |
+| types-PyYAML | 6.0.12.20261122 | Apache-2.0 | dev |
 | typing-inspection | 0.4.5 | MIT | runtime |
 | typing_extensions | 4.16.0 | PSF-2.0 | runtime |
 | tzdata | 2026.6 | Apache-2.0 | runtime |
@@ -144,6 +149,10 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | @napi-rs/wasm-runtime | 1.2.6 | MIT | dev |
 | @oxc-project/types | 0.156.0 | MIT | dev |
 | @playwright/test | 1.65.1 | Apache-2.0 | dev |
+| @redocly/ajv | 8.11.2 | MIT | dev |
+| @redocly/config | 0.22.0 | MIT | dev |
+| @redocly/openapi-core | 1.34.24 | MIT | dev |
+| @remix-run/route-pattern | 0.22.1 | MIT | runtime |
 | @rolldown/binding-android-arm-eabi | 1.2.19 | MIT | dev |
 | @rolldown/binding-android-arm64 | 1.2.19 | MIT | dev |
 | @rolldown/binding-darwin-arm64 | 1.2.19 | MIT | dev |
@@ -161,9 +170,12 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT | dev |
 | @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | dev |
 | @rolldown/pluginutils | 1.1.1 | MIT | dev |
+| @tanstack/query-core | 5.108.4 | MIT | runtime |
+| @tanstack/react-query | 5.108.4 | MIT | runtime |
 | @testing-library/dom | 10.4.2 | MIT | dev |
-| @testing-library/jest-dom | 7.0.1 | MIT | dev |
+| @testing-library/jest-dom | 8.0.0 | MIT | dev |
 | @testing-library/react | 16.3.3 | MIT | dev |
+| @testing-library/user-event | 14.6.13 | MIT | dev |
 | @tybys/wasm-util | 0.10.4 | MIT | dev |
 | @types/aria-query | 5.0.4 | MIT | dev |
 | @types/chai | 5.2.3 | MIT | dev |
@@ -171,47 +183,55 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | @types/esrecurse | 4.3.1 | MIT | dev |
 | @types/estree | 1.0.10 | MIT | dev |
 | @types/json-schema | 7.0.15 | MIT | dev |
-| @types/node | 22.20.5 | MIT | dev |
-| @types/react | 19.3.0 | MIT | dev |
-| @types/react-dom | 19.3.0 | MIT | dev |
-| @typescript-eslint/eslint-plugin | 8.72.2 | MIT | dev |
-| @typescript-eslint/parser | 8.72.2 | MIT | dev |
-| @typescript-eslint/project-service | 8.72.2 | MIT | dev |
-| @typescript-eslint/scope-manager | 8.72.2 | MIT | dev |
-| @typescript-eslint/tsconfig-utils | 8.72.2 | MIT | dev |
-| @typescript-eslint/type-utils | 8.72.2 | MIT | dev |
-| @typescript-eslint/types | 8.72.2 | MIT | dev |
-| @typescript-eslint/typescript-estree | 8.72.2 | MIT | dev |
-| @typescript-eslint/utils | 8.72.2 | MIT | dev |
-| @typescript-eslint/visitor-keys | 8.72.2 | MIT | dev |
+| @types/node | 26.6.11 | MIT | dev |
+| @types/react | 19.3.3 | MIT | runtime |
+| @types/react-dom | 19.3.0 | MIT | runtime |
+| @typescript-eslint/eslint-plugin | 8.74.0 | MIT | dev |
+| @typescript-eslint/parser | 8.74.0 | MIT | dev |
+| @typescript-eslint/project-service | 8.74.0 | MIT | dev |
+| @typescript-eslint/scope-manager | 8.74.0 | MIT | dev |
+| @typescript-eslint/tsconfig-utils | 8.74.0 | MIT | dev |
+| @typescript-eslint/type-utils | 8.74.0 | MIT | dev |
+| @typescript-eslint/types | 8.74.0 | MIT | dev |
+| @typescript-eslint/typescript-estree | 8.74.0 | MIT | dev |
+| @typescript-eslint/utils | 8.74.0 | MIT | dev |
+| @typescript-eslint/visitor-keys | 8.74.0 | MIT | dev |
 | @vitejs/plugin-react | 6.3.0 | MIT | dev |
-| @vitest/coverage-v8 | 5.1.0 | MIT | dev |
-| @vitest/istanbul-lib-coverage | 2.1.0 | MIT | dev |
-| @vitest/istanbul-lib-report | 2.1.0 | MIT | dev |
-| @vitest/mocker | 5.1.0 | MIT | dev |
-| @vitest/spy | 5.1.0 | MIT | dev |
+| @vitest/coverage-v8 | 5.1.2 | MIT | dev |
+| @vitest/istanbul-lib-coverage | 2.1.1 | MIT | dev |
+| @vitest/istanbul-lib-report | 2.1.1 | MIT | dev |
+| @vitest/mocker | 5.1.2 | MIT | dev |
+| @vitest/spy | 5.1.2 | MIT | dev |
 | acorn | 8.19.0 | MIT | dev |
 | acorn-jsx | 5.3.2 | MIT | dev |
+| agent-base | 7.1.4 | MIT | dev |
 | ajv | 6.15.0 | MIT | dev |
+| ansi-colors | 4.1.3 | MIT | dev |
 | ansi-regex | 5.0.1 | MIT | dev |
 | ansi-styles | 5.2.0 | MIT | dev |
+| argparse | 2.0.1 | Python-2.0 | dev |
 | aria-query | 5.3.0 | Apache-2.0 | dev |
 | assertion-error | 2.0.1 | MIT | dev |
 | ast-v8-to-istanbul | 1.0.8 | MIT | dev |
+| axe-core | 4.14.1 | MPL-2.0 | dev |
+| balanced-match | 1.0.2 | MIT | dev |
 | balanced-match | 4.0.4 | MIT | dev |
 | baseline-browser-mapping | 2.11.37 | Apache-2.0 | dev |
 | bcp-47 | 2.1.2 | MIT | dev |
 | bcp-47-match | 2.0.3 | MIT | dev |
+| brace-expansion | 2.1.8 | MIT | dev |
 | brace-expansion | 5.0.13 | MIT | dev |
 | browserslist | 4.29.5 | MIT | dev |
 | cacheable | 2.5.0 | MIT | dev |
 | caniuse-lite | 1.0.30001826 | CC-BY-4.0 | dev |
 | chai | 6.3.0 | MIT | dev |
+| change-case | 5.4.4 | MIT | dev |
+| colorette | 1.4.0 | MIT | dev |
 | convert-source-map | 2.0.0 | MIT | dev |
-| cookie | 1.1.1 | MIT | runtime |
+| cookie-es | 3.1.1 | MIT | runtime |
 | cross-spawn | 7.0.6 | MIT | dev |
 | css.escape | 1.5.1 | MIT | dev |
-| csstype | 3.2.3 | MIT | dev |
+| csstype | 3.2.3 | MIT | runtime |
 | data-urls | 8.0.0 | MIT | dev |
 | debug | 4.4.3 | MIT | dev |
 | decimal.js | 10.6.0 | MIT | dev |
@@ -227,7 +247,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | escape-string-regexp | 4.0.0 | MIT | dev |
 | eslint | 10.15.0 | MIT | dev |
 | eslint-plugin-react-hooks | 7.1.1 | MIT | dev |
-| eslint-plugin-react-refresh | 0.5.7 | MIT | dev |
+| eslint-plugin-react-refresh | 0.5.8 | MIT | dev |
 | eslint-scope | 9.1.2 | BSD-2-Clause | dev |
 | eslint-visitor-keys | 3.4.3 | Apache-2.0 | dev |
 | eslint-visitor-keys | 5.0.1 | Apache-2.0 | dev |
@@ -238,6 +258,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | estree-walker | 3.0.3 | MIT | dev |
 | esutils | 2.0.3 | BSD-2-Clause | dev |
 | expect-type | 1.4.0 | Apache-2.0 | dev |
+| fancy-canvas | 2.1.0 | MIT | runtime |
 | fast-deep-equal | 3.1.3 | MIT | dev |
 | fast-json-stable-stringify | 2.1.0 | MIT | dev |
 | fast-levenshtein | 2.0.6 | MIT | dev |
@@ -256,10 +277,12 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | hookified | 1.15.1 | MIT | dev |
 | hookified | 2.2.0 | MIT | dev |
 | html-encoding-sniffer | 7.0.0 | MIT | dev |
+| https-proxy-agent | 7.0.6 | MIT | dev |
 | ignore | 5.3.2 | MIT | dev |
-| ignore | 7.0.14 | MIT | dev |
+| ignore | 7.0.17 | MIT | dev |
 | imurmurhash | 0.1.4 | MIT | dev |
 | indent-string | 4.0.0 | MIT | dev |
+| index-to-position | 1.2.0 | MIT | dev |
 | is-alphabetical | 2.0.1 | MIT | dev |
 | is-alphanumerical | 2.0.1 | MIT | dev |
 | is-decimal | 2.0.1 | MIT | dev |
@@ -267,11 +290,14 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | is-glob | 4.0.3 | MIT | dev |
 | is-potential-custom-element-name | 1.0.1 | MIT | dev |
 | isexe | 2.0.0 | ISC | dev |
+| js-levenshtein | 1.1.6 | MIT | dev |
 | js-tokens | 10.0.0 | MIT | dev |
 | js-tokens | 4.0.0 | MIT | dev |
+| js-yaml | 4.3.2 | MIT | dev |
 | jsdom | 31.0.1 | MIT | dev |
 | jsesc | 3.1.0 | MIT | dev |
 | json-schema-traverse | 0.4.1 | MIT | dev |
+| json-schema-traverse | 1.0.0 | MIT | dev |
 | json-stable-stringify-without-jsonify | 1.0.1 | MIT | dev |
 | json5 | 2.2.3 | MIT | dev |
 | keyv | 5.6.0 | MIT | dev |
@@ -288,6 +314,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | dev |
 | lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | dev |
 | lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | dev |
+| lightweight-charts | 5.3.0 | Apache-2.0 | runtime |
 | locate-path | 6.0.0 | MIT | dev |
 | lru-cache | 11.5.3 | BlueOak-1.0.0 | dev |
 | lru-cache | 5.1.1 | ISC | dev |
@@ -295,16 +322,20 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | magic-string | 1.4.5 | MIT | dev |
 | magicast | 0.5.5 | MIT | dev |
 | min-indent | 1.0.1 | MIT | dev |
-| minimatch | 10.2.6 | BlueOak-1.0.0 | dev |
 | minimatch | 11.0.8 | BlueOak-1.0.0 | dev |
+| minimatch | 5.1.9 | ISC | dev |
 | ms | 2.1.3 | MIT | dev |
 | nanoid | 3.3.20 | MIT | dev |
 | natural-compare | 1.4.0 | MIT | dev |
 | node-releases | 2.0.64 | MIT | dev |
 | obug | 3.0.0 | MIT | dev |
+| openapi-fetch | 0.17.0 | MIT | runtime |
+| openapi-typescript | 7.13.0 | MIT | dev |
+| openapi-typescript-helpers | 0.1.0 | MIT | runtime |
 | optionator | 0.9.4 | MIT | dev |
 | p-limit | 3.1.0 | MIT | dev |
 | p-locate | 5.0.0 | MIT | dev |
+| parse-json | 8.3.0 | MIT | dev |
 | parse5 | 8.1.1 | MIT | dev |
 | parse5-parser-stream | 8.1.1 | MIT | dev |
 | path-exists | 4.0.0 | MIT | dev |
@@ -313,6 +344,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | picomatch | 4.0.7 | MIT | dev |
 | playwright | 1.65.1 | Apache-2.0 | dev |
 | playwright-core | 1.65.1 | Apache-2.0 | dev |
+| pluralize | 8.0.0 | MIT | dev |
 | postcss | 8.5.33 | MIT | dev |
 | prelude-ls | 1.2.1 | MIT | dev |
 | pretty-format | 27.5.1 | MIT | dev |
@@ -321,19 +353,20 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | react | 19.3.1 | MIT | runtime |
 | react-dom | 19.3.1 | MIT | runtime |
 | react-is | 17.0.2 | MIT | dev |
-| react-router | 7.18.5 | MIT | runtime |
+| react-router | 8.5.3 | MIT | runtime |
 | redent | 3.0.0 | MIT | dev |
+| require-from-string | 2.0.2 | MIT | dev |
 | rolldown | 1.2.19 | MIT | dev |
 | saxes | 6.0.0 | ISC | dev |
 | scheduler | 0.28.0 | MIT | runtime |
 | semver | 6.3.2 | ISC | dev |
 | semver | 7.8.6 | ISC | dev |
-| set-cookie-parser | 2.7.3 | MIT | runtime |
 | shebang-command | 2.0.0 | MIT | dev |
 | shebang-regex | 3.0.0 | MIT | dev |
 | source-map-js | 1.2.2 | BSD-3-Clause | dev |
 | std-env | 4.3.0 | MIT | dev |
 | strip-indent | 3.0.0 | MIT | dev |
+| supports-color | 10.2.2 | MIT | dev |
 | tinybench | 6.2.3 | MIT | dev |
 | tinyexec | 1.3.1 | MIT | dev |
 | tinyglobby | 0.2.17 | MIT | dev |
@@ -345,14 +378,16 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | ts-api-utils | 2.5.0 | MIT | dev |
 | tslib | 2.9.1 | 0BSD | dev |
 | type-check | 0.4.0 | MIT | dev |
+| type-fest | 4.41.0 | (MIT OR CC0-1.0) | dev |
 | typescript | 5.9.3 | Apache-2.0 | dev |
-| typescript-eslint | 8.72.2 | MIT | dev |
+| typescript-eslint | 8.74.0 | MIT | dev |
 | undici | 8.12.4 | MIT | dev |
-| undici-types | 6.21.0 | MIT | dev |
+| undici-types | 8.9.0 | MIT | dev |
 | update-browserslist-db | 1.3.4 | MIT | dev |
 | uri-js | 4.4.1 | BSD-2-Clause | dev |
+| uri-js-replace | 1.0.3 | MIT | dev |
 | vite | 8.3.8 | MIT | dev |
-| vitest | 5.1.0 | MIT | dev |
+| vitest | 5.1.2 | MIT | dev |
 | w3c-xmlserializer | 6.0.0 | MIT | dev |
 | webidl-conversions | 8.0.1 | BSD-2-Clause | dev |
 | whatwg-mimetype | 5.0.0 | MIT | dev |
@@ -363,6 +398,9 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | xml-name-validator | 5.0.0 | Apache-2.0 | dev |
 | xmlchars | 2.2.0 | MIT | dev |
 | yallist | 3.1.1 | ISC | dev |
+| yaml-ast-parser | 0.0.43 | Apache-2.0 | dev |
+| yargs-parser | 21.1.1 | ISC | dev |
 | yocto-queue | 0.1.0 | MIT | dev |
 | zod | 4.6.7 | MIT | dev |
 | zod-validation-error | 4.0.2 | MIT | dev |
+| zustand | 5.1.0 | MIT | runtime |

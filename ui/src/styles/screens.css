@@ -1,0 +1,198 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+/* App shell (DESIGN C-13), StaleBanner (C-15) and shared screen layout. */
+
+.skip-link {
+  position: absolute;
+  left: var(--s-3);
+  top: -4rem;
+  padding: var(--s-2) var(--s-3);
+  background: var(--bg-2);
+  color: var(--text-0);
+  border-radius: var(--radius-button);
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: var(--s-3);
+}
+
+.shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+  color: var(--text-0);
+}
+
+.shell__header {
+  display: flex;
+  align-items: center;
+  gap: var(--s-5);
+  padding: var(--s-3) var(--s-5);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-1);
+}
+
+.shell__product {
+  font-weight: var(--fw-600);
+  font-size: var(--fs-16);
+}
+
+.shell__nav {
+  display: flex;
+  gap: var(--s-4);
+  flex: 1;
+}
+
+.shell__navlink {
+  color: var(--text-1);
+  text-decoration: none;
+  padding: var(--s-1) 0;
+  border-bottom: 2px solid transparent;
+}
+
+.shell__navlink:hover {
+  color: var(--text-0);
+}
+
+.shell__navlink[aria-current="page"] {
+  color: var(--text-0);
+  border-bottom-color: var(--accent);
+}
+
+.shell__main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--s-5);
+}
+
+.shell__footer {
+  padding: var(--s-4) var(--s-5);
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  line-height: var(--lh-18);
+}
+
+.shell__footer p {
+  margin: 0 0 var(--s-1);
+}
+
+.shell__footer a {
+  color: var(--text-1);
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.page__title {
+  margin: 0;
+  font-size: var(--fs-28);
+  line-height: var(--lh-34);
+  font-weight: var(--fw-600);
+}
+
+.page__title:focus {
+  outline: none;
+}
+
+.stale-banner {
+  display: flex;
+  gap: var(--s-2);
+  align-items: flex-start;
+  padding: var(--s-3);
+  border: 1px solid var(--warn);
+  background: var(--accent-soft);
+  border-radius: var(--radius-card);
+}
+
+.stale-banner p {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.stale-banner a {
+  color: var(--text-0);
+}
+
+.asof,
+.historical {
+  margin: 0;
+  color: var(--text-1);
+}
+
+.picks {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.picks__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--s-4);
+}
+
+.pick {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.pick__ticker {
+  color: var(--text-0);
+  font-weight: var(--fw-600);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  text-align: left;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.table th {
+  color: var(--text-1);
+  font-weight: var(--fw-500);
+}
+
+.settings__form {
+  display: grid;
+  gap: var(--s-3);
+  max-width: 32rem;
+}
+
+.settings__form input[type="password"] {
+  padding: var(--s-2);
+  background: var(--bg-2);
+  color: var(--text-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+}
+
+.settings__warning {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-13);
+}
+
+.settings__theme {
+  display: flex;
+  gap: var(--s-4);
+  border: 1px solid var(--line);
+}

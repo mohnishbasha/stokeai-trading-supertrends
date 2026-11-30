@@ -500,7 +500,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Status:** Accepted.
 
 ### ADR-052: Reviewed dev-only license exceptions
-- **Context:** The license allowlist (ADR-016) rejects every license outside MIT, BSD, Apache-2.0, ISC, PSF, MPL-2.0, and LGPL. Four npm packages that only the UI toolchain uses carry other permissive licenses: `caniuse-lite` (CC-BY-4.0, browser data used by the build), `minimatch`, `lru-cache`, and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0).
+- **Context:** The license allowlist (ADR-016) rejects every license outside MIT, BSD, Apache-2.0, ISC, PSF, MPL-2.0, and LGPL. Npm packages that only the UI toolchain uses carry other permissive licenses: `caniuse-lite` (CC-BY-4.0, browser data used by the build), `minimatch`, `lru-cache`, and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0). S4-T02 adds `argparse` (Python-2.0, the PSF license under its SPDX id), which `js-yaml` pulls in for the `openapi-typescript` client generator.
 - **Decision:** `scripts/gen_third_party_licenses.py` keeps a named list of reviewed exceptions that applies only to dev-only npm packages. The same license on a runtime dependency still fails CI, as does GPL, AGPL, SSPL, or unknown anywhere.
 - **Alternatives rejected:** Widening the allowlist for all dependencies (silently admits these licenses at runtime); dropping the tools (not possible without dropping Vite and ESLint).
 - **Consequences:** Adding an exception is a reviewed code change with a test. `THIRD_PARTY_LICENSES.md` still lists these packages with their licenses.
@@ -616,7 +616,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 
 ### ADR-072: Read API, store port and read-time derivations (PRD A-40)
 - **Context:** FR-801 to FR-807 define the read endpoints, but the spec does not say where the pick ribbon, the expected 1-day move and the also-qualified scores come from (none is stored), what "latest" means when a date has several published runs, how a non-session day on `POST /runs` is reported, or how the API is tested without Postgres (the runs tables need Postgres features SQLite cannot host).
-- **Decision:** Routes depend on a `ReadStore` protocol (`api/store.py`); `runs.reads.PgStore` implements it over Postgres and unit tests use an in-memory fake. "Latest" is the current published run (`published_at IS NOT NULL AND superseded_by IS NULL`) with the greatest trade date; earlier published runs of the date are listed as `superseded_runs`. The ribbon (last 10 daily Supertrend directions as `U` and `D`) and bar overlays (Supertrend, SMAs, Ripster c2 and c3) are computed at read time from stored bars with the active config (`runs.overlays`); `expected_1d_move` is the snapshot's daily ATR. `picked` on rankings comes from the run's recommendations and the summary's also-qualified list. Unknown query parameters are rejected with 422. `POST /runs` only queues a run (ADR-020): 202 with `Location`, 409 `run-in-progress` with `active_run_id`, 409 `session-not-complete`, 422 `not-a-trading-date` or `date-in-future`, and 200 `{"run_id": null, "state": "market_closed"}` when no date is given on a non-session day. Every pick or score payload carries the disclaimer string from `runs.narrator`.
+- **Decision:** Routes depend on a `ReadStore` protocol (`api/store.py`); `runs.reads.PgStore` implements it over Postgres and unit tests use an in-memory fake. "Latest" is the current published run (`published_at IS NOT NULL AND superseded_by IS NULL`) with the greatest trade date; earlier published runs of the date are listed as `superseded_runs`. The ribbon (last 10 daily Supertrend directions as `U` and `D`; 60 since ADR-076) and bar overlays (Supertrend, SMAs, Ripster c2 and c3; the full set since ADR-076) are computed at read time from stored bars with the active config (`runs.overlays`); `expected_1d_move` is the snapshot's daily ATR. `picked` on rankings comes from the run's recommendations and the summary's also-qualified list. Unknown query parameters are rejected with 422. `POST /runs` only queues a run (ADR-020): 202 with `Location`, 409 `run-in-progress` with `active_run_id`, 409 `session-not-complete`, 422 `not-a-trading-date` or `date-in-future`, and 200 `{"run_id": null, "state": "market_closed"}` when no date is given on a non-session day. Every pick or score payload carries the disclaimer string from `runs.narrator`.
 - **Alternatives rejected:** Storing the ribbon and ATR in the evidence document (changes the S3-T08 schema and repeats data); SQLAlchemy queries inside the routes (forces Postgres into every contract test); returning 404 for a non-session `POST /runs` (the schedule treats a closed market as success).
 - **Consequences:** Bar overlays are recomputed per request (bounded by the 10-year range limit and the single-user scale). S3-T10 and the smoke suite rely on the `market_closed` body. The API never reads LLM text into a number; narratives are returned as stored.
 - **Status:** Accepted pending owner confirmation.
@@ -654,6 +654,28 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Decision:** `tests/smoke/` reads only `SMOKE_BASE_URL` and `SUPERTRENDS_API_TOKEN`. `supertrends worker` (`runs.worker.run_worker`, a loop over `runs.service.run_next_queued`) runs as the Compose `worker` service and the chart Deployment `supertrends-worker` (one replica, Recreate, `worker.enabled`); a database error is logged by type and the loop continues. Compose and the kind profile use the fixture providers, so a run needs no key and no network. `make smoke` resolves the token with `scripts/smoke-token.sh` (kind Secret when the base URL is the kind host port, then `SUPERTRENDS_API_TOKEN`, then `dev-token`) and passes it in the environment only. Compose and the kind profile seed `config/watchlist.fixture.yaml` through `SUPERTRENDS_WATCHLIST_SEED` (chart `watchlist.seed`), because the default seed lists real symbols the fixture provider does not know. The worker touches `/tmp/supertrends-worker.heartbeat` before each poll, and the Compose worker healthcheck is `supertrends healthcheck --heartbeat` (the image HEALTHCHECK probes HTTP, which the worker does not serve). On a non-session day, or a session day before the close (409 `session-not-complete`), the suite triggers the run for the last completed session. CI `kind-e2e` runs `make smoke` after `make helm-test`.
 - **Alternatives rejected:** The token as a pytest option or command-line argument (visible in the process list and CI logs); a smoke-only inline executor in the API (a second run path, rejected by ADR-020); port-forwarding in the Makefile (the kind NodePort is already mapped to the host).
 - **Consequences:** Stage at `replicaCount: 0` still runs one worker unless `worker.enabled=false` (the Sprint 8 profile work revisits this). The Compose token default is local-only and rejected in stage and prod by the settings validator.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-076: 60-session ribbon on every surface and the full chart overlay set (S4-T04, DESIGN 5.1, 6.1, 9)
+- **Context:** ADR-072 fixed the ribbon at the last 10 daily Supertrend directions and the bar overlays at Supertrend, SMAs and the Ripster 5/12 and 34/50 clouds. DESIGN 5.1 (which owns presentation) says the ribbon is 60 cells on every pick card, watchlist row and the Ticker header, and DESIGN 6.1 and 9.2 need the other three Ripster clouds with state, Supertrend flip markers, MACD, RSI with divergence markers, an estimated buy and sell volume split, Fibonacci levels, and support and resistance with a strength word. Watchlist rows (DESIGN 9.3) and the Ticker header had no ribbon field.
+- **Decision:** Spec Change Protocol option B (the presentation spec wins). `runs.overlays.RIBBON_LENGTH` is 60. `ribbon` (the same `U` and `D` string) is added to every ranking item and to the analysis payload, computed at read time like the Pick ribbon. `PgStore.ribbons(symbols, trade_date)` serves a whole page with one `bars_daily` query (at most 640 calendar days and 400 sessions per symbol for Supertrend warm-up), and the Pick ribbon uses it too. `GET /tickers/{symbol}/bars` overlays gain `supertrend_flips`, `ripster_c1`, `c4`, `c5`, a `state` on every cloud point, `macd`, `rsi`, `divergences`, `volume_flow`, `fibonacci`, `support` and `resistance` (shapes in section 6.1). Every indicator comes from `supertrends.indicators` with the periods of the active `config/scoring.yaml`; nothing is reimplemented. All overlay keys are always present, so the UI can toggle without key checks. Existing keys and fields keep their names and meaning (`ripster_c2` and `ripster_c3` only gain `state`). `volume_flow.quality` is `daily_estimate` in v1 because the intraday order flow path judges a whole window, not each bar.
+- **Alternatives rejected:** Keeping 10 (contradicts DESIGN 5.1 and gives a stub ribbon); storing ribbons in `ticker_scores` (a schema change and a second source for a presentation value); computing each ranking ribbon with its own query (about 200 round trips per page); a separate overlays endpoint (two requests per chart with the same bars).
+- **Consequences:** `scoring.version` is unchanged: no scoring rule, weight, threshold or stored snapshot changes, and no overlay feeds a score, rank or selection. Response size of the bars endpoint grows (about 12 more series); the per-request cost is about 14 ms of compute for 1260 bars, and a 200-ticker ranking page adds one query and about 0.4 ms of Supertrend math per ticker. Divergence markers are the same detector as scoring but listed for the whole range, so a chart may show markers that were no longer inside the 15-bar recency window on the day they were confirmed. Support, resistance and Fibonacci levels are as of the last bar in range, not per bar.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-080: UI design tokens, base components and their test tooling (S4-T01)
+- **Context:** Sprint 4 builds every screen from one set of tokens and base components (DESIGN sections 2 to 4 and 8.1). TS-UI-001, TS-UI-002, TS-A11Y-003 and TS-A11Y-014 need component tests, keyboard interaction and an accessibility engine in vitest. jsdom does not lay out or paint, so axe cannot compute rendered color contrast there.
+- **Decision:** `ui/src/styles/tokens.css` holds the DESIGN 2.3 color tokens for `:root[data-theme="dark"]` (also applied to `:root` with no attribute, so dark is the default) and `:root[data-theme="light"]`, plus the type, spacing and surface scales; `ui/src/styles/components.css` holds the base component styles, the focus ring and the `prefers-reduced-motion` rules. The theme is the `data-theme` attribute on `<html>`. `--on-accent` was added to DESIGN 2.3 for the primary button label. Base components live in `ui/src/components/` (Button, Card, Badge and BandBadge, ScoreDial, TrendRibbon, FactorBar, LevelList, DataQualityTag, Disclaimer, EmptyState, ErrorState, Skeleton, Glyph); pure helpers live in `ui/src/lib/` (`format`, `contrast`, `ribbon`, `bands`, `dial`, `quality`, `cssTokens`), and every rendered number goes through `lib/format.ts`. Buy and sell always carry a triangle shape and a word, the ribbon encodes direction by cell height, and the dial thirds carry a shape and a word, so no state depends on color alone. Token contrast is computed from `tokens.css` in a unit test (WCAG relative luminance); axe-core runs in vitest through `ui/src/test/axe.ts` with the color-contrast rule disabled, in both themes. Dev dependencies added, versions checked with `npm view` on 2026-11-29: `axe-core` ^4.14.1 (MPL-2.0) and `@testing-library/user-event` ^14.6.13 (MIT).
+- **Alternatives rejected:** `vitest-axe` (0.1.0, unmaintained) and `jest-axe` (Jest matchers and types) in favor of a 20-line helper over `axe-core`; self-hosted Inter and JetBrains Mono through `@fontsource` packages, deferred because the fonts are OFL-1.1, which is not in the license allowlist (the font stacks fall back to system faces and no font is fetched from a CDN); a CSS-in-JS theme object (a runtime dependency and no plain CSS for the tests to parse).
+- **Consequences:** A token change in DESIGN 2.3 without the same change in `tokens.css` fails TS-UI-002. Self-hosting the two faces needs an owner decision on adding OFL-1.1 to the allowlist. Rendered contrast in a real browser is checked by the Playwright axe runs (TS-A11Y-001, TS-A11Y-002).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-081: Ticker chart on TradingView Lightweight Charts behind a thin engine wrapper (S4-T04)
+- **Context:** The Ticker screen (DESIGN 6.1, 9.2, FR-7xx, US-005) needs candles with the Supertrend, SMAs, five Ripster clouds, Fibonacci, support and resistance and invalidation levels, plus MACD, RSI and volume sub-panels, under the strict CSP of `api/security_headers.py` (`style-src 'self'`, no inline styles or scripts). jsdom has no canvas, so component tests cannot drive a real chart.
+- **Decision:** `lightweight-charts` ^5.3.0 (Apache-2.0; its one dependency `fancy-canvas` 2.1.0 is MIT). API shape checked against the official v5.3 docs and the published type definitions on 2026-11-29: `createChart`, `chart.addSeries(Definition, options, paneIndex)`, `addCustomSeries`, `createSeriesMarkers`, `createPriceLine`, `setCrosshairPosition`, `subscribeCrosshairMove`, `panes()[i].setStretchFactor`. Three layers: `ui/src/lib/chart/overlays.ts` (toggle ids, names, defaults), `ui/src/lib/chart/model.ts` (pure mapping from the bars payload to series, markers, levels, the data table, the live cursor text and toggle hints; no library import), and `ui/src/lib/chart/engine.ts` (the only file that imports the library; `createPriceChart(host, palette)` returns `render`, `setCursor`, `zoom`, `pan`, `onHover`, `setPalette`, `dispose`). Component tests mock `createPriceChart`; `engine.test.ts` mocks the library module. Pane order: price (stretch 3), volume, MACD, RSI (stretch 1 each, only when toggled). The Supertrend is two line series (up and down) with whitespace gaps so a flip never draws a joining segment; flips are `arrowUp` and `arrowDown` markers on the candles (the library has no triangle shape). Ripster clouds are one custom series (`CloudView`) that fills a polygon per same-state run. Colors come from the CSS tokens on the chart host and refresh when `<html data-theme>` changes. The invalidation level comes from the published pick (`GET /recommendations?date=`), because the analysis payload carries none.
+- **CSP:** `layout.attributionLogo` injects a `<style>` element, which `style-src 'self'` blocks; every other style the library sets goes through the CSSOM, which the CSP allows. The logo is disabled and the chart footer carries a visible "Charting by TradingView" link to https://www.tradingview.com/, which satisfies the library's attribution requirement. The package NOTICE text (Apache-2.0 section 4(d)) is "TradingView Lightweight Charts™ Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/"; `THIRD_PARTY_LICENSES.md` lists the package and its license, and carrying the NOTICE text into a shipped NOTICE file is a follow-up for the license generator. The mocked Playwright spec re-serves the document with the production CSP and fails on any CSP console violation. The CSP is unchanged.
+- **Alternatives rejected:** Apache ECharts and Chart.js with a financial plugin (larger bundles, no native price scale and crosshair, and both draw through options objects that are harder to mock); hand-written SVG (no zoom, pan or crosshair without re-implementing a chart library); relaxing `style-src` for the attribution logo (weakens the policy for a logo the link replaces).
+- **Consequences:** The main bundle grows by about 170 KB minified and passes Vite's 500 KB warning; splitting the Ticker route into a lazy chunk is a follow-up. Library upgrades are confined to `engine.ts` and `engine.test.ts`. Markers use arrows, not triangles (DESIGN 6.1 updated). No chart output feeds scoring, ranking or selection.
 - **Status:** Accepted pending owner confirmation.
 
 ---
@@ -1155,7 +1177,7 @@ Shared JSON objects (used below):
 {"ticker": "ABC", "reason": "stale"}
 ```
 
-`expected_1d_move` is `atr14` in price units (Factor 8, "shown on every card"); it is always present on a Pick, never null, and is also stored in the pick's evidence document. `ribbon` is the last 10 daily Supertrend directions oldest first (`U` up, `D` down). `top_factors` has the 3 largest absolute contributions. `flags` values: `event_risk`, `weekly_disagrees`, `high_volatility`, `degraded_data`, `daily_estimate_flow`.
+`expected_1d_move` is `atr14` in price units (Factor 8, "shown on every card"); it is always present on a Pick, never null, and is also stored in the pick's evidence document. `ribbon` is the last 60 daily Supertrend directions oldest first (`U` up, `D` down; shorter when the ticker has less history, empty with no bars; ADR-076). The same string is on every ranking item and on the analysis payload. `top_factors` has the 3 largest absolute contributions. `flags` values: `event_risk`, `weekly_disagrees`, `high_volatility`, `degraded_data`, `daily_estimate_flow`.
 
 ---
 
@@ -1208,13 +1230,14 @@ Response 200:
   "items": [
     {"rank": 1, "ticker": "ORCL", "display_score": 78.4, "band": "Buy", "confidence": 71,
      "composite": 56.8, "regime": "trending", "st_dir_d": 1, "st_dir_w": 1, "bars_since_flip": 3,
-     "candidate": "buy", "picked": "buy", "flags": [], "groups": ["ai-infra"]}
+     "candidate": "buy", "picked": "buy", "flags": [], "groups": ["ai-infra"],
+     "ribbon": "UUUUDDDUUU"}
   ],
   "excluded": [{"ticker": "ABC", "reason": "stale"}],
   "disclaimer": "..."
 }
 ```
-`picked` is `buy`, `sell`, `also_qualified`, or null. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
+`picked` is `buy`, `sell`, `also_qualified`, or null. `ribbon` is the last 60 daily Supertrend directions (`U` or `D`, oldest first, empty without stored bars), computed at read time from one batched bars query for the page (ADR-076); the example is truncated. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
 
 #### GET `/api/v1/tickers/{symbol}/analysis?date=`
 Auth: none. `date` optional (default latest published run date).
@@ -1241,27 +1264,55 @@ Response 200:
   "fundamentals": {"quality": "ok", "valuation_basis": "trailing_pe", "days_to_earnings": 12, "sub_scores": {}},
   "order_flow": {"label": "estimated order flow", "quality": "intraday_estimate"},
   "narrative": {"text": "...", "source": "template", "model": null},
+  "ribbon": "UUUUDDDUUU",
   "config": {"version": 1, "hash": "sha256:..."},
   "disclaimer": "..."
 }
 ```
-For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
+`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`
 Auth: none. `tf` is `1d` (default), `1w`, or `5m`; `from`, `to` dates (default: last 252 sessions ending at the latest stored bar; max span 1260 sessions for `1d`/`1w`, 30 sessions for `5m`).
-Response 200:
+Response 200 (arrays truncated to one element; every overlay key is always present and is an empty list when there is nothing to draw, including when the ticker has no bars):
 ```json
 {
   "ticker": "ORCL", "tf": "1d", "from": "2025-11-13", "to": "2026-11-13",
   "bars": [{"t": "2026-11-13", "o": 220.1, "h": 224.0, "l": 219.2, "c": 223.5, "v": 9123000}],
   "overlays": {
     "supertrend": [{"t": "2026-11-13", "value": 212.4, "dir": 1}],
+    "supertrend_flips": [{"t": "2026-11-10", "dir": 1, "value": 211.9}],
     "sma_20": [{"t": "2026-11-13", "value": 218.0}], "sma_50": [], "sma_200": [],
-    "ripster_c2": [{"t": "2026-11-13", "top": 221.9, "bot": 220.4, "dir": 1}], "ripster_c3": [{"t": "2026-11-13", "top": 210.8, "bot": 206.3, "dir": 1}]
+    "ripster_c1": [{"t": "2026-11-13", "top": 222.4, "bot": 221.9, "dir": 1, "state": "bullish"}],
+    "ripster_c2": [{"t": "2026-11-13", "top": 221.9, "bot": 220.4, "dir": 1, "state": "bullish"}],
+    "ripster_c3": [{"t": "2026-11-13", "top": 210.8, "bot": 206.3, "dir": 1, "state": "bullish"}],
+    "ripster_c4": [{"t": "2026-11-13", "top": 205.1, "bot": 203.9, "dir": 1, "state": "bullish"}],
+    "ripster_c5": [{"t": "2026-11-13", "top": 196.0, "bot": 194.2, "dir": -1, "state": "bearish"}],
+    "macd": [{"t": "2026-11-13", "line": 2.1, "signal": 1.7, "hist": 0.4}],
+    "rsi": [{"t": "2026-11-13", "value": 61.3}],
+    "divergences": [{"t": "2026-10-28", "kind": "bearish", "type": "regular", "indicator": "rsi", "confirmed_t": "2026-11-04"}],
+    "volume_flow": [{"t": "2026-11-13", "buy": 5400000.0, "sell": 3723000.0, "quality": "daily_estimate", "label": "estimated"}],
+    "fibonacci": [{"ratio": 0.618, "price": 214.2, "kind": "retracement"}, {"ratio": 1.272, "price": 241.5, "kind": "extension"}],
+    "support": [{"price": 215.1, "strength": 2.71, "strength_label": "strong", "touches": 3, "kind": "cluster"}],
+    "resistance": [{"price": 229.5, "strength": 0.8, "strength_label": "weak", "touches": 1, "kind": "high52"}]
   }
 }
 ```
-Overlay values are NaN-free (warm-up points omitted). No disclaimer (no pick or score). Errors: 404 `ticker-not-found`, 422.
+Overlay contract (ADR-076; DESIGN 6.1 and 9.2 own what is drawn):
+
+| Key | Element | Notes |
+|---|---|---|
+| `supertrend` | `{t, value, dir}` | `dir` 1 up, -1 down; price-unit line value |
+| `supertrend_flips` | `{t, dir, value}` | Each bar where `dir` differs from the previous point; `dir` is the new direction |
+| `sma_<n>` | `{t, value}` | One key per `sma.periods` of the active config (20, 50, 200) |
+| `ripster_c1` to `ripster_c5` | `{t, top, bot, dir, state}` | Cloud pairs from `ripster.clouds`: c1 8/9, c2 5/12, c3 34/50, c4 72/89, c5 180/200. `state` is `bullish` when `dir` is 1, else `bearish` |
+| `macd` | `{t, line, signal, hist}` | `macd.fast`, `slow`, `signal` periods; points start once all three exist |
+| `rsi` | `{t, value}` | RSI with `mean_reversion.rsi_length` (14); the UI draws the 30 and 70 reference lines |
+| `divergences` | `{t, kind, type, indicator, confirmed_t}` | `kind` `bullish` or `bearish`; `type` `regular` or `hidden`; `indicator` `rsi` or `macd_hist`; `t` is the date of the later pivot (where to draw), `confirmed_t` the first date the divergence was knowable (pivot width bars later, never after the last bar). Pivot width, window and recency come from `divergence.*` (weekly width for `tf=1w`) |
+| `volume_flow` | `{t, buy, sell, quality, label}` | Estimated split with `buy + sell == volume`. `label` is always `estimated`; `quality` is `daily_estimate` (the close-location split on daily bars). Intraday-quality flow stays in the analysis snapshot |
+| `fibonacci` | `{ratio, price, kind}` | No `t`. Levels of the latest completed ZigZag leg as of the last bar in range: retracements 0.236, 0.382, 0.5, 0.618, 0.786 and extensions 1.272, 1.618; empty when no leg is confirmed |
+| `support`, `resistance` | `{price, strength, strength_label, touches, kind}` | No `t`. As of the last bar in range, nearest first. `strength` is the sum of recency weights of the touches (0.3 to 1 per touch); `strength_label` is `strong` at 2.5 or more, `moderate` at 1.5 or more, else `weak`; `kind` is `cluster`, `high52` or `low52` |
+
+`from` and `to` limit the time series points (`t` between them); levels are computed as of the last bar on or before `to`. Overlays are computed over all stored history up to `to` so indicators are warmed up, never past it (no look-ahead), then cut to the range. For `tf=1w` the weekly series is used for every overlay. For `tf=5m` every key is present and empty. Overlay values are NaN-free (warm-up points omitted). The overlays are presentation only and never feed a score. No disclaimer (no pick or score). Errors: 404 `ticker-not-found`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/history?from=&to=&limit=`
 Auth: none. `limit` 1..500 default 120 (most recent first).
@@ -1395,15 +1446,23 @@ Field semantics used by clients for freshness and stale detection (docs/DESIGN.m
 
 Provider and LLM `status` values: `ok`, `degraded`, `unconfigured`, `unreachable`. Status checks are cached for 60 s and never send secrets in the response. No disclaimer (no pick).
 
+#### GET `/api/v1/demo` (S4-T09)
+Auth: none. Only in demo mode (`SUPERTRENDS_DEMO=1`); otherwise 204 No Content (not a 404, which the browser would log as a console error on every page). Response 200:
+```json
+{"banner": "DEMO DATA: synthetic prices, not real markets", "checked_at": "2026-11-16T22:00:00Z",
+ "functions": [{"function": "Ingest and data quality flags", "sprint": 3, "screen": "/runs", "status": "PASS", "detail": "excluded: FXZ (no_data)"}]}
+```
+One item per demo-matrix row (section 10) in matrix order; `status` is `PASS`, `FAIL`, or `SKIP`; `screen` is the UI route that shows the function (`/ticker/{first checked ticker}` for ticker rows). The checks are read-only GETs the app sends to itself over loopback (`http://127.0.0.1:<bind port>` with the first allowed host); the result is cached for 30 s. No disclaimer (no pick).
+
 #### POST `/mcp`
 Auth: token for every request on HTTP (read and write tools alike, per the security guidelines). MCP streamable HTTP transport in stateless JSON-response mode. `GET /mcp` and `DELETE /mcp` return 405. Unauthenticated calls return 401 before any MCP processing. Tools in section 6.3.
 
 #### Static UI routes
 - GET `/assets/{file}`: hashed bundle files, `Cache-Control: public, max-age=31536000, immutable`; 404 problem if missing.
-- GET `/{path}` (any path not starting with `api/`, `mcp`, `assets/`, `healthz`, `readyz`, `metrics`): `index.html` with `Cache-Control: no-cache` (SPA fallback).
-- Security headers on every response: `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. HSTS is added by the ingress where TLS terminates.
+- GET `/{path}` (any path whose first segment is not `api`, `mcp`, `assets`, `healthz`, `readyz`, `metrics`, `docs`, `redoc`, or `openapi.json`, and whose last segment has no file extension, or which lies under the client route prefix `/ticker/`, where symbols such as `BRK.B` contain a dot): a file from `ui/dist` when one matches, else `index.html` with 200 (SPA fallback, so `/ticker/NVDA`, `/date/2026-11-27`, and `/watchlist` survive a refresh). `index.html` and other non-asset files carry `Cache-Control: no-cache`. Outside `/ticker/`, a missing file with an extension (`/missing.png`) is a 404 problem, not `index.html`. Non-GET methods are 405. Implemented by `supertrends.api.ui.SpaStaticFiles` mounted last, so every API route wins.
+- Security headers on every response, including probe, error, and 421 responses (`supertrends.api.security_headers.SecurityHeadersMiddleware`, outermost): `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. UI constraints that follow: no inline script, no inline `<style>`, no `style=` attributes in markup (styles set through the CSSOM are allowed), no external fonts, images, or APIs. HSTS is added by the ingress where TLS terminates.
 
-Endpoint count: 19 from Appendix C, 6 added by ADR-025, 2 static routes: 27 operations.
+Endpoint count: 19 from Appendix C, 6 added by ADR-025, 1 added by S4-T09 (`GET /api/v1/demo`), 2 static routes: 28 operations.
 
 ### 6.2 CLI commands
 
@@ -2111,7 +2170,9 @@ Demo matrix (extend it in the same PR as any new function):
 | Watchlist groups and add / remove | API round trip and UI | 3, UI in 4 |
 | Replayed history (60 trading days) | `GET /api/v1/runs` pages: 60 published trading days | 3 |
 
-As built in Sprint 3 (S3-T13): the seed service runs `supertrends demo seed [--days 60]`, which seeds the watchlist from `config/watchlist.demo.yaml` (the fixture universe plus `FXZ`, a symbol without fixture bars, which every run excludes with reason `no_data`), then replays the sessions ending at `SUPERTRENDS_FIXTURE_END_DATE` (default: the last completed session) with trigger `demo`. It refuses to run without `SUPERTRENDS_DEMO=1`, skips dates that already have a published run, and exits 1 on a failed run. The app and the worker start after the seed completes; the API listens on `DEMO_PORT` (default 8090), so `make up` and `make demo` can run side by side. `scripts/demo_verify.py` checks each matrix row added so far and prints SKIP with the sprint for the others. The LLM mock joins with the narrative LLM layer (Sprint 5), and the banner, the `/demo` tour, and the screenshots with the UI (S4-T09). The fixture universe does not yet give 3 buys and 2 sells by construction (GATE_DEBT GD-021).
+As built in Sprint 3 (S3-T13): the seed service runs `supertrends demo seed [--days 60]`, which seeds the watchlist from `config/watchlist.demo.yaml` (the fixture universe plus `FXZ`, a symbol without fixture bars, which every run excludes with reason `no_data`), then replays the sessions ending at `SUPERTRENDS_FIXTURE_END_DATE` (default: the last completed session) with trigger `demo`. It refuses to run without `SUPERTRENDS_DEMO=1`, skips dates that already have a published run, and exits 1 on a failed run. The app and the worker start after the seed completes; the API listens on `DEMO_PORT` (default 8090), so `make up` and `make demo` can run side by side. `scripts/demo_verify.py` checks each matrix row added so far and prints SKIP with the sprint for the others. The LLM mock joins with the narrative LLM layer (Sprint 5). The fixture universe does not yet give 3 buys and 2 sells by construction (GATE_DEBT GD-021).
+
+As built in Sprint 4 (S4-T09): the matrix and its checks live in `supertrends.demo.matrix` (each row also names the UI route that shows it), and `scripts/demo_verify.py` is a thin CLI over it. `GET /api/v1/demo` (section 6.1) runs the same checks read-only (`verify(..., mutate=False)`: the watchlist row lists groups and symbols instead of the add / remove round trip) over loopback to the app itself and caches the result for 30 s; it answers 204 No Content when `SUPERTRENDS_DEMO` is off (the UI also treats a 404 as off). The UI calls it once per session (`useDemo`, `ui/src/lib/api/demo.ts`): in demo mode the AppShell shows the sticky `DemoBanner` (a region landmark named "Demo mode") above the header on every route and adds a "Demo" nav link; the `/demo` route (`ui/src/routes/Demo.tsx`) shows the matrix with a status shape and word per row, a link to each screen, and the sprint, and is the not-found screen outside demo mode. `make demo-verify` then runs the demo Playwright config (`ui/playwright.demo.config.ts`, spec `ui/tests/e2e/demo/screens.spec.ts`, no web server, `DEMO_BASE_URL`) through `supertrends.demo.report`: one full-page screenshot per screen (Today, Ticker, Watchlist, Track record, Runs, Settings, Demo tour) into `demo-report/screens/`, each asserted to show the banner and its h1 with no loading skeleton left; the screens row is PASS only when all 7 pass, and `index.html` embeds the screenshots with relative paths. `--no-ui` skips Playwright (the screens row stays SKIP). The CI demo job installs Node, the UI dependencies, and the Chromium browser before `make demo-verify`.
 
 `docker-compose.local.yml`: the app image (read-only root filesystem, non-root, health check using `supertrends healthcheck`), Postgres with a named volume and health check, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest and one run), and an LLM mock. `docker-compose.prod.yml`: pinned image digests, resource limits, no published database port, an internal network, and secrets from an env file outside the repository.
 
@@ -2517,7 +2578,7 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds, integration (Postgres service), e2e (Playwright on Compose), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
+| `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds, integration (Postgres service), e2e (Playwright on Compose: `make image`, `make up`, `make e2e`; the global setup publishes a run for the last completed session, failure screenshots upload as `e2e-results`), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
 | `kind-e2e.yml` | PR touching `src/`, `deploy/`, `Dockerfile`; push to `staging` | kind install, Helm tests, smoke suite, upgrade and rollback test |
 | `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag) | multi-arch build, Trivy, push to GHCR, cosign sign, SBOM and provenance |
 | `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |

@@ -35,7 +35,7 @@ BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --buil
 export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build build-release check test coverage dev up down smoke demo demo-verify demo-down run-daily openapi \
+.PHONY: help setup build build-release check test coverage dev up down smoke e2e demo demo-verify demo-down run-daily openapi \
         version-sync image image-multiarch image-push image-scan image-verify \
         helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
@@ -59,6 +59,7 @@ build-release: ## Reproducible release build (locked, clean)
 check: ## Lint, format check, type-check (Python and TypeScript)
 	uv run ruff check . && uv run ruff format --check . && uv run mypy --strict src
 	npm --prefix ui run lint && npm --prefix ui run type-check
+	./ui/scripts/generate-api-client.sh --check
 	./scripts/check-versions.sh
 
 test: ## Unit tests
@@ -86,6 +87,14 @@ SMOKE_KIND_ENV := $(if $(filter $(KIND_HOST_PORT),$(lastword $(subst :, ,$(SMOKE
 smoke: ## Smoke suite against SMOKE_BASE_URL (Compose, kind, Stoke)
 	SMOKE_BASE_URL=$(SMOKE_BASE_URL) SUPERTRENDS_API_TOKEN="$$($(SMOKE_KIND_ENV) scripts/smoke-token.sh)" \
 	  uv run pytest tests/smoke -q
+
+# Playwright stories against the running stack (S4-T08). The global setup publishes a run for the
+# last completed session, the end date of the fixture provider. Needs `npx playwright install`.
+# E2E_ARGS passes Playwright arguments, for example E2E_ARGS=perf.spec.ts.
+e2e: ## Playwright e2e stories against SMOKE_BASE_URL (make up first)
+	SMOKE_BASE_URL=$(SMOKE_BASE_URL) SUPERTRENDS_API_TOKEN="$$($(SMOKE_KIND_ENV) scripts/smoke-token.sh)" \
+	  E2E_RUN_DATE="$$(uv run python -c 'from supertrends.data.calendar import last_completed_session; print(last_completed_session())')" \
+	  npm --prefix ui run e2e -- $(E2E_ARGS)
 
 demo: image ## Local demo: full product on synthetic data, no keys needed
 	$(DEMO_COMPOSE) up -d --wait

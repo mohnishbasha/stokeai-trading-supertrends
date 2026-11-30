@@ -143,3 +143,15 @@ def test_reviewed_exception_passes_only_for_dev_dependency(tmp_path: Path) -> No
     lock["packages"]["node_modules/caniuse-lite"]["dev"] = False
     Path(args[5]).write_text(json.dumps(lock))
     assert gtl.main(args) == 1
+
+
+def test_argparse_python_license_is_a_reviewed_dev_exception(tmp_path: Path) -> None:
+    """argparse (Python-2.0, the PSF license) arrives only through openapi-typescript."""
+    args = _inputs(tmp_path, "MIT", "Python-2.0")
+    lock = json.loads(Path(args[5]).read_text())
+    lock["packages"]["node_modules/argparse"] = lock["packages"].pop("node_modules/tool")
+    Path(args[5]).write_text(json.dumps(lock))
+    assert gtl.main(args) == 0
+    lock["packages"]["node_modules/argparse"]["dev"] = False
+    Path(args[5]).write_text(json.dumps(lock))
+    assert gtl.main(args) == 1

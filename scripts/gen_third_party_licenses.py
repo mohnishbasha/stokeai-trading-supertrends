@@ -32,6 +32,8 @@ REVIEWED_DEV_EXCEPTIONS = {
     "minimatch": "BlueOak-1.0.0",
     "lru-cache": "BlueOak-1.0.0",
     "@isaacs/nonrecursive-glob-match": "BlueOak-1.0.0",
+    # PSF license under its SPDX id; js-yaml pulls it in for openapi-typescript.
+    "argparse": "Python-2.0",
 }
 
 OWN_PACKAGES = {"supertrends"}
