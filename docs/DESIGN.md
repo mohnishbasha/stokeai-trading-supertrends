@@ -89,6 +89,7 @@ Contrast is computed against the stated background. "Text AA" requires 4.5:1 for
   --neutral: #8A94A8;
   --accent: #E0A93B;  --accent-soft: #3D3118;
   --warn: #E0A93B;  --info: #5B9BF0;  --focus: #E0A93B;
+  --on-accent: #0B0E13;
 }
 :root[data-theme="light"] {
   --bg-0: #F6F7F9;  --bg-1: #FFFFFF;  --bg-2: #EEF1F5;  --bg-3: #E3E8EF;
@@ -99,8 +100,11 @@ Contrast is computed against the stated background. "Text AA" requires 4.5:1 for
   --neutral: #5E687B;
   --accent: #8B5F0C;  --accent-soft: #F6EBD3;
   --warn: #8B5F0C;  --info: #2A64C2;  --focus: #8B5F0C;
+  --on-accent: #FFFFFF;
 }
 ```
+
+`--on-accent` is the label color on an `--accent` fill (the primary Button, C-01): `--bg-0` in dark (9.12:1 on `--accent`) and white in light (5.61:1). It was added in S4-T01 so the primary label has a named, contrast-tested token. Dark is the default theme: `tokens.css` applies the dark block to `:root` with no `data-theme` attribute as well.
 
 ### 2.4 Recorded adjustments to the seed values
 

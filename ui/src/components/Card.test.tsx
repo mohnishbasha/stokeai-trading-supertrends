@@ -5,7 +5,7 @@ import { Card } from "./Card";
 import { EmptyState } from "./EmptyState";
 import { ErrorState } from "./ErrorState";
 
-describe("Card (C-02)", () => {
+describe("Card (C-02, TS-UI-001)", () => {
   it("D: an article labelled by its heading", () => {
     render(
       <Card as="article" heading="ORCL" headingLevel={3}>
@@ -40,7 +40,7 @@ describe("Card (C-02)", () => {
     );
     expect(screen.queryByText("Body")).not.toBeInTheDocument();
     expect(container.querySelector(".card")).toHaveAttribute("aria-busy", "true");
-    expect(container.querySelector(".skeleton")).toHaveStyle({ height: "12rem" });
+    expect(container.querySelector<HTMLElement>(".skeleton")?.style.height).toBe("12rem");
   });
 
   it("E: renders an EmptyState inside", () => {

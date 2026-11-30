@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Button } from "./Button";
 
-describe("Button (C-01)", () => {
+describe("Button (C-01, TS-UI-001)", () => {
   it("D: renders the label with the variant class and fires onClick", async () => {
     const onClick = vi.fn();
     render(<Button label="Run now" variant="primary" onClick={onClick} />);

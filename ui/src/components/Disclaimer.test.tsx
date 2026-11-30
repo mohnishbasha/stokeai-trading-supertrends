@@ -7,7 +7,7 @@ import { DISCLAIMER_SHORT, DISCLAIMER_TEXT, Disclaimer } from "./Disclaimer";
 
 const design = readFileSync(resolve(__dirname, "../../../docs/DESIGN.md"), "utf8");
 
-describe("Disclaimer (C-09, DESIGN 10.1)", () => {
+describe("Disclaimer (C-09, TS-UI-001, DESIGN 10.1)", () => {
   it("the full text equals the DESIGN 10.1 quote verbatim", () => {
     expect(design).toContain(`> ${DISCLAIMER_TEXT}`);
   });

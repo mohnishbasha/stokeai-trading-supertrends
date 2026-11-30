@@ -3,7 +3,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { Skeleton } from "./Skeleton";
 
-describe("Skeleton (C-12)", () => {
+describe("Skeleton (C-12, TS-UI-001)", () => {
   afterEach(() => {
     vi.useRealTimers();
   });

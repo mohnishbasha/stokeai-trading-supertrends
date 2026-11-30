@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { render, screen } from "@testing-library/react";
-import { ScoreDial, needleAngle } from "./ScoreDial";
+import { needleAngle } from "../lib/dial";
+import { ScoreDial } from "./ScoreDial";
 
-describe("ScoreDial (C-04, TS-A11Y-006 exposes value and band)", () => {
+describe("ScoreDial (C-04, TS-UI-001, TS-A11Y-006 exposes value and band)", () => {
   it("D: exposes score and band to assistive technology and prints both", () => {
     render(<ScoreDial score={78.4} band="Buy" />);
     const dial = screen.getByRole("img", { name: "Score 78.4 out of 100, band Buy" });

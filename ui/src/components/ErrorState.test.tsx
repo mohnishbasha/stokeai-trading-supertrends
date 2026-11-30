@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ErrorState } from "./ErrorState";
 
-describe("ErrorState (C-11)", () => {
+describe("ErrorState (C-11, TS-UI-001)", () => {
   it("D: role alert with the problem title, detail, status and request id", () => {
     render(
       <ErrorState

@@ -61,7 +61,7 @@ const cases: Array<[string, ReactElement]> = [
   ["Skeleton", <Skeleton key="s1" shape="table-row" />],
 ];
 
-describe("TS-A11Y-001 axe on every base component state, both themes", () => {
+describe("TS-A11Y-014 unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes", () => {
   afterEach(() => {
     delete document.documentElement.dataset.theme;
   });

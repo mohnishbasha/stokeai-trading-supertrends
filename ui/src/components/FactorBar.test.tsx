@@ -15,7 +15,7 @@ const base = {
   maxAbs: 23.4,
 } as const;
 
-describe("FactorBar (C-06)", () => {
+describe("FactorBar (C-06, TS-UI-001)", () => {
   it("D: positive bar right of the axis with a printed sign and a spoken row", () => {
     const { container } = render(<FactorBar {...base} />);
     const row = container.querySelector(".factor");

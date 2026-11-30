@@ -3,7 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import { Badge, BandBadge } from "./Badge";
 
-describe("Badge (C-03)", () => {
+describe("Badge (C-03, TS-UI-001)", () => {
   it.each([
     ["buy", "Strong Buy", "up"],
     ["sell", "Sell", "down"],

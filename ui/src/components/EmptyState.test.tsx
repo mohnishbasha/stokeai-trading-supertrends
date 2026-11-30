@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EmptyState } from "./EmptyState";
 
-describe("EmptyState (C-10)", () => {
+describe("EmptyState (C-10, TS-UI-001)", () => {
   it("D: title and body in a status region", () => {
     render(<EmptyState title="No picks today" body="No ticker passed every gate." />);
     const status = screen.getByRole("status");

@@ -3,7 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import { LevelList } from "./LevelList";
 
-describe("LevelList (C-07)", () => {
+describe("LevelList (C-07, TS-UI-001)", () => {
   it("D: invalidation first, then the expected move, target, levels, fib and cloud", () => {
     const { container } = render(
       <LevelList

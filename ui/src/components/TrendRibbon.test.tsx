@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TrendRibbon } from "./TrendRibbon";
 
-describe("TrendRibbon (C-05, TS-A11Y-005 text alternative)", () => {
+describe("TrendRibbon (C-05, TS-UI-001, TS-A11Y-005 text alternative)", () => {
   it("D: role img with the generated label; accepts the 10-character API ribbon", () => {
     render(<TrendRibbon ribbon="DDDDDDDUUU" barsSinceFlip={3} />);
     expect(

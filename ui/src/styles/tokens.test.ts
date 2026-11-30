@@ -23,7 +23,7 @@ const THEMES = ["dark", "light"] as const;
 
 describe("TS-UI-002 unit_ui_tokens_light_and_dark_themes_define_all_css_custom_properties", () => {
   it("DESIGN.md section 2.3 defines the full token set", () => {
-    expect(Object.keys(spec.dark)).toHaveLength(17);
+    expect(Object.keys(spec.dark)).toHaveLength(19);
     expect(Object.keys(spec.light).sort()).toEqual(Object.keys(spec.dark).sort());
   });
 
