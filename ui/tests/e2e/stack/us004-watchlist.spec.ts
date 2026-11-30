@@ -43,7 +43,10 @@ test("e2e_us004_watchlist_add_remove_group_ticker_roundtrip", async ({ page }) =
   const row = manage.locator("li", { hasText: SYMBOL });
   await expect(row).toBeVisible();
 
-  await row.getByRole("checkbox", { name: GROUP.name }).check();
+  // Controlled checkbox: it turns checked once the PUT returns.
+  const box = row.getByRole("checkbox", { name: GROUP.name });
+  await box.click();
+  await expect(box).toBeChecked();
   await expect
     .poll(async () => (await api<{ groups: { slug: string; symbols: string[] }[] }>("/api/v1/watchlist")).body.groups.find((g) => g.slug === GROUP.slug)?.symbols)
     .toEqual([SYMBOL]);
