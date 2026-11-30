@@ -158,6 +158,7 @@ class FactorContext:
     fundamentals: Mapping[str, Any] | None = None
     days_to_earnings: int | None = None
     event_risk: bool = False
+    market_regime: str | None = None
 
 
 @runtime_checkable

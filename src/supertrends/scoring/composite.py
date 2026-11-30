@@ -37,7 +37,10 @@ from supertrends.scoring.factor import (
     get_path,
 )
 from supertrends.scoring.regime import classify_regime
+from supertrends.scoring.thresholds import threshold_shifts
 from supertrends.scoring.weights import WeightResult, compute_weights, freeze_mapping
+
+FUNDAMENTALS_ID = "fundamentals"
 
 __all__ = [
     "Band",
@@ -107,6 +110,9 @@ class ScoreCard:
     regime_applied: str | None
     event_risk: bool
     adjustments: tuple[str, ...]
+    market_regime: str | None = None
+    buy_threshold_shift: float = 0.0
+    sell_threshold_shift: float = 0.0
 
 
 def compute_composite(
@@ -175,6 +181,10 @@ def score_ticker(
         snapshot, results, detail.weights, comp.composite, config, event_risk=detail.event_risk
     )
     adx = get_path(snapshot, REGIME_INPUT_PATHS[0])
+    fund = results[FUNDAMENTALS_ID]
+    shifts = threshold_shifts(
+        context.market_regime, None if fund.is_missing else fund.score, config
+    )
     return ScoreCard(
         composite=comp.composite,
         display_score=display,
@@ -190,5 +200,8 @@ def score_ticker(
         regime=classify_regime(adx, config),
         regime_applied=context.regime,
         event_risk=detail.event_risk,
-        adjustments=detail.adjustments,
+        adjustments=(*detail.adjustments, *shifts.adjustments),
+        market_regime=context.market_regime,
+        buy_threshold_shift=shifts.buy,
+        sell_threshold_shift=shifts.sell,
     )

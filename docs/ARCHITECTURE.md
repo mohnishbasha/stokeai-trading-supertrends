@@ -685,6 +685,13 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The weekly and day-after-earnings refresh schedule (TS-SCR-179) is not implemented here and is carried in GD-023. No LLM output reaches this path.
 - **Status:** Accepted pending owner confirmation.
 
+### ADR-096: Regime, market regime and threshold shifts are applied in the run (S5-T05)
+- **Context:** The weights module and the regime table existed but the Sprint 3 run injected no regime, and no threshold shift or market regime existed (FR-317 to FR-322).
+- **Decision:** `_score` classifies each ticker from its daily ADX (`runs.pipeline.ticker_regime`) and passes it as `FactorContext.regime`. `data/market_regime.py` computes the daily Supertrend direction of QQQ and SPY from stored bars (ingested on every run, so they need not be on the watchlist, and no snapshot is written for them), `scoring/thresholds.py` maps the pair to `risk_off`, `risk_on` or `neutral`, and the result is written to `runs.market_regime` and passed as `FactorContext.market_regime`. `score_ticker` adds the additive buy and sell threshold shifts (market regime plus the fundamentals score, none when fundamentals are `missing`) to `ScoreCard`, and appends each shift to `adjustments`, after the weight adjustments. `SelectionInput` carries the shifts, so selection and the stored `buy_threshold` and `sell_threshold` agree. The evidence document lists `adjustments` and takes `market_regime` from the card. Order of operations is unchanged: base, regime, event (fundamentals only), quality, drop missing, renormalize to 100.
+- **Alternatives rejected:** a separate shift table (the shifts are derived, and the card already persists in `ticker_scores`); computing the market regime in the API (it must be fixed per run).
+- **Consequences:** Runs now score with regime multipliers, so scores differ from Sprint 3 and 4 runs of the same data. `scoring.version` is unchanged here because `config/scoring.yaml` is unchanged (the rules were already in the PRD); the owner of S5-T07 decides on any bump. No LLM output reaches this path.
+- **Status:** Accepted pending owner confirmation.
+
 ---
 
 ## 4. Data Flows
