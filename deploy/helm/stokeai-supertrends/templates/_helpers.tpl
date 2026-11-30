@@ -81,6 +81,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
 - name: SUPERTRENDS_ALLOWED_HOSTS
   value: {{ include "st.allowedHosts" . | quote }}
+{{- if .Values.watchlist.seed }}
+- name: SUPERTRENDS_WATCHLIST_SEED
+  value: {{ .Values.watchlist.seed | quote }}
+{{- end }}
 {{- end -}}
 
 {{- define "st.envFrom" -}}

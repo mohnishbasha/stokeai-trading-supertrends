@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# "make demo" (ARCHITECTURE section 10, Demo mode): the built image on synthetic data with no
+# API key, network access, or cluster. The seed one-shot replays the last 60 trading days
+# through the real run orchestrator (`supertrends demo seed`); the app starts after it, so the
+# latest run is populated when `make demo` prints the URL. SUPERTRENDS_DEMO=1 refuses any
+# provider but the fixture one. The LLM mock joins with the narrative layer (Sprint 5).
+name: supertrends-demo
+
+x-app: &app
+  image: ${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}:${VERSION:-0.1.0}
+  read_only: true
+  user: "10001:10001"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp
+
+x-demo-env: &demo-env
+  SUPERTRENDS_ENV: dev
+  SUPERTRENDS_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@postgres:5432/supertrends
+  SUPERTRENDS_DEMO: "1"
+  SUPERTRENDS_MARKET_PROVIDER: fixture
+  SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
+  SUPERTRENDS_WATCHLIST_SEED: config/watchlist.demo.yaml
+
+services:
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-8090}:8080"
+    environment:
+      <<: *demo-env
+      SUPERTRENDS_BIND: 0.0.0.0:8080
+      SUPERTRENDS_ALLOWED_HOSTS: localhost,127.0.0.1
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "supertrends", "healthcheck", "--url", "http://127.0.0.1:8080"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 10
+
+  worker:  # executes runs queued by POST /api/v1/runs (ADR-020)
+    <<: *app
+    command: ["worker"]
+    environment: *demo-env
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    healthcheck:  # the image HEALTHCHECK probes HTTP; the worker serves none (ADR-075)
+      test: ["CMD", "supertrends", "healthcheck", "--heartbeat", "/tmp/supertrends-worker.heartbeat"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 10
+    stop_grace_period: 30s
+
+  seed:  # one-shot: watchlist, then 60 replayed trading days (`supertrends demo seed`)
+    <<: *app
+    command: ["demo", "seed"]
+    environment: *demo-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
+  migrate:
+    <<: *app
+    command: ["db", "migrate"]
+    environment:
+      SUPERTRENDS_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@postgres:5432/supertrends
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  postgres:
+    image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+    environment:
+      POSTGRES_USER: supertrends
+      POSTGRES_PASSWORD: supertrends  # demo-only credential, never used outside this file
+      POSTGRES_DB: supertrends
+    volumes:
+      - demodata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supertrends -d supertrends"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  demodata:

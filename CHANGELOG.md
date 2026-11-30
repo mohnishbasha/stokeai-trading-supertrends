@@ -7,7 +7,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Demo mode (S3-T13): `make demo` builds the image and starts `docker-compose.demo.yml` (API, worker, Postgres, and a one-shot `supertrends demo seed` that replays the last 60 trading days through the run orchestrator on synthetic data with `SUPERTRENDS_DEMO=1`), `make demo-verify` runs `scripts/demo_verify.py` (one PASS, FAIL, or SKIP line per demo-matrix function, `demo-report/index.html`, exit 1 on any FAIL), `make demo-down`, `config/watchlist.demo.yaml` with one excluded ticker, and the CI `demo` job.
 - Smoke suite (S3-T12): `tests/smoke/` driven by `SMOKE_BASE_URL` (health, readiness, triggered run, latest recommendations, ticker analysis, watchlist round trip, UI shell), `supertrends worker [--once]`, the Compose `worker` service and the chart `supertrends-worker` Deployment (`worker.enabled`), fixture providers in Compose, `scripts/smoke-token.sh`, and `make smoke` passing the token through the environment (ADR-075, PRD A-43).
+- Fixture watchlist and worker heartbeat (S3-T12, from #179): `SUPERTRENDS_WATCHLIST_SEED` with `config/watchlist.fixture.yaml` for Compose and kind (chart `watchlist.seed`), `supertrends healthcheck --heartbeat` as the Compose worker healthcheck, and the smoke run trigger falls back to the last completed session before the close (ADR-075).
 - Read API (S3-T09): `GET /api/v1/recommendations/latest`, `/recommendations?date=`, `/rankings`, `/tickers/{symbol}/analysis` and `/bars`, `/runs`, `/runs/{id}`, `/config/scoring`, token-protected `POST /api/v1/runs` (queues a run, 200 `market_closed` on a non-session day), RFC 9457 errors, the disclaimer on every pick payload, and the committed `docs/openapi.json` with `make openapi`, `supertrends config export-openapi` and a CI drift check (ADR-072, ADR-073, PRD A-40, A-41).
 - Scheduled daily run (S3-T10): `supertrends run daily` with no `--date` exits 0 with "market closed" on holidays and weekends without touching the database, `make run-daily` (local env or Compose, optional `DATE=`), and the clock hook `runs.dates.utc_now`.
 - Run orchestrator (S3-T07): `supertrends run daily [--date]`, the queued to published state machine with advisory-lock concurrency, atomic publication with supersession, abandoned-run recovery, the run summary with exclusions and reasons, and the S3-T08 evidence and template narrative stored with a minimal fallback; `runs.service` is the API for the Read API (ADR-068, ADR-069, PRD A-36 to A-38).
@@ -53,6 +55,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Compose Postgres back on 17 (the CI and chart pin, TS-DEP-111); the Dependabot bump to 19 (#172) broke `make up` because 18+ images reject a data mount at `/var/lib/postgresql/data`. Dependabot now skips Postgres majors (TS-DEP-151).
 - UI: TypeScript back to ^5.9.3, since typescript-eslint 8 supports only TypeScript <6.1 and the Dependabot bump to 7.0.2 broke `npm ci`.
 
 ### Scoring

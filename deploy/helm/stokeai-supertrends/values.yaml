@@ -68,6 +68,9 @@ llm:
   model: ""
   timeoutSeconds: 8
 
+watchlist:
+  seed: ""                 # empty: config/watchlist.seed.yaml (ADR-075); kind uses the fixture seed
+
 secrets:
   # Keys: SUPERTRENDS_API_TOKEN, SUPERTRENDS_MASSIVE_API_KEY, SUPERTRENDS_LLM_API_KEY, SUPERTRENDS_DATABASE_URL
   existingSecret: supertrends-secrets
