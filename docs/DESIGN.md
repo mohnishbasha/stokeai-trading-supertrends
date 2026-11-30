@@ -464,6 +464,7 @@ Global state rules:
 - Purpose: label demo mode (`SUPERTRENDS_DEMO=1`).
 - Copy: "DEMO DATA: synthetic prices, not real markets". Persistent on every route in demo mode, absent otherwise. Sticky at the top, 32 px tall, `--accent-soft` fill, `--text-0` text. Not dismissible.
 - States: D only; others n/a.
+- As built (S4-T09): a `section` region landmark named "Demo mode" rendered by the AppShell above the header, after the skip link; demo mode is read from `GET /api/v1/demo` (200 in demo mode, 404 otherwise), asked once per session.
 
 **C-17 ThemeToggle**
 - Purpose: switch between dark and light.
@@ -1167,6 +1168,8 @@ Phone: rows become stacked cards (trade date and state first; duration, picks, e
 ### 9.7 Demo (only when SUPERTRENDS_DEMO=1)
 
 The `/demo` route lists every product function with a link to the screen that shows it and its live PASS or FAIL status. The DemoBanner ("DEMO DATA: synthetic prices, not real markets") appears on every route in demo mode and on no route otherwise. The demo tour uses the same components and states as the screens above and adds no visual styles of its own.
+
+As built (S4-T09): a "Demo" link follows the five primary nav links, only in demo mode; outside demo mode `/demo` is the not-found screen. The page (h1 "Demo tour") shows a count line ("11 functions: 6 PASS, 0 FAIL, 5 SKIP.") and the check time, then a table named "Demo matrix" with Function, Status, Shown on, Detail, and Sprint. Status is a word plus a Glyph shape (PASS circle, FAIL warn, SKIP bar) so it never relies on color; `ui/src/styles/demo.css` only colors those marks with existing tokens. Rows checked by later sprints show SKIP; the screens row shows SKIP here because Playwright checks it in `make demo-verify`. States: L skeleton row, X ErrorState with Retry, D table; the short disclaimer closes the page.
 
 ---
 

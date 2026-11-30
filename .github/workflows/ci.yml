@@ -178,7 +178,8 @@ jobs:
 
   demo:
     # make demo then make demo-verify on every PR from Sprint 3 (ARCHITECTURE section 10, Demo
-    # mode): synthetic data, no API key, no cluster. demo-report/ is uploaded either way.
+    # mode): synthetic data, no API key, no cluster. demo-verify also drives the UI with Playwright
+    # (one screenshot per screen); demo-report/ is uploaded either way.
     name: ci / demo
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -194,7 +195,16 @@ jobs:
           start=$(date +%s)
           make demo
           echo "make demo took $(( $(date +%s) - start ))s"
-      - name: Verify the demo matrix
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install the UI dependencies and the Playwright browser
+        run: |
+          npm --prefix ui ci
+          npx --prefix ui playwright install --with-deps chromium
+      - name: Verify the demo matrix and take one screenshot per screen
         run: |
           uv sync --locked
           make demo-verify

@@ -27,6 +27,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo mode and the live demo matrix
+         * @description The banner and every demo-matrix function with its screen and PASS, FAIL, or SKIP.
+         */
+        get: operations["demo_matrix_api_v1_demo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/rankings": {
         parameters: {
             query?: never;
@@ -514,6 +534,49 @@ export interface components {
             position: number;
             /** Slug */
             slug: string;
+        };
+        /**
+         * DemoFunction
+         * @description One row of the demo matrix with its live status.
+         */
+        DemoFunction: {
+            /**
+             * Detail
+             * @description What was checked, or why it failed or was skipped.
+             */
+            detail: string;
+            /** Function */
+            function: string;
+            /**
+             * Screen
+             * @description The UI route that shows the function, such as /runs.
+             */
+            screen: string;
+            /**
+             * Sprint
+             * @description The sprint that adds the function's check.
+             */
+            sprint: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PASS" | "FAIL" | "SKIP";
+        };
+        /**
+         * DemoResponse
+         * @description Demo mode is on: the banner copy and the demo matrix, checked read-only.
+         */
+        DemoResponse: {
+            /** Banner */
+            banner: string;
+            /**
+             * Checked At
+             * Format: date-time
+             */
+            checked_at: string;
+            /** Functions */
+            functions: components["schemas"]["DemoFunction"][];
         };
         /**
          * Excluded
@@ -1136,6 +1199,33 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConfigResponse"];
                 };
+            };
+        };
+    };
+    demo_matrix_api_v1_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoResponse"];
+                };
+            };
+            /** @description Demo mode is off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

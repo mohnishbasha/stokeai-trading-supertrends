@@ -527,6 +527,76 @@
         "title": "CreateGroupRequest",
         "type": "object"
       },
+      "DemoFunction": {
+        "description": "One row of the demo matrix with its live status.",
+        "properties": {
+          "detail": {
+            "description": "What was checked, or why it failed or was skipped.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "function": {
+            "title": "Function",
+            "type": "string"
+          },
+          "screen": {
+            "description": "The UI route that shows the function, such as /runs.",
+            "title": "Screen",
+            "type": "string"
+          },
+          "sprint": {
+            "description": "The sprint that adds the function's check.",
+            "title": "Sprint",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "SKIP"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function",
+          "sprint",
+          "screen",
+          "status",
+          "detail"
+        ],
+        "title": "DemoFunction",
+        "type": "object"
+      },
+      "DemoResponse": {
+        "description": "Demo mode is on: the banner copy and the demo matrix, checked read-only.",
+        "properties": {
+          "banner": {
+            "title": "Banner",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/DemoFunction"
+            },
+            "title": "Functions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "banner",
+          "checked_at",
+          "functions"
+        ],
+        "title": "DemoResponse",
+        "type": "object"
+      },
       "Excluded": {
         "description": "A ticker left out of the run and why.",
         "properties": {
@@ -2193,6 +2263,31 @@
           }
         },
         "summary": "The active scoring config"
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "description": "The banner and every demo-matrix function with its screen and PASS, FAIL, or SKIP.",
+        "operationId": "demo_matrix_api_v1_demo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Demo mode is off."
+          }
+        },
+        "summary": "Demo mode and the live demo matrix",
+        "tags": [
+          "demo"
+        ]
       }
     },
     "/api/v1/rankings": {
