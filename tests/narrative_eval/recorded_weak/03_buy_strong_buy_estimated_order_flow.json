@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-627",
+        "object": "chat.completion",
+        "created": 1796020609,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick, using only the evidence provided. The user specified that I should never use words like guaranteed, will, can't lose, and include the next target beyond next_target. Also, no markdown, links, or lists. Let me start by reading through the evidence again.\n\nThe pick is EV02 on 2023-01-23, with a bullish label. The score is 80.1, band Strong Buy, confidence 77.5. The daily Supertrend is up, flipped 27 bars ago, weekly up, line 203.68. Close above the 34/50 EMA cloud, which stack bullish. Invalidation is 203.68 on a daily close below the Supertrend line. Next target is 223.80. Flags include degraded_data and estimated_order_flow. Contributions are supertrend +23, ripster +13, etc"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-41",
+        "object": "chat.completion",
+        "created": 1796020612,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the user mentioned the EV02 stock on January 23, 2023, with a bullish label. The display score is 80.1, band Strong Buy, confidence 77.5. The daily Supertrend is up, flipped 27 bars ago, weekly up, line 203.68. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 203.68 on a daily close below the Supertrend line. Next target is 223.80, flags include degraded_data and estimated_order_flow. Contributions are supertrend +23, ripster +13, SMA +8, MACD +7, volume_osc +3, flow +2, Fibonacci +2, levels +2, volatility"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 590
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    }
+  ]
+}

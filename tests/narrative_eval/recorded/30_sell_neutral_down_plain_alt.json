@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-395",
+        "object": "chat.completion",
+        "created": 1796020570,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV29 stock is being sold due to a bearish daily Supertrend state, with the close sitting below the 34/50 EMA cloud. The largest contributions in the stock's direction are the Supertrend (-9.8 points) and the Ripster EMA clouds (-5.7 points). The largest opposing factor is the mean reversion (+11.8 points), which argues against the sell, as the close is 2.61 standard deviations away from its 20-day average and sits at 0.15 of the Bollinger band width. The invalidation level is a daily close above 1036.10."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 133,
+          "total_tokens": 698
+        }
+      }
+    }
+  ]
+}

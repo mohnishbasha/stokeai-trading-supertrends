@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-263",
+        "object": "chat.completion",
+        "created": 1796020549,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV25 stock is currently displaying a bearish Supertrend state, with the daily close sitting below the 34/50 EMA cloud, indicating a bearish trend. The two largest contributions in the stock's direction are the Supertrend (-9.8 points) and the Ripster EMA clouds (-6.5 points), which further reinforce the bearish trend. However, the largest opposing factor is the support and resistance level, which suggests that the stock may experience a bounce due to the significant room above the current price versus the room below, with a ratio of 2.87 to 1."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 126,
+          "total_tokens": 691
+        }
+      }
+    }
+  ]
+}

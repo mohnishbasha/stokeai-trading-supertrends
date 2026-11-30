@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-35",
+        "object": "chat.completion",
+        "created": 1796020733,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell position on EV24 with specific details. First, I need to make sure I use only the facts and numbers provided, not add any extra info. The user mentioned the daily Supertrend down, flipped 20 bars ago, weekly down, and the Supertrend line at 876.72. Also, the close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 876.72, and the next target is 856.52. Contributions include Supertrend, moving averages, ripster, volume, etc., but I need to check if all these are in the evidence.\n\nWait, the user provided all the evidence, so I can use each point as a justification. The main points are the daily trend down, the Supertrend line at 876.72, the close below the EMA cloud, and the invalidation level. Also"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 600,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 820
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-114",
+        "object": "chat.completion",
+        "created": 1796020735,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell position using only the provided evidence. The key points are the Supertrend, EMA cloud, invalidation level, and contributions. \n\nFirst, the Supertrend is down, flipped 20 bars ago, weekly down, and the line is 876.72. The close is below the EMA cloud, which is bearish. The invalidation level is 876.72, which is the same as the Supertrend line. The contributions are Supertrend (-23), moving averages (-8.2), ripster (-6.5), volume, etc. The largest in direction is the Supertrend and moving averages, arguing against the trend. The largest opposing factor is the support and resistance, with ATR values.\n\nI need to structure this into three sentences. Start with the Supertrend and EMA cloud, then the contributions, and finally the invalidation. Make sure to use the numbers and not add any extra info"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 600,
+          "prompt_tokens_details": {
+            "cached_tokens": 599
+          },
+          "completion_tokens": 220,
+          "total_tokens": 820
+        }
+      }
+    }
+  ]
+}

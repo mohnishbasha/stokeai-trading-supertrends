@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-423",
+        "object": "chat.completion",
+        "created": 1796020544,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "This stock is in a bearish trend, as evidenced by the daily Supertrend being down for 20 bars and the weekly trend also being down. The close of 866.12 is below both the 34/50 EMA cloud and the 200-day average, with the 50-day average also below the 200-day average. The largest contributions in the pick's direction are the Supertrend (-23.0 points) and the moving averages (-8.2 points), which both agree with the daily trend. The largest opposing factor is the support and resistance, which argues against the pick, but the room above versus below is 7.80 to 1, which may not be significant enough to invalidate the bearish label. The invalidation level is 876.72, which is the Supertrend line."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 557,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 170,
+          "total_tokens": 727
+        }
+      }
+    }
+  ]
+}

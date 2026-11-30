@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-613",
+        "object": "chat.completion",
+        "created": 1796020525,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV20 is currently displaying a bearish Supertrend state, flipped 11 bars ago, with a daily close below the 34/50 EMA cloud stack. The largest contributions to this bearish trend are the Supertrend (-23.0 points) and the Ripster EMA clouds (-11.7 points), which indicate a strong downward trend. The largest opposing factor is the support and resistance level, which suggests a potential room for the price to move above the current close, with a ratio of 3.48 to 1."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 559,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 113,
+          "total_tokens": 672
+        }
+      }
+    }
+  ]
+}

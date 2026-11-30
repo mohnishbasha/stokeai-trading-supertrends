@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-947",
+        "object": "chat.completion",
+        "created": 1796020470,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV10 stock is currently in a bullish regime, with a daily Supertrend state that is down and flipped 19 bars ago. The close is above the 34/50 EMA cloud, adding 30 points, and the Ripster EMA clouds are bullish, adding 20 points. The largest contributions to this pick are the divergence (+12.6 points) and the Ripster EMA clouds (+5.7 points). The invalidation level is the Supertrend line at 1026.66, which is below the current close."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 636,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 114,
+          "total_tokens": 750
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-671",
+        "object": "chat.completion",
+        "created": 1796020645,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the user mentioned the EV06 stock on February 2, 2023, with a bullish label. The display score is 70.3, confidence 60.6, and the regime is transitional. The daily Supertrend is up, flipped 6 bars ago, weekly up, and line 967.29. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 967.29 on a daily close below the Supertrend line. Next target is 1051.37, and flags include estimated_order_flow and event_risk. Contributions are from supertrend, ripster, MACD, SMA, Fibonacci, flow, levels, divergence, volatility, volume_osc, mean_reversion, and divergence. The largest in"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-862",
+        "object": "chat.completion",
+        "created": 1796020650,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick with specific details. The user provided a lot of information, so I need to parse it carefully.\n\nFirst, the user mentioned the EV06 stock on February 2, 2023, with a bullish label. The display score is 70.3, confidence 60.6, and the regime is transitional. The daily Supertrend is up, flipped 6 bars ago, weekly up, line 967.29. Close is above the 34/50 EMA cloud, which is bullish. The invalidation level is 967.29 on a daily close below the Supertrend line. Next target is 1051.37, and flags include estimated_order_flow and event_risk. Contributions are supertrend +19.2, ripster +10.2, etc. The largest in direction is the Supertrend and Ripster, and the largest opposing factor is"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 591,
+          "prompt_tokens_details": {
+            "cached_tokens": 590
+          },
+          "completion_tokens": 220,
+          "total_tokens": 811
+        }
+      }
+    }
+  ]
+}

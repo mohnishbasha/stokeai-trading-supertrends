@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-598",
+        "object": "chat.completion",
+        "created": 1796020737,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down this justification for the EV25 2023-02-15 side sell. The user provided a lot of information, so I need to process it step by step.\n\nFirst, the daily Supertrend is down, flipped 3 bars ago, and weekly up. That's conflicting with the daily trend. The Supertrend line is at 1029.48, which is the invalidation level. Then, the close is below the 34/50 EMA cloud, which is a bearish cloud. The invalidation level is 1029.48, which is the same as the Supertrend line. \n\nNext, the largest contributions in the direction are the Supertrend (-9.8) and Ripster EMA clouds (-6.5). The Supertrend is down, conflicting with the daily trend, and the Ripster EMA clouds subtract 30 points from the close. The 5/12 cloud is bearish, subtracting "
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 590,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 810
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-287",
+        "object": "chat.completion",
+        "created": 1796020739,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV25 with specific details. First, I need to check the evidence provided. The user has given a score, band, and other metrics.\n\nThe daily Supertrend is down, flipped 3 bars ago, and weekly up. The close is below the 34/50 EMA cloud, which is a bearish cloud. The invalidation level is 1029.48 on a daily close above the Supertrend line. The next target is 954.39, and there are contributions from the Supertrend, Ripster, SMA, etc., along with some levels and flow.\n\nI need to structure this into three parts: daily Supertrend, contributions, and invalidation. Start with the Supertrend's direction and the weekly trend. Then mention the contributions from the Supertrend and Ripster. Finally, the invalidation level. Make sure to use only the facts and numbers given, no price or advice."
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 590,
+          "prompt_tokens_details": {
+            "cached_tokens": 589
+          },
+          "completion_tokens": 220,
+          "total_tokens": 810
+        }
+      }
+    }
+  ]
+}
