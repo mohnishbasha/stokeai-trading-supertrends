@@ -112,7 +112,8 @@ def test_built_index_html_has_no_inline_script_or_style() -> None:
         pytest.skip("ui/dist is not built; run npm --prefix ui run build")
     html = index.read_text()
     for m in re.finditer(r"<script\b([^>]*)>(.*?)</script>", html, re.S):
-        assert "src=" in m.group(1) and not m.group(2).strip()
+        assert "src=" in m.group(1)
+        assert not m.group(2).strip()
     assert not re.search(r"<style\b", html)
     assert not re.search(r"\sstyle\s*=", html)
     assert not re.search(r"\son[a-z]+\s*=", html)
