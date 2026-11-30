@@ -500,7 +500,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Status:** Accepted.
 
 ### ADR-052: Reviewed dev-only license exceptions
-- **Context:** The license allowlist (ADR-016) rejects every license outside MIT, BSD, Apache-2.0, ISC, PSF, MPL-2.0, and LGPL. Four npm packages that only the UI toolchain uses carry other permissive licenses: `caniuse-lite` (CC-BY-4.0, browser data used by the build), `minimatch`, `lru-cache`, and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0).
+- **Context:** The license allowlist (ADR-016) rejects every license outside MIT, BSD, Apache-2.0, ISC, PSF, MPL-2.0, and LGPL. Npm packages that only the UI toolchain uses carry other permissive licenses: `caniuse-lite` (CC-BY-4.0, browser data used by the build), `minimatch`, `lru-cache`, and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0). S4-T02 adds `argparse` (Python-2.0, the PSF license under its SPDX id), which `js-yaml` pulls in for the `openapi-typescript` client generator.
 - **Decision:** `scripts/gen_third_party_licenses.py` keeps a named list of reviewed exceptions that applies only to dev-only npm packages. The same license on a runtime dependency still fails CI, as does GPL, AGPL, SSPL, or unknown anywhere.
 - **Alternatives rejected:** Widening the allowlist for all dependencies (silently admits these licenses at runtime); dropping the tools (not possible without dropping Vite and ESLint).
 - **Consequences:** Adding an exception is a reviewed code change with a test. `THIRD_PARTY_LICENSES.md` still lists these packages with their licenses.
