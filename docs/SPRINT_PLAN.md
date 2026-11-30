@@ -1078,8 +1078,8 @@ Regime badges, "weights adjusted" explanation with before and after weights, ear
 Every distinct config hash is stored in `config_versions` with the full document. `scoring.version` must be bumped when weights, thresholds, or formulas change; a CI check compares the hash of `config/scoring.yaml` on the PR against `develop` and fails if the hash changed without a version bump.
 
 **Acceptance criteria:**
-- [ ] the CI check fails on a weight change without a bump
-- [ ] any past recommendation can display the exact config that produced it
+- [x] the CI check fails on a weight change without a bump (`scripts/check_scoring_version.py`, TS-TRK-023)
+- [x] any past recommendation can display the exact config that produced it (`GET /api/v1/config/scoring/{hash}`, TS-TRK-021, TS-TRK-022)
 
 ### Sprint 5 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 

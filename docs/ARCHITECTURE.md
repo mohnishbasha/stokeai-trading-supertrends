@@ -1424,7 +1424,7 @@ Auth: none. Response 200 `{"id", "from_date", "to_date", "config": {"version", "
 Auth: none. Response 200 `{"version": 1, "hash": "sha256:...", "document": { /* validated scoring.yaml as JSON */ }, "loaded_at": "..."}`.
 
 #### GET `/api/v1/config/scoring/{hash}` (ADR-025)
-Auth: none. `hash` is `sha256:<64 hex>`. Response 200 `{"version", "hash", "document", "first_seen_at"}`. Errors: 404, 422.
+Auth: none. `hash` is `sha256:<64 hex>`. Response 200 `{"version", "hash", "document", "first_seen_at"}`. Errors: 404 (`config-not-found`), 422. Implemented in S5-T07 over `config_versions` (`PgStore.config_version`).
 
 #### GET `/api/v1/status`
 Auth: none.
@@ -3109,7 +3109,7 @@ canonical_json = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_a
 - Computed over the validated document after parsing YAML (comments, key order, and formatting do not change the hash), with numbers normalized by the pydantic model (`3` and `3.0` for a float field hash the same). `scoring.version` is part of the document and therefore of the hash (ADR-026).
 - Each distinct hash is inserted into `config_versions` with the full document the first time it is used by a run or backtest.
 - Every run, factor result (through `runs.config_hash`), recommendation evidence document, and backtest records the hash.
-- CI check `scripts/check_scoring_version.py`: if the hash of `config/scoring.yaml` on the PR differs from `develop` and `scoring.version` did not increase, the check fails (S5-T07). Golden factor fixture changes without a version bump also fail (ADR-026).
+- CI check `scripts/check_scoring_version.py`: if the hash of `config/scoring.yaml` on the PR differs from `develop` and `scoring.version` did not increase, the check fails (S5-T07). The script compares the validated `config_hash` of the working tree with `origin/develop` (`--base-ref`), exits 1 on failure, and runs in `ci / lint-and-typecheck`. Golden factor fixture changes without a version bump also fail (ADR-026).
 - The active config source: `SUPERTRENDS_SCORING_CONFIG` path; on Kubernetes the chart renders `scoring.config` values into a ConfigMap mounted read-only at `/etc/supertrends/scoring.yaml` when non-empty, else the image default `/app/config/scoring.yaml` is used.
 
 ### 13.4 Environment settings
