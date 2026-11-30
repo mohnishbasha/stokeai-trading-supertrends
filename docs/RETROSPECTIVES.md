@@ -474,3 +474,79 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,469 to 9,263 
 - Upgrade the local kind CLI or pin the node image in `deploy/kind/cluster.yaml` to a version the CLI supports, so the workaround is not needed each sprint.
 - Keep asking for daily merges, and keep the merge order current in the owner checklist.
 - Give GD-013 a Sprint 6 task with acceptance criteria.
+
+## Sprint 6: Track Record and Backtest (work done 2026-11-30)
+
+All six tasks are implemented test-first, each in its own PR with green CI, together with a small fix the sprint-end demo run turned up (#228). The agent cannot run `gh pr merge`, so every PR waits on the owner (docs/OWNER_CHECKLIST.md #34, GD-029). Until they merge, #57 to #62 stay open, `develop` is not promoted to `staging`, and `sprint-6-complete` is not pushed. The figures below were measured on the sprint-end branch `docs/s6-sprint-end`, which merges every Sprint 6 PR.
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S6-T01 | [#57](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/57) | #223 | Entry price from the next session's open, set once. Forward returns at 1, 5, 10 and 20 sessions for the pick and SPY, append-only and never computed before the exit session closes, with adjusted prices across splits. Pure math in `trackrecord.returns`, shared with the backtest (ADR-100) |
+| S6-T02 | [#58](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/58) | #222 | `GET /api/v1/track-record` with filters by date, side, band and config. Hit rate, mean and median excess, worst pick and `n` for every statistic, and `small_sample` below 20. Empty ranges return zeros. `GET /api/v1/backtests` and `/{id}` carry `hypothetical: true` (ADR-101) |
+| S6-T03 | [#59](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/59) | #227 | `supertrends backtest` replays the live indicator, scoring and selection code through shared helpers, with point-in-time fundamentals, next-open entries and a sampled no-look-ahead check. It writes only the `backtests` schema and outputs JSON and Markdown. The demo seed ends with a 10-session backtest, and the demo matrix "Track record and backtest" row has a check (ADR-102) |
+| S6-T04 | [#60](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/60) | #226 | Track Record screen: tiles per side and horizon with `n` and a Small sample badge, a paged table of every pick with a worst-first toggle, filters held in the URL, an excess-return distribution, and a separate "Backtest (hypothetical)" tab |
+| S6-T05 | [#61](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/61) | #224 | Run-side metrics read from Postgres at scrape time, so CronJob runs reach `/metrics`. Six PrometheusRule alerts with promtool unit tests, a Grafana dashboard, Helm toggles, and `make obs-check` plus a CI job (ADR-104) |
+| S6-T06 | [#62](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/62) | #225 | `supertrends db prune` and a post-publish retention step: intraday bars over 90 days and `provider_calls` over 30 days are deleted, and the 10-session evidence window of every pick is kept. `supertrends db backup` wraps `pg_dump`; restore is documented (ADR-105) |
+| (fix) | n/a | #228 | The template narrative quotes confidence as the API's rounded integer, so the demo numeric check over API values matches (TS-NAR-209) |
+
+### Spec sections updated
+
+- `docs/ARCHITECTURE.md`:
+  - ADR-100, 101, 102, 104 and 105. Each was written as its own file under `docs/adr/` and folded into the decision log at sprint end; T04 needed no ADR, so 103 is unused.
+  - The section 6.1 track-record and backtests contract.
+  - The section 4.4 and 4.5 outcome and backtest flows, and the section 10 demo matrix note.
+  - Section 10.24 backup and restore, and section 11.5 observability.
+  - The CI coverage job now runs against Postgres.
+  - The template confidence note.
+- `docs/DESIGN.md`: section 9.4 Track Record as built.
+- `docs/TEST_PLAN.md`: TS-TRK-001 to 020, TS-BKT-001 to 017, TS-CLI-012, TS-UI-024 to 026, TS-ING-033 to 035 and 077 to 079, the TS-OPS observability rows, and TS-NAR-209, all Automated.
+- `docs/openapi.json`: regenerated for the track-record and backtests routes.
+- `docs/PRD.md`: no change. The audit found FR-601 to 613 and FR-910 consistent with the code and `config/scoring.yaml`.
+- `docs/GATE_DEBT.md`: GD-029 and GD-030, and the GD-017 note on GD-013. `docs/OWNER_CHECKLIST.md`: #34.
+
+### Tests added (counts by type)
+
+Counts are on the sprint-end branch. Sprint 5's end is in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 90 (1,748 to 1,838) | Forward returns and sessions, statistics with a pandas reference, backtest engine, look-ahead sampling and curve, retention window, backup command, metrics collector, CLI, demo checks, template confidence |
+| Golden | 0 (9) | Unchanged |
+| Narrative eval | 0 (9) | Unchanged |
+| Integration | 32 (79 to 111) | Outcomes (including a split after fill), track-record API against pandas, backtest (live picks reproduced, schema isolation, point-in-time fundamentals, leaky indicator caught, perf), metrics, retention and the backup round trip |
+| Smoke | 0 (13) | On kind: 11 passed, 2 skipped |
+| UI unit (Vitest) | 66 (532 to 598) | Track Record screen, tiles, table, filters, distribution chart, BacktestFigures |
+| Playwright, mocked | 5 (28 to 33) | US-008 |
+
+With Postgres, `make coverage` gives 1,959 passed and 7 skipped.
+
+### Coverage delta
+
+With Postgres, Python coverage stayed at 97%. The code grew from 9,263 to 10,486 statements, and 250 are missed. The UI is at 96.23% of statements, 91.1% of branches and 97.65% of lines, up from 96, 90.45 and 97.51. Every threshold in `.coverage-thresholds.toml` passes, including the new `trackrecord` threshold of 90.
+
+### What worked
+
+- Pure modules shared by the live and hypothetical paths (`trackrecord.returns`, `trackrecord.stats`) and extracted pipeline helpers mean the backtest has no separate implementation. The live-versus-backtest pick equality test proves it.
+- Writing each ADR to its own file stopped the ADR-block collisions of Sprint 5. The only conflicts were in TEST_PLAN, the orchestrator and the `trackrecord` package docstring, and `git rerere` replayed them across branches.
+- `make obs-check` runs promtool and a throwaway Grafana in containers, so the alert rules and the dashboard are checked in CI without a cluster.
+- Running the demo at sprint end found a real defect in the narrative check that unit tests had missed.
+
+### What did not work
+
+- The first attempt at the sprint launched background agents and ended its turn. The runner process exited and killed them, leaving uncommitted work that had to be resumed.
+- CI coverage for `trackrecord` was 55% at first because the coverage job had no Postgres, so the integration tests were skipped there. Adding the service fixed it.
+- The T05 gitleaks finding (a throwaway `admin:admin` Grafana login) failed every open PR, because CI scans every fetched branch. The ignore entry had to be copied onto each branch.
+- The backup round trip failed in CI because the runner's `pg_dump` 16 refuses a version 17 server. A plain `apt-get install postgresql-client-17` could not find the package, so the PGDG setup script was added.
+- The demo narrative check depends on the day's data: the template's one-decimal confidence matched the API's integer only by chance. The bug was there from Sprint 5, and it surfaced only when the latest session's FXE confidence was 76.4.
+- Merges stopped again. Every Sprint 6 PR is stacked waiting on the owner.
+- GD-013 (the VIX rule) went without a task for a sixth sprint.
+
+### What to change
+
+- Exercise the demo matrix checks in unit tests over several end dates, so date-dependent failures appear before sprint end.
+- Fix GD-030 before an operator wires the alert rules to a pager.
+- Keep integration tests in every CI job that reports coverage, and match client tool versions to the service image.
+- Keep asking for daily merges, or for `gh pr merge` permission, and keep the merge order current in the owner checklist.
+- The owner decides GD-013.

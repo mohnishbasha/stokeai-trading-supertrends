@@ -441,9 +441,12 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-030 | `it_schema_recommendations_update_rejected_by_append_only_trigger` | UPDATE on `recommendations` is rejected | A§5, NFR-006 | Automated |
 | TS-ING-031 | `it_schema_factor_scores_delete_rejected_by_append_only_trigger` | DELETE on `factor_scores` is rejected | A§5 | Automated |
 | TS-ING-032 | `it_schema_bars_composite_primary_key_rejects_duplicate_ticker_ts` | Bars have a (ticker, ts) primary key | A§5 | Automated |
-| TS-ING-033 | `it_retention_intraday_older_than_90_days_deleted_daily_kept` | Retention deletes old intraday, never daily bars | FR-9xx, S6-T06 | Deferred |
-| TS-ING-034 | `it_retention_never_deletes_rows_in_a_recommendation_evidence_window` | Evidence-window rows are protected | FR-9xx, S6-T06 | Deferred |
-| TS-ING-035 | `it_backup_pg_dump_restore_roundtrip_preserves_recommendations` | `supertrends db backup` then restore round-trips | FR-9xx, S6-T06 | Deferred |
+| TS-ING-033 | `it_retention_intraday_older_than_90_days_deleted_daily_kept` | Retention deletes old intraday, never daily bars | FR-910, S6-T06 | Automated |
+| TS-ING-034 | `it_retention_never_deletes_rows_in_a_recommendation_evidence_window` | Evidence-window rows are protected | FR-910, S6-T06 | Automated |
+| TS-ING-035 | `it_backup_pg_dump_restore_roundtrip_preserves_recommendations` | `supertrends db backup` then restore round-trips | FR-910, S6-T06 | Automated |
+| TS-ING-077 | `it_retention_protects_windows_of_recommendations_older_than_ten_sessions` | Evidence windows of old picks stay protected | FR-910, ADR-105 | Automated |
+| TS-ING-078 | `it_runs_published_run_applies_retention_and_a_retention_failure_does_not_fail_it` | Daily run calls retention after publication; failure is counted, run stays published | FR-910, ADR-031 | Automated |
+| TS-ING-079 | `unit_backup_runs_pg_dump_without_password_in_argv` (with `unit_backup_libpq_env_carries_password_not_argv`, `unit_backup_missing_pg_dump_is_a_clear_error`, `unit_backup_failure_removes_file_and_hides_password`, `unit_cli_db_backup_invokes_backup_and_prints_size`, `unit_cli_db_backup_failure_exits_1`, `unit_cli_db_prune_prints_counts_and_honors_dry_run`, `unit_retention_evidence_window_is_the_ten_sessions_ending_at_the_trade_date`) | Backup wrapper: libpq env, no secret in argv or output, 0600, clear errors; prune CLI; window definition | FR-910, FR-911, ADR-105 | Automated |
 | TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Deferred |
 | TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Deferred |
 | TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Deferred |
@@ -1222,7 +1225,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-010 | `unit_narrative_prompt_token_budget_all_30_fixtures_at_most_900_tokens` | NFR-012 prompt side | NFR-012, S5-T01 | Automated |
 | TS-NAR-011 | `unit_narrative_request_max_completion_tokens_220_enforced` | Completion cap in the request | NFR-012 | Automated |
 | TS-NAR-012 | `unit_narrative_prompt_over_budget_fixture_fails_ci_check` | The check can fail | NFR-012 | Automated |
-| TS-NAR-013 | `unit_narrative_metrics_prompt_and_completion_tokens_emitted` | `supertrends_narrative_tokens{kind}` | NFR-012, A§11 | Deferred |
+| TS-NAR-013 | `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks` | `supertrends_narrative_tokens{kind}` on `/metrics` (tests/integration/test_metrics.py; names also in `test_unit_ops_every_spec_metric_is_emitted_by_the_api`) | NFR-012, A§11, S6-T05 | Automated |
 | TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Manual: `make narrative-eval` against the Stoke gateway is an owner item (no gateway reachable from the agent). The command itself is tested against a local mock (TS-NAR-206), and local `llama3.2` scored 30/30 (recorded in `docs/NARRATIVE_EVAL.md`) |
 | TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI (`test_eval_no_stored_narrative_in_either_set_has_an_unmatched_number`) | FR-5xx, S5-T03 | Automated |
 | TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Automated |
@@ -1279,19 +1282,20 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-206 | `eval_live_command_against_local_openai_compatible_mock` | `make narrative-eval` reports acceptance, tokens, latency and records | FR-515, S5-T03 | Automated |
 | TS-NAR-207 | `eval_live_command_without_endpoint_exits_2` | Missing endpoint configuration | FR-515 | Automated |
 | TS-NAR-208 | `eval_set_prompts_fit_the_token_budget` | NFR-012 on the 30 documents | NFR-012, S5-T03 | Automated |
+| TS-NAR-209 | `unit_narrative_template_quotes_confidence_as_the_api_integer` | Template quotes confidence as the API's rounded integer, so the demo numeric check over API values matches | FR-327, FR-5xx, S6 demo | Automated |
 
 ### 10.9 Track record (TS-TRK)
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-TRK-001 | `it_outcomes_entry_price_is_next_session_open` | `entry_price` set when the next session has opened | FR-6xx, S6-T01 | Deferred |
-| TS-TRK-002 | `it_outcomes_entry_price_not_set_before_next_session_opens` | No early fill | FR-6xx | Deferred |
-| TS-TRK-003 | `unit_outcomes_forward_returns_1_5_10_20_match_handcomputed_on_fixture` | Horizons | FR-6xx, S6-T01 | Deferred |
-| TS-TRK-004 | `unit_outcomes_spy_return_same_window_as_pick` | Benchmark window alignment | FR-6xx | Deferred |
-| TS-TRK-005 | `unit_outcomes_not_computed_before_horizon_session_has_closed` | Horizon not yet closed | FR-6xx, NFR-007 | Deferred |
-| TS-TRK-006 | `unit_outcomes_split_between_entry_and_exit_uses_adjusted_prices` | Corporate action | FR-6xx | Deferred |
-| TS-TRK-007 | `it_outcomes_append_only_per_recommendation_and_horizon` | No update of an outcome | FR-6xx, A§5 | Deferred |
-| TS-TRK-008 | `it_outcomes_rerun_is_idempotent_no_duplicate_rows` | Repeat run | FR-6xx | Deferred |
+| TS-TRK-001 | `test_it_outcomes_entry_price_is_next_session_open` | `entry_price` set when the next session has opened | FR-6xx, S6-T01 | Automated |
+| TS-TRK-002 | `test_it_outcomes_entry_price_not_set_before_next_session_opens` | No early fill | FR-6xx | Automated |
+| TS-TRK-003 | `test_unit_outcomes_forward_returns_1_5_10_20_match_handcomputed_on_fixture` | Horizons | FR-6xx, S6-T01 | Automated |
+| TS-TRK-004 | `test_unit_outcomes_spy_return_same_window_as_pick` | Benchmark window alignment | FR-6xx | Automated |
+| TS-TRK-005 | `test_unit_outcomes_not_computed_before_horizon_session_has_closed` | Horizon not yet closed | FR-6xx, NFR-007 | Automated |
+| TS-TRK-006 | `test_unit_outcomes_split_between_entry_and_exit_uses_adjusted_prices` | Corporate action | FR-6xx | Automated |
+| TS-TRK-007 | `test_it_outcomes_append_only_per_recommendation_and_horizon` | No update of an outcome | FR-6xx, A§5 | Automated |
+| TS-TRK-008 | `test_it_outcomes_rerun_is_idempotent_no_duplicate_rows` | Repeat run | FR-6xx | Automated |
 | TS-TRK-009 | `unit_stats_buy_hit_is_positive_excess_return_vs_spy` | Buy hit | FR-6xx | Automated |
 | TS-TRK-010 | `unit_stats_sell_hit_is_negative_excess_return_vs_spy` | Sell hit | FR-6xx | Automated |
 | TS-TRK-011 | `unit_stats_excess_return_exactly_zero_is_not_a_hit_either_side` | Zero handling defined | FR-6xx | Automated |
@@ -1312,20 +1316,23 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-BKT-001 | `it_backtest_fixture_dataset_reproduces_live_run_picks_for_same_dates` | Same code path as live | FR-6xx, S6-T03 | Deferred |
-| TS-BKT-002 | `prop_backtest_indicators_at_day_t_use_bars_up_to_t_only` | No look-ahead | NFR-007, FR-6xx | Deferred |
-| TS-BKT-003 | `unit_backtest_entry_is_next_session_open` | Entry rule | FR-6xx | Deferred |
-| TS-BKT-004 | `it_backtest_fundamentals_use_value_known_at_t` | Point in time | FR-6xx, S5-T04 | Deferred |
-| TS-BKT-005 | `it_backtest_leaky_indicator_injected_is_caught_by_lookahead_check` | Negative control | NFR-007, S6-T03 | Deferred |
-| TS-BKT-006 | `it_backtest_writes_only_to_backtests_schema_never_published_recommendations` | Isolation | FR-6xx, A§5 | Deferred |
-| TS-BKT-007 | `unit_backtest_equity_curve_equal_weight_daily_buys_hold_5_days_vs_spy` | Curve definition | FR-6xx | Deferred |
-| TS-BKT-008 | `unit_backtest_output_json_and_markdown_summary_generated` | Outputs | FR-6xx | Deferred |
-| TS-BKT-009 | `unit_backtest_results_labeled_hypothetical_in_json_markdown_and_api` | Label on every surface | FR-6xx | Deferred |
-| TS-BKT-010 | `unit_perf_backtest_2_years_20_tickers_under_3_minutes_on_2_cores` | Runtime budget | FR-6xx, S6-T03 | Deferred |
-| TS-BKT-011 | `unit_backtest_from_after_to_returns_usage_error` | Argument validation | FR-6xx, A§6.2 | Deferred |
-| TS-BKT-012 | `unit_backtest_config_file_other_than_default_records_its_hash` | `--config` path | FR-6xx | Deferred |
-| TS-BKT-013 | `unit_backtest_non_trading_dates_skipped_without_error` | Calendar | FR-6xx | Deferred |
-| TS-BKT-014 | `unit_backtest_track_record_statistics_same_functions_as_live_stats` | Reuse | FR-6xx | Deferred |
+| TS-BKT-001 | `test_it_backtest_fixture_dataset_reproduces_live_run_picks_for_same_dates` | Same code path as live: live runs over 14 fixture sessions, then the backtest; picks, scores, confidence, bands and evidence equal | FR-6xx, S6-T03 | Automated |
+| TS-BKT-002 | `test_unit_backtest_indicators_at_t_use_only_bars_up_to_t` | No look-ahead: snapshots at t equal snapshots from bars cut at t (seeded synthetic bundles, via the engine check) | NFR-007, FR-6xx | Automated |
+| TS-BKT-003 | `test_unit_backtest_entry_is_next_session_open_and_outcomes_use_live_returns` | Entry rule | FR-6xx | Automated |
+| TS-BKT-004 | `test_it_backtest_fundamentals_use_value_known_at_t` | Point in time | FR-6xx, S5-T04 | Automated |
+| TS-BKT-005 | `test_it_backtest_leaky_indicator_injected_is_caught_by_lookahead_check` and `test_unit_backtest_leaky_snapshot_function_raises_lookahead_error` | Negative control | NFR-007, S6-T03 | Automated |
+| TS-BKT-006 | `test_it_backtest_writes_only_to_backtests_schema_never_published_recommendations` | Isolation, with the run lock held | FR-6xx, A§5 | Automated |
+| TS-BKT-007 | `test_unit_backtest_equity_curve_matches_handcomputed_numbers` | Curve definition (hand-computed 110, 121 versus 101) | FR-6xx | Automated |
+| TS-BKT-008 | `test_unit_backtest_write_report_writes_json_and_markdown_to_file_dir_or_default` and `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` | Outputs | FR-6xx | Automated |
+| TS-BKT-009 | `test_unit_backtest_json_report_is_labelled_hypothetical_with_disclaimer`, `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` and `test_it_backtest_read_api_returns_what_the_writer_stored` | Label on every surface (the API routes always return `hypothetical: true`, S6-T02) | FR-6xx | Automated |
+| TS-BKT-010 | `test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes` | Runtime budget: 504 sessions x 20 tickers, 180 s limit, single process (91.6 s measured); asserted in the untraced `integration-tests` job and skipped under coverage tracing | FR-6xx, S6-T03 | Automated |
+| TS-BKT-011 | `test_unit_backtest_cli_from_after_to_is_a_usage_error` | Argument validation (exit 2) | FR-6xx, A§6.2 | Automated |
+| TS-BKT-012 | `test_it_backtest_other_config_records_its_own_hash` | `--config` path | FR-6xx | Automated |
+| TS-BKT-013 | `test_unit_backtest_non_trading_dates_are_skipped_and_empty_ranges_rejected` | Calendar | FR-6xx | Automated |
+| TS-BKT-014 | `test_unit_backtest_statistics_come_from_the_live_stats_functions` | Reuse of `trackrecord.stats` | FR-6xx | Automated |
+| TS-BKT-015 | `test_unit_demo_backtest_runs_the_last_ten_sessions_and_is_idempotent` | The demo seed ends with a 10-session backtest, once (also `test_unit_demo_backtest_failure_exits_1`) | S6-T03 | Automated |
+| TS-BKT-016 | `test_demo_verify_track_record_row_reports_sample_sizes_and_the_hypothetical_backtest` | Demo matrix row "Track record and backtest" PASS; broken variants (no statistics, no disclaimer, no completed backtest) FAIL only that row | S6-T03 | Automated |
+| TS-BKT-017 | `test_unit_backtest_cli_failed_run_exits_1` | A failed backtest (for example look-ahead) exits 1; invalid date, symbol or config exits 2; database down exits 3 | A§6.2, S6-T03 | Automated |
 
 ### 10.11 API (TS-API)
 
@@ -1440,9 +1447,9 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-021 | `e2e_us006_rankings_excluded_tickers_listed_with_reason` | Exclusions; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts` | US-006, US-020 | Automated |
 | TS-UI-022 | `e2e_us006_watchlist_add_invalid_symbol_shows_api_message_inline` | Inline error; `ui/src/routes/Watchlist.test.tsx`, `ui/src/lib/sort.test.ts`, `ui/tests/e2e/mocked/watchlist.spec.ts`; against `make up`: `ui/tests/e2e/stack/us004-watchlist.spec.ts` | S4-T05 | Automated |
 | TS-UI-023 | `e2e_us007_card_and_ticker_show_invalidation_level` | Invalidation: the card shows the level and rule (`ui/src/components/PickCard.test.tsx`), and the Ticker draws and lists the level from the published pick (`ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`); against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` (card) and `us003-ticker.spec.ts` (Ticker) | US-007 | Automated |
-| TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record | US-008, S6-T04 | Deferred |
-| TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty | US-008, S6-T04 | Deferred |
-| TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label | US-008, S6-T04 | Deferred |
+| TS-UI-024 | `e2e_us008_track_record_tiles_show_sample_sizes_and_small_sample_label` | Track record; `ui/src/routes/TrackRecord.test.tsx`, `ui/src/components/StatTile.test.tsx`, `ui/src/lib/trackRecord.test.ts`, `ui/tests/e2e/mocked/track-record.spec.ts`; against `make up`: `ui/tests/e2e/stack/us008-track-record.spec.ts` | US-008, S6-T04 | Automated |
+| TS-UI-025 | `e2e_us008_track_record_losing_picks_shown_with_equal_prominence` | Honesty; `ui/src/routes/TrackRecord.test.tsx` (identical row class, no dimming, same badge class, shape and word), `ui/src/components/OutcomeBadge.test.tsx`, `ui/tests/e2e/mocked/track-record.spec.ts` (computed style equal for hits and misses); against `make up`: `ui/tests/e2e/stack/us008-track-record.spec.ts` | US-008, S6-T04 | Automated |
+| TS-UI-026 | `e2e_us008_backtest_tab_separate_and_labeled_hypothetical` | Backtest label; `ui/src/components/BacktestFigures.test.tsx` (the word "hypothetical" asserted on every backtest figure component), `ui/src/routes/TrackRecord.test.tsx`, `ui/tests/e2e/mocked/track-record.spec.ts`; against `make up`: `ui/tests/e2e/stack/us008-track-record.spec.ts` | US-008, S6-T04 | Automated |
 | TS-UI-027 | `e2e_us009_regime_badge_and_weights_adjusted_explanation_with_before_after` | Regime; `ui/src/routes/Ticker.test.tsx`, `ui/src/components/RegimeBadge.test.tsx`, `ui/src/lib/regime.test.ts`, `ui/tests/e2e/mocked/ticker.spec.ts` | US-009, S5-T06 | Automated |
 | TS-UI-028 | `e2e_us010_earnings_countdown_and_event_risk_flag_shown` | Event risk; `ui/src/routes/Ticker.test.tsx`, `ui/tests/e2e/mocked/ticker.spec.ts`; API fields `tests/unit/api/test_read_api.py` | US-010, S5-T06 | Automated |
 | TS-UI-029 | `e2e_us011_run_now_without_token_prompts_for_token` | Manual run; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011, S4-T06 | Automated |
@@ -1484,7 +1491,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
 | TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Deferred |
 | TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
-| TS-CLI-012 | `unit_cli_backtest_prints_hypothetical_label` | Label | FR-6xx, FR-8xx | Deferred |
+| TS-CLI-012 | `test_unit_backtest_cli_prints_the_hypothetical_label_and_writes_both_files` | Label, disclaimer and both files | FR-6xx, FR-8xx | Automated |
 | TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Deferred |
 | TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Deferred |
 | TS-CLI-015 | `unit_cli_healthcheck_exits_0_when_ready_3_when_not_ready` | Exit codes | FR-8xx, A§6.2 | Deferred |
@@ -1493,7 +1500,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-018 | `unit_cli_remote_mode_api_url_and_token_env_used` | `--api-url`, `SUPERTRENDS_API_TOKEN` | FR-8xx | Deferred |
 | TS-CLI-019 | `unit_cli_remote_mode_write_without_token_exits_1_with_message` | Auth failure | FR-8xx | Deferred |
 | TS-CLI-020 | `unit_cli_config_show_and_validate_unknown_key_fails_naming_key` | Config commands | FR-8xx, S0-T09 | Automated |
-| TS-CLI-021 | `unit_cli_db_migrate_and_backup_invoke_expected_operations` | DB commands | FR-8xx | Deferred: `db migrate` automated by TS-CLI-024, `db backup` in S6-T06 |
+| TS-CLI-021 | `unit_cli_db_migrate_and_backup_invoke_expected_operations` | DB commands | FR-8xx | Automated: `db migrate` by TS-CLI-024; `db backup` and `db prune` by TS-ING-077 to TS-ING-079 |
 | TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Deferred |
 | TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Deferred |
 | TS-CLI-024 | `unit_cli_db_migrate_prints_applied_revision_and_exits_3_when_unreachable` | `supertrends db migrate [--revision]` | A§6.2, S1-T01 | Automated |
@@ -1548,15 +1555,16 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Deferred |
 | TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Deferred |
 | TS-OPS-021 | `unit_perf_full_scoring_200_tickers_under_60s_2_cores` | NFR-001 | NFR-001 | Deferred |
-| TS-OPS-022 | `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks` | Metric names | A§11, S6-T05 | Deferred |
-| TS-OPS-023 | `unit_ops_alert_rules_pass_promtool_check_rules` | Alerts | A§11, S6-T05 | Deferred |
-| TS-OPS-024 | `unit_ops_dashboard_json_valid_schema_and_loads` | Grafana JSON | A§11, S6-T05 | Skipped: full Grafana load needs a running Grafana; manual: import `deploy/dashboards/*.json` into Grafana on kind or Stoke and confirm no panel errors; JSON syntax and schema validated automatically |
-| TS-OPS-025 | `it_ops_alert_no_published_run_by_1900_et_fires_in_rule_unit_test` | Alert logic via promtool unit tests | A§11 | Deferred |
+| TS-OPS-022 | `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks`, `it_ops_provider_calls_increment_request_and_rate_limited_counters`, `it_ops_publication_overdue_and_freshness_when_next_session_has_no_run`, `it_ops_metrics_endpoint_serves_run_metrics_and_survives_unreachable_database`, `unit_ops_every_spec_metric_is_emitted_by_the_api` | Metric names and values on `/metrics` | A§11, S6-T05 | Automated |
+| TS-OPS-023 | `unit_ops_alert_rules_are_well_formed_and_use_emitted_metrics` (structure, metric names) plus `make obs-check` (`promtool check rules` in `prom/prometheus:v3.16.0`) | Alerts | A§11, S6-T05 | Automated (promtool step runs in CI job `observability`) |
+| TS-OPS-024 | `unit_ops_dashboard_json_valid_schema_and_uses_emitted_metrics`, `unit_ops_dashboard_expressions_have_balanced_brackets` plus `make obs-check` (POST `/api/dashboards/db` into `grafana/grafana:13.3.2`) | Grafana JSON | A§11, S6-T05 | Automated (structure and import; panel rendering against live data is manual on kind or Stoke) |
+| TS-OPS-025 | `unit_ops_promtool_unit_tests_cover_every_alert` plus `promtool test rules deploy/prometheus/supertrends.rules.test.yaml` in `make obs-check`; `it_ops_publication_not_overdue_before_deadline_on_an_empty_database` for the gauge | Alert logic via promtool unit tests | A§11, S6-T05 | Automated |
 | TS-OPS-026 | `it_ops_provider_calls_table_records_status_and_latency_per_call` | Provider health | A§5, A§11 | Deferred |
 | TS-OPS-027 | `it_ops_memory_api_pod_under_512_mib_and_run_job_under_1_5_gib` | NFR-010 | NFR-010 | Skipped: needs cluster metrics under real load; manual: read `container_memory_working_set_bytes` on Stoke staging during a run and record in `docs/PERFORMANCE.md` |
 | TS-OPS-028 | `it_ops_full_daily_run_200_symbols_under_10_minutes_on_stoke` | NFR-001 end to end | NFR-001 | Skipped: requires the Stoke cluster; manual: time a staging run with the 200-symbol seed and record in `docs/PERFORMANCE.md` |
 | TS-OPS-029 | `chart_daily_run_cronjob_schedule_timezone_forbid` | CronJob (same test as TS-DEP-102) | FR-9xx, S3-T10 | Automated |
 | TS-OPS-030 | `it_ops_structured_logs_include_request_id_run_id_and_no_secret_values` | Logging | A§11, NFR-009 | Deferred |
+| TS-OPS-031 | `chart_observability_resources_are_off_by_default`, `chart_prometheusrule_renders_the_rules_file_when_enabled`, `chart_servicemonitor_selects_the_api_service_metrics_path_when_enabled`, `chart_dashboard_configmap_carries_the_grafana_label_and_valid_json`, `unit_ops_chart_files_match_the_deploy_sources` | PrometheusRule, ServiceMonitor, dashboard ConfigMap behind `metrics.*` flags | A§10.6, A§11, S6-T05 | Automated |
 | TS-OPS-101 | `it_runs_publish_stores_full_evidence_and_template_narrative` | Every stored evidence document validates against the committed schema; each pick has a `template` narrative naming its ticker | FR-901, ADR-069 | Automated |
 | TS-OPS-102 | `it_runs_narrator_failure_falls_back_to_minimal_and_run_publishes` | A narrator that raises does not fail the run; picks keep the minimal evidence and the summary counts errors | ADR-069, A-37 | Automated |
 | TS-OPS-131 | `unit_runs_trade_date_without_date_on_holiday_is_market_closed_exit_0` | No `--date` on a holiday is `market_closed` with exit code 0 (fake clock) | FR-905, ADR-022, A-42 | Automated |
@@ -1758,7 +1766,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Selection | TS-SEL | 45 |
 | Justification and narrative | TS-NAR | 57 |
 | Track record | TS-TRK | 23 |
-| Backtest | TS-BKT | 14 |
+| Backtest | TS-BKT | 17 |
 | API | TS-API | 35 |
 | UI | TS-UI | 49 |
 | CLI | TS-CLI | 23 |
@@ -1865,7 +1873,7 @@ Run against the staging build (and, for items marked P, again on production afte
 - [ ] Narrative for three picks read by a human: no number or claim absent from the factor table; no certainty language
 - [ ] LLM gateway down (scale to zero or block in staging): the run still publishes with template narratives and the UI shows the `template` source tag
 - [ ] Stale data case: stop ingestion for one ticker; it is excluded, flagged, and never scored
-- [ ] Track Record screen: sample sizes beside every statistic, "small sample" label under 20, losing picks as prominent as winners, backtest tab labeled hypothetical
+- [ ] Track Record screen (automated by TS-UI-024 to TS-UI-026; confirm by eye on staging): sample sizes beside every statistic, "small sample" label under 20, losing picks as prominent as winners, backtest tab labeled hypothetical
 
 ### 12.4 UI, accessibility, and honesty
 

@@ -167,3 +167,16 @@ def test_unit_numeric_guard_collects_numbers_from_values_and_reason_strings() ->
     assert all(isinstance(v, float) for v in pool)
     with pytest.raises(TypeError):
         evidence_numbers("not a document")  # type: ignore[arg-type]
+
+
+def test_unit_narrative_template_quotes_confidence_as_the_api_integer() -> None:
+    """TS-NAR-209: the card shows `round(confidence)`, so the narrative quotes the same integer.
+
+    A one-decimal confidence (76.4) does not occur in the API pick, whose confidence is an
+    integer (76), so the demo numeric check over the API failed on that data.
+    """
+    for s in many():
+        doc = _doc(s)
+        text = narrate(doc).text
+        assert f"confidence {round(doc['confidence'])}." in text
+        assert check_numbers(text, doc).ok

@@ -12,6 +12,7 @@
 "src/supertrends/api" = 85
 "src/supertrends/mcp" = 80
 "src/supertrends/cli" = 80
+"src/supertrends/trackrecord" = 90
 
 [typescript]
 "ui/src/components" = 75

@@ -73,7 +73,7 @@ class FakeDemo:
         self.runs = runs
         self.watchlist: set[str] = set(TICKERS)
 
-    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911
+    def __call__(self, request: httpx.Request) -> httpx.Response:  # noqa: PLR0911, PLR0912
         path, method = request.url.path, request.method
         authed = request.headers.get("Authorization") == f"Bearer {DEV_API_TOKEN}"
         if path == "/api/v1/recommendations/latest":
@@ -93,6 +93,22 @@ class FakeDemo:
                      for i in range(start, max(start - 50, 0), -1)]  # fmt: skip
             nxt = str(start - 50) if start > 50 else None
             return httpx.Response(200, json={"items": items, "next_before": nxt})
+        if path == "/api/v1/track-record":
+            n = 0 if self.broken == "no_stats" else 58
+            stats = [{"side": "buy", "horizon_days": h, "band": None, "n": n,
+                      "small_sample": False, "hit_rate": 0.5, "mean_excess_pct": 0.4,
+                      "median_excess_pct": 0.3, "worst": None} for h in (1, 5, 10, 20)]  # fmt: skip
+            disclaimer = "" if self.broken == "no_disclaimer" else "Not investment advice."
+            body = {"stats": stats, "disclaimer": disclaimer, "benchmark": "SPY"}
+            return httpx.Response(200, json=body)
+        if path == "/api/v1/backtests":
+            state = "failed" if self.broken == "backtest" else "completed"
+            return httpx.Response(200, json={"items": [{"id": "BT1", "state": state}],
+                                             "hypothetical": True, "label": "Backtest",
+                                             "disclaimer": "Not investment advice."})  # fmt: skip
+        if path == "/api/v1/backtests/BT1":
+            return httpx.Response(200, json={"id": "BT1", "hypothetical": True,
+                                             "picks_count": 30})  # fmt: skip
         if path == "/api/v1/rankings":
             return httpx.Response(200, json={"items": [{"ticker": t} for t in TICKERS]})
         if path.endswith("/analysis"):
@@ -123,15 +139,15 @@ def _client(fake: FakeDemo) -> httpx.Client:
     return httpx.Client(base_url="http://demo", transport=httpx.MockTransport(fake))
 
 
-def test_demo_verify_rows_up_to_sprint_5_pass_and_later_rows_skip() -> None:
-    """TS-DEP-033: one line per function; rows checked by Sprint 5 PASS, later rows SKIP.
+def test_demo_verify_rows_up_to_sprint_6_pass_and_later_rows_skip() -> None:
+    """TS-DEP-033: one line per function; rows checked by Sprint 6 PASS, later rows SKIP.
 
     The screens row is SKIP here: Playwright checks it in `make demo-verify`.
     """
     results = dv.verify(_client(FakeDemo()), token=DEV_API_TOKEN)
     by_name = {r.function: r for r in results}
     assert [r.function for r in results] == [f for f, _ in dv.MATRIX]
-    due = [f for f, sprint in dv.MATRIX if sprint <= 5 and f != dv.SCREENS_ROW]
+    due = [f for f, sprint in dv.MATRIX if sprint <= 6 and f != dv.SCREENS_ROW]
     for name in due:
         assert by_name[name].status == "PASS", (name, by_name[name].detail)
     assert {r.status for r in results if r.function not in due} == {"SKIP"}
@@ -151,6 +167,9 @@ def test_demo_verify_rows_up_to_sprint_5_pass_and_later_rows_skip() -> None:
         ("remove", "Watchlist groups and add / remove"),
         ("narrative", "Narrative with numeric guard and template fallback"),
         ("weights", "Dynamic weights and event risk"),
+        ("no_stats", "Track record and backtest"),
+        ("no_disclaimer", "Track record and backtest"),
+        ("backtest", "Track record and backtest"),
     ],
 )
 def test_demo_verify_each_broken_function_fails_only_its_row(broken: str, function: str) -> None:
@@ -183,3 +202,12 @@ def test_demo_verify_main_exits_nonzero_on_fail_and_writes_the_report(
     out = capsys.readouterr().out
     assert "PASS" in out
     assert DEV_API_TOKEN not in out
+
+
+def test_demo_verify_track_record_row_reports_sample_sizes_and_the_hypothetical_backtest() -> None:
+    """S6-T03: stats with n above 0, the disclaimer, and a completed hypothetical backtest."""
+    results = {r.function: r for r in dv.verify(_client(FakeDemo()), token=DEV_API_TOKEN)}
+    row = results["Track record and backtest"]
+    assert row.status == "PASS", row.detail
+    assert "n=58" in row.detail
+    assert "backtest BT1 hypothetical, 30 picks" in row.detail

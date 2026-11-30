@@ -9,6 +9,7 @@ import {
   buildRecommendations,
   buildRun,
   buildRunList,
+  buildTrackRecord,
   buildWatchlist,
   FIXTURE_DISCLAIMER,
 } from "../test/fixtures";
@@ -164,11 +165,11 @@ describe("Watchlist", () => {
 });
 
 describe("Track record", () => {
-  it("says the track record arrives with the outcome tracker and shows the disclaimer", () => {
-    mockApi({});
+  it("shows the screen with the full disclaimer (details in TrackRecord.test.tsx)", async () => {
+    mockApi({ "GET /api/v1/track-record": buildTrackRecord() });
     renderApp("/track-record");
     expect(screen.getByRole("heading", { level: 1, name: "Track record" })).toBeInTheDocument();
-    expect(screen.getByRole("status")).toHaveTextContent("The track record arrives with the outcome tracker in Sprint 6.");
+    expect(await screen.findByRole("table", { name: "Past picks and outcomes" })).toBeInTheDocument();
     expect(disclaimer()).toHaveTextContent("It is not investment advice");
   });
 });
