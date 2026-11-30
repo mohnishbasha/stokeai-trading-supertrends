@@ -156,6 +156,16 @@ jobs:
         run: |
           uv sync --locked
           make smoke
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Today first meaningful paint against the kind install (NFR-003, TS-UI-039)
+        run: |
+          npm --prefix ui ci
+          (cd ui && npx playwright install --with-deps chromium)
+          make e2e E2E_ARGS=perf.spec.ts
       - name: Diagnostics
         if: failure()
         run: |

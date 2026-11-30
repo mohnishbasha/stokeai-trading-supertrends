@@ -90,10 +90,11 @@ smoke: ## Smoke suite against SMOKE_BASE_URL (Compose, kind, Stoke)
 
 # Playwright stories against the running stack (S4-T08). The global setup publishes a run for the
 # last completed session, the end date of the fixture provider. Needs `npx playwright install`.
+# E2E_ARGS passes Playwright arguments, for example E2E_ARGS=perf.spec.ts.
 e2e: ## Playwright e2e stories against SMOKE_BASE_URL (make up first)
 	SMOKE_BASE_URL=$(SMOKE_BASE_URL) SUPERTRENDS_API_TOKEN="$$($(SMOKE_KIND_ENV) scripts/smoke-token.sh)" \
 	  E2E_RUN_DATE="$$(uv run python -c 'from supertrends.data.calendar import last_completed_session; print(last_completed_session())')" \
-	  npm --prefix ui run e2e
+	  npm --prefix ui run e2e -- $(E2E_ARGS)
 
 demo: image ## Local demo: full product on synthetic data, no keys needed
 	$(DEMO_COMPOSE) up -d --wait
