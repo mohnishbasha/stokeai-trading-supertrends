@@ -291,30 +291,30 @@ The Ticker screen uses `lightweight-charts` for the candlestick chart and its su
 | Element | Style | Color tokens | Default on first load |
 |---|---|---|---|
 | Candles | Up bodies `--up`, down bodies `--down`; wicks in the same color as the body. Same in light and dark themes. | `--up`, `--down` | On |
-| Supertrend line | 2 px; `--up` when the line is below price, `--down` when above; a marker at each flip (up triangle for flip up, down triangle for flip down, 8 px) | `--up`, `--down` | On |
+| Supertrend line | 2 px; `--up` when the line is below price, `--down` when above; a marker at each flip (up arrow for flip up, down arrow for flip down; `lightweight-charts` has no triangle marker shape, ADR-081). Drawn as two series, so a flip never joins the up and down segments | `--up`, `--down` | On |
 | SMA 20 | 1 px line | `--info` | Off |
 | SMA 50 | 1 px line | `--text-1` | Off |
 | SMA 200 | 1 px line | `--accent` | Off |
-| Ripster 5/12 cloud | Fill at 15 percent opacity, `--up-soft` when the cloud is bullish and `--down-soft` when bearish, no edge lines | `--up-soft`, `--down-soft` | On |
-| Ripster 34/50 cloud | Fill at 15 percent opacity, `--up-soft` when the cloud is bullish and `--down-soft` when bearish, no edge lines | `--up-soft`, `--down-soft` | On |
-| Ripster 8/9, 72/89 and 180/200 clouds | Fill at 15 percent opacity, `--up-soft` when the cloud is bullish and `--down-soft` when bearish, no edge lines | `--up-soft`, `--down-soft` | Off |
+| Ripster 5/12 cloud | Fill of `--up` at 15 percent opacity when the cloud is bullish and `--down` at 15 percent when bearish, no edge lines (the `-soft` tokens are already dark tints and vanish at 15 percent) | `--up`, `--down` | On |
+| Ripster 34/50 cloud | Fill of `--up` at 15 percent opacity when the cloud is bullish and `--down` at 15 percent when bearish, no edge lines (the `-soft` tokens are already dark tints and vanish at 15 percent) | `--up`, `--down` | On |
+| Ripster 8/9, 72/89 and 180/200 clouds | Fill of `--up` at 15 percent opacity when the cloud is bullish and `--down` at 15 percent when bearish, no edge lines (the `-soft` tokens are already dark tints and vanish at 15 percent) | `--up`, `--down` | Off |
 | Fibonacci levels | Dashed 1 px, right-edge labels (for example "61.8%  214.20") | `--text-2` | Off |
 | Support | Solid 1 px; strength shown by opacity (0.35 weakest to 1.0 strongest) | `--neutral` | Off |
 | Resistance | Solid 1 px; strength shown by opacity (0.35 to 1.0) | `--neutral` | Off |
 | Invalidation level | Dashed 1 px with a "Invalidation" right-edge label, drawn only when the displayed date has a pick on this ticker | `--text-0` | On when present |
 | Volume (sub-panel) | Bars; up and down split of estimated order flow drawn as stacked bars, labeled "estimated" | `--up`, `--down` | On |
 | MACD (sub-panel) | MACD and signal lines 1 px (`--text-0`, `--text-1`); histogram bars `--up` above zero and `--down` below | per series | Off |
-| RSI (sub-panel) | 1 px line `--text-0`, reference lines at 30 and 70 dashed `--text-2`; divergence markers as 8 px triangles with a text tooltip | per series | Off |
+| RSI (sub-panel) | 1 px line `--text-0`, reference lines at 30 and 70 dashed `--text-2`; divergence markers as arrows (up for bullish, down for bearish) with a text label; MACD histogram divergences are marked the same way on the MACD panel | per series | Off |
 
 Rules:
 - **Default overlays on first load:** candles, Supertrend line, the Ripster 5/12 and 34/50 clouds, volume sub-panel, and the invalidation level when present. Everything else is a toggle. Never more than the default overlays on first load.
 - Toggle state persists per browser (local UI state), keyed by overlay id. A "Reset overlays" control returns to the defaults.
-- Ripster EMA Clouds: the 5/12 and 34/50 clouds as fills at 15 percent opacity, `--up-soft` when the cloud is bullish and `--down-soft` when bearish, no edge lines. Shown on the ticker chart by default; the 8/9, 72/89 and 180/200 clouds are toggles. Never on the pick card sparkline.
-- Supertrend flip markers always carry a shape (triangle) in addition to the line color change, so flips do not rely on color.
+- Ripster EMA Clouds: the 5/12 and 34/50 clouds as fills at 15 percent opacity, `--up` when the cloud is bullish and `--down` when bearish, no edge lines. Shown on the ticker chart by default; the 8/9, 72/89 and 180/200 clouds are toggles. Never on the pick card sparkline.
+- Supertrend flip markers always carry a shape (arrow) in addition to the line color change, so flips do not rely on color.
 - Support and resistance lines use opacity for strength, so each line also carries a right-edge label with the level and a strength word ("strong", "moderate", "weak").
 - Every right-edge label is 12 px mono `--text-2` on a `--bg-1` plate for readability, with 4.5:1 contrast per section 2.
 - Axis labels use `--text-2`. Gridlines use `--line` at 1 px. The crosshair is `--text-1`, dashed.
-- Time axis shows trading sessions only (no gaps for weekends). The right edge is the as-of date; there is no live-updating last bar. The chart footer states "End-of-day data, as of 2026-11-13".
+- Time axis shows trading sessions only (no gaps for weekends). The right edge is the as-of date; there is no live-updating last bar. The chart footer states "End-of-day data, as of 2026-11-13" and carries the "Charting by TradingView" attribution link (the library's built-in logo is disabled because it injects an inline style that the CSP blocks; ADR-081).
 - Candles use daily bars by default. A timeframe control offers 1d and 1w (the API `tf` parameter). Intraday timeframes are not offered.
 - The legend sits above the chart, one entry per visible series, each with a swatch, a line-style sample (solid or dashed), and the name. Legend entries are buttons that toggle the series (see OverlayToggles, section 8).
 - The tooltip on hover or keyboard cursor shows: date, open, high, low, close, volume, Supertrend value and direction, and the value of each visible SMA. Numbers are mono.
@@ -525,7 +525,7 @@ Global state rules:
 **C-26 PriceChart**
 - Purpose: the Ticker screen candlestick chart with overlays and sub-panels (section 6).
 - Props: `bars`, `overlays` (Supertrend, SMAs, Ripster clouds, fib, support and resistance), `invalidation`, `tf`, `visible` (overlay ids), `onVisibleChange`.
-- States: D defaults per 6.1; H crosshair and tooltip; F the chart region is focusable; Left and Right move the cursor one session, Shift plus Left or Right moves 5 sessions, Home and End jump to ends, the tooltip text is mirrored in an `aria-live="polite"` region; X n/a; L Skeleton block at the final chart height; E "No price history for this ticker"; R ErrorState inside the chart region keeping its height; S the footer line turns `--warn` and the chart title reads "Data is one session behind".
+- States: D defaults per 6.1; H crosshair and tooltip; F the chart region is focusable; Left and Right move the cursor one session, Shift plus Left or Right moves 5 sessions, Home and End jump to ends, Escape clears the cursor and returns focus to the chart toolbar (which holds "View as table"), the tooltip text is mirrored in an `aria-live="polite"` region; Zoom in, Zoom out, Earlier and Later buttons give pointer-free zoom and pan; toggles that cannot draw for the loaded range (for example SMA 200 with fewer than 200 sessions) are `aria-disabled` with a hint such as "Needs 200 sessions of history"; X n/a; L Skeleton block at the final chart height; E "No price history for this ticker"; R ErrorState inside the chart region keeping its height; S the footer line turns `--warn` and the chart title reads "Data is one session behind".
 
 **C-27 ChartLegend and OverlayToggles**
 - Purpose: legend entries that also toggle overlays.
@@ -831,7 +831,8 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 **Data sources.**
 - `GET /api/v1/tickers/{symbol}/analysis?date=`: factor table, evidence, levels, regime, narrative.
 - `GET /api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`: bars and every overlay series of section 6.1 (ARCHITECTURE 6.1, ADR-076); the `ribbon` string comes from the analysis payload.
-- `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time.
+- `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time. Not served yet; until it is, the Score history section reads "Score history for ORCL is not available yet."
+- `GET /api/v1/recommendations?date=`: only when the analysis says the ticker was picked; supplies the invalidation level and rule and "day N on the list", which the analysis payload does not carry.
 - `GET /api/v1/watchlist`: group membership.
 
 **Wireframe, desktop.**
@@ -888,8 +889,9 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 |---|---|
 | Loading | Header skeleton, chart Skeleton at its final height, rail skeleton rows. Disclaimer shown immediately. |
 | Empty: ticker not found | Title: "Ticker not found". Body: "BADSYM is not on the watchlist and has no stored analysis." Actions: "Go to Watchlist", "Back to Today". |
-| Empty: no analysis for the date | Title: "No analysis for 2026-11-13". Body: "This ticker was not scored on that date. It may have been excluded or added later." If excluded, the reason is shown: "Excluded: stale data." Chart still shows available bars. |
+| Empty: no analysis for the date | Title: "No analysis for 2026-11-13" (an excluded ticker shows "Not scored for 2026-11-13"). Body: "This ticker was not scored on that date. It may have been excluded or added later." If excluded, the reason is shown: "Excluded: stale data." Chart still shows available bars. |
 | Empty: no bars | Chart region: "No price history for this ticker." The rail shows what exists. |
+| Fundamentals unavailable | "No fundamentals for this ticker. Its weight was redistributed across the other factors." Until the analysis carries a fundamentals snapshot, the section shows the fundamentals factor score, quality and reasons, without a known-at date. |
 | Empty: not a pick | The header omits the side mark and shows the band and score only; text: "Not a published pick on this date." |
 | Error: analysis | ErrorState in the rail and header: "Could not load the analysis for ORCL", detail, Retry. Chart can still render if bars loaded. |
 | Error: bars | ErrorState inside the chart region at the chart's height: "Could not load price bars for ORCL", detail, Retry. The factor table can still render. |
