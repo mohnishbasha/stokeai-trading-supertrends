@@ -6,6 +6,9 @@ import type { ReactNode } from "react";
 import { useUiStore } from "../../store/ui";
 import {
   buildAnalysis,
+  buildBacktestDetail,
+  buildBacktestList,
+  buildTrackRecord,
   buildConfig,
   buildRankings,
   buildRecommendations,
@@ -18,6 +21,9 @@ import {
   queryKeys,
   useAddWatchlistGroup,
   useAddWatchlistItem,
+  useBacktest,
+  useBacktests,
+  useTrackRecord,
   useDeleteWatchlistGroup,
   useDeleteWatchlistItem,
   useLatestRecommendations,
@@ -148,5 +154,39 @@ describe("mutation hooks", () => {
       "DELETE /api/v1/watchlist/items/AAPL",
       "PUT /api/v1/watchlist/items/AAPL/groups",
     ]);
+  });
+});
+
+describe("track record hooks", () => {
+  it("fetches the track record and backtests with their parameters", async () => {
+    const fetchMock = mockApi({
+      "GET /api/v1/track-record": buildTrackRecord(),
+      "GET /api/v1/backtests": buildBacktestList(),
+      "GET /api/v1/backtests/:id": buildBacktestDetail(),
+    });
+    const { wrapper } = setup();
+    const hooks: Array<() => { isSuccess: boolean }> = [
+      () => useTrackRecord({ side: "buy", limit: 25, offset: 50 }),
+      () => useBacktests(),
+      () => useBacktest("B1"),
+    ];
+    for (const hook of hooks) {
+      const { result } = renderHook(hook, { wrapper });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    }
+    expect(calls(fetchMock).map(([m, p]) => `${m} ${p}`)).toEqual([
+      "GET /api/v1/track-record?side=buy&limit=25&offset=50",
+      "GET /api/v1/backtests",
+      "GET /api/v1/backtests/B1",
+    ]);
+    expect(queryKeys.trackRecord({ limit: 1 })).toEqual(["track-record", { limit: 1 }]);
+  });
+
+  it("does not fetch a backtest without an id", () => {
+    const fetchMock = mockApi({});
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useBacktest(null), { wrapper });
+    expect(result.current.fetchStatus).toBe("idle");
+    expect(calls(fetchMock)).toEqual([]);
   });
 });

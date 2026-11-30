@@ -10,6 +10,7 @@ type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { quer
 export type RankingsParams = Query<"/api/v1/rankings">;
 export type BarsParams = Query<"/api/v1/tickers/{symbol}/bars">;
 export type RunsParams = Query<"/api/v1/runs">;
+export type TrackRecordParams = Query<"/api/v1/track-record">;
 
 export const queryKeys = {
   latest: ["recommendations", "latest"] as const,
@@ -21,6 +22,9 @@ export const queryKeys = {
   runs: (params: RunsParams) => ["runs", "list", params] as const,
   run: (id: string) => ["runs", "detail", id] as const,
   config: ["config", "scoring"] as const,
+  trackRecord: (params: TrackRecordParams) => ["track-record", params] as const,
+  backtests: ["backtests", "list"] as const,
+  backtest: (id: string) => ["backtests", "detail", id] as const,
 };
 
 const keep = { placeholderData: keepPreviousData } as const;
@@ -95,6 +99,26 @@ export function useRun(id: string | null) {
 
 export function useScoringConfig() {
   return useQuery({ queryKey: queryKeys.config, queryFn: () => unwrap(api.GET("/api/v1/config/scoring")) });
+}
+
+export function useTrackRecord(params: TrackRecordParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.trackRecord(params),
+    queryFn: () => unwrap(api.GET("/api/v1/track-record", { params: { query: params } })),
+    ...keep,
+  });
+}
+
+export function useBacktests() {
+  return useQuery({ queryKey: queryKeys.backtests, queryFn: () => unwrap(api.GET("/api/v1/backtests")) });
+}
+
+export function useBacktest(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.backtest(id ?? ""),
+    queryFn: () => unwrap(api.GET("/api/v1/backtests/{id}", { params: { path: { id: id ?? "" } } })),
+    enabled: id !== null && id !== "",
+  });
 }
 
 export function useTriggerRun() {

@@ -1,0 +1,266 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+/* Track Record screen (DESIGN 9.4, C-35 to C-38). Tokens only. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs__tab {
+  padding: var(--s-2) var(--s-3);
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: var(--text-1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.tabs__tab--on {
+  border-bottom-color: var(--accent);
+  color: var(--text-0);
+  font-weight: var(--fw-600);
+}
+
+.tr__panel {
+  margin-block-start: var(--s-3);
+}
+
+.tr__horizon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-block-end: var(--s-3);
+  color: var(--text-1);
+}
+
+.tr__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--s-3);
+  margin-block: var(--s-3);
+}
+
+.tr__field {
+  display: grid;
+  gap: var(--s-1);
+  color: var(--text-1);
+}
+
+.tr__field input,
+.tr__field select {
+  padding: var(--s-2);
+  background: var(--bg-3);
+  color: var(--text-0);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-button);
+  font: inherit;
+}
+
+.tr__field input[aria-invalid="true"] {
+  border-color: var(--down);
+}
+
+.tr__error {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--down);
+}
+
+.tr__note {
+  color: var(--text-1);
+}
+
+.tr__h3 {
+  margin-block: var(--s-4) var(--s-2);
+  font-size: var(--fs-16);
+}
+
+.tr__tiles,
+.tr__charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--s-3);
+}
+
+.tr__charts {
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+}
+
+.stat-tile {
+  display: grid;
+  gap: var(--s-1);
+  align-content: start;
+  padding: var(--s-3);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.stat-tile p {
+  margin: 0;
+}
+
+.stat-tile__label,
+.stat-tile__n {
+  color: var(--text-1);
+  font-size: var(--fs-13);
+}
+
+.stat-tile__value {
+  color: var(--text-0);
+  font-size: var(--fs-28);
+  line-height: var(--lh-34);
+}
+
+.stat-tile--small .stat-tile__value {
+  color: var(--text-1);
+}
+
+.hypo-tag {
+  color: var(--warn);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.backtest-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin: var(--s-3) 0;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius-chip);
+  color: var(--text-0);
+  background: var(--accent-soft);
+}
+
+.tr__scroll {
+  overflow-x: auto;
+}
+
+.tr__caption {
+  padding-block: var(--s-2);
+  color: var(--text-1);
+  text-align: start;
+}
+
+.tr__tablehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+/* Hits and misses share this style on purpose: no dimming, no size or weight difference. */
+.tr__row td {
+  vertical-align: middle;
+  color: var(--text-0);
+}
+
+.tr__ticker {
+  font-weight: var(--fw-600);
+}
+
+.outcome {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-weight: var(--fw-600);
+  color: var(--text-0);
+}
+
+.tr__paging {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  margin-block: var(--s-3);
+}
+
+.tr__paging p {
+  margin: 0;
+  margin-inline-end: auto;
+  color: var(--text-1);
+}
+
+.histogram,
+.equity {
+  margin: 0;
+}
+
+.histogram figcaption,
+.equity figcaption {
+  margin-block-end: var(--s-2);
+  font-weight: var(--fw-500);
+}
+
+.histogram__svg,
+.equity__svg {
+  width: 100%;
+  height: auto;
+}
+
+.histogram__bar {
+  fill: var(--info);
+}
+
+.histogram__count,
+.histogram__tick {
+  fill: var(--text-1);
+  font-size: 9px;
+  font-family: var(--font-mono);
+}
+
+.histogram__zero {
+  stroke: var(--text-0);
+  stroke-width: 1;
+}
+
+.histogram__axis,
+.histogram__empty {
+  margin: var(--s-1) 0 0;
+  color: var(--text-1);
+  font-size: var(--fs-13);
+}
+
+.equity__line {
+  stroke-width: 2;
+}
+
+.equity__line--strategy {
+  stroke: var(--info);
+}
+
+.equity__line--benchmark {
+  stroke: var(--text-1);
+}
+
+.equity__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-1);
+  font-size: var(--fs-13);
+}
+
+.equity__swatch {
+  display: inline-block;
+  width: 1.5rem;
+  border-top: 2px solid var(--info);
+  vertical-align: middle;
+}
+
+.equity__swatch--benchmark {
+  border-top: 2px dashed var(--text-1);
+}
