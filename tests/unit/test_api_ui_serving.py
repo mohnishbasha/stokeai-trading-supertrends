@@ -49,7 +49,9 @@ def test_ui_index_html_served_with_no_cache(client: TestClient) -> None:
         assert r.headers["cache-control"] == "no-cache"
 
 
-@pytest.mark.parametrize("path", ["/ticker/NVDA", "/date/2026-11-27", "/watchlist"])
+@pytest.mark.parametrize(
+    "path", ["/ticker/NVDA", "/ticker/BRK.B", "/ticker/BF-B", "/date/2026-11-27", "/watchlist"]
+)
 def test_ui_deep_links_fall_back_to_index_html_with_200(client: TestClient, path: str) -> None:
     """TS-DEP-157."""
     r = client.get(path)
