@@ -681,6 +681,8 @@ Data layer rules common to all screens:
 
 **Header band.** As-of date, market regime (for example "Market regime: risk on"), run status ("Published 2026-11-13 22:34 UTC", config version and short hash), data freshness ("Data through 2026-11-13"), count of excluded tickers with a link to the details ("3 tickers excluded: stale or insufficient history"). Market regime uses shape plus word (up triangle "Risk on", down triangle "Risk off", bar "Mixed").
 
+**Implementation notes (S4-T03).** `GET /api/v1/status` is not served yet, so the header band reads run status from the recommendations payload (`published_at`, `config`, `excluded`) and the data freshness row reads "Data through" from the payload `date`; StaleBanner staleness still comes from the runs list. When `market_regime` is null the band reads "Market regime: not available". The Event risk chip reads "Event risk" without the earnings distance because the Pick carries no earnings date. Company names and group chips come from `GET /api/v1/watchlist`; the group filter is a native select, and a group view lists `GET /api/v1/rankings?group=` rows (rank, ticker, band, score, published marker). The per-card stale strip and the AlsoQualified disclosure are not rendered yet.
+
 **Wireframe, desktop (1200 px and up).**
 
 ```
