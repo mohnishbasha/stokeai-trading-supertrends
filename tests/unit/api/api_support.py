@@ -25,6 +25,7 @@ from supertrends.runs.reads import (
     RankingPage,
     RankingRow,
     ScoreRow,
+    StatusFacts,
     SupersededRun,
     TickerInfo,
 )
@@ -199,7 +200,14 @@ class FakeStore:
     trigger_result: TriggerResult | None = None
     track_picks: list[PickRecord] = field(default_factory=list)
     backtests: dict[str, BacktestDetail] = field(default_factory=dict)
+    status: StatusFacts | None = None
     calls: list[tuple[Any, ...]] = field(default_factory=list)
+
+    def status_facts(self) -> StatusFacts:
+        if self.status is not None:
+            return self.status
+        latest = self.latest_published()
+        return StatusFacts(latest_run=latest, active_run=None, latest_bar_date=TRADE_DATE)
 
     def latest_published(self) -> RunView | None:
         if not self.published:

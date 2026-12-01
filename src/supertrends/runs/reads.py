@@ -26,6 +26,7 @@ from supertrends.data.models import (
     ConfigVersion,
     FactorScore,
     IndicatorSnapshot,
+    ProviderCall,
     Run,
     Ticker,
     TickerScore,
@@ -200,6 +201,24 @@ class BarsData:
     overlays: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class ProviderCallFacts:
+    """The latest recorded call of one provider and its latest successful call."""
+
+    last_status: str | None
+    last_success_at: datetime | None
+
+
+@dataclass(frozen=True)
+class StatusFacts:
+    """Database facts behind `GET /api/v1/status` (ARCHITECTURE 6.1)."""
+
+    latest_run: RunView | None
+    active_run: RunView | None
+    latest_bar_date: date | None
+    provider_calls: Mapping[str, ProviderCallFacts] = field(default_factory=dict)
+
+
 def _f(value: Any) -> float | None:
     return None if value is None else float(value)
 
@@ -250,6 +269,34 @@ class PgStore:
     def get_run(self, run_id: str) -> RunView | None:
         """One run with its transitions."""
         return service.get_run(self._engine, run_id)
+
+    def status_facts(self) -> StatusFacts:
+        """Latest run in any state, the active run, the latest daily bar, provider call health."""
+        latest = service.list_runs(self._engine, limit=1, before=None)
+        with session_scope(self._engine) as session:
+            active_id = session.scalar(
+                sa.select(Run.id)
+                .where(Run.state.not_in(("published", "failed")))
+                .order_by(Run.id.desc())
+                .limit(1)
+            )
+            bar_date = session.scalar(sa.select(sa.func.max(BarDaily.date)))
+            calls: dict[str, ProviderCallFacts] = {}
+            for name in session.scalars(sa.select(ProviderCall.provider).distinct()):
+                last = session.scalar(
+                    sa.select(ProviderCall.status)
+                    .where(ProviderCall.provider == name)
+                    .order_by(ProviderCall.ts.desc(), ProviderCall.id.desc())
+                    .limit(1)
+                )
+                ok_at = session.scalar(
+                    sa.select(sa.func.max(ProviderCall.ts)).where(
+                        ProviderCall.provider == name, ProviderCall.status.like("2%")
+                    )
+                )
+                calls[name] = ProviderCallFacts(last, ok_at)
+        active = None if active_id is None else service.get_run(self._engine, active_id)
+        return StatusFacts(latest[0] if latest else None, active, bar_date, calls)
 
     def trigger(self, config: ScoringConfig, trade_date: date) -> TriggerResult:
         """Insert a queued run (the worker executes it)."""

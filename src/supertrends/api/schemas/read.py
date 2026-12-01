@@ -31,6 +31,7 @@ __all__ = [
     "RunListResponse",
     "RunTriggerRequest",
     "RunTriggerResponse",
+    "StatusResponse",
     "TrackRecordResponse",
 ]
 
@@ -571,3 +572,90 @@ class BacktestDetailResponse(_Out):
     hypothetical: Literal[True] = True
     label: str
     disclaimer: str
+
+
+Health = Literal["ok", "degraded", "unconfigured", "unreachable"]
+
+
+class LicenseOut(_Out):
+    """The license notice (ADR-016)."""
+
+    notice: str
+    spdx: str
+    source_url: str
+
+
+class StatusRun(_Out):
+    """The latest run in any state."""
+
+    id: str
+    trade_date: dt.date
+    state: str
+    published_at: dt.datetime | None = None
+
+
+class ActiveRun(_Out):
+    """The run currently queued or executing; `state` is the current step."""
+
+    id: str
+    trade_date: dt.date
+    state: str
+
+
+class DataFreshness(_Out):
+    """Freshness facts the StaleBanner reads (DESIGN.md)."""
+
+    latest_bar_date: dt.date | None
+    stale_tickers: int
+    seconds_since_session_close: int
+
+
+class ProviderHealth(_Out):
+    """One data provider: health and the last successful call (never a secret)."""
+
+    name: str
+    status: Health
+    last_success_at: dt.datetime | None = None
+    capabilities: dict[str, bool] | None = None
+
+
+class ProvidersOut(_Out):
+    """Market and fundamentals providers."""
+
+    market: ProviderHealth
+    fundamentals: ProviderHealth
+
+
+class LlmHealth(_Out):
+    """The narrative provider. `template_fallback_last_run` is the template share (0..1)."""
+
+    provider: str
+    model: str | None
+    status: Health
+    last_success_at: dt.datetime | None = None
+    template_fallback_last_run: float | None = None
+
+
+class ScoringRef(_Out):
+    """The active scoring config."""
+
+    version: int
+    hash: str
+
+
+class StatusResponse(_Out):
+    """`GET /api/v1/status`: version, license, runs, freshness, provider and LLM health."""
+
+    version: str
+    commit: str
+    env: str
+    license: LicenseOut
+    demo: bool
+    latest_run: StatusRun | None
+    active_run: ActiveRun | None
+    last_completed_session: dt.date
+    data_freshness: DataFreshness
+    providers: ProvidersOut
+    llm: LlmHealth
+    scoring: ScoringRef
+    next_scheduled_run: dt.datetime
