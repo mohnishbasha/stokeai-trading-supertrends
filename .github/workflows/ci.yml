@@ -95,6 +95,7 @@ jobs:
       - run: uv sync --locked
       - run: npm --prefix ui ci
       - run: npm --prefix ui run build
+      - run: npm --prefix integrations/pi ci
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.2   # the chart render tests (tests/unit/test_chart.py) need helm
@@ -260,6 +261,7 @@ jobs:
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: npm --prefix ui ci
+      - run: npm --prefix integrations/pi ci
       - run: make coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -267,6 +269,7 @@ jobs:
           path: |
             coverage.xml
             ui/coverage/coverage-summary.json
+            integrations/pi/coverage/coverage-summary.json
           retention-days: 14
 
   observability:

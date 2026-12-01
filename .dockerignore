@@ -6,6 +6,8 @@
 **/node_modules
 ui/dist
 ui/coverage
+integrations/pi/dist
+integrations/pi/coverage
 dist
 logs
 private
