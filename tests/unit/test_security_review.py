@@ -123,8 +123,9 @@ def test_it_security_no_third_party_telemetry_in_ui_bundle_or_api() -> None:
         "127.0.0.1",
         "github.com",
         "supertrends.openstoke.com",
-        "www.tradingview.com",
-    }  # attribution link only, never fetched
+        "www.tradingview.com",  # attribution link only, never fetched
+        "reactrouter.com",  # text of router error messages in the built bundle, never fetched
+    }
     pattern = re.compile(r"https?://([A-Za-z0-9.-]+)")
     targets = [n for n in tracked() if n.startswith("ui/src/") and not n.endswith("schema.d.ts")]
     dist = REPO / "ui" / "dist"
