@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Write endpoints are rate limited (TS-API-025, TS-SEC-033, TS-SEC-801)."""
+"""The write limiter covers MCP and wrong-token attempts (TS-SEC-033, TS-SEC-801).
+
+The REST 429 contract is `contract_api_write_endpoints_rate_limited_returns_429_with_retry_after`
+in `tests/unit/test_api_watchlist.py` (TS-API-025).
+"""
 
 from __future__ import annotations
 
@@ -11,7 +15,7 @@ from supertrends.api.app import create_app
 from supertrends.api.ratelimit import WriteRateLimiter
 from supertrends.scoring.config import load_scoring_config
 from supertrends.settings import Settings
-from tests.unit.api.api_support import AUTH, CONFIG_PATH, NOW, TOKEN, make_store
+from tests.unit.api.api_support import CONFIG_PATH, NOW, TOKEN, make_store
 
 
 class Clock:
@@ -34,29 +38,15 @@ def _client(rate: int, clock: Clock) -> TestClient:
 
 
 def test_unit_security_write_rate_limiter_allows_burst_then_reports_retry_after() -> None:
-    """TS-SEC-801: a bucket of N allows N, then says how long to wait, then refills."""
+    """TS-SEC-801: a bucket of N allows N, says how long to wait, keeps clients apart, refills."""
     clock = Clock()
     limiter = WriteRateLimiter(6, monotonic=clock)
-    assert [limiter.try_acquire() for _ in range(6)] == [0] * 6
-    assert limiter.try_acquire() == 10  # 6 per minute is one token every 10 seconds
+    assert [limiter.check("a") for _ in range(6)] == [0.0] * 6
+    assert limiter.check("a") == 10.0  # 6 per minute is one token every 10 seconds
+    assert limiter.check("b") == 0.0
     clock.now += 10
-    assert limiter.try_acquire() == 0
-    assert limiter.try_acquire() > 0
-
-
-def test_contract_api_write_endpoints_rate_limited_returns_429() -> None:
-    """TS-API-025 and TS-SEC-033: burst of writes returns 429 with Retry-After, then recovers."""
-    clock = Clock()
-    client = _client(3, clock)
-    statuses = [client.post("/api/v1/runs", headers=AUTH, json={}).status_code for _ in range(3)]
-    assert 429 not in statuses
-    limited = client.post("/api/v1/runs", headers=AUTH, json={})
-    assert limited.status_code == 429
-    assert limited.headers["content-type"].startswith("application/problem+json")
-    assert limited.json()["type"].endswith(":rate-limited")
-    assert int(limited.headers["retry-after"]) >= 1
-    clock.now += 60
-    assert client.post("/api/v1/runs", headers=AUTH, json={}).status_code != 429
+    assert limiter.check("a") == 0.0
+    assert limiter.check("a") > 0
 
 
 def test_contract_api_wrong_token_attempts_count_toward_the_limit() -> None:

@@ -100,3 +100,25 @@ def test_unit_ingest_fundamentals_due_policy() -> None:
     assert fundamentals_due(has_rows=True, as_of=mon, earnings_dates=set())  # weekly
     assert fundamentals_due(has_rows=True, as_of=wed, earnings_dates={date(2026, 11, 10)})
     assert not fundamentals_due(has_rows=True, as_of=wed, earnings_dates={date(2026, 11, 3)})
+
+
+def test_unit_fundamentals_refresh_weekly_and_day_after_earnings() -> None:
+    """TS-SCR-179 (FR-115): first load, first session of the ISO week, session after earnings."""
+    mid_week = date(2026, 11, 11)  # Wednesday
+    monday = date(2026, 11, 9)
+    assert fundamentals_due(has_rows=False, as_of=mid_week, earnings_dates=set())
+    assert fundamentals_due(has_rows=True, as_of=mid_week, earnings_dates=set(), full=True)
+    assert fundamentals_due(has_rows=True, as_of=monday, earnings_dates=set())  # new ISO week
+    assert not fundamentals_due(has_rows=True, as_of=mid_week, earnings_dates=set())
+    assert not fundamentals_due(has_rows=True, as_of=date(2026, 11, 13), earnings_dates=set())
+    # earnings on Tuesday: Wednesday (the session after) refreshes, Thursday does not
+    earnings = {date(2026, 11, 10)}
+    assert fundamentals_due(has_rows=True, as_of=mid_week, earnings_dates=earnings)
+    assert not fundamentals_due(has_rows=True, as_of=date(2026, 11, 12), earnings_dates=earnings)
+    # earnings on Friday: the next session is Monday, which is also a new week
+    friday = {date(2026, 11, 13)}
+    assert fundamentals_due(has_rows=True, as_of=date(2026, 11, 16), earnings_dates=friday)
+    # earnings on Thursday: Friday refreshes
+    assert fundamentals_due(
+        has_rows=True, as_of=date(2026, 11, 13), earnings_dates={date(2026, 11, 12)}
+    )

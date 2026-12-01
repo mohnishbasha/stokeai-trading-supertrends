@@ -257,7 +257,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 
 ### ADR-018: Tables and columns added beyond the Appendix D seed
 - **Context:** The seed schema does not hold everything the specified behavior needs: rankings for every ticker, per-ticker exclusions, persisted state transitions, corporate-action detection, job metrics from a short-lived pod, and group membership.
-- **Decision:** Add `ticker_scores`, `run_transitions`, `corporate_actions`, `watchlist_groups`, `watchlist_group_members`, and `metric_counters`; add a `backtests` schema (ADR-029). Rename the seed column `outcomes.return` to `pick_return` (avoids a keyword-like identifier in SQL and in pydantic). Remove `group_name` from `watchlist_items` in favor of the many-to-many tables (ADR-019).
+- **Decision:** Add `ticker_scores`, `run_transitions`, `corporate_actions`, `watchlist_groups`, `watchlist_group_members`, `watchlist_seed_unresolved` (ADR-130), and `metric_counters`; add a `backtests` schema (ADR-029). Rename the seed column `outcomes.return` to `pick_return` (avoids a keyword-like identifier in SQL and in pydantic). Remove `group_name` from `watchlist_items` in favor of the many-to-many tables (ADR-019).
 - **Alternatives rejected:** Storing rankings and exclusions inside `runs.summary` JSONB only (no indexes, slow history queries, NFR-004 risk); recomputing rankings on read (violates "evidence is the contract").
 - **Consequences:** Section 5 is the complete schema. `ticker_scores` and the existing append-only tables are protected by triggers.
 - **Status:** Accepted.
@@ -899,6 +899,27 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** TS-DEP-200 to 214 cover the bundle and the verification script with stub `kubectl`, `helm`, `flux` and `uv`. TS-DEP-030 stays manual until the owner runs the steps in owner checklist item 7; the Sprint 8 checklist item for staging on Stoke is met only as "blocked on recorded owner actions".
 - **Status:** Accepted.
 
+### ADR-130: One ingest rule for index symbols; seed symbols that cannot be stored (GD-005, GD-013)
+- **Context:** The PRD (FR-009) says VIX is ingested when the provider offers it and exposed as market-regime evidence, while section 4.1 said VIX-style index symbols are not ingested. `watchlist.symbols_to_ingest` already keeps resolved, active, non-crypto items (VIX included, `scored = false`) and adds SPY and QQQ, but `ingest.default_symbols` carried a second, stricter copy of the rule. Separately, a seed symbol that fails the `tickers` symbol-format CHECK (for example `000660`) was only reported in the seed result and left no trace in the database.
+- **Decision:** The PRD wins (it is the product-behavior source). `ingest.default_symbols` delegates to `watchlist.symbols_to_ingest`; index symbols are ingested and never scored or ranked, crypto is neither. A seed symbol that fails the symbol-format CHECK is recorded in the new table `watchlist_seed_unresolved` (migration 0003) as `resolution = 'unresolved'`, `reason = 'invalid_symbol_format'`, with the detail text; it is excluded from ingest and scoring and is never replaced by a similar symbol.
+- **Alternatives rejected:** Dropping index symbols from ingest (loses the VIX regime evidence, contradicts FR-009); storing the invalid symbol in `tickers` (violates the CHECK); keeping two ingest rules (they drift).
+- **Consequences:** Section 4.1 and section 5 updated. `SeedResult.unresolved` now includes invalid-format symbols. PRD A-60. Tests TS-WL-600, TS-WL-601, TS-ING-075.
+- **Status:** Accepted.
+
+### ADR-131: Earnings dates come from the fundamentals provider only (GD-012)
+- **Context:** `EarningsCalendar` rows feed `days_to_earnings`, which drives the event-risk rules (FR-116, FR-3xx). Massive's REST API offers no earnings-calendar endpoint (checked against the vendor documentation on 2026-12-01), the fixture provider generates dates, and no other earnings source is approved.
+- **Decision:** Earnings dates are read through `FundamentalsProvider.earnings_dates` and nothing else. A provider that cannot supply them raises `CapabilityNotSupported`; ingest keeps the stored fundamentals quarters, writes no earnings rows, and `days_to_earnings` stays null, so no event-risk adjustment fires. No scraped or unapproved source is added. Fixture runs carry earnings dates; real-provider runs carry them only if a future fundamentals adapter supplies them.
+- **Alternatives rejected:** Scraping a public earnings calendar (terms of service, reliability); guessing dates from the quarterly cadence (a wrong event-risk flag is worse than none).
+- **Consequences:** PRD A-61 states the limit. Test TS-ING-610. Choosing a real earnings source is a later ADR.
+- **Status:** Accepted.
+
+### ADR-132: Shared vendor adapter runtime (GD-008)
+- **Context:** The token bucket, response cache and `provider_calls` recording lived inside the Massive client; the alternate provider (Alpaca) had only retry and backoff, so a run could exceed its vendor rate limit.
+- **Decision:** `data/providers/adapter_base.py` holds `AdapterRuntime` (`TokenBucket`, a cache keyed by endpoint and sorted non-secret params, and call recording). `MassiveClient` and `AlternateProvider` both subclass it; every HTTP attempt takes a token and is recorded, and a cache hit makes no HTTP call. Status probes bypass the cache.
+- **Alternatives rejected:** A copy per adapter (drifts); an httpx transport wrapper (the cache and recording need the endpoint template, not the URL).
+- **Consequences:** Section 7.7 updated. `SUPERTRENDS_PROVIDER_RATE_PER_MIN` applies to both vendors. Tests TS-ING-600 to TS-ING-604.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -951,7 +972,9 @@ post-publication (failures logged, never fail the run)
 release advisory lock, exit 0
 ```
 
-Exclusions: tickers with quality `stale` or `insufficient_history` get a `ticker_scores` row with `status = 'excluded'` and `exclusion_reason`, are not scored, and are listed in `runs.summary.excluded`. Tickers below the liquidity floor are scored (they appear in rankings) but are never candidates. VIX-style index symbols and crypto entries from the seed are not ingested or scored.
+Fundamentals schedule (FR-115, TS-SCR-179): `ingest_plan.fundamentals_due` runs inside every ingest, so the CronJob run and worker-queued runs share it. Fundamentals refresh on first load, on the first session of each ISO week, and on the session after a stored earnings date; other sessions skip the vendor call.
+
+Exclusions: tickers with quality `stale` or `insufficient_history` get a `ticker_scores` row with `status = 'excluded'` and `exclusion_reason`, are not scored, and are listed in `runs.summary.excluded`. Tickers below the liquidity floor are scored (they appear in rankings) but are never candidates. VIX-style index symbols are ingested as regime evidence but never scored, ranked or picked (`scored = false`, FR-009, ADR-130); crypto entries from the seed are neither ingested nor scored.
 
 Failure: any unhandled error in states `ingesting` through `narrating` moves the run to `failed` with `error_code` and `error_detail`; nothing from that run is visible as published; the previous published run remains latest. Narrative failures never fail the run (fallback to template). Provider rate limits wait inside the token bucket; persistent provider failure for a ticker degrades or excludes that ticker; failure of the benchmark data (SPY or QQQ) fails the run with `error_code = 'benchmark_unavailable'`, because market regime and outcomes depend on it.
 
@@ -1062,6 +1085,18 @@ PK (`watchlist_id`, `symbol`). The 300-item cap is enforced in the service (422)
 | `symbol` | `text` | no | | FK (`watchlist_id`, `symbol`) to `watchlist_items` ON DELETE CASCADE |
 
 PK (`group_id`, `symbol`). Index on (`watchlist_id`, `symbol`).
+
+#### `watchlist_seed_unresolved`
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `watchlist_id` | `integer` | no | | FK `watchlists(id)` ON DELETE CASCADE |
+| `symbol` | `text` | no | | seed symbol that cannot be stored in `tickers` (fails the symbol-format CHECK) |
+| `resolution` | `text` | no | `'unresolved'` | CHECK = `unresolved` |
+| `reason` | `text` | no | `'invalid_symbol_format'` | CHECK = `invalid_symbol_format` |
+| `detail` | `text` | yes | | seed note for the symbol |
+| `created_at` | `timestamptz` | no | `now()` | |
+
+PK (`watchlist_id`, `symbol`). Added by migration 0003 (ADR-130, GD-005). Such a symbol is excluded and never substituted.
 
 #### `bars_daily`
 | Column | Type | Null | Default | Notes |
@@ -1336,7 +1371,7 @@ Retention deletes (`bars_intraday`, `provider_calls`) are on tables without the 
 
 Base URL: the instance origin (canonical `https://supertrends.openstoke.com` on Stoke, `http://127.0.0.1:8080` locally). JSON API under `/api/v1`. The OpenAPI 3.1 document is generated by `supertrends config export-openapi` into `docs/openapi.json` and diffed in CI; it must agree with this section.
 
-**Authentication.** Read endpoints: none (protected by the network boundary and the Host allowlist). Write endpoints: `Authorization: Bearer <SUPERTRENDS_API_TOKEN>`, compared with `hmac.compare_digest`. Missing or wrong token: 401 `unauthorized` with `WWW-Authenticate: Bearer`. Writes are rate-limited with one token bucket per API process (not per client IP: behind an ingress the peer address is the proxy and `X-Forwarded-For` is client-controlled) to `SUPERTRENDS_WRITE_RATE_PER_MIN` (default 30); excess returns 429 `rate-limited` with `Retry-After`.
+**Authentication.** Read endpoints: none (protected by the network boundary and the Host allowlist). Write endpoints: `Authorization: Bearer <SUPERTRENDS_API_TOKEN>`, compared with `hmac.compare_digest`. Missing or wrong token: 401 `unauthorized` with `WWW-Authenticate: Bearer`. Writes are rate-limited per client IP to `SUPERTRENDS_WRITE_RATE_PER_MIN` (default 30) with a token bucket; excess returns 429 `rate-limited` with `Retry-After`.
 
 **Errors (RFC 9457).** Body:
 
@@ -1939,7 +1974,7 @@ Massive was formerly Polygon.io. Endpoint paths below follow the vendor's docume
 
 ### 7.7 Alternate provider (`data/providers/alternate.py`)
 
-Implements `MarketDataProvider` for Alpaca Market Data (chosen over Tiingo, ADR-032, verified 2026-11-15). Header auth only, with the key pair in `SUPERTRENDS_ALTERNATE_API_KEY` as `KEY_ID:SECRET`; retry on 429, 5xx, and transport errors per 7.3. Daily bars are adjusted; intraday is 5-minute regular-session bars; `grouped_daily` and `trades` raise `CapabilityNotSupported`. Tested by the shared contract suite (`tests/contract/provider_contract.py`) against recorded fixtures in `tests/fixtures/providers/alpaca/`. The rate-limit token bucket, per-run cache, and `provider_calls` recording land with the shared HTTP helper (see ADR-032 consequences).
+Implements `MarketDataProvider` for Alpaca Market Data (chosen over Tiingo, ADR-032, verified 2026-11-15). Header auth only, with the key pair in `SUPERTRENDS_ALTERNATE_API_KEY` as `KEY_ID:SECRET`; retry on 429, 5xx, and transport errors per 7.3. Daily bars are adjusted; intraday is 5-minute regular-session bars; `grouped_daily` and `trades` raise `CapabilityNotSupported`. Tested by the shared contract suite (`tests/contract/provider_contract.py`) against recorded fixtures in `tests/fixtures/providers/alpaca/`. The rate-limit token bucket, response cache, and `provider_calls` recording come from the shared `AdapterRuntime` in `data/providers/adapter_base.py`, the same one Massive uses (ADR-132): every attempt takes a token and is recorded, and a cache hit makes no HTTP call.
 
 ### 7.8 Narrative provider (`narrative/`)
 
@@ -2065,7 +2100,7 @@ If any step fails, the transaction rolls back, the run moves to `failed` in a ne
 
 | Threat | Control |
 |---|---|
-| Unauthorized writes (runs, watchlist) | Bearer token from a Kubernetes Secret, constant-time compare, write rate limit (token bucket per process, `SUPERTRENDS_WRITE_RATE_PER_MIN`, default 30 per minute, burst of the same size; every write attempt counts, including wrong tokens; over the limit returns 429 problem JSON with `Retry-After`, also on `/mcp`; reads are not limited), 401 without detail |
+| Unauthorized writes (runs, watchlist) | Bearer token from a Kubernetes Secret, constant-time compare, write rate limit per client IP (also on unauthorized `/mcp` calls), 401 without detail |
 | DNS rebinding or misrouted traffic | `SUPERTRENDS_ALLOWED_HOSTS` check (421), with probe exemptions only for `/healthz`, `/readyz`, `/metrics` (ADR-024) |
 | XSS through narrative or names | LLM output and provider strings rendered as text nodes only; strict CSP with no inline script or style; no Markdown rendering |
 | Prompt injection | Provider strings (names, descriptions, news) never enter the prompt; prompt contains only numbers and enumerated labels |

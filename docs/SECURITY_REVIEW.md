@@ -19,7 +19,7 @@ Scenario IDs refer to `docs/TEST_PLAN.md` section 10.17.
 | High or critical findings in project code and dependencies | 0 open |
 | Accepted medium findings | 1 (KSV-0125), rationale in section 3 |
 | Accepted unfixed base-image findings (Debian 12.15, no vendor fix) | 96 high or critical, rationale in section 3 |
-| Gaps found and fixed by this review | write rate limit specified but not enforced (section 4) |
+| Gaps found and fixed by this review | `/mcp` unauthorized attempts were not rate limited (section 4) |
 | Owner-only items | section 5 |
 
 ### Scan summary
@@ -68,7 +68,7 @@ Scenario IDs refer to `docs/TEST_PLAN.md` section 10.17.
 
 | Item | Evidence |
 |---|---|
-| Write endpoints need bearer token, constant-time compare, rate limit | TS-SEC-007 `unit_security_token_compare_uses_constant_time_function`; write rate limit added by this review (section 4): TS-SEC-033 / TS-API-025 `contract_api_write_endpoints_rate_limited_returns_429`, `contract_api_mcp_unauthorized_attempts_are_rate_limited`, TS-SEC-801 |
+| Write endpoints need bearer token, constant-time compare, rate limit | TS-SEC-007 `unit_security_token_compare_uses_constant_time_function`; write rate limit: TS-API-025 / TS-SEC-033 (`test_contract_api_write_endpoints_rate_limited_returns_429_with_retry_after`), and `/mcp` coverage added by this review (`test_contract_mcp_unauthorized_attempts_are_rate_limited`, TS-SEC-801) |
 | Canonical host and allowlist, probe exemptions | TS-SEC-027 `test_api_host_allowlist_rejects_foreign_host_with_421` (`tests/unit/test_api_observability.py`) |
 | Binds 0.0.0.0, exposed only via tailnet or ingress; no public LoadBalancer | TS-SEC-028 `it_security_default_profiles_have_no_public_loadbalancer_service` (all five profiles; kind uses a NodePort mapped to localhost only) |
 | Strict CSP, nosniff, Referrer-Policy, frame-ancestors none, no inline script or style | TS-SEC-038, TS-SEC-039, TS-SEC-040 (existing) |
@@ -134,12 +134,10 @@ Operators with fixed addresses can narrow it in values; the default stays portab
 
 ## 4. Findings fixed by this review
 
-- Write rate limit (PRD FR-805, ARCHITECTURE section 6.1 and 9) was specified but not enforced. Added
-  `src/supertrends/api/ratelimit.py` (thread-safe token bucket), applied in `require_write_token` and in the `/mcp`
-  unauthorized path. Limit `SUPERTRENDS_WRITE_RATE_PER_MIN` (default 30), 429 problem JSON with `Retry-After`. The bucket is
-  per process, not per client IP, because behind an ingress the peer address is the proxy and `X-Forwarded-For` is
-  client-controlled; ARCHITECTURE was corrected to say so. With several replicas the effective limit is the per-replica limit
-  times the replica count. Tests: `tests/unit/test_api_write_rate_limit.py`.
+- Write rate limit on `/mcp`: the REST write limiter (per client IP, `SUPERTRENDS_WRITE_RATE_PER_MIN`, default 30, counts
+  wrong-token attempts, merged to `develop` by the data gate-debt PR while this review ran) did not cover the `/mcp` HTTP
+  endpoint, whose unauthorized attempts bypassed it. They now draw from the same bucket (429 with `Retry-After`).
+  Tests: `tests/unit/test_api_write_rate_limit.py`, REST contract in `tests/unit/test_api_watchlist.py`.
 - GD-033 (Pi package audit): 10 npm audit findings (8 high, 2 moderate) in `integrations/pi`. The `@mariozechner` packages
   have no patched release; the upstream moved to `@earendil-works`. The package now uses `@earendil-works/pi-agent-core` and
   `pi-coding-agent` ^1.7.0 (dev; peer `*`) with `overrides` for `cross-spawn` and `minimatch`. `npm audit` reports 0

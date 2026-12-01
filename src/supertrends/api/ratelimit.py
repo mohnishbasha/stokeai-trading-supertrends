@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Non-blocking token bucket for write endpoints (ARCHITECTURE section 9, FR-805, TS-SEC-033)."""
+"""Per-client-IP token bucket for write endpoints (ARCHITECTURE 6.1, section 9)."""
 
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ import threading
 import time
 from collections.abc import Callable
 
+_MAX_CLIENTS = 4096
+
 
 class WriteRateLimiter:
-    """Allows `rate_per_min` write attempts per minute: a full bucket, refilled evenly.
+    """Allows `rate_per_min` writes per minute per client key (full bucket, even refill).
 
-    `try_acquire` never blocks. It returns 0 when a token was taken, else the whole seconds
-    the caller should wait (the `Retry-After` value). One process-wide bucket: Super Trends has
-    a single owner, and failed authentication attempts count too, which bounds token guessing.
+    `check` never blocks: it returns 0.0 when the call is allowed, else the whole seconds to
+    wait before a token is available (the `Retry-After` value).
     """
 
     def __init__(
@@ -27,16 +28,23 @@ class WriteRateLimiter:
         self._capacity = float(rate_per_min)
         self._per_second = rate_per_min / 60.0
         self._monotonic = monotonic
-        self._tokens = self._capacity
-        self._last = monotonic()
+        self._buckets: dict[str, tuple[float, float]] = {}  # key -> (tokens, last)
         self._lock = threading.Lock()
 
-    def try_acquire(self) -> int:
+    def check(self, key: str) -> float:
+        now = self._monotonic()
         with self._lock:
-            now = self._monotonic()
-            self._tokens = min(self._capacity, self._tokens + (now - self._last) * self._per_second)
-            self._last = now
-            if self._tokens >= 1.0:
-                self._tokens -= 1.0
-                return 0
-            return max(1, math.ceil((1.0 - self._tokens) / self._per_second))
+            tokens, last = self._buckets.get(key, (self._capacity, now))
+            tokens = min(self._capacity, tokens + (now - last) * self._per_second)
+            if tokens >= 1.0:
+                self._buckets[key] = (tokens - 1.0, now)
+                self._evict()
+                return 0.0
+            self._buckets[key] = (tokens, now)
+            return float(math.ceil((1.0 - tokens) / self._per_second))
+
+    def _evict(self) -> None:
+        if len(self._buckets) > _MAX_CLIENTS:  # bound memory: drop the oldest entries
+            oldest = sorted(self._buckets, key=lambda k: self._buckets[k][1])
+            for key in oldest[: len(self._buckets) - _MAX_CLIENTS]:
+                del self._buckets[key]

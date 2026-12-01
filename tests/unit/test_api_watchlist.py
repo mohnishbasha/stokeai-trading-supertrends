@@ -41,7 +41,6 @@ def client(watchlist_engine: Engine) -> TestClient:
     with factory() as session:
         assert wl.seed_default_watchlist(session, wl.PermissiveResolver()) is not None
         session.commit()
-    # the cap test adds 101 items in one minute, far above the production write rate limit
     app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     app.dependency_overrides[routes.get_symbol_resolver] = Unknown
@@ -211,7 +210,6 @@ def test_contract_api_watchlist_endpoints_before_seed_return_404_problem(
         with factory() as session:
             yield session
 
-    # the cap test adds 101 items in one minute, far above the production write rate limit
     app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     _problem(
@@ -221,3 +219,18 @@ def test_contract_api_watchlist_endpoints_before_seed_return_404_problem(
 
 def test_unit_api_default_symbol_resolver_is_permissive() -> None:
     assert routes.get_symbol_resolver().resolve_symbol("ABC") is not None
+
+
+def test_contract_api_write_endpoints_rate_limited_returns_429_with_retry_after(
+    watchlist_engine: Engine,
+) -> None:
+    """TS-API-025: writes beyond SUPERTRENDS_WRITE_RATE_PER_MIN return 429 and Retry-After."""
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=2))  # type: ignore[arg-type]
+    http = TestClient(app, base_url="http://localhost")
+    for _ in range(2):  # allowed through the limiter (the unseeded watchlist then 404s)
+        assert http.delete("/api/v1/watchlist/items/NVDA", headers=AUTH).status_code != 429
+    limited = http.delete("/api/v1/watchlist/items/NVDA", headers=AUTH)
+    body = _problem(limited, 429, "rate-limited")
+    assert int(limited.headers["retry-after"]) >= 1
+    assert body["status"] == 429
+    assert http.get("/api/v1/watchlist").status_code != 429  # reads are never limited
