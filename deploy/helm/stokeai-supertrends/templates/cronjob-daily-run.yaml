@@ -28,6 +28,7 @@ spec:
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false
+          serviceAccountName: {{ include "st.serviceAccountName" . }}
           securityContext:
             {{- toYaml .Values.podSecurityContext | nindent 12 }}
           {{- with .Values.imagePullSecrets }}
@@ -51,8 +52,10 @@ spec:
               volumeMounts:
                 - name: tmp
                   mountPath: /tmp
+                {{- include "st.scoringVolumeMounts" . | nindent 16 }}
           volumes:
             - name: tmp
               emptyDir: {}
+            {{- include "st.scoringVolumes" . | nindent 12 }}
           {{- include "st.scheduling" . | nindent 10 }}
 {{- end }}

@@ -8,7 +8,9 @@ metadata:
     {{- include "st.labels" . | nindent 4 }}
     app.kubernetes.io/component: api
 spec:
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -25,6 +27,7 @@ spec:
         app.kubernetes.io/component: api
     spec:
       automountServiceAccountToken: false
+      serviceAccountName: {{ include "st.serviceAccountName" . }}
       terminationGracePeriodSeconds: {{ .Values.api.terminationGracePeriodSeconds }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
@@ -67,7 +70,9 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            {{- include "st.scoringVolumeMounts" . | nindent 12 }}
       volumes:
         - name: tmp
           emptyDir: {}
+        {{- include "st.scoringVolumes" . | nindent 8 }}
       {{- include "st.scheduling" . | nindent 6 }}

@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Self-host profile: any single cluster, bundled Postgres, template narratives. Ingress is off;
+# use port-forward or set ingress.* yourself. Air-gap: set global.imageRegistry to your mirror
+# (it prefixes the application and Postgres images) and mirror both images first.
+env: prod
+
+providers:
+  market: massive
+  fundamentals: massive
+
+llm:
+  narrativeProvider: template
+
+secrets:
+  existingSecret: ""         # empty: the chart generates the Postgres password and API token
+
+postgres:
+  enabled: true
+  storage: { size: 10Gi, storageClass: "" }
+
+ingress:
+  enabled: false

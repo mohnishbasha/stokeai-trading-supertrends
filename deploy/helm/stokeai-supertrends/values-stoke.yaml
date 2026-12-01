@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Stoke profile (ARCHITECTURE section 10.6): generic part only. It reuses what the platform already
+# runs and installs nothing cluster-wide. Every REPLACE_FROM_STOKE_INVENTORY value comes from the
+# git-ignored private/STOKE_INVENTORY.md; S8-T02 fills them in a private overlay. No hostnames, no
+# cluster identifiers, CPU only.
+env: prod
+
+nodeSelector:
+  kubernetes.io/arch: arm64
+
+providers:
+  market: massive
+  fundamentals: massive
+
+llm:
+  narrativeProvider: openai_compatible
+  baseUrl: http://REPLACE_FROM_STOKE_INVENTORY/v1
+  model: REPLACE_FROM_STOKE_INVENTORY
+
+secrets:
+  existingSecret: supertrends-secrets   # created by the owner or the platform secret manager
+
+postgres:
+  enabled: true
+  storage: { size: 10Gi, storageClass: "" }   # empty: the cluster default class
+
+networkPolicy:
+  enabled: true
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: monitoring
+  llmEgress:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: REPLACE_FROM_STOKE_INVENTORY
+  llmEgressPorts: [80, 443]
+
+metrics:
+  serviceMonitor: { enabled: true, labels: {} }
+  prometheusRule: { enabled: true, labels: {} }
+  dashboard: { enabled: true, labels: { grafana_dashboard: "1" } }

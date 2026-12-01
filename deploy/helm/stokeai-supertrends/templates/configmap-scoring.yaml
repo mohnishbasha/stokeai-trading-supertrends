@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+{{- if .Values.scoring.config }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "st.fullname" . }}-scoring
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scoring
+data:
+  scoring.yaml: |
+    {{- toYaml .Values.scoring.config | nindent 4 }}
+{{- end }}
