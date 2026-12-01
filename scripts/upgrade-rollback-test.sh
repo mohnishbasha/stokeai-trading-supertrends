@@ -76,6 +76,7 @@ smoke() {
 }
 
 alembic_head() {
+  # shellcheck disable=SC2016  # the variables expand inside the pod, not here
   kc exec "statefulset/${RELEASE}-postgres" -- sh -c \
     'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -tAc "select version_num from alembic_version"' | tr -d '[:space:]'
 }
