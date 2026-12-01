@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+{{- if .Values.llmMock.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "st.llmMockName" . }}
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: llm-mock
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+      app.kubernetes.io/component: llm-mock
+  template:
+    metadata:
+      labels:
+        {{- include "st.labels" . | nindent 8 }}
+        app.kubernetes.io/component: llm-mock
+    spec:
+      automountServiceAccountToken: false
+      serviceAccountName: {{ include "st.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: llm-mock
+          image: {{ include "st.llmMockImage" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["supertrends-llm-mock"]
+          args: ["--port", {{ .Values.llmMock.port | quote }}]
+          ports:
+            - name: http
+              containerPort: {{ .Values.llmMock.port }}
+          readinessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.llmMock.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- include "st.scheduling" . | nindent 6 }}
+{{- end }}

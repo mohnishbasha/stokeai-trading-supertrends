@@ -13,6 +13,7 @@ metadata:
 spec:
   restartPolicy: Never
   automountServiceAccountToken: false
+  serviceAccountName: {{ include "st.serviceAccountName" . }}
   securityContext:
     {{- toYaml .Values.podSecurityContext | nindent 4 }}
   {{- with .Values.imagePullSecrets }}

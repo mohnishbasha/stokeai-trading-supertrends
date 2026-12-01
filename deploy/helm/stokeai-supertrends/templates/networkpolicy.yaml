@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+{{- if .Values.networkPolicy.enabled }}
+{{- /*
+Default deny for every pod in the release, then the allowances of ARCHITECTURE section 9.4.
+"app pods" are api, worker, daily-run, migrate, seed, and test pods (everything but Postgres and
+the LLM mock). Policies are additive: a pod is allowed what any matching policy allows.
+*/}}
+{{- $np := .Values.networkPolicy }}
+{{- $dbPort := .Values.externalDatabase.port | default 5432 }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "st.fullname" . }}-default-deny
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "st.fullname" . }}-allow-dns
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "st.fullname" . }}-app-egress
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+    matchExpressions:
+      - { key: app.kubernetes.io/component, operator: NotIn, values: [postgres, llm-mock] }
+  policyTypes: [Egress]
+  egress:
+    {{- if .Values.postgres.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "st.selector" . | nindent 14 }}
+              app.kubernetes.io/component: postgres
+      ports:
+        - { protocol: TCP, port: 5432 }
+    {{- end }}
+    {{- if and .Values.externalDatabase.enabled .Values.externalDatabase.cidrs }}
+    - to:
+        {{- range .Values.externalDatabase.cidrs }}
+        - ipBlock: { cidr: {{ . | quote }} }
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: {{ $dbPort }} }
+    {{- end }}
+    {{- if .Values.llmMock.enabled }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "st.selector" . | nindent 14 }}
+              app.kubernetes.io/component: llm-mock
+      ports:
+        - { protocol: TCP, port: {{ .Values.llmMock.port }} }
+    {{- end }}
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "st.selector" . | nindent 14 }}
+              app.kubernetes.io/component: api
+      ports:
+        - { protocol: TCP, port: {{ .Values.api.port }} }
+    {{- if $np.providerEgressCIDRs }}
+    - to:
+        {{- range $np.providerEgressCIDRs }}
+        - ipBlock: { cidr: {{ . | quote }} }
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: 443 }
+    {{- end }}
+    {{- if $np.llmEgress }}
+    - to:
+        {{- toYaml $np.llmEgress | nindent 8 }}
+      ports:
+        {{- range $np.llmEgressPorts }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
+    {{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "st.fullname" . }}-api-ingress
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  policyTypes: [Ingress]
+  ingress:
+    {{- if $np.allowNodePort }}
+    - ports:
+        - { protocol: TCP, port: {{ .Values.api.port }} }
+    {{- else }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "st.selector" . | nindent 14 }}
+        {{- with $np.ingressFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        {{- with $np.metricsFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.api.port }} }
+    {{- end }}
+{{- if .Values.postgres.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "st.fullname" . }}-postgres-ingress
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+      app.kubernetes.io/component: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "st.selector" . | nindent 14 }}
+            matchExpressions:
+              - { key: app.kubernetes.io/component, operator: NotIn, values: [postgres, llm-mock] }
+      ports:
+        - { protocol: TCP, port: 5432 }
+{{- end }}
+{{- if .Values.llmMock.enabled }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "st.fullname" . }}-llm-mock-ingress
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: network-policy
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "st.selector" . | nindent 6 }}
+      app.kubernetes.io/component: llm-mock
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "st.selector" . | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: {{ .Values.llmMock.port }} }
+{{- end }}
+{{- end }}

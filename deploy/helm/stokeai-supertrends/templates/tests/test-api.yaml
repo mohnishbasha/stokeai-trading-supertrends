@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "st.fullname" . }}-test-api
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  serviceAccountName: {{ include "st.serviceAccountName" . }}
+  securityContext:
+    {{- toYaml .Values.podSecurityContext | nindent 4 }}
+  {{- with .Values.imagePullSecrets }}
+  imagePullSecrets:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  containers:
+    - name: api-check
+      image: {{ include "st.image" . | quote }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      # GET /api/v1/recommendations/latest: 200 with the disclaimer, or a well-formed 404
+      # problem+json "no-published-run" before the first run. Anything else fails the test.
+      command: ["python", "-c"]
+      args:
+        - |
+          import json, sys, urllib.error, urllib.request
+          url = "http://{{ include "st.fullname" . }}:{{ .Values.service.port }}/api/v1/recommendations/latest"
+          try:
+              with urllib.request.urlopen(url, timeout=10) as r:
+                  status, body = r.status, r.read()
+          except urllib.error.HTTPError as e:
+              status, body = e.code, e.read()
+          doc = json.loads(body)
+          if status == 200 and doc.get("disclaimer"):
+              print("200 latest recommendations with disclaimer")
+              sys.exit(0)
+          if status == 404 and doc.get("status") == 404 and "no-published-run" in doc.get("type", ""):
+              print("404 no published run yet")
+              sys.exit(0)
+          print("unexpected response", status, body[:200])
+          sys.exit(1)
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { cpu: 200m, memory: 256Mi }
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+  volumes:
+    - name: tmp
+      emptyDir: {}

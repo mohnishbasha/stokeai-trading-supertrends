@@ -1,0 +1,28 @@
+Super Trends {{ .Chart.AppVersion }} installed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+
+General market analysis. This is not investment advice. Nothing here is a recommendation to buy
+or sell any security, and past results do not predict future results.
+
+Check the release:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }} --logs
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+
+Reach the API:
+{{- if .Values.ingress.enabled }}
+  https://{{ .Values.ingress.host }}/   (through the ingress)
+{{- else if and (eq .Values.service.type "NodePort") .Values.service.nodePort }}
+  NodePort {{ .Values.service.nodePort }} on any node
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "st.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
+  then open http://localhost:{{ .Values.service.port }}/
+{{- end }}
+{{- if include "st.generateSecret" . }}
+
+The chart generated the API token and database password in Secret "{{ include "st.secretName" . }}".
+Read the token with:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "st.secretName" . }} -o jsonpath='{.data.SUPERTRENDS_API_TOKEN}' | base64 -d
+{{- end }}
+{{- if not .Values.networkPolicy.enabled }}
+
+Warning: networkPolicy.enabled is false, so the pods are not isolated.
+{{- end }}

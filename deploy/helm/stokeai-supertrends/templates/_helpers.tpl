@@ -34,6 +34,24 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
+{{/* In-cluster LLM mock (llmMock.enabled): same image unless llmMock.image.repository is set. */}}
+{{- define "st.llmMockName" -}}
+{{ include "st.fullname" . }}-llm-mock
+{{- end -}}
+
+{{- define "st.llmMockImage" -}}
+{{- $registry := .Values.global.imageRegistry | default "" -}}
+{{- $prefix := ternary (printf "%s/" (trimSuffix "/" $registry)) "" (ne $registry "") -}}
+{{- $m := .Values.llmMock.image -}}
+{{- if not $m.repository -}}
+{{ include "st.image" . }}
+{{- else if $m.digest -}}
+{{ $prefix }}{{ $m.repository }}@{{ $m.digest }}
+{{- else -}}
+{{ $prefix }}{{ $m.repository }}:{{ $m.tag | default .Chart.AppVersion }}
+{{- end -}}
+{{- end -}}
+
 {{- define "st.postgresImage" -}}
 {{- $registry := .Values.global.imageRegistry | default "" -}}
 {{- $prefix := ternary (printf "%s/" (trimSuffix "/" $registry)) "" (ne $registry "") -}}
@@ -71,13 +89,20 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ .Values.llm.narrativeProvider | quote }}
 - name: SUPERTRENDS_LLM_TIMEOUT_SECONDS
   value: {{ .Values.llm.timeoutSeconds | quote }}
-{{- if .Values.llm.baseUrl }}
+{{- $mockUrl := printf "http://%s:%v/v1" (include "st.llmMockName" .) .Values.llmMock.port }}
+{{- $baseUrl := .Values.llm.baseUrl | default (ternary $mockUrl "" .Values.llmMock.enabled) }}
+{{- if $baseUrl }}
 - name: SUPERTRENDS_LLM_BASE_URL
-  value: {{ .Values.llm.baseUrl | quote }}
+  value: {{ $baseUrl | quote }}
 {{- end }}
-{{- if .Values.llm.model }}
+{{- $model := .Values.llm.model | default (ternary "mock" "" .Values.llmMock.enabled) }}
+{{- if $model }}
 - name: SUPERTRENDS_LLM_MODEL
-  value: {{ .Values.llm.model | quote }}
+  value: {{ $model | quote }}
+{{- end }}
+{{- if .Values.scoring.config }}
+- name: SUPERTRENDS_SCORING_CONFIG
+  value: /etc/supertrends/scoring.yaml
 {{- end }}
 - name: SUPERTRENDS_ALLOWED_HOSTS
   value: {{ include "st.allowedHosts" . | quote }}
@@ -102,4 +127,67 @@ tolerations: {{ toYaml . | nindent 2 }}
 {{- with .Values.affinity }}
 affinity: {{ toYaml . | nindent 2 }}
 {{- end }}
+{{- end -}}
+
+{{/* The ServiceAccount every pod runs as (no token is mounted: automountServiceAccountToken false). */}}
+{{- define "st.serviceAccountName" -}}
+{{ include "st.fullname" . }}
+{{- end -}}
+
+{{/* Scoring override ConfigMap mount, for pods that load the scoring config. */}}
+{{- define "st.scoringVolumeMounts" -}}
+{{- if .Values.scoring.config }}
+- name: scoring
+  mountPath: /etc/supertrends
+  readOnly: true
+{{- end }}
+{{- end -}}
+
+{{- define "st.scoringVolumes" -}}
+{{- if .Values.scoring.config }}
+- name: scoring
+  configMap:
+    name: {{ include "st.fullname" . }}-scoring
+{{- end }}
+{{- end -}}
+
+{{/*
+Cross-field checks that JSON Schema cannot express (ADR-111). Each one fails the render with a
+message that starts with "stokeai-supertrends:".
+*/}}
+{{- define "st.validate" -}}
+{{- if .Values.scoring.config -}}
+{{- $w := .Values.scoring.config.weights -}}
+{{- if not (kindIs "map" $w) -}}
+{{- fail "stokeai-supertrends: scoring.config must be a complete scoring config with a weights map" -}}
+{{- end -}}
+{{- $total := 0.0 -}}
+{{- range $k, $v := $w -}}
+{{- $total = addf $total $v -}}
+{{- end -}}
+{{- $d := subf $total 100.0 -}}
+{{- if or (gt $d 0.000001) (lt $d -0.000001) -}}
+{{- fail (printf "stokeai-supertrends: scoring.config.weights must sum to 100, got %v" $total) -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.postgres.enabled .Values.externalDatabase.enabled -}}
+{{- fail "stokeai-supertrends: postgres.enabled and externalDatabase.enabled are mutually exclusive" -}}
+{{- end -}}
+{{- if .Values.externalSecrets.enabled -}}
+{{- if not .Values.secrets.existingSecret -}}
+{{- fail "stokeai-supertrends: externalSecrets.enabled needs secrets.existingSecret (the target Secret name)" -}}
+{{- end -}}
+{{- if or (not .Values.externalSecrets.secretStoreRef.name) (not .Values.externalSecrets.remoteKey) -}}
+{{- fail "stokeai-supertrends: externalSecrets.enabled needs externalSecrets.secretStoreRef.name and externalSecrets.remoteKey" -}}
+{{- end -}}
+{{- end -}}
+{{- if and .Values.ingress.enabled (not .Values.ingress.host) -}}
+{{- fail "stokeai-supertrends: ingress.enabled needs ingress.host" -}}
+{{- end -}}
+{{- if gt (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas) -}}
+{{- fail "stokeai-supertrends: autoscaling.minReplicas must not exceed autoscaling.maxReplicas" -}}
+{{- end -}}
+{{- if and .Values.seed.enabled (or (ne .Values.providers.market "fixture") (ne .Values.providers.fundamentals "fixture")) -}}
+{{- fail "stokeai-supertrends: seed.enabled needs the fixture providers (demo seed refuses vendor data)" -}}
+{{- end -}}
 {{- end -}}
