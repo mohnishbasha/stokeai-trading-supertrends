@@ -626,11 +626,13 @@ With Postgres, `make coverage` gives 2,036 Python tests passed and 8 skipped, 59
 - A full `make coverage` with Postgres takes longer than a 10-minute background slot, because the backtest perf test alone takes about 2.5 minutes. The first run was stopped by the limit and looked like a hang.
 - The parity row's unit test was adjusted to allow `POST /mcp` in read-only mode instead of asking whether the tour has a token. The API-level demo test caught the problem, but only in the full run.
 - The Pi package's dev dependency tree has high `npm audit` findings that CI does not check (GD-033).
+- The Sprint 6 backtest perf test (TS-BKT-010, a 180-second budget) took 185 seconds once on a CI runner and failed `integration-tests` on #233. A rerun was requested. The budget leaves little headroom on shared runners.
 - Merges stopped again. Every Sprint 7 PR is stacked waiting on the owner.
 
 ### What to change
 
 - Audit every npm lockfile in CI (`ui/` and `integrations/pi/`), and update vulnerable lockfiles in a small PR as soon as the advisory lands, before it blocks open work.
 - Run long suites with a timeout that fits them, and look at progress before calling a run hung.
+- Watch the TS-BKT-010 timing in CI. If it fails again, profile the backtest rather than raising the budget.
 - When a test changes to accommodate new behavior, check the callers the test stands for (here, the token-less tour) before relaxing the assertion.
 - Keep asking for daily merges or for `gh pr merge` permission, and keep the merge order current in the owner checklist.
