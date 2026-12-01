@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Chart source: the signed OCI chart that release-chart.yml publishes (ARCHITECTURE 10.6, ADR-115).
+# Flux verifies the cosign keyless signature before it hands the chart to the helm-controller.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: stokeai-supertrends
+  namespace: supertrends
+spec:
+  interval: 10m
+  url: oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends
+  ref:
+    semver: "1.0.0"   # overlays replace this (stage pins a tag, prod pins a release)
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: "^https://token.actions.githubusercontent.com$"
+        subject: "^https://github.com/mohnishbasha/stokeai-trading-supertrends/.github/workflows/release-chart.yml@.*$"

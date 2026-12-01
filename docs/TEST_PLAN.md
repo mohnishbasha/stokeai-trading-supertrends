@@ -1612,9 +1612,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-020 | `it_kind_migration_job_runs_before_api_and_completes` | Migration hook | A§10 | Automated (`tests/unit/test_chart_full.py::test_chart_migrate_job_is_pre_hook_with_lowest_job_weight; kind run recorded in the S8-T01 PR`) |
 | TS-DEP-021 | `it_kind_upgrade_previous_chart_to_current_with_migration_then_rollback_smoke_green` | Upgrade and rollback | A§10, S8-T06 | Deferred |
 | TS-DEP-022 | `it_kind_air_gap_install_from_local_registry_with_global_image_registry` | Air gap | A§10, S8-T06 | Deferred |
-| TS-DEP-023 | `it_flux_kustomize_build_succeeds_for_stage_and_prod_overlays` | Flux manifests | A§10, S8-T04 | Deferred |
-| TS-DEP-024 | `it_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Validation | A§10, S8-T04 | Deferred |
-| TS-DEP-025 | `it_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | Digest, remediation | A§10, S8-T04 | Deferred |
+| TS-DEP-023 | `tests/unit/test_flux_manifests.py::test_flux_kustomize_build_succeeds_for_stage_and_prod_overlays` | Flux manifests | A§10, S8-T04 | Automated |
+| TS-DEP-024 | `tests/unit/test_flux_manifests.py::test_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Validation | A§10, S8-T04 | Automated |
+| TS-DEP-025 | `tests/unit/test_flux_manifests.py::test_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | Digest, remediation | A§10, S8-T04 | Automated |
 | TS-DEP-026 | `it_release_image_scan_trivy_fails_on_seeded_critical_cve_in_test_branch` | Supply chain | A§10, S8-T03 | Deferred |
 | TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual: run the documented `cosign verify` command (`make image-verify`) after the first `staging` publish and again after the v1.0.0 release |
 | TS-DEP-028 | `it_release_sbom_and_provenance_attached_to_image_manifest` | SBOM | A§10, S8-T03 | Deferred |
@@ -1705,6 +1705,16 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-167 | `unit_chart_notes_disclaimer_and_api_test_checks_latest` | NOTES.txt disclaimer; `test-api` accepts 200 or a well-formed 404 | A§10, S8-T01, ADR-111, ADR-112 | Automated |
 | TS-DEP-168 | `unit_make_helm_lint_kubeconform_negatives_and_uninstall` | `make helm-lint` runs kubeconform and schema negatives; `helm-uninstall` implemented | A§10, S8-T01, ADR-111, ADR-112 | Automated |
 | TS-DEP-169 | `unit_ci_kubeconform_pinned_and_seed_job_fixture_only` | CI installs kubeconform with a pinned version and sha256; `job-seed` only with fixture providers | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-180 | `tests/unit/test_flux_manifests.py::test_flux_kustomize_build_succeeds_for_stage_and_prod_overlays` | Namespaces: stage builds into `supertrends-stage`, prod into `supertrends`; Namespace, OCIRepository, HelmRelease only | A§10.6, S8-T04 | Automated |
+| TS-DEP-181 | `tests/unit/test_flux_manifests.py::test_flux_ocirepository_has_cosign_keyless_verification_for_release_chart_workflow` | OCIRepository url, `verify.provider: cosign`, OIDC issuer and the `release-chart.yml` subject regex | A§9, A§10.6, S8-T04 | Automated |
+| TS-DEP-182 | `tests/unit/test_flux_manifests.py::test_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | chartRef, install retries, upgrade remediation `strategy: rollback`, `test.enable`, `rollback.cleanupOnFail`, digest and inventory placeholders, `secrets.existingSecret` | A§10.6, S8-T04 | Automated |
+| TS-DEP-183 | `tests/unit/test_flux_manifests.py::test_flux_stage_pins_sha_chart_tag_and_prod_uses_semver` | Stage pins `ref.tag` placeholder, prod uses an exact semver | A§10.6, S8-T04 | Automated |
+| TS-DEP-184 | `tests/unit/test_flux_manifests.py::test_flux_manifests_carry_no_secret_values_and_no_foreign_hostnames` | No `kind: Secret`, no `data` or `stringData`, no literal token or password in built output or sources (`test_flux_sources_in_git_have_no_secret_kind_or_inline_data`) | A§9, S8-T04 | Automated |
+| TS-DEP-185 | `tests/unit/test_flux_manifests.py::test_flux_manifests_carry_no_secret_values_and_no_foreign_hostnames` | Only `ghcr.io`, `github.com`, and the OIDC issuer host appear; no cluster or Stoke hostnames | A§9, S8-T04 | Automated |
+| TS-DEP-186 | `tests/unit/test_flux_manifests.py::test_flux_external_secrets_component_builds_and_references_placeholder_store` | Optional component renders two ExternalSecrets with a placeholder ClusterSecretStore and placeholder remote keys | A§10.6, S8-T04 | Automated |
+| TS-DEP-187 | `tests/unit/test_flux_manifests.py::test_flux_validate_workflow_is_pinned_and_runs_on_pull_request` | `flux-validate.yml`: `pull_request` on `deploy/flux/**`, push to `develop` and `staging`, SHA-pinned actions, pinned tool versions, `make flux-validate` | A§10.7, S8-T04 | Automated |
+| TS-DEP-188 | `tests/unit/test_flux_manifests.py::test_flux_validate_make_target_exists_and_uses_strict_kubeconform` | Makefile target `flux-validate` with a help comment; `scripts/flux-validate.sh` uses `kubeconform -strict -summary` and a commit-pinned CRD schema catalog | A§10.7, S8-T04 | Automated |
+| TS-DEP-189 | `tests/unit/test_flux_manifests.py::test_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Runs `scripts/flux-validate.sh` for both overlays and the component (set `FLUX_SCHEMA_TEST=1`; needs network; runs in the `flux-validate` workflow, skipped in `unit-tests` where kustomize is not installed) | A§10.7, S8-T04 | Automated |
 
 ### 10.17 Security (TS-SEC)
 

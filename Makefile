@@ -37,7 +37,7 @@ export IMAGE VERSION DEMO_PORT
 .DEFAULT_GOAL := help
 .PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
-        obs-check helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
+        obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -181,6 +181,9 @@ helm-lint: ## Lint, template, and kubeconform every profile; run the values sche
 	    echo "schema negative test: '$$bad' was accepted"; exit 1; fi; \
 	done
 	@echo "schema negative tests ok"
+
+flux-validate: ## Build the Flux overlays with kustomize and validate them with kubeconform -strict (needs network for schemas)
+	./scripts/flux-validate.sh
 
 helm-package: ## Package the chart at the current version
 	@echo "make helm-package: not available until Sprint 8"
