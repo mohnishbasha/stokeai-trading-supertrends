@@ -13,6 +13,7 @@ from dataclasses import replace
 from datetime import UTC, date, datetime
 from typing import Any
 
+import httpx
 import pytest
 from alembic import command
 from sqlalchemy import Engine, text
@@ -22,6 +23,7 @@ from supertrends.cli.main import app
 from supertrends.data import db
 from supertrends.data.call_recorder import CallRecord, DbCallRecorder
 from supertrends.data.ingest import default_symbols, ingest
+from supertrends.data.providers.alternate import AlternateProvider
 from supertrends.data.providers.base import (
     Bar,
     CorporateAction,
@@ -35,7 +37,9 @@ from supertrends.data.providers.fixture import (
     FixtureProvider,
     FixtureUniverse,
 )
-from supertrends.errors import IngestError, ProviderUnavailable
+from supertrends.data.providers.massive import MassiveProvider
+from supertrends.errors import CapabilityNotSupported, IngestError, ProviderUnavailable
+from tests.contract.massive_support import make_client
 
 URL = os.environ.get("SUPERTRENDS_IT_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL, reason="set SUPERTRENDS_IT_DATABASE_URL to run")
@@ -418,3 +422,59 @@ def test_it_cli_ingest_fills_database_and_second_run_changes_nothing(
     assert full.exit_code == 0, full.output
     assert "split-refetch" in full.output
     assert _count(engine, "SELECT count(*) FROM bars_daily") == 4 * DAILY_SESSIONS
+
+
+def test_it_provider_capability_flags_intraday_trades_adjusted_reported_correctly(
+    engine: Engine,
+) -> None:
+    """TS-ING-039: every adapter reports its flags, and ingest honours `intraday`."""
+
+    fixture = FixtureProvider(_universe())
+    client, recorder, _ = make_client()
+    massive_on = MassiveProvider(client)
+    massive_off = MassiveProvider(client, intraday=False)
+
+    def no_network(request: Any) -> Any:
+        raise AssertionError(f"unexpected request {request.url}")
+
+    alternate = AlternateProvider(
+        "unit-test-key:unit-test-secret", transport=httpx.MockTransport(no_network)
+    )
+    flags = {
+        name: (c.intraday, c.trades, c.adjusted, c.grouped_daily, c.reference)
+        for name, c in (
+            ("fixture", fixture.capabilities),
+            ("massive", massive_on.capabilities),
+            ("massive_no_intraday", massive_off.capabilities),
+            ("alternate", alternate.capabilities),
+        )
+    }
+    assert flags == {
+        "fixture": (True, False, True, True, True),
+        "massive": (True, False, True, True, True),
+        "massive_no_intraday": (False, False, True, True, True),
+        "alternate": (True, False, True, False, True),
+    }
+    # Unsupported operations refuse locally, before any request is made.
+    for provider in (fixture, massive_on, alternate):
+        with pytest.raises(CapabilityNotSupported):
+            provider.trades("FXA", END)
+    with pytest.raises(CapabilityNotSupported):
+        alternate.grouped_daily(END)
+    with pytest.raises(CapabilityNotSupported):
+        massive_off.intraday_bars("AAA", END, END)
+    assert recorder.calls == []
+
+    # Ingest respects `intraday=False`: no 5-minute calls and no intraday rows.
+    spy = _spy()
+    spy.capabilities = replace(spy.capabilities, intraday=False)
+    summary = ingest(engine, spy, _fund(), SYMBOLS, as_of=END)
+    assert {r.status for r in summary.results} == {"ok"}
+    assert not [c for c in spy.calls if c[0] == "intraday_bars"]
+    assert _count(engine, "SELECT count(*) FROM bars_intraday") == 0
+    assert _count(engine, "SELECT count(*) FROM bars_daily") > 0
+    # With the flag on, the same ingest fetches and stores intraday bars.
+    spy.capabilities = replace(spy.capabilities, intraday=True)
+    ingest(engine, spy, _fund(), SYMBOLS, as_of=END)
+    assert [c for c in spy.calls if c[0] == "intraday_bars"]
+    assert _count(engine, "SELECT count(*) FROM bars_intraday") > 0

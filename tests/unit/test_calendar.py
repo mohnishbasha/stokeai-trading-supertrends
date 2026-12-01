@@ -28,3 +28,25 @@ def test_unit_calendar_last_completed_session() -> None:
     # During the session on Friday the session is not yet complete.
     assert last_completed_session(datetime(2026, 11, 13, 15, tzinfo=UTC)) == date(2026, 11, 12)
     assert last_completed_session(datetime(2026, 11, 13, 21, 30, tzinfo=UTC)) == date(2026, 11, 13)
+
+
+def test_unit_calendar_xnys_session_times_dst_boundaries_correct() -> None:
+    # TS-ING-027: 09:30 to 16:00 New York maps to UTC by the offset in force that day.
+    # 2026 DST starts Sunday 8 March and ends Sunday 1 November.
+    expected = {
+        date(2026, 3, 6): (14, 21),  # Friday before the spring change, EST (UTC-5)
+        date(2026, 3, 9): (13, 20),  # Monday after, EDT (UTC-4)
+        date(2026, 10, 30): (13, 20),  # Friday before the autumn change, EDT
+        date(2026, 11, 2): (14, 21),  # Monday after, EST
+    }
+    for day, (open_hour, close_hour) in expected.items():
+        o, c = session_bounds(day)
+        assert o == datetime(day.year, day.month, day.day, open_hour, 30, tzinfo=UTC), day
+        assert c == datetime(day.year, day.month, day.day, close_hour, tzinfo=UTC), day
+        assert (c - o).total_seconds() == 6.5 * 3600
+    # The completed-session rule follows the same shift: 20:30 UTC is after the close in
+    # summer and before it in winter.
+    assert last_completed_session(datetime(2026, 3, 9, 20, 30, tzinfo=UTC)) == date(2026, 3, 9)
+    assert last_completed_session(datetime(2026, 3, 6, 20, 30, tzinfo=UTC)) == date(2026, 3, 5)
+    assert last_completed_session(datetime(2026, 11, 2, 20, 30, tzinfo=UTC)) == date(2026, 10, 30)
+    assert last_completed_session(datetime(2026, 10, 30, 20, 30, tzinfo=UTC)) == date(2026, 10, 30)

@@ -221,3 +221,44 @@ def test_cli_config_export_schema_writes_json(tmp_path: Path) -> None:
 def test_config_committed_schema_matches_model() -> None:
     committed = json.loads((REPO_ROOT / "docs" / "schemas" / "scoring.schema.json").read_text())
     assert committed == json_schema()
+
+
+RIPSTER_KEYS = (
+    "source",
+    "ma_type",
+    "clouds",
+    "points",
+    "pullback_lookback_bars",
+    "confidence_stack_conflict_penalty",
+    "selection_bias_gate",
+)
+
+
+@pytest.mark.parametrize("key", RIPSTER_KEYS)
+def test_unit_config_ripster_block_missing_key_fails_validation_naming_key(
+    raw: dict[str, Any], key: str
+) -> None:
+    # TS-REG-033: every key of the `ripster` block is required and named when missing.
+    del raw["ripster"][key]
+    with pytest.raises(ConfigError, match=rf"ripster\.{key}"):
+        parse_scoring_config(raw)
+
+
+@pytest.mark.parametrize(
+    ("path", "label"),
+    [
+        (("ripster", "clouds", "c3"), r"ripster\.clouds\.c3"),
+        (("ripster", "points", "pullback"), r"ripster\.points\.pullback"),
+        (("weights", "ripster"), r"weights\.ripster"),
+    ],
+)
+def test_unit_config_ripster_nested_key_and_twelfth_weight_required(
+    raw: dict[str, Any], path: tuple[str, ...], label: str
+) -> None:
+    node = raw
+    for part in path[:-1]:
+        node = node[part]
+    del node[path[-1]]
+    with pytest.raises(ConfigError, match=label):
+        parse_scoring_config(raw)
+    assert len(FACTOR_IDS) == 12
