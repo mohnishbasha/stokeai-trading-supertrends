@@ -238,7 +238,13 @@ def _read_latest_run(conn: sa.Connection, run_id: str, snap: _Snapshot) -> None:
         sa.select(
             sa.func.coalesce(sa.func.max(Narrative.tokens_in), 0),
             sa.func.coalesce(sa.func.max(Narrative.tokens_out), 0),
-            sa.func.count().filter(Narrative.source == "template"),
+            # A real fallback is a template narrative stored after an LLM attempt failed: the
+            # writer records a rejection reason for every failed attempt. The template provider
+            # records none, so a template-only install reports 0 (GD-030).
+            sa.func.count().filter(
+                Narrative.source == "template",
+                sa.func.jsonb_array_length(Narrative.rejection_reasons) > 0,
+            ),
             sa.func.count(),
         )
         .join(Recommendation, Recommendation.id == Narrative.recommendation_id)
