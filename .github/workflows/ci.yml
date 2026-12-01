@@ -226,7 +226,21 @@ jobs:
 
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
+    # Postgres so integration tests count toward coverage (DB-backed trackrecord code, S6-T01).
+    services:
+      postgres:
+        image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+        env:
+          POSTGRES_USER: supertrends
+          POSTGRES_PASSWORD: supertrends
+          POSTGRES_DB: supertrends
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U supertrends -d supertrends"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SUPERTRENDS_IT_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@localhost:5432/supertrends
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
@@ -238,6 +252,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - name: Install pg_dump 17 (matches the Postgres 17 service; backup round trip, S6-T06)
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: npm --prefix ui ci
       - run: make coverage
@@ -248,6 +268,15 @@ jobs:
             coverage.xml
             ui/coverage/coverage-summary.json
           retention-days: 14
+
+  observability:
+    name: ci / observability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: promtool and Grafana import (make obs-check)
+        run: make obs-check
 
   integration-tests:
     runs-on: ubuntu-24.04
@@ -271,6 +300,12 @@ jobs:
         with:
           version: ${{ env.UV_VERSION }}
           enable-cache: true
+      - name: Install pg_dump 17 (matches the Postgres 17 service; backup round trip, S6-T06)
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
       - run: uv sync --locked
       - run: uv run pytest tests/integration -q
 

@@ -45,6 +45,8 @@ from supertrends.runs.overlays import (
 )
 from supertrends.runs.service import RecommendationView, RunView, TriggerResult
 from supertrends.scoring.config import ScoringConfig
+from supertrends.trackrecord import queries as track_queries
+from supertrends.trackrecord.stats import PickRecord
 
 __all__ = [
     "AnalysisRows",
@@ -252,6 +254,30 @@ class PgStore:
     def trigger(self, config: ScoringConfig, trade_date: date) -> TriggerResult:
         """Insert a queued run (the worker executes it)."""
         return service.trigger_run(self._engine, config, trade_date=trade_date, trigger="api")
+
+    # track record ------------------------------------------------------------------------
+
+    def track_record_picks(
+        self,
+        *,
+        start: date | None,
+        end: date | None,
+        side: str | None,
+        band: str | None,
+        config: str | None,
+    ) -> list[PickRecord]:
+        """Published picks with their measured outcomes, newest first."""
+        return track_queries.track_record_picks(
+            self._engine, start=start, end=end, side=side, band=band, config=config
+        )
+
+    def backtest_list(self, limit: int) -> list[track_queries.BacktestSummary]:
+        """Hypothetical backtest runs, newest first."""
+        return track_queries.backtest_list(self._engine, limit)
+
+    def backtest_detail(self, backtest_id: str) -> track_queries.BacktestDetail | None:
+        """One hypothetical backtest with picks and equity curve."""
+        return track_queries.backtest_detail(self._engine, backtest_id)
 
     # picks -------------------------------------------------------------------------------
 

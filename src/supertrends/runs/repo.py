@@ -19,9 +19,9 @@ from sqlalchemy import Connection, Engine
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from supertrends.data.counters import increment_counter
 from supertrends.data.models import (
     ConfigVersion,
-    MetricCounter,
     Run,
     RunTransition,
     Ticker,
@@ -73,19 +73,6 @@ def run_lock(engine: Engine) -> Iterator[Connection | None]:
             except sa.exc.SQLAlchemyError:
                 conn.invalidate()
         conn.close()
-
-
-def increment_counter(
-    session: Session, name: str, labels: Mapping[str, str], by: float = 1.0
-) -> None:
-    """Add `by` to the persisted counter `name{labels}` (ADR-023)."""
-    stmt = insert(MetricCounter).values(name=name, labels=dict(labels), value=by)
-    session.execute(
-        stmt.on_conflict_do_update(
-            index_elements=["name", "labels"],
-            set_={"value": MetricCounter.value + stmt.excluded.value, "updated_at": sa.func.now()},
-        )
-    )
 
 
 def ensure_config_version(session: Session, cfg: ScoringConfig) -> str:

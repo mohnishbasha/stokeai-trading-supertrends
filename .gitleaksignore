@@ -8,3 +8,5 @@ dd2d3271211fe5c1f08f2078de0e562fc04c96e8:tests/unit/test_logging_scrubber.py:gen
 dd2d3271211fe5c1f08f2078de0e562fc04c96e8:tests/unit/test_api_observability.py:generic-api-key:21
 # Synthetic test credential committed before it was renamed (S1-T04); not a real secret.
 # Test-only fake credentials in the S1-T08 scrubber tests (commit dd2d327); later lines carry gitleaks:allow
+# S6-T05 (#224): throwaway Grafana admin:admin in the local obs-check container (commit 18bb516); replaced by a random password.
+18bb516bd56d40e5cea51053a557ade55e0892f7:scripts/check-observability.sh:curl-auth-user:31

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -45,6 +45,8 @@ __all__ = [
     "ScoredTicker",
     "build_summary",
     "classify_universe",
+    "closes_window_start",
+    "context_for",
     "display_decimal",
     "excluded_row",
     "factor_score_rows",
@@ -155,6 +157,28 @@ def score_one(
         entry=entry,
         check=evaluate_candidate(entry, context.config),
         days_to_earnings=context.days_to_earnings,
+    )
+
+
+def closes_window_start(trade_date: date, config: ScoringConfig) -> date:
+    """First day (exclusive) of the closes the correlation guard reads (live and backtest)."""
+    return trade_date - timedelta(days=config.selection.correlation_window * 2 + 30)
+
+
+def context_for(
+    base: FactorContext,
+    snapshot: Mapping[str, Any],
+    config: ScoringConfig,
+    *,
+    fundamentals: Mapping[str, Any] | None,
+    days_to_earnings: int | None,
+) -> FactorContext:
+    """The per-ticker factor context from the run-wide one (regime, fundamentals, earnings)."""
+    return replace(
+        base,
+        regime=ticker_regime(snapshot, config),
+        fundamentals=fundamentals,
+        days_to_earnings=days_to_earnings,
     )
 
 
