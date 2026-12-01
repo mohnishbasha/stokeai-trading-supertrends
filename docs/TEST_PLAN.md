@@ -1603,8 +1603,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-011 | `it_chart_values_schema_rejects_secret_value_in_values` | Negative schema test | A§10, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_secret_value_in_values`) |
 | TS-DEP-012 | `it_chart_values_schema_rejects_invalid_cron_expression` | Negative | S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_invalid_cron_expression`) |
 | TS-DEP-013 | `it_chart_values_schema_rejects_weights_not_summing_to_100_in_override` | Negative | S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_weights_not_summing_to_100_in_override`) |
-| TS-DEP-014 | `it_chart_stoke_profile_renders_only_arm64_compatible_images_no_gpu` | Stoke profile | S8-T02 | Deferred |
-| TS-DEP-015 | `it_chart_stoke_values_contain_no_cluster_identifiers_or_hostnames` | Public repo rule | A§9, S8-T02 | Deferred |
+| TS-DEP-014 | `tests/unit/test_chart_stoke.py::test_chart_stoke_profile_renders_only_arm64_compatible_images_no_gpu` | Stoke profile: rendered images equal the known multi-arch set, every pod selects arm64, no `*/gpu` resource, no runtime class | S8-T02 | Automated |
+| TS-DEP-015 | `tests/unit/test_chart_stoke.py::test_chart_stoke_values_contain_no_cluster_identifiers_or_hostnames` | Public repo rule: no hostnames, IPs, storage class names, model names in `values-stoke.yaml` or `deploy/flux` | A§9, S8-T02 | Automated |
 | TS-DEP-016 | `it_chart_security_context_probes_pdb_networkpolicy_hpa_present_in_render` | Template checks | A§9, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_hardening_probes_pdb_networkpolicy_hpa_present_when_enabled`) |
 | TS-DEP-017 | `it_chart_every_container_has_requests_and_limits` | Resources | A§9 | Automated (`tests/unit/test_chart_full.py::test_chart_every_container_has_requests_and_limits`) |
 | TS-DEP-018 | `it_chart_automount_service_account_token_false` | Least privilege | A§9 | Automated (`tests/unit/test_chart_full.py::test_chart_automount_service_account_token_false`) |
@@ -1725,6 +1725,11 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-187 | `tests/unit/test_flux_manifests.py::test_flux_validate_workflow_is_pinned_and_runs_on_pull_request` | `flux-validate.yml`: `pull_request` on `deploy/flux/**`, push to `develop` and `staging`, SHA-pinned actions, pinned tool versions, `make flux-validate` | A§10.7, S8-T04 | Automated |
 | TS-DEP-188 | `tests/unit/test_flux_manifests.py::test_flux_validate_make_target_exists_and_uses_strict_kubeconform` | Makefile target `flux-validate` with a help comment; `scripts/flux-validate.sh` uses `kubeconform -strict -summary` and a commit-pinned CRD schema catalog | A§10.7, S8-T04 | Automated |
 | TS-DEP-189 | `tests/unit/test_flux_manifests.py::test_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Runs `scripts/flux-validate.sh` for both overlays and the component (set `FLUX_SCHEMA_TEST=1`; needs network; runs in the `flux-validate` workflow, skipped in `unit-tests` where kustomize is not installed) | A§10.7, S8-T04 | Automated |
+| TS-DEP-190 | `tests/unit/test_chart_stoke.py::test_chart_stoke_profile_resources_are_set_for_every_workload` | Every container of the Stoke render has CPU and memory requests and limits | A§10.6, S8-T02 | Automated |
+| TS-DEP-191 | `tests/unit/test_chart_stoke.py::test_chart_stoke_values_cluster_specific_keys_are_placeholders` | LLM URL, model, and NetworkPolicy peers are `REPLACE_FROM_STOKE_INVENTORY` | A§10.6, S8-T02 | Automated |
+| TS-DEP-192 | `tests/unit/test_chart_stoke.py::test_stoke_inventory_script_maps_every_row_to_values_keys` | The inventory output maps each row to the values keys it resolves | A§10.6, S8-T02 | Automated |
+| TS-DEP-193 | `tests/unit/test_chart_stoke.py::test_flux_overlay_values_over_stoke_profile_pass_schema_and_render` | Stage and prod overlay `spec.values` (placeholders filled with dummies) over `values-stoke.yaml` pass the schema and render (skips without helm or kustomize when `CI` is unset) | A§10.6, S8-T02 | Automated |
+| TS-DEP-194 | `tests/unit/test_chart_stoke.py::test_private_directory_is_git_ignored` | `git check-ignore` matches `private/stoke-values.yaml` and `private/STOKE_INVENTORY.md`; `git ls-files private` is empty | A§9, S8-T02 | Automated |
 
 ### 10.17 Security (TS-SEC)
 

@@ -141,6 +141,21 @@ if have_cluster; then connected=1; fi
     fi
     echo "| $component | $found | $needs | $class |"
   done
+  echo
+  echo "## Where each row goes (S8-T02)"
+  echo
+  echo "Fill these keys in private/stoke-values.yaml, then copy it to the Stoke GitOps repository."
+  echo
+  echo "- Kubernetes (k3s, ARM64): nodeSelector (kubernetes.io/arch), Flux and kind node image versions"
+  echo "- Flux v2: HelmRelease and OCIRepository API versions in deploy/flux"
+  echo "- LLM gateway in front of vLLM (AIBrix): llm.baseUrl, llm.model, networkPolicy.llmEgress"
+  echo "- kube-prometheus-stack: metrics.serviceMonitor.labels, metrics.prometheusRule.labels, metrics.dashboard.labels, networkPolicy.metricsFrom"
+  echo "- Storage class: postgres.storage.storageClass"
+  echo "- Ingress or tailnet exposure: ingress.className, ingress.host, ingress.tls, api.allowedHosts, networkPolicy.ingressFrom"
+  echo "- Secret management (SOPS or External Secrets): secrets.existingSecret or externalSecrets.*"
+  echo "- NetworkPolicy enforcement: networkPolicy.enabled (record a gap in docs/OWNER_CHECKLIST.md)"
+  echo "- Postgres operator: none (bundled StatefulSet)"
+  echo "- GPU Operator, KubeRay: none (no GPU requests)"
 } > "$OUT"
 
 if [[ "$connected" -eq 1 ]]; then
