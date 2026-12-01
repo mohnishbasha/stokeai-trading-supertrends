@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Values mirror the Stoke profile (values-stoke.yaml in the chart). They are inline because a
+# HelmRelease that uses chartRef cannot select files inside the chart (ADR-115). Only keys that
+# the chart values schema allows may appear here. The REPLACE_ strings are filled in the Stoke
+# GitOps repository from private/STOKE_INVENTORY.md.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: supertrends
+  namespace: supertrends
+spec:
+  interval: 10m
+  releaseName: supertrends
+  chartRef:
+    kind: OCIRepository
+    name: stokeai-supertrends
+  install:
+    remediation:
+      retries: 2
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 2
+      strategy: rollback
+  test:
+    enable: true
+  rollback:
+    cleanupOnFail: true
+  values:
+    env: prod
+    image:
+      digest: sha256:REPLACE_WITH_RELEASE_DIGEST
+    nodeSelector:
+      kubernetes.io/arch: arm64
+    secrets:
+      existingSecret: supertrends-secrets
+    llm:
+      narrativeProvider: openai_compatible
+      baseUrl: REPLACE_FROM_STOKE_INVENTORY
+      model: REPLACE_FROM_STOKE_INVENTORY
+    metrics:
+      serviceMonitor: { enabled: true }
+      prometheusRule: { enabled: true }
+      dashboard: { enabled: true }

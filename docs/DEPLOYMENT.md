@@ -1,0 +1,315 @@
+# Super Trends deployment guide
+
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+
+This guide covers building, running, and operating Super Trends: on one machine, on a local kind cluster, and on Stoke through Flux. The design behind it is in `docs/ARCHITECTURE.md` section 10 (Build and Deployment). The two documents must agree; if they differ, the architecture is the reference and this guide is the bug.
+
+Super Trends produces model output for research and education only. It is not investment advice. Every surface that shows a pick also shows the disclaimer, and nothing in this guide turns that off.
+
+**How to read the commands.** Every command in a code block is one of these:
+
+- run in CI as written (most `make` targets), so a failure shows up on the pull request;
+- marked `# ci: <path>`, which names the workflow, test, or script that runs the same command in CI;
+- marked `# owner, cluster only`, for commands that need the Stoke cluster or its GitOps repository, which only the owner can reach.
+
+`tests/unit/test_deployment_doc.py` enforces this. A new command must fall into one of the three groups, or the test fails.
+
+Every step ends with a **Verify** command. Do not move on until it passes.
+
+## 1. Local build
+
+Prerequisites (`make setup` runs `scripts/check-prereqs.sh`, which prints anything missing and how to install it):
+
+| Tool | Minimum | Needed for |
+|---|---|---|
+| Python | 3.12 | backend |
+| uv | 0.5 | Python environment and lock |
+| Node.js | 22 LTS (`.nvmrc`) | UI and Pi extension build |
+| Docker with buildx | 27 | images, Compose, demo |
+| make, jq, git | any recent | tooling |
+| kind, kubectl, helm | kind 0.24, kubectl 1.31, helm 3.16 | kind loop and charts |
+| kubeconform, kustomize | current | `make helm-lint`, `make flux-validate` |
+| cosign, trivy | current | image scan and signature checks |
+
+Docker must be running, and the first build needs network access to pull the base images and the `kindest/node` image. `make setup` may print `npm warn install-scripts` lines; they are expected.
+
+```bash
+git clone https://github.com/mohnishbasha/stokeai-trading-supertrends.git && cd stokeai-trading-supertrends   # ci: .github/workflows/ci.yml
+make setup
+make build
+```
+
+`make build` writes the wheel to `dist/supertrends-<VERSION>-py3-none-any.whl` and the UI bundle to `ui/dist/`. For a release build, `make build-release` uses locked dependencies, with the toolchain pinned by `.python-version` and `.nvmrc`.
+
+**Verify**
+
+```bash
+uv run supertrends --version   # ci: tests/unit/test_version.py
+make check
+make test
+make coverage
+```
+
+`supertrends --version` prints the version and the commit. `make coverage` with Postgres takes more than ten minutes on a laptop.
+
+## 2. Local deploy
+
+### Compose from the built image
+
+```bash
+make image
+make up
+```
+
+`make up` starts the app, Postgres, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest plus one run), and the LLM mock from `deploy/compose/docker-compose.local.yml`. The API listens on `SUPERTRENDS_HOST_PORT` (default 8080). If that port is taken, run `SUPERTRENDS_HOST_PORT=18090 make up` and pass the same variable to `make smoke`.
+
+**Verify**
+
+```bash
+make smoke
+make down
+```
+
+`make smoke` is the same suite that later runs against kind and Stoke. `make down` removes the volumes.
+
+### Demo mode (no keys, no cluster)
+
+```bash
+make demo
+make demo-verify
+make demo-down
+```
+
+The demo serves synthetic data on `DEMO_PORT` (default 8090) and shows a "DEMO DATA" banner on every screen. `make demo-verify` prints one PASS or FAIL line per product function and writes `demo-report/index.html` with one screenshot per screen. It needs the Playwright browser: `npx --prefix ui playwright install --with-deps chromium`.
+
+### Native CLI against a running stack
+
+```bash
+uv run supertrends status   # ci: tests/unit/test_cli_reads.py
+uv run supertrends run daily   # ci: tests/unit/test_cli_run_daily.py
+uv run supertrends today   # ci: tests/unit/test_cli_reads.py
+uv run supertrends healthcheck --url http://127.0.0.1:8080   # ci: tests/unit/test_cli_healthcheck.py
+```
+
+`healthcheck` exits 0 when the API is ready. `make dev` (API and UI on the host with reload) is still a stub; use Compose or the demo.
+
+## 3. Images
+
+```bash
+make image
+make image-scan IMAGE_REF=release-scan:local
+```
+
+`make image` builds the image for the local architecture as `ghcr.io/mohnishbasha/stokeai-supertrends:<VERSION>`. `make image-scan` fails on any fixed HIGH or CRITICAL finding.
+
+Publishing is done by CI only. A push to `staging` runs `release-images.yml` and `release-chart.yml`, which publish `ghcr.io/mohnishbasha/stokeai-supertrends` and the chart `ghcr.io/mohnishbasha/charts/stokeai-supertrends`. Staging builds get a `<VERSION>-sha-<commit>` version, and a `v*` tag publishes the release version. Each image is built for linux/amd64 and linux/arm64, scanned, signed with cosign (keyless, GitHub OIDC), and carries an SBOM and provenance. The image digest and chart version are in each workflow run summary.
+
+**Verify** (use the digest from the workflow summary)
+
+```bash
+make image-verify IMAGE_REF=ghcr.io/mohnishbasha/stokeai-supertrends@sha256:<digest>
+make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/stokeai-supertrends@sha256:<digest>
+```
+
+## 4. Chart
+
+The chart is in `deploy/helm/stokeai-supertrends`. Profiles:
+
+| Profile | File | Use |
+|---|---|---|
+| kind | `values-kind.yaml` | local cluster, bundled Postgres, fixture provider, chart-generated secrets |
+| stoke | `values-stoke.yaml` | Stoke staging and production through Flux; cluster values are patched in the GitOps repository |
+| hosted | `values-hosted.yaml` | AWS: external Postgres, ALB ingress, External Secrets |
+
+`values.schema.json` rejects unknown keys, invalid cron expressions, and literal secret values.
+
+```bash
+make helm-lint
+make helm-package CHART_VERSION=1.0.0-sha-abc1234 APP_VERSION=1.0.0
+make flux-validate
+```
+
+**Verify:** `make helm-lint` renders every profile and validates the output with kubeconform, then runs the schema negative tests. `make flux-validate` builds the Flux base and both overlays with kustomize and validates them with `kubeconform -strict`. It needs network access for the schemas.
+
+## 5. kind loop
+
+This is the full local cluster loop, starting from a clean clone (the `git clone` command in section 1). CI runs the same sequence in the `ci / kind-e2e` job.
+
+```bash
+make setup
+make image
+make kind-up
+make kind-load
+make helm-install
+make helm-test
+make smoke
+make kind-down
+```
+
+- `make kind-up` creates the cluster `supertrends` and maps the API to host port 18080. If that port is taken, export another one for the whole session (for example `export SUPERTRENDS_HOST_PORT=18090`) before `make kind-up`, so `make smoke` uses it too.
+- If your kind version's default node image does not start, pin one, for example `KIND_NODE_IMAGE=kindest/node:v1.34.0 make kind-up`.
+- `make helm-install` installs release `supertrends` into namespace `supertrends` with `PROFILE=kind`. It waits up to five minutes for the migrate Job, the API, the worker, and Postgres.
+- `make smoke` reads the generated API token from the `supertrends-credentials` Secret, triggers a run for the last completed session, and checks health, recommendations, the disclaimer, and the UI.
+
+**Verify:** `make helm-test` and `make smoke` both pass. `make kind-down` deletes the cluster along with the bundled Postgres volume.
+
+Air-gapped install (local registry, mirrored images and chart, `global.imageRegistry`):
+
+```bash
+make airgap-test
+```
+
+## 6. Stoke through Flux
+
+Stoke is the production cluster. It pulls Super Trends through Flux. The public repository ships `deploy/flux/`: a base (namespace, cosign-verified `OCIRepository`, `HelmRelease`) and `stage` and `prod` overlays with `REPLACE_` placeholders. The real values live only in the private Stoke GitOps repository. Promotion is a pull request there, never `helm upgrade` by hand. The agent has no route to Stoke. The owner checklist (`docs/OWNER_CHECKLIST.md`, items 4, 5, 7, and 38) lists what is still open.
+
+Staging, in order:
+
+1. Merge `develop` into `staging`. CI publishes a `<VERSION>-sha-<commit>` chart and the image (section 3). Copy the chart version and image digest from the run summaries.
+2. Fill in `private/stoke-values.yaml` (git-ignored; the template and a field-by-field guide are in `private/README.md`). Then generate the stage overlay:
+
+   ```bash
+   make stoke-gitops-bundle CHART_VERSION=1.0.0-sha-abc1234 IMAGE_DIGEST=sha256:<digest>   # ci: tests/unit/test_stoke_stage.py
+   ```
+
+   This writes `private/gitops/supertrends-stage/` and lists any placeholder that is still unresolved, by name only. Use `PROVIDER=massive` once the API key Secret exists. Add `BUNDLE_ARGS=--strict` to fail while placeholders remain.
+3. Create the Secrets in `supertrends-stage` (section 7).
+4. Copy the directory into the GitOps repository, reference it from the cluster's Flux Kustomization, and open a pull request there.
+5. After Flux reconciles:
+
+   ```bash
+   flux get helmreleases -n supertrends-stage --context <stoke-context>   # owner, cluster only
+   make stoke-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host>   # owner, cluster only
+   ```
+
+   `stoke-stage-verify` reconciles, waits for the HelmRelease and the API, runs `helm test`, runs the smoke suite against the stage URL, runs a daily pipeline for the last completed session, and appends PASS or FAIL per step to `private/stoke-stage-record.md`. It refuses the production namespace.
+
+Production is the same flow with the `prod` overlay: a `v*` tag publishes the release version, and a GitOps pull request pins that chart version and the image digest in namespace `supertrends`.
+
+**Verify:** the HelmRelease is `Ready`, and `stoke-stage-verify` ends with "all steps passed".
+
+## 7. Secrets
+
+No secret value ever goes into git, values files, logs, or this repository. On kind, the chart generates the Postgres password and the API token (`supertrends-credentials`), so there is nothing to create.
+
+On Stoke, the owner creates two Secrets once per namespace (`supertrends-stage`, then `supertrends`), or enables the External Secrets component (`externalSecrets.enabled`) if the cluster has a secret store:
+
+```bash
+kubectl -n supertrends-stage create secret generic supertrends-postgres --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)"   # owner, cluster only
+kubectl -n supertrends-stage create secret generic supertrends-secrets --from-literal=SUPERTRENDS_API_TOKEN="$(openssl rand -hex 32)" --from-literal=SUPERTRENDS_MASSIVE_API_KEY="<key>" --from-literal=SUPERTRENDS_LLM_API_KEY="" --from-literal=SUPERTRENDS_DATABASE_URL="postgresql+psycopg://supertrends:<same password>@supertrends-postgres:5432/supertrends"   # owner, cluster only
+```
+
+**Verify** (prints key names, not values):
+
+```bash
+kubectl -n supertrends-stage get secret supertrends-secrets -o jsonpath='{.data}' --context <stoke-context> | jq 'keys'   # owner, cluster only
+```
+
+To rotate the API token, update the Secret and restart the API Deployment. To rotate the database password, change it in Postgres first, then update both Secrets.
+
+## 8. Upgrades
+
+An upgrade runs the `migrate` pre-upgrade hook Job first, then rolls out the new pods. Migrations are backward compatible, so the previous release still runs on the new schema; this is what makes rollback safe.
+
+On kind, CI upgrades from the previous git ref to the current one, runs smoke, rolls back, and runs smoke again (`kind-upgrade.yml`):
+
+```bash
+make helm-upgrade-test
+```
+
+`PREV_REF` picks the starting point (default: the newest `sprint-*-complete` tag).
+
+On Stoke, an upgrade is a GitOps pull request that changes the chart version in `patch-ocirepository.yaml` and `image.digest` in `patch-helmrelease.yaml`. Rerunning `make stoke-gitops-bundle` with the new values produces both files.
+
+**Verify**
+
+```bash
+helm history supertrends -n supertrends-stage --kube-context <stoke-context>   # owner, cluster only
+make stoke-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host>   # owner, cluster only
+```
+
+## 9. Rollback
+
+The normal rollback is to revert the GitOps pull request and let Flux reconcile. For an emergency rollback, stop Flux first so it does not immediately reapply the bad version:
+
+```bash
+flux suspend helmrelease supertrends -n supertrends --context <stoke-context>   # owner, cluster only
+helm rollback supertrends <revision> -n supertrends --wait --kube-context <stoke-context>   # owner, cluster only
+flux resume helmrelease supertrends -n supertrends --context <stoke-context>   # owner, cluster only
+```
+
+Resume Flux only after the fix is in git. Rollback never downgrades the schema (section 8).
+
+**Verify** (staging drill: needs two Helm revisions; suspend, roll back, smoke, resume):
+
+```bash
+make stoke-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> ROLLBACK=1   # owner, cluster only
+```
+
+`make helm-upgrade-test` (section 8) runs the same rollback on kind in CI.
+
+## 10. Backup and restore
+
+`supertrends db backup` writes a custom-format `pg_dump` archive with file mode 0600. The connection comes from `SUPERTRENDS_DATABASE_URL` and is passed to `pg_dump` through the `PG*` environment variables, never on the command line. The image does not include `pg_dump`. Run the backup from a machine with PostgreSQL client 17 or newer, or from a `postgres:17` container.
+
+On Stoke, first reach the database from your machine:
+
+```bash
+kubectl -n supertrends port-forward svc/supertrends-postgres 5432:5432 --context <stoke-context>   # owner, cluster only
+```
+
+Back up, then restore into a new database:
+
+```bash
+uv run supertrends db backup --out backup.dump   # ci: tests/integration/test_retention_backup.py
+createdb -h localhost -U supertrends supertrends_restored   # ci: tests/integration/test_retention_backup.py
+pg_restore --no-owner --exit-on-error -h localhost -U supertrends -d supertrends_restored backup.dump   # ci: tests/integration/test_retention_backup.py
+```
+
+To restore over a live database, first stop the API, the worker, and the CronJob (scale the Deployments to 0, suspend the CronJob), and add `--clean --if-exists`. The append-only triggers are part of the dump and come back with it.
+
+**Verify:** point the CLI at the restored database. `supertrends db migrate` must report the head revision and apply nothing, and `supertrends today` must show the same picks as before.
+
+```bash
+uv run supertrends db migrate   # ci: tests/unit/test_cli_db.py
+uv run supertrends db prune --dry-run   # ci: tests/unit/test_backup_retention.py
+```
+
+Retention runs after each daily run. It deletes intraday bars older than 90 days, but never rows a published pick's evidence depends on. `db prune --dry-run` shows what it would delete.
+
+## 11. Troubleshooting
+
+Start with `supertrends status`, which shows the version, the latest run, data freshness, and provider and LLM health. In a cluster, read the pod logs:
+
+```bash
+uv run supertrends status   # ci: tests/unit/test_cli_reads.py
+kubectl -n supertrends logs deploy/supertrends-worker --context <stoke-context> --tail=200   # owner, cluster only
+```
+
+### Provider rate limits
+
+- **Symptom:** runs are slow or fail on ingest, `supertrends_provider_rate_limited_total` rises, or the `SuperTrendsProviderErrorRate` alert fires.
+- **Cause:** `SUPERTRENDS_PROVIDER_RATE_PER_MIN` is higher than the purchased market data plan allows. The client retries 429 and 5xx responses with exponential backoff and jitter, then records an ingest error for that ticker and moves on.
+- **Fix:** set `SUPERTRENDS_PROVIDER_RATE_PER_MIN` (the `providers.ratePerMinute` value) to the plan's limit and let the next run catch up. A ticker whose daily bars still fail is recorded as an ingest error and, without a current bar, is excluded from scoring as `stale`, with the reason shown.
+
+### Stale data
+
+- **Symptom:** tickers are excluded with quality `stale`, the `SuperTrendsDataStale` alert fires, or `status` shows an old freshness date.
+- **Cause:** the latest daily bar is older than the last completed XNYS session. Holidays and weekends never make data stale. The usual causes are a provider outage, an expired API key, or a CronJob that did not run (see "CronJob time zone").
+- **Fix:** check the provider key Secret and the provider's status, then run `supertrends ingest` and `supertrends run daily --date <session>` for the missed session. A second run for a date that already has a published run supersedes it (the older run keeps its history, marked superseded).
+
+### LLM gateway down
+
+- **Symptom:** narratives show source `template` instead of `llm`, `supertrends_narrative_total{source="template"}` rises, or the `SuperTrendsNarrativeFallbackHigh` alert fires.
+- **Effect:** none on the picks. Scoring, ranking, and selection never use LLM output. When the gateway fails, the writer falls back to the deterministic template narrative, and the run still publishes.
+- **Fix:** check `SUPERTRENDS_LLM_BASE_URL`, `SUPERTRENDS_LLM_MODEL`, and the `SUPERTRENDS_LLM_API_KEY` Secret, and confirm the gateway is reachable from the namespace (the NetworkPolicy egress rules). `make narrative-eval` checks a live gateway from a workstation.
+
+### CronJob time zone
+
+- **Symptom:** the daily run fires at the wrong hour, or not at all after a daylight saving change.
+- **Cause:** the schedule is `dailyRun.schedule: "30 17 * * 1-5"` in `dailyRun.timeZone: America/New_York`, which is 17:30 New York time on weekdays, after the close. `spec.timeZone` needs Kubernetes 1.27 or newer; an older cluster ignores it and runs the schedule in UTC, so 17:30 UTC fires before the New York close and the run exits 3 with `session_not_complete`.
+- **Fix:** keep the time zone set and the schedule in New York time. Do not convert the schedule to UTC, because UTC does not follow daylight saving. The schema rejects an invalid cron expression. The CronJob also fires on exchange holidays; that run ends as `market_closed` with exit 0 and publishes nothing.
+
+```bash
+kubectl -n supertrends get cronjob supertrends-daily-run -o jsonpath='{.spec.schedule} {.spec.timeZone}' --context <stoke-context>   # owner, cluster only
+```

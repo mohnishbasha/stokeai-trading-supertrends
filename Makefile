@@ -9,9 +9,20 @@ GH_OWNER ?= mohnishbasha
 VERSION  := $(shell tr -d '[:space:]' < VERSION)
 COMMIT   := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 CREATED  := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-IMAGE    ?= ghcr.io/$(GH_OWNER)/stokeai-supertrends
+REGISTRY ?= ghcr.io
+IMAGE    ?= $(REGISTRY)/$(GH_OWNER)/stokeai-supertrends
+# Tag pushed by image-push. Never "latest" (ARCHITECTURE section 10.5).
+TAG      ?= sha-$(COMMIT)
 CHART    := deploy/helm/stokeai-supertrends
-CHART_REPO ?= oci://ghcr.io/$(GH_OWNER)/charts
+CHART_REPO ?= oci://$(REGISTRY)/$(GH_OWNER)/charts
+# Chart and app version for helm-package and helm-push; default to Chart.yaml (ADR-113).
+CHART_VERSION ?= $(shell sed -n 's/^version: *//p' $(CHART)/Chart.yaml | tr -d '"')
+APP_VERSION   ?=
+DIST     ?= dist
+# Reference to scan or verify (tag or, preferably, digest), and the workflow that signed it.
+IMAGE_REF ?=
+SIGNER_WORKFLOW ?= release-images.yml
+SCAN_PLATFORM ?=
 KIND_CLUSTER ?= supertrends
 RELEASE  ?= supertrends
 NAMESPACE ?= supertrends
@@ -37,7 +48,8 @@ export IMAGE VERSION DEMO_PORT
 .DEFAULT_GOAL := help
 .PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
-        obs-check helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
+        obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
+        stoke-gitops-bundle stoke-stage-verify
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -146,32 +158,65 @@ image: ## Build the image for the local architecture
 image-multiarch: ## Build for linux/amd64 and linux/arm64 (no push)
 	docker buildx build $(BUILD_ARGS) --platform $(PLATFORMS) -t $(IMAGE):$(VERSION) .
 
-image-push: ## Build multi-arch, push, sign, attach SBOM and provenance
-	@echo "make image-push: not available until Sprint 8"
+image-push: ## Build multi-arch, push, sign, attach SBOM and provenance (REGISTRY, IMAGE, TAG override)
+	@mkdir -p $(DIST)
+	docker buildx build $(BUILD_ARGS) --platform $(PLATFORMS) -t $(IMAGE):$(TAG) \
+	  --sbom=true --provenance=mode=max --metadata-file $(DIST)/image-metadata.json --push .
+	@digest=$$(sed -n 's/.*"containerimage.digest": *"\(sha256:[0-9a-f]*\)".*/\1/p' $(DIST)/image-metadata.json); \
+	  test -n "$$digest" || { echo "no image digest in $(DIST)/image-metadata.json"; exit 1; }; \
+	  echo "digest: $$digest"; \
+	  cosign sign --yes $(IMAGE)@$$digest
 
-image-scan: ## Vulnerability scan, fails on HIGH or CRITICAL
-	@echo "make image-scan: not available until Sprint 8"
+image-scan: ## Vulnerability scan of IMAGE_REF, fails on HIGH or CRITICAL (fixed only)
+	@test -n "$(IMAGE_REF)" || { echo "usage: make image-scan IMAGE_REF=<image tag or digest>"; exit 2; }
+	trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+	  $(if $(SCAN_PLATFORM),--platform $(SCAN_PLATFORM)) $(IMAGE_REF)
 
-image-verify: ## Verify the image signature
-	@echo "make image-verify: not available until Sprint 8"
+image-verify: ## Verify the signature of IMAGE_REF (chart: SIGNER_WORKFLOW=release-chart.yml)
+	@test -n "$(IMAGE_REF)" || { echo "usage: make image-verify IMAGE_REF=<image or chart ref>"; exit 2; }
+	cosign verify $(IMAGE_REF) \
+	  --certificate-identity-regexp '^https://github.com/$(GH_OWNER)/stokeai-trading-supertrends/.github/workflows/$(SIGNER_WORKFLOW)@.*$$' \
+	  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 obs-check: ## Validate alert rules (promtool) and the Grafana dashboard import, via Docker
 	./scripts/check-observability.sh
 
-helm-lint: ## Lint and template every profile (values.yaml and each values-<profile>.yaml)
+# kubeconform has no schema for the Prometheus Operator and External Secrets CRDs by default, so
+# the datree CRDs-catalog is the second schema location and a CRD missing from both is ignored.
+KUBECONFORM := kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.34.0 \
+  -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+ZERO_DIGEST := sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+helm-lint: ## Lint, template, and kubeconform every profile; run the values schema negative tests
 	helm lint $(CHART)
-	helm template $(RELEASE) $(CHART) > /dev/null
+	helm template $(RELEASE) $(CHART) | $(KUBECONFORM) -
 	@for f in $(CHART)/values-*.yaml; do \
 	  echo "== $$f"; \
 	  helm lint $(CHART) -f $$f || exit 1; \
-	  helm template $(RELEASE) $(CHART) -f $$f > /dev/null || exit 1; \
+	  helm template $(RELEASE) $(CHART) -f $$f | $(KUBECONFORM) - || exit 1; \
+	  helm template $(RELEASE) $(CHART) -f $$f --set image.digest=$(ZERO_DIGEST) > /dev/null || exit 1; \
 	done
+	@# Each of these values must be rejected by values.schema.json.
+	@for bad in postgres.password=x secrets.token=x 'dailyRun.schedule=not a cron' unknown.key=1 \
+	  llm.narrativeProvider=nope image.digest=sha256:short; do \
+	  if helm template $(RELEASE) $(CHART) --set "$$bad" > /dev/null 2>&1; then \
+	    echo "schema negative test: '$$bad' was accepted"; exit 1; fi; \
+	done
+	@echo "schema negative tests ok"
 
-helm-package: ## Package the chart at the current version
-	@echo "make helm-package: not available until Sprint 8"
+flux-validate: ## Build the Flux overlays with kustomize and validate them with kubeconform -strict (needs network for schemas)
+	./scripts/flux-validate.sh
 
-helm-push: ## Push the chart to the OCI registry
-	@echo "make helm-push: not available until Sprint 8"
+
+helm-package: ## Package the chart into dist/ (CHART_VERSION and APP_VERSION override Chart.yaml)
+	@mkdir -p $(DIST)
+	helm package $(CHART) --destination $(DIST) --version $(CHART_VERSION) \
+	  $(if $(APP_VERSION),--app-version $(APP_VERSION))
+
+helm-push: ## Push the dist/ chart package to CHART_REPO (OCI); the log keeps the digest
+	@test -f $(DIST)/stokeai-supertrends-$(CHART_VERSION).tgz || { echo "run make helm-package first"; exit 1; }
+	set -o pipefail; helm push $(DIST)/stokeai-supertrends-$(CHART_VERSION).tgz $(CHART_REPO) 2>&1 | tee $(DIST)/helm-push.log
 
 kind-up: ## Create the local kind cluster (host port from SUPERTRENDS_HOST_PORT, default 18080)
 	sed -e "s/hostPort: 18080/hostPort: $(KIND_HOST_PORT)/" \
@@ -190,8 +235,27 @@ helm-install: ## Install or upgrade the chart with PROFILE (default kind)
 helm-test: ## Run Helm tests
 	helm test $(RELEASE) -n $(NAMESPACE) $(HELM_CTX) --logs
 
-helm-uninstall: ## Uninstall the release
-	@echo "make helm-uninstall: not available until Sprint 8"
+helm-uninstall: ## Uninstall the release (the bundled Postgres PVC stays until the namespace or cluster is deleted)
+	helm uninstall $(RELEASE) -n $(NAMESPACE) $(HELM_CTX) --wait --ignore-not-found
+
+helm-upgrade-test: image ## Upgrade and rollback test on kind: previous git ref (PREV_REF) to current, smoke each step
+	@kind get clusters | grep -qx '$(KIND_CLUSTER)' || $(MAKE) kind-up
+	KUBE_CONTEXT=kind-$(KIND_CLUSTER) IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
+	  scripts/upgrade-rollback-test.sh
+
+airgap-test: image ## Air-gap install test on kind: local registry, mirrored images and chart, global.imageRegistry
+	IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
+	  KIND_NODE_IMAGE=$(KIND_NODE_IMAGE) scripts/airgap-install-test.sh
+
+# Stoke staging (S8-T05, ADR-118). The bundle is written under git-ignored private/ for the owner to
+# copy into the Stoke GitOps repository; the verification runs only where the Stoke context exists.
+stoke-gitops-bundle: ## Stage overlay for the Stoke GitOps repo: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
+	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \
+	  --provider $(or $(PROVIDER),fixture) $(BUNDLE_ARGS)
+
+stoke-stage-verify: ## Owner, cluster only: health, helm test, smoke, run, [ROLLBACK=1] on Stoke staging (KUBE_CONTEXT, STAGE_URL)
+	KUBE_CONTEXT="$(KUBE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
+	  RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) scripts/stoke-stage-verify.sh
 
 kind-down: ## Delete the kind cluster
 	kind delete cluster --name $(KIND_CLUSTER)

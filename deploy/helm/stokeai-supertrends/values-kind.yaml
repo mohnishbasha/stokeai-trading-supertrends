@@ -18,7 +18,10 @@ providers:
   fundamentals: fixture
 
 llm:
-  narrativeProvider: template
+  narrativeProvider: template   # the in-chart LLM mock is deferred (ADR-112)
+
+networkPolicy:
+  allowNodePort: true        # NodePort traffic is SNATed to the node, so allow any source to the API
 
 watchlist:
   seed: config/watchlist.fixture.yaml   # the fixture provider only knows FXA to FXL (ADR-075)
@@ -32,3 +35,7 @@ postgres:
     repository: postgres
     tag: 17-bookworm
     digest: sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+
+seed:
+  enabled: true              # post-install Job: replay fixture sessions so the first read has a published run
+  days: 3

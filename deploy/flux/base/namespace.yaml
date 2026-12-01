@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# The overlays rename this namespace through the kustomize namespace transformer.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: supertrends
+  labels:
+    app.kubernetes.io/part-of: stokeai-supertrends

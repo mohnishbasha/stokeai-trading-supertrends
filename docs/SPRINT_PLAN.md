@@ -1309,7 +1309,7 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 - [x] Pi, Goose, OpenCode, and Claude Code integration files validated (`make harness-validate` starts each stdio entry with its own command line and gets 7 tools; Pi: Vitest with a mocked API and the TS-MCP-014 schema mirror. The Pi dev tree has high `npm audit` findings, GD-033)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (2026-12-01, sprint-end branch: `make image`, kind with `KIND_NODE_IMAGE=kindest/node:v1.34.0`, helm test Succeeded, smoke 12 passed and 1 skipped (no published run before `test_run.py`); unauthenticated `POST /mcp` returns 401 in the cluster)
 - [x] Spec docs audited (PRD FR-810 to 819 match the code; FR-813 and the section 12.3 table now list the watchlist tool's `groups` input. ARCHITECTURE 6.2 and 6.3 carry as-built notes and ADR-106 to 110. TEST_PLAN TS-CLI, TS-MCP and TS-DEP-033 and 158 match the tests. DESIGN: no UI change this sprint)
-- [ ] Retrospective written; tag `sprint-7-complete` pushed (retrospective written. #234, #233 and #235 to #240 wait on the owner's merges, then the promotion to `staging`; the tag follows smoke on `staging`, GD-031, owner item #36)
+- [x] Retrospective written; tag `sprint-7-complete` pushed (the owner merged #234, #233 and #235 to #240, then #241 promoted `develop` to `staging` as c1f0adc; smoke on `staging` 12 passed and 1 skipped, `staging` CI and `harness-smoke-tests` green; tag pushed on c1f0adc, 2026-12-01, GD-031 resolved)
 
 ---
 
@@ -1425,16 +1425,14 @@ Local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets
 
 ### Sprint 8 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
-- [ ] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint
-- [ ] Chart complete; lint, template, and schema tests pass for all four profiles
-- [ ] Signed multi-arch image and OCI chart published from `staging`; `cosign verify` succeeds
-- [ ] Flux overlays validate in CI
-- [ ] Staging on Stoke healthy and smoke-tested, or blocked only on recorded owner actions
-- [ ] Upgrade and rollback test green
-- [ ] `docs/DEPLOYMENT.md` complete and `docs/ARCHITECTURE.md` deployment chapter matches it
-- [ ] Retrospective written; tag `sprint-8-complete` pushed
-
----
+- [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (2026-12-01, sprint-end branch: 0 failed, 11 rows PASS, 7 screens with the UI. Sprint 8 added no product function, so the matrix has no new row; the deployment paths are checked by `ci / kind-e2e`, `kind-upgrade` and `flux-validate` instead)
+- [x] Chart complete; lint, template, and schema tests pass for all four profiles (`make helm-lint`: kind, stoke, selfhost and hosted rendered and validated with kubeconform, plus the schema negatives for a literal secret, an invalid cron and an unknown key; #245, #246)
+- [ ] Signed multi-arch image and OCI chart published from `staging`; `cosign verify` succeeds (the workflows are merged, #244, and run on the first push to `staging`, which is the Sprint 8 promotion; GD-038)
+- [x] Flux overlays validate in CI (`flux-validate.yml`, `make flux-validate`: kustomize build of the base and the stage and prod overlays, `kubeconform -strict`; #243)
+- [x] Staging on Stoke healthy and smoke-tested, or blocked only on recorded owner actions (blocked on owner checklist items 4, 5, 7 and 38; the bundle and verification tooling are built and tested, #248; GD-037)
+- [x] Upgrade and rollback test green (`kind-upgrade` workflow: sprint-7-complete to this commit on kind, migrate hook, smoke, `helm rollback`, smoke; green on #247 and #248)
+- [x] `docs/DEPLOYMENT.md` complete and `docs/ARCHITECTURE.md` deployment chapter matches it (#249; every command is run by CI or marked owner, cluster only, enforced by `tests/unit/test_deployment_doc.py`; a second agent session brought up kind from a clean clone using only the guide, TS-DEP-223)
+- [ ] Retrospective written; tag `sprint-8-complete` pushed (retrospective written; tag waits on the promotion merge, GD-039)
 
 ## Sprint 9: Release v1.0.0
 

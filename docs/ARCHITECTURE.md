@@ -811,6 +811,94 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The job needs a Docker build (about the cost of the `demo` job). Its result appears only after a push to `staging` or a tag, so the S7-T05 acceptance (`job green on staging`) waits for the owner's promotion.
 - **Status:** Accepted.
 
+### ADR-111: Chart values schema, cross-field checks, and the scoring override (S8-T01)
+- **Context:** The chart must reject bad values at render time: unknown keys, secret literals, a bad cron, an invalid image digest, and a scoring override whose factor weights do not total 100. JSON Schema cannot sum map values.
+- **Decision:**
+  - `values.schema.json` (draft 7) closes every object with `additionalProperties: false` and types every key. Any key whose name contains password, passwd, token, apiKey, api_key, privateKey, or credential (any letter case) must be the empty string, in free-form maps too (`scoring.config`, probes, affinity). Label and annotation maps reject such key names. `dailyRun.schedule` must match a five-field cron expression or an `@` macro. `image.digest` matches `^(sha256:[a-f0-9]{64})?$`.
+  - `scoring.config` is a complete scoring document in the shape of `config/scoring.yaml`, rendered to the ConfigMap `<release>-scoring` and mounted at `/etc/supertrends/scoring.yaml` in the API, worker, daily-run CronJob, and seed Job through `SUPERTRENDS_SCORING_CONFIG`, the variable the CLI and API already read. The weights live in its top-level `weights` map.
+  - `templates/validate.yaml` calls the helper `st.validate`, which `fail`s with a message starting `stokeai-supertrends:` when the weights do not sum to 100 (the tolerance of `Weights._sum_to_100`), the bundled and external database are both on, External Secrets lacks a store or key, the ingress has no host, `minReplicas` exceeds `maxReplicas`, or `seed.enabled` is used with a vendor provider. The application still validates the full document at start.
+  - `externalsecret.yaml` is a `pre-install` hook so the Secret exists before the migration hook on first install.
+  - `make helm-lint` pipes every profile through `kubeconform -strict -summary` with the datree CRDs-catalog as a second schema location and `-ignore-missing-schemas`, renders every profile with an `image.digest`, and runs six schema negative cases. CI installs kubeconform v0.8.0 with a sha256 check (versions and checksum verified against the upstream release on 2026-12-01).
+- **Alternatives rejected:** Validating weights only in the application (a bad override would install and then crash the pods); one schema regex per secret key name without a free-form walk (nested keys escape it); a `lookup` of the Secret (breaks `helm template`).
+- **Consequences:** A weight change in an override needs the whole document, which is verbose but lets the application's own validation own every other rule. `helm-uninstall` leaves the bundled Postgres PVC until the namespace or kind cluster is deleted.
+- **Status:** Accepted.
+
+### ADR-112: The in-chart LLM mock is deferred (S8-T01)
+- **Context:** Section 10.6 lists `llmMock.enabled`, `deployment-llm-mock.yaml`, and `service-llm-mock.yaml` for the kind profile. The codebase has no OpenAI-compatible mock server, and the narrative layer already falls back to templates when no gateway answers. Writing a server only for the chart would add code that is not under test elsewhere.
+- **Decision:** The chart does not ship `llmMock` values or templates. `values-kind.yaml` uses `llm.narrativeProvider: template`. The NetworkPolicy keeps an LLM egress allowance (`networkPolicy.llmEgress`, `llmEgressPorts`) for a real gateway. A mock can be added later as its own task (an `supertrends-llm-mock` entry point plus the two templates) without changing the values schema contract. The kind profile also enables `seed.enabled`, so the first read after install has a published run.
+- **Alternatives rejected:** A stub container with a shell or Python one-liner server (untested, runs as an unreviewed script in the image); a third-party mock image (adds an unpinned dependency).
+- **Consequences:** The kind loop does not exercise the openai_compatible narrative path. That path is covered by the narrative unit tests and the Stoke deployment.
+- **Status:** Accepted.
+
+### ADR-113: Image publishing, scan gates and signing (S8-T03)
+- **Context:** S8-T03 publishes the image to GHCR for every `staging` push and release tag, with a scan gate and a signature a consumer can verify.
+- **Decision:**
+  - `.github/workflows/release-images.yml` runs on push to `staging` (tag `sha-<7 char sha>`), tags `v*` (tags `<VERSION>` and the sha tag; the git tag must equal `v<VERSION>`), and manual dispatch (which only publishes from `staging` or a `v*` tag). Never `latest`. One job has `contents: read`, `packages: write` and `id-token: write`, and nothing wider. Concurrency is per ref and does not cancel a running publish.
+  - Trivy runs twice. Gate 1 scans a local amd64 build before anything is pushed, so a finding leaves no package. Gate 2 scans the pushed digest for linux/amd64 and linux/arm64, because arm64 packages can differ. Cosign signs only after both pass, so a digest in the registry without a signature is never one that was accepted.
+  - `make image-scan IMAGE_REF=<ref>` runs `trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`. `--ignore-unfixed` skips findings with no fixed version, since the build cannot act on them; fixed HIGH and CRITICAL findings fail. There is no ignore file.
+  - The push uses `sbom: true` and `provenance: mode=max`. Cosign signs `ghcr.io/mohnishbasha/stokeai-supertrends@<digest>` keyless. The digest is a job output (`digest`) and in the job summary.
+  - `make image-push` is the local equivalent (buildx push, then `cosign sign` by digest from `--metadata-file`). `make image-verify IMAGE_REF=<ref>` runs `cosign verify` with `--certificate-identity-regexp '^https://github.com/mohnishbasha/stokeai-trading-supertrends/.github/workflows/<SIGNER_WORKFLOW>@.*$'` and issuer `https://token.actions.githubusercontent.com`; `SIGNER_WORKFLOW` is `release-images.yml` by default and `release-chart.yml` for the chart.
+  - TS-DEP-026: `tests/fixtures/seeded-cve/Dockerfile` pins `alpine:3.10` by digest (fixed CRITICAL CVE-2021-36159 in apk-tools). Workflow `seeded-cve-check.yml` builds it and requires `make image-scan` to fail and name a CVE. Run locally on 2026-12-01 with Trivy: exit 1, 1 CRITICAL.
+  - Action versions and SHAs were checked against the GitHub API on 2026-12-01.
+- **Alternatives rejected:** scanning only after push (leaves a vulnerable package in the registry); scanning only before push (misses arm64 differences); failing on unfixed findings (blocks releases with no possible fix); a `latest` tag (deployments use digests).
+- **Consequences:** Two scans cost a few minutes. A new base image CVE with a fix blocks the next publish until the digest in the Dockerfile is refreshed. Signature verification (TS-DEP-027) needs a published artifact and stays manual.
+- **Status:** Accepted.
+
+### ADR-114: Chart publishing and version scheme (S8-T03)
+- **Context:** Flux and the staging install consume the chart from `oci://ghcr.io/mohnishbasha/charts`. They need a version rule they can match.
+- **Decision:**
+  - `.github/workflows/release-chart.yml` has the same triggers as the image workflow and the same permissions. It runs `make helm-lint`, `make helm-package`, `make helm-push`, reads the digest from the `helm push` output, and signs `ghcr.io/mohnishbasha/charts/stokeai-supertrends@<digest>` with cosign keyless.
+  - Version scheme: on `staging` the chart version is `<VERSION>-sha-<7 char sha>` and appVersion is `sha-<7 char sha>` (a SemVer pre-release, so it sorts below `<VERSION>`). On tag `v<VERSION>` both are `<VERSION>`. The `Chart.yaml` version is a development placeholder; the workflow overrides it with `helm package --version` and `--app-version` through `CHART_VERSION` and `APP_VERSION`.
+  - Packages go to `dist/`. `make helm-push` logs to `dist/helm-push.log`.
+- **Alternatives rejected:** a moving `staging` chart tag (not immutable); committing the version into `Chart.yaml` per merge (noise and merge conflicts).
+- **Consequences:** The sha chart version contains the commit that was built, so a Flux semver range on `>=<VERSION>-0` selects staging builds. The chart's default image tag is overridden by appVersion or by digest in the Flux values.
+- **Status:** Accepted.
+
+### ADR-115: Flux manifests, overlays and validation (S8-T04)
+- **Context:** Stoke deploys through Flux (ADR-012). S8-T04 ships `deploy/flux/` that the Stoke GitOps repository references or copies. CI must hold no cluster credentials, and the chart values schema allows only known keys.
+- **Decision:**
+  - API versions checked 2026-12-01 against flux2 v2.10.1: `source.toolkit.fluxcd.io/v1` (OCIRepository) and `helm.toolkit.fluxcd.io/v2` (HelmRelease). The Stoke Flux version stays unknown until owner checklist item 4; the README says to confirm the cluster serves both.
+  - Base holds Namespace, OCIRepository with cosign keyless `verify` (issuer `^https://token.actions.githubusercontent.com$`, subject regex of `release-chart.yml` in this repository) and a HelmRelease with `chartRef`, install remediation retries, upgrade remediation `strategy: rollback`, `test.enable`, `rollback.cleanupOnFail`, and Stoke-profile values inline. A `chartRef` cannot select a values file in the chart, so the values are copied from `values-stoke.yaml` and use only schema keys.
+  - Stage pins one exact `sha-` chart tag (placeholder `REPLACE_WITH_SHA_CHART_VERSION`) because `<VERSION>-sha-<7>` prereleases compare by the sha text, not by time, so a semver range cannot pick the newest. Prod pins an exact released semver and the image by digest. Promotion is a pull request.
+  - No Secret is in git. The base expects owner-created `supertrends-secrets` and `supertrends-postgres`. An optional kustomize Component `components/external-secrets` renders two ExternalSecrets with placeholder store and remote keys. SOPS is described in the README only.
+  - `make flux-validate` runs `scripts/flux-validate.sh`: `kustomize build` for both overlays and the component into `kubeconform -strict -summary` with the Kubernetes schemas and a commit-pinned datreeio CRDs-catalog (checked 2026-12-01). `.github/workflows/flux-validate.yml` runs it on pull requests that touch `deploy/flux/**` and on pushes to `develop` and `staging`, with kustomize 5.8.3 and kubeconform 0.8.0 installed by version and SHA-256.
+  - The `unit-tests` job does not install kustomize. The manifest tests skip there (as `test_chart.py` skips without helm) and run in `flux-validate.yml`, where kustomize is pinned. This keeps one pinned install and avoids a network-dependent schema test in `unit-tests`.
+- **Alternatives rejected:** `valuesFrom` a ConfigMap (more moving parts, drifts from the chart); a semver range for stage (picks the wrong sha); installing kustomize in `unit-tests` (second pinned copy to maintain).
+- **Consequences:** Updating Flux or the chart values keys means updating the base values and the catalog commit. The datreeio catalog is third party, pinned by commit.
+- **Status:** Accepted.
+
+### ADR-116: Stoke profile and inventory handling (S8-T02)
+- **Context:** The owner has not yet run `scripts/stoke-inventory.sh` (owner checklist item 4), so no cluster value is known. The repository is public, so the profile must hold no cluster identifiers.
+- **Decision:**
+  - `values-stoke.yaml` carries only generic settings: arm64 `nodeSelector`, small requests and limits for a shared node, CPU only, ServiceMonitor, PrometheusRule and dashboard on, NetworkPolicy on, ingress off (the host comes from the GitOps patch), bundled Postgres with an empty `storageClass` (cluster default). Cluster-specific values are `REPLACE_FROM_STOKE_INVENTORY` placeholders: LLM base URL and model, and the namespace selectors for ingress, metrics and LLM egress. The previous draft named a monitoring namespace; it is now a placeholder.
+  - `private/stoke-values.yaml` (git-ignored) is the owner's patch template with one `REPLACE_` key per cluster-specific value and a comment naming the inventory row that resolves it; `private/README.md` describes the copy step into the GitOps repository. All keys stay unresolved until the inventory runs. Each is an owner checklist entry.
+  - `scripts/stoke-inventory.sh` now ends its output with a "Where each row goes" list mapping each row to values keys. It stays read-only and keeps the 10-row table.
+  - Classification from the expected table, to be confirmed by the inventory: REUSE for Kubernetes, Flux, the LLM gateway, kube-prometheus-stack, storage class, ingress or tailnet, secret management when present, and NetworkPolicy enforcement when enforced. NOT NEEDED for the Postgres operator and GPU Operator or KubeRay. No INSTALL item is planned, so no INSTALL ADR is needed. If the inventory reports INSTALL for a row, a new ADR must justify it.
+  - Images in the Stoke render: the app image is built for `linux/amd64` and `linux/arm64` (Makefile `PLATFORMS`, `ci.yml` build step; the signed release workflow is S8-T03). The pinned Postgres digest is a manifest list. `docker buildx imagetools inspect postgres@sha256:40865bc8...b536` on 2026-12-01 listed `linux/386`, `linux/amd64`, `linux/arm/v7`, `linux/arm64/v8`, `linux/ppc64le`. TS-DEP-014 asserts the rendered image set equals these two references.
+- **Consequences:** TS-DEP-190 to TS-DEP-194 cover the profile. The overlay test fills placeholders with dummies, so a schema regression in the overlay values fails CI before the owner patches them.
+- **Status:** Accepted.
+
+### ADR-117: Upgrade, rollback, and air-gap tests on kind (S8-T06)
+- **Context:** No chart is published to GHCR yet, so "the previous chart version" cannot be pulled. The self-host profile needs an air-gap procedure that is exercised, not only written.
+- **Decision:**
+  - The previous version is the chart and image built from a git ref: the latest `sprint-*-complete` tag reachable from HEAD, or `PREV_REF`. `scripts/upgrade-rollback-test.sh` exports it with `git archive` into a temp directory (no change to the repo or its worktree list), builds the image as `prev-<sha>`, loads it into kind, installs the previous chart with its own kind profile, runs the smoke suite, upgrades to the current chart and image, checks that the migrate pre-upgrade hook Job reported Completed (the Job is deleted on success, its event stays) and records the alembic head, runs smoke, runs `helm rollback` to the previous revision, checks the old image is back and the schema head did not change, and runs smoke again. It refuses any context that is not `kind-*`. After v1.0.0 the job can switch to the OCI chart at the previous release.
+  - Rolling back to a chart that has no ServiceAccount (the sprint-7 chart) fails with a plain merge: the Deployments keep `serviceAccountName`, Helm deletes the ServiceAccount, and the worker pods are refused. The script detects that the previous chart renders no ServiceAccount and uses `helm rollback --force-replace --server-side=false` for that bridge only (Helm 4 refuses force replace with server-side apply). Once both charts carry a ServiceAccount the rollback is a plain one, as Flux does it.
+  - Air gap: `scripts/airgap-install-test.sh` creates its own cluster from `deploy/kind/cluster-airgap.yaml` (adds the containerd `certs.d` config path), starts `registry:2@sha256:a3d8aaa6...` (index digest checked 2026-12-01) on the kind network, and writes `certs.d/<registry>:5000/hosts.toml` on each node for plain HTTP. The app image is pushed with `docker push`, because it exists only in the local daemon. Postgres is copied with `oras copy` for the node platform only (the multi-platform index is several GB from Docker Hub; a first attempt at the full index ran over 40 minutes and was abandoned). The platform manifest has its own digest, so the install sets `postgres.image.digest` to it and the pin stays a digest. The chart goes up with `helm push --plain-http` and installs from `oci://localhost:<port>/charts` with `global.imageRegistry=<container name>:5000`. The test asserts every init and app container image starts with that registry, that no Pulling event names another registry, then runs `helm test` and the smoke suite. The nodes never get `kind load`.
+  - CI: `kind-upgrade.yml`, jobs `upgrade-rollback` (checkout with `fetch-depth: 0`) and `airgap` (oras 1.4.0 with a SHA-256 check; setup-oras was not used so the tool path matches the other jobs). Actions use the same pinned SHAs as `ci.yml` (verified 2026-12-01).
+- **Alternatives rejected:** `git worktree add` for the previous ref (writes to the repo's git metadata); skopeo (not installed on the dev machine, and oras is already in the toolchain); copying the full Postgres index (too slow, GB per run); `kind load` for the air-gap images (would not prove the registry path).
+- **Consequences:** Between sprint-7-complete and this commit no migration file differs, so the hook runs with nothing to apply and the alembic head is the same (`0002`); the test asserts the hook and the head, and begins to cover a real schema change when one lands. Local run on kind v0.30 (node v1.34.0, arm64): `make helm-upgrade-test` passed (smoke 12 passed 1 skipped on sprint-7-complete, 13 passed after upgrade, 13 passed after rollback; head 0002 throughout); `make airgap-test` passed in 3 minutes (helm test both suites Succeeded, pod images `supertrends-registry:5000/...` only, smoke 13 passed). The `--force-replace` bridge can go once the previous ref has a ServiceAccount.
+- **Status:** Accepted.
+
+### ADR-118: Stoke staging deploy without cluster access (S8-T05)
+- **Context:** S8-T05 asks for the `supertrends-stage` overlay as a pull request to the Stoke GitOps repository, then health, `helm test`, smoke, a fixture run, a real-provider run, and a rollback drill on Stoke. The agent has no Stoke credentials and no access to the GitOps repository, and `scripts/stoke-inventory.sh` has not run (owner checklist item 4). No `staging` push has published a `sha-` chart yet, so the chart version and image digest are unknown.
+- **Decision:**
+  - `scripts/stoke_gitops_bundle.py` (`make stoke-gitops-bundle CHART_VERSION= IMAGE_DIGEST= [PROVIDER=fixture|massive]`) writes a self-contained Kustomize directory to git-ignored `private/gitops/supertrends-stage/`: a copy of `deploy/flux/base`, a Kustomization with namespace `supertrends-stage`, a HelmRelease patch holding the `common` and `stage` sections of `private/stoke-values.yaml` (stage wins), the image digest and the provider, and an OCIRepository patch pinning the exact `sha-` chart. It refuses a release version, a malformed digest, and any output path inside the repository outside `private/`. It lists unresolved `REPLACE_` placeholders by name only (values are never printed), and `--strict` fails while any is left. It runs `kustomize build` on the output when kustomize is installed. The owner copies the directory into the GitOps repository and opens the pull request; that pull request is the S8-T05 pull request.
+  - The first deploy uses `PROVIDER=fixture` (the image carries the fixture data), so health, `helm test`, smoke and a run can pass before the provider key exists. Re-running the bundle with `PROVIDER=massive` after the owner creates the API key Secret is the real-provider step.
+  - `scripts/stoke-stage-verify.sh` (`make stoke-stage-verify KUBE_CONTEXT= STAGE_URL= [ROLLBACK=1] [RUN=0]`) runs on the owner's machine: `flux reconcile` and waits for the HelmRelease and API Deployment, `helm test`, the smoke suite, `supertrends run daily` in remote mode for the last completed session, and, only with `ROLLBACK=1`, `flux suspend`, `helm rollback` to the previous revision, smoke, `flux resume` (resume runs even when the rollback or smoke fails; the drill needs two revisions). It refuses a missing context or URL and the production namespace, names the context on every `kubectl` and `helm` call, reads the write token from the `<release>-credentials` Secret into the environment only, and appends PASS or FAIL per step to `private/stoke-stage-record.md`.
+- **Alternatives rejected:** committing a filled `supertrends-stage` overlay (cluster values in a public repository); a semver range for stage (ADR-115); making the rollback drill part of every verification (it changes the live release, so it is opt-in).
+- **Consequences:** TS-DEP-200 to 214 cover the bundle and the verification script with stub `kubectl`, `helm`, `flux` and `uv`. TS-DEP-030 stays manual until the owner runs the steps in owner checklist item 7; the Sprint 8 checklist item for staging on Stoke is met only as "blocked on recorded owner actions".
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -2020,7 +2108,7 @@ This section mirrors the Build and Deployment, Versioning, Environment Model, an
 | GitHub repository references (OCI `source` label, cosign identity regexps, Flux `matchOIDCIdentity.subject`, `git clone` URL, `SUPERTRENDS_SOURCE_URL`) use `mohnishbasha/stokeai-trading-supertrends`. Image, chart, package, CLI, chart directory, and namespaces keep `stokeai-supertrends` / `supertrends`. | Makefile `image-verify`, Path 1, Dockerfile label, Path 3 verify, Flux `OCIRepository` | ADR-017 |
 | Worker Deployment for manual runs: chart template `deployment-worker.yaml`, values key `worker`, Compose service `worker` in `docker-compose.local.yml`, `docker-compose.demo.yml`, `docker-compose.prod.yml`, and `docker-compose.dev.yml` (dev runs it on the host with `uv run supertrends worker`). Stage at `replicaCount: 0` also runs zero workers. | chart tree, values, Compose | ADR-020 |
 | Chart appends the in-cluster Service DNS names to `SUPERTRENDS_ALLOWED_HOSTS`; probes and `/metrics` are exempt from the Host check. | `_helpers.tpl`, `deployment-api.yaml` | ADR-024 |
-| Values keys named in the profile table but missing from the seed values are defined: `llmMock` (template `deployment-llm-mock.yaml`, kind only), `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
+| Values keys named in the profile table but missing from the seed values are defined: `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
 | Secret keys: the chart reads the `existingSecret` keys exactly as named in the seed values and owner commands (`SUPERTRENDS_API_TOKEN`, `SUPERTRENDS_MASSIVE_API_KEY`, `SUPERTRENDS_LLM_API_KEY`, `SUPERTRENDS_DATABASE_URL`, optional `SUPERTRENDS_FUNDAMENTALS_API_KEY`) via `envFrom`. Section 9.3 lists logical key names; the env var names are authoritative. | `deployment-*.yaml`, `cronjob-daily-run.yaml` | none (clarification) |
 | Make target `narrative-eval` (S5-T03): `uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)`, needs `SUPERTRENDS_LLM_BASE_URL` and `SUPERTRENDS_LLM_MODEL`; prints a JSON report (`--record DIR` saves raw responses, `--texts` includes the narratives); results are copied into `docs/NARRATIVE_EVAL.md` by hand (ADR-097). | Makefile | none (named by S5-T03) |
 | Make target `harness-validate` (S7-T04): `uv run python scripts/validate_harness_configs.py` starts each Goose, OpenCode, and Claude Code stdio config and lists the MCP tools. The Claude Code example is `integrations/claude-code/mcp.json` (copied to `.mcp.json` by the user) so it does not configure this repository. | Makefile, `integrations/` | ADR-109 |
@@ -2053,15 +2141,13 @@ worker:
     requests: { cpu: 50m, memory: 192Mi }
     limits: { cpu: "2", memory: 1536Mi }
 
-llmMock:
-  enabled: false           # kind profile only: OpenAI-compatible mock for narratives
-  image: { repository: ghcr.io/mohnishbasha/stokeai-supertrends, tag: "", digest: "" }   # same image, command: supertrends-llm-mock
-
 seed:
   enabled: false           # kind profile only: post-install Job runs fixture ingest and one run
 ```
 
-Additional chart templates: `deployment-worker.yaml`, `deployment-llm-mock.yaml` (when `llmMock.enabled`), `service-llm-mock.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). The llm mock is a console script `supertrends-llm-mock` shipped in the same wheel (dev-only behavior, deterministic canned responses that pass the numeric guard plus one forced-failure mode for fallback tests).
+Additional chart templates: `deployment-worker.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). As built (S8-T01), the llm mock (`llmMock`, `deployment-llm-mock.yaml`, `service-llm-mock.yaml`, `supertrends-llm-mock`) is deferred: ADR-112.
+
+As built in Sprint 8 (S8-T07): `docs/DEPLOYMENT.md` is the operator guide produced from this section. It has eleven parts: local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), with a verification command for every step. Each command in its `bash` blocks is either run by a CI workflow as written (a `make` target a workflow invokes, or the same text in a workflow), annotated `# ci: <path>` with the workflow, test, or script that runs it in CI, or marked `# owner, cluster only`. `tests/unit/test_deployment_doc.py` enforces this, together with the required sections, the ordered kind sequence (`make setup`, `image`, `kind-up`, `kind-load`, `helm-install`, `helm-test`, `smoke`, `kind-down`, matching the `ci / kind-e2e` job), the owner-only marking of every `kubectl`, `helm`, and `flux` command against Stoke, and the absence of digests, addresses, and secret values. `make dev` is still a stub, so the guide uses Compose and the demo for native development. When a command, target, or workflow in this section changes, update the guide in the same pull request.
 
 ### 10.1 Overview
 This section is mandatory and explicit. `docs/ARCHITECTURE.md` must mirror it, and Sprint 8 produces `docs/DEPLOYMENT.md` from it. The root `Makefile` is the only documented way to build and deploy.
@@ -2243,7 +2329,7 @@ Build outputs:
 | Python wheel (includes the CLI) | `dist/supertrends-{VERSION}-py3-none-any.whl` | `uv build --wheel` |
 | UI bundle | `ui/dist/` | `npm --prefix ui run build` |
 | Container image | `ghcr.io/mohnishbasha/stokeai-supertrends:{VERSION}` | `make image` |
-| Helm chart package | `dist/charts/stokeai-supertrends-{VERSION}.tgz` | `make helm-package` |
+| Helm chart package | `dist/stokeai-supertrends-{VERSION}.tgz` | `make helm-package` |
 | Pi extension | `integrations/pi/dist/` | `npm --prefix integrations/pi run build` |
 
 Rules: a clean clone must build with `make setup && make build`, and CI proves it on every PR. Release builds use `make build-release` (locked dependencies, pinned toolchain through `.python-version` and `.nvmrc`). The CLI and `/healthz` report version and commit.
@@ -2412,7 +2498,7 @@ Commands:
 ```bash
 make image                 # local arch, loaded into Docker
 make image-multiarch       # both arches, proves the build
-make image-scan
+make image-scan IMAGE_REF=<ref>   # trivy, fixed HIGH and CRITICAL fail
 make image-push            # CI only: build, push, SBOM, provenance, cosign sign
 make image-verify          # what a consumer runs:
 cosign verify ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0 \
@@ -2429,7 +2515,7 @@ deploy/helm/stokeai-supertrends/
   Chart.yaml
   values.yaml
   values.schema.json
-  values-kind.yaml          # local kind, bundled Postgres, fixture provider, LLM mock
+  values-kind.yaml          # local kind, bundled Postgres, fixture provider, template narratives (LLM mock deferred, ADR-112)
   values-stoke.yaml         # existing k3s ARM64 cluster on DGX Spark (stage and prod)
   values-selfhost.yaml      # any single cluster, bundled Postgres, template narratives by default
   values-hosted.yaml        # AWS: external Postgres, ALB ingress, External Secrets
@@ -2438,15 +2524,12 @@ deploy/helm/stokeai-supertrends/
     configmap-scoring.yaml
     deployment-api.yaml
     deployment-worker.yaml        # manual-run worker (ADR-020)
-    deployment-llm-mock.yaml      # when llmMock.enabled (kind)
-    service-llm-mock.yaml         # when llmMock.enabled (kind)
     service.yaml
     cronjob-daily-run.yaml
     job-migrate.yaml              # pre-install, pre-upgrade hook
     job-seed.yaml                 # post-install hook when seed.enabled (kind)
     statefulset-postgres.yaml     # when postgres.enabled
     service-postgres.yaml
-    pvc.yaml
     ingress.yaml
     hpa.yaml
     pdb.yaml
@@ -2584,10 +2667,12 @@ Profiles:
 
 | Profile | Database | Provider | LLM | Exposure | Notes |
 |---|---|---|---|---|---|
-| `values-kind.yaml` | bundled | fixture | in-chart mock (`llmMock.enabled`) | port-forward | CI and local loop; seeds data and triggers a run with a post-install Job |
+| `values-kind.yaml` | bundled | fixture | template narratives (in-chart mock deferred, ADR-112) | NodePort 30080 | CI and local loop; seeds fixture sessions with a post-install Job (`seed.enabled`) |
 | `values-stoke.yaml` | bundled on `local-path` (or the class found in the inventory) | massive | Stoke gateway | `supertrends.openstoke.com` (stage: `supertrends-stage.openstoke.com`) through the tailnet service or the existing ingress found in the inventory; reachable only privately | `nodeSelector: {kubernetes.io/arch: arm64}`, ServiceMonitor and dashboard on, no GPU |
 | `values-selfhost.yaml` | bundled | massive | template (LLM optional) | ingress off by default | air-gap friendly: `global.imageRegistry` override |
 | `values-hosted.yaml` | external (AWS RDS Postgres) | massive | any OpenAI-compatible endpoint | ALB ingress with TLS | External Secrets from AWS Secrets Manager, HPA 2 to 3, PDB on, amd64 or arm64 (Graviton) |
+
+As built (S8-T02, ADR-116): `values-stoke.yaml` holds only generic settings and `REPLACE_FROM_STOKE_INVENTORY` placeholders (LLM URL and model, namespace selectors). The hostnames in the table above are the intended values; they are set only in the Stoke GitOps patch (template: git-ignored `private/stoke-values.yaml`), never in this repository. Ingress is off in the profile. The inventory output ends with a "Where each row goes" list that maps rows to values keys. No INSTALL item is planned.
 
 **Stoke profile and inventory.** Stoke already runs a platform. Super Trends reuses it and installs nothing cluster-wide. `scripts/stoke-inventory.sh` (read-only) writes `private/STOKE_INVENTORY.md` (git-ignored) with one row per dependency:
 
@@ -2656,10 +2741,16 @@ deploy/flux/
     stage/                  # namespace supertrends-stage, sha- chart or prerelease, replicas may be 0
       kustomization.yaml
       patch-helmrelease.yaml
+      patch-ocirepository.yaml   # as built: pins one sha- chart tag
     prod/                   # namespace supertrends, released chart version, image by digest
       kustomization.yaml
       patch-helmrelease.yaml
+      patch-ocirepository.yaml   # as built: pins the released semver
+  components/
+    external-secrets/       # as built: optional ExternalSecret objects, no values
 ```
+
+As built (S8-T04, ADR-115): the chart tag lives in `patch-ocirepository.yaml` in each overlay, and `deploy/flux/README.md` lists every placeholder and the promotion and rollback commands.
 
 Shape of the two key objects (confirm API versions against the Flux version found in the inventory):
 
@@ -2726,10 +2817,10 @@ Chart verification in CI:
 - `helm lint` and `helm template` for every profile (`make helm-lint`), output validated with `kubeconform`.
 - Schema negative tests: a values file with a literal secret, an invalid cron, and an unknown key must each fail.
 - `kind-e2e`: kind install with the kind profile, post-install seed and run, Helm tests, smoke suite.
-- Upgrade and rollback test: previous released chart to current, smoke, rollback, smoke.
+- Upgrade and rollback test (`make helm-upgrade-test`, workflow `kind-upgrade`, ADR-117): chart and image built from the previous git ref (default: the latest `sprint-*-complete` tag; `PREV_REF` overrides; once v1.0.0 is published the job can pull `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at the previous release instead) to the current chart, smoke, `helm rollback`, smoke. Rollback keeps the newer schema, so the last smoke run is old code on the new schema.
 - `kustomize build` and schema validation for both Flux overlays.
 
-Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands.
+Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands. As built (S8-T06, ADR-117): `make airgap-test` starts `registry:2` (pinned by digest) on the kind network, mirrors the app image with `docker push` and Postgres with `oras copy` (the manifest for the node platform; the install overrides `postgres.image.digest` with that digest), pushes the chart with `helm push --plain-http`, installs from the OCI chart with `global.imageRegistry=<registry as the nodes see it>`, asserts every pod image comes from the local registry, and runs Helm tests and smoke. `deploy/kind/cluster-airgap.yaml` and `deploy/kind/README-airgap.md` hold the node setup.
 
 ### 10.7 CI and CD pipeline map
 
@@ -2737,14 +2828,18 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 |---|---|---|
 | `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds (Postgres service, so integration tests count), integration (Postgres service), e2e (Playwright on Compose: `make image`, `make up`, `make e2e`; the global setup publishes a run for the last completed session, failure screenshots upload as `e2e-results`), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
 | `kind-e2e.yml` | PR touching `src/`, `deploy/`, `Dockerfile`; push to `staging` | kind install, Helm tests, smoke suite, upgrade and rollback test |
-| `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag) | multi-arch build, Trivy, push to GHCR, cosign sign, SBOM and provenance |
-| `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |
+| `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag, must equal `VERSION`), manual dispatch from `staging` or a tag | as built S8-T03 (ADR-113): amd64 build and Trivy before push, multi-arch push with `sbom: true` and `provenance: mode=max`, Trivy again on the pushed digest per platform, cosign keyless sign by digest, digest as job output and in the summary; per-ref concurrency without cancel |
+| `release-chart.yml` | same as above | as built S8-T03 (ADR-114): `make helm-lint`, `make helm-package`, `make helm-push` to `oci://ghcr.io/mohnishbasha/charts`, cosign keyless sign by digest; chart version `<VERSION>-sha-<7 char sha>` on `staging`, `<VERSION>` on a tag |
+| `seeded-cve-check.yml` | PR touching the release image workflow, `Dockerfile`, `Makefile` or `tests/fixtures/seeded-cve/`; manual dispatch | builds the seeded vulnerable fixture and requires `make image-scan` to exit non-zero (TS-DEP-026, ADR-113) |
 | `release.yml` | tag `v*` | version check, full suite, calls the two workflows above, creates the GitHub Release |
 | `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data (as built S7-T05: job `harness-smoke-tests` runs `make demo`, `make harness-smoke`, and `make harness-validate`; ADR-110) |
-| `flux-validate.yml` | PR touching `deploy/flux/` | `kustomize build`, schema validation |
+| `flux-validate.yml` | PR touching `deploy/flux/**`, push to `develop` and `staging` | `kustomize build`, schema validation (as built S8-T04: `make flux-validate` runs `kubeconform -strict -summary` against Kubernetes and Flux CRD schemas, then the Flux manifest unit tests; kustomize and kubeconform pinned by SHA-256; ADR-115) |
+| `kind-upgrade.yml` | PR touching `src/`, `migrations/`, `deploy/helm/`, `deploy/kind/`, `Dockerfile`, the two scripts; push to `staging` | jobs `upgrade-rollback` (`make helm-upgrade-test`, full git history for the tag) and `airgap` (`make airgap-test`, oras pinned by SHA-256); ADR-117 |
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
+
+As built (S8-T05, ADR-118): `make stoke-gitops-bundle` writes the ready-to-copy `supertrends-stage` overlay to git-ignored `private/gitops/supertrends-stage/`, and the owner opens the GitOps pull request from it. After Flux reconciles, `make stoke-stage-verify KUBE_CONTEXT=<context> STAGE_URL=https://<stage host>` runs health, `helm test`, smoke and a run, and `ROLLBACK=1` adds the suspend, rollback, smoke, resume drill. Both are owner, cluster only.
 
 ### 10.8 Which sprint delivers which part
 
@@ -3112,7 +3207,7 @@ stokeai-trading-supertrends/
     compose/   docker-compose.dev.yml  docker-compose.local.yml  docker-compose.prod.yml
                docker-compose.demo.yml (+ named in Path 2)
     helm/stokeai-supertrends/
-    flux/      base/  overlays/stage/  overlays/prod/
+    flux/      base/  overlays/stage/  overlays/prod/  components/external-secrets/
     kind/      cluster.yaml
     systemd/   supertrends.service  supertrends-daily.timer
     dashboards/ supertrends.json

@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+{{- if .Values.seed.enabled }}
+{{- /*
+Post-install hook (kind): replays the last seed.days sessions on fixture data through the real run
+orchestrator, so the first read after install has a published run. SUPERTRENDS_DEMO=1 is set on
+this pod only; `demo seed` refuses any provider but the fixture one (validate.yaml checks too).
+*/}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "st.fullname" . }}-seed
+  labels:
+    {{- include "st.labels" . | nindent 4 }}
+    app.kubernetes.io/component: seed
+  annotations:
+    helm.sh/hook: post-install
+    helm.sh/hook-weight: "10"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels:
+        {{- include "st.labels" . | nindent 8 }}
+        app.kubernetes.io/component: seed
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      serviceAccountName: {{ include "st.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: seed
+          image: {{ include "st.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["supertrends"]
+          args: ["demo", "seed", "--days", {{ .Values.seed.days | quote }}]
+          env:
+            {{- include "st.env" . | nindent 12 }}
+            - name: SUPERTRENDS_DEMO
+              value: "1"
+          envFrom:
+            {{- include "st.envFrom" . | nindent 12 }}
+          resources:
+            {{- toYaml .Values.seed.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- include "st.scoringVolumeMounts" . | nindent 12 }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- include "st.scoringVolumes" . | nindent 8 }}
+      {{- include "st.scheduling" . | nindent 6 }}
+{{- end }}

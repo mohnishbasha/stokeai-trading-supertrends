@@ -3,16 +3,20 @@
 #
 # Production-like defaults (ARCHITECTURE section 10.6). No secret values live in any values file:
 # credentials come from an existing Secret named by secrets.existingSecret.
-# Sprint 3 ships the minimal chart; Sprint 8 adds ingress, NetworkPolicy, HPA, PDB, metrics, schema.
+# values.schema.json validates every key. Profiles: values-kind.yaml, values-stoke.yaml,
+# values-selfhost.yaml, values-hosted.yaml.
 global:
-  imageRegistry: ""
+  imageRegistry: ""        # air-gap: prefix for every image (app and postgres)
 
 image:
   repository: ghcr.io/mohnishbasha/stokeai-supertrends
   tag: ""            # defaults to .Chart.AppVersion
   digest: ""         # when set, wins over tag
   pullPolicy: IfNotPresent
-imagePullSecrets: []
+imagePullSecrets: []       # list of { name: <secret> }
+
+serviceAccount:
+  annotations: {}          # the chart always creates one ServiceAccount with no token mounted
 
 replicaCount: 1
 env: prod
@@ -64,9 +68,18 @@ providers:
 
 llm:
   narrativeProvider: template   # template | openai_compatible
-  baseUrl: ""
+  baseUrl: ""              # empty with openai_compatible: the narrative layer falls back to templates
   model: ""
   timeoutSeconds: 8
+
+# Post-install Job (kind): fixture ingest and run replay through `supertrends demo seed`.
+# Only valid with the fixture providers.
+seed:
+  enabled: false
+  days: 5
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
 
 watchlist:
   seed: ""                 # empty: config/watchlist.seed.yaml (ADR-075); kind uses the fixture seed
@@ -74,6 +87,13 @@ watchlist:
 secrets:
   # Keys: SUPERTRENDS_API_TOKEN, SUPERTRENDS_MASSIVE_API_KEY, SUPERTRENDS_LLM_API_KEY, SUPERTRENDS_DATABASE_URL
   existingSecret: supertrends-secrets
+
+# Render an ExternalSecret that fills secrets.existingSecret from one remote secret holding the keys above.
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreRef: { name: "", kind: ClusterSecretStore }
+  remoteKey: ""            # key of the remote secret (a JSON object whose keys are the Secret keys)
 
 postgres:
   enabled: false           # bundled Postgres is for the kind and self-host profiles only
@@ -87,6 +107,46 @@ postgres:
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits: { cpu: "1", memory: 1Gi }
+
+# Set enabled with postgres.enabled=false: SUPERTRENDS_DATABASE_URL comes from the Secret and the
+# NetworkPolicy allows egress to these CIDRs on `port`.
+externalDatabase:
+  enabled: false
+  cidrs: []
+  port: 5432
+
+# Empty: the scoring config baked into the image. Otherwise a COMPLETE scoring config document
+# (same shape as config/scoring.yaml), rendered to a ConfigMap and mounted into api, worker, and
+# CronJob through SUPERTRENDS_SCORING_CONFIG. The factor weights must sum to 100 (ADR-111).
+scoring:
+  config: {}
+
+ingress:
+  enabled: false
+  className: ""
+  host: ""
+  annotations: {}
+  tls: []                  # list of { secretName, hosts }
+
+autoscaling:               # API only; the worker and CronJob are never scaled
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+
+pdb:
+  enabled: false
+  minAvailable: 1
+
+# Default deny for every pod in the release plus the allowances in ARCHITECTURE section 9.4.
+networkPolicy:
+  enabled: true
+  ingressFrom: []          # peers ({namespaceSelector, podSelector, ipBlock}) allowed to reach the API
+  metricsFrom: []          # peers allowed to scrape /metrics (Prometheus)
+  allowNodePort: false     # kind: accept API traffic from any source (NodePort is SNATed)
+  llmEgress: []            # peers of the LLM gateway
+  llmEgressPorts: [443]
+  providerEgressCIDRs: ["0.0.0.0/0"]   # 443 only; narrow where the CNI supports FQDN policy
 
 # Observability (ARCHITECTURE section 11, ADR-104). All off by default: the Prometheus Operator
 # CRDs and a Grafana sidecar are not assumed to exist.
