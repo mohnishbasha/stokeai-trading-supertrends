@@ -1328,7 +1328,7 @@ The MCP server (official Python SDK) runs over stdio (`supertrends mcp`) and str
 - **Given** an HTTP MCP request without a token, **Then** it is rejected.
 
 #### FR-813: MCP tools and schemas
-Tools: `supertrends_recommend {date?}`, `supertrends_analyze {ticker, date?}`, `supertrends_rank {date?, top?}`, `supertrends_watchlist {action: list|add|remove, ticker?}`, `supertrends_status {}`, `supertrends_track_record {from?, to?, side?}`, `supertrends_run {date?}`. Input schemas are strict (no additional properties). Outputs equal the corresponding API payloads.
+Tools: `supertrends_recommend {date?}`, `supertrends_analyze {ticker, date?}`, `supertrends_rank {date?, top?}`, `supertrends_watchlist {action: list|add|remove, ticker?, groups?}` (`ticker` required for add and remove), `supertrends_status {}`, `supertrends_track_record {from?, to?, side?}`, `supertrends_run {date?}`. Input schemas are strict (no additional properties). Outputs equal the corresponding API payloads.
 - **Given** `supertrends_recommend` with no date, **Then** the result equals `/recommendations/latest` including evidence and disclaimer.
 - **Given** an extra property in the input, **Then** the call is rejected with a schema error.
 
@@ -1788,7 +1788,7 @@ All responses are JSON. Errors follow RFC 9457. Every payload containing picks i
 | `supertrends_recommend` | `{date?}` | picks with evidence and disclaimer | none (stdio), token (HTTP) |
 | `supertrends_analyze` | `{ticker, date?}` | factor table, levels, regime, narrative | same |
 | `supertrends_rank` | `{date?, top?}` | ranked list | same |
-| `supertrends_watchlist` | `{action: list or add or remove, ticker?}` | watchlist | token for add and remove |
+| `supertrends_watchlist` | `{action: list or add or remove, ticker?, groups?}` | watchlist | token for add and remove |
 | `supertrends_status` | `{}` | latest run, freshness, provider and LLM health | same as read |
 | `supertrends_track_record` | `{from?, to?, side?}` | statistics with sample sizes | same as read |
 | `supertrends_run` | `{date?}` | run id and state | token |
