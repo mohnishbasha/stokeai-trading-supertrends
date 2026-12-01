@@ -878,8 +878,6 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** TS-DEP-190 to TS-DEP-194 cover the profile. The overlay test fills placeholders with dummies, so a schema regression in the overlay values fails CI before the owner patches them.
 - **Status:** Accepted.
 
----
-
 ### ADR-117: Upgrade, rollback, and air-gap tests on kind (S8-T06)
 - **Context:** No chart is published to GHCR yet, so "the previous chart version" cannot be pulled. The self-host profile needs an air-gap procedure that is exercised, not only written.
 - **Decision:**
@@ -900,6 +898,8 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** committing a filled `supertrends-stage` overlay (cluster values in a public repository); a semver range for stage (ADR-115); making the rollback drill part of every verification (it changes the live release, so it is opt-in).
 - **Consequences:** TS-DEP-200 to 214 cover the bundle and the verification script with stub `kubectl`, `helm`, `flux` and `uv`. TS-DEP-030 stays manual until the owner runs the steps in owner checklist item 7; the Sprint 8 checklist item for staging on Stoke is met only as "blocked on recorded owner actions".
 - **Status:** Accepted.
+
+---
 
 ## 4. Data Flows
 
