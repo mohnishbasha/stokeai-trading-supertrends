@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Stage follows one exact sha- chart. Prerelease sha- versions do not sort by time, so a semver
+# range cannot pick the newest one. Set the tag to the chart version the staging push published,
+# for example 1.0.0-sha-abc1234 (ADR-115).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: stokeai-supertrends
+spec:
+  ref:
+    $patch: replace
+    tag: REPLACE_WITH_SHA_CHART_VERSION

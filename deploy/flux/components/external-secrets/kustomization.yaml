@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Optional. Add under "components:" in an overlay when the Stoke inventory shows External Secrets.
+# The Kustomization 'namespace:' of the overlay applies to these objects too.
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+resources:
+  - externalsecret-supertrends.yaml
+  - externalsecret-postgres.yaml
