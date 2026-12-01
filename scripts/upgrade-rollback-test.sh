@@ -82,7 +82,8 @@ alembic_head() {
 }
 
 api_image() {
-  kc get deploy "${RELEASE}-api" -o 'jsonpath={.spec.template.spec.containers[0].image}'
+  kc get deploy -l "app.kubernetes.io/instance=${RELEASE},app.kubernetes.io/component=api" \
+    -o 'jsonpath={.items[0].spec.template.spec.containers[0].image}'
 }
 
 step "previous ref ${PREV_REF} (${PREV_SHA}), current ${IMAGE}:${VERSION}"
@@ -135,7 +136,18 @@ upgraded_rev="$(hm history "${RELEASE}" -o json | python3 -c 'import json,sys; p
 smoke "current version"
 
 step "rollback to the previous revision"
-hm rollback "${RELEASE}" "$((upgraded_rev - 1))" --wait --timeout 5m
+# A chart that adds a ServiceAccount (the sprint-7 chart has none) cannot be rolled back by a merge
+# patch: the Deployments keep serviceAccountName (the API server mirrors it into the deprecated
+# serviceAccount field), Helm then deletes the ServiceAccount, and new pods are refused. Rolling
+# back to such a chart needs --force-replace. Charts that both have a ServiceAccount roll back
+# with a plain merge, which is what Flux does, so the flag is used only for the bridge case.
+rollback_args=()
+if ! helm template "${RELEASE}" "${WORK}/prev/${CHART_REL}" -f "${WORK}/prev/${CHART_REL}/values-kind.yaml" \
+     | grep -q '^kind: ServiceAccount$'; then
+  echo "note: the previous chart has no ServiceAccount; rolling back with --force-replace (ADR-117)"
+  rollback_args+=(--force-replace)
+fi
+hm rollback "${RELEASE}" "$((upgraded_rev - 1))" "${rollback_args[@]}" --wait --timeout 5m
 [ "$(api_image)" = "${IMAGE}:${PREV_TAG}" ] || { echo "rollback did not restore ${IMAGE}:${PREV_TAG}" >&2; exit 1; }
 rolled_head="$(alembic_head)"
 echo "alembic head after rollback: ${rolled_head} (the schema stays at the upgraded version)"
