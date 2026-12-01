@@ -1598,18 +1598,18 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-006 | `it_image_compose_up_healthz_returns_ok_then_down_cleans_volumes` | Compose loop | A§10, S0-T06 | Automated |
 | TS-DEP-007 | `it_image_builds_for_linux_amd64_and_linux_arm64_in_ci` | NFR-005 | NFR-005, S0-T05 | Automated |
 | TS-DEP-008 | `it_image_arm64_runs_smoke_under_emulation_or_arm_runner` | Prove arm64, do not assume | NFR-005, Impl. Notes 14 | Deferred |
-| TS-DEP-009 | `it_image_no_gpu_requested_in_any_chart_profile` | CPU only | NFR-005, A§10 | Deferred |
-| TS-DEP-010 | `it_chart_helm_lint_and_template_pass_for_kind_stoke_selfhost_hosted_profiles` | `make helm-lint` | A§10, S8-T01 | Deferred |
-| TS-DEP-011 | `it_chart_values_schema_rejects_secret_value_in_values` | Negative schema test | A§10, S8-T01 | Deferred |
-| TS-DEP-012 | `it_chart_values_schema_rejects_invalid_cron_expression` | Negative | S8-T01 | Deferred |
-| TS-DEP-013 | `it_chart_values_schema_rejects_weights_not_summing_to_100_in_override` | Negative | S8-T01 | Deferred |
+| TS-DEP-009 | `it_image_no_gpu_requested_in_any_chart_profile` | CPU only | NFR-005, A§10 | Automated (`tests/unit/test_chart_full.py::test_chart_no_gpu_in_any_profile`) |
+| TS-DEP-010 | `it_chart_helm_lint_and_template_pass_for_kind_stoke_selfhost_hosted_profiles` | `make helm-lint` | A§10, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_every_profile_lints_and_templates (and `make helm-lint` with kubeconform)`) |
+| TS-DEP-011 | `it_chart_values_schema_rejects_secret_value_in_values` | Negative schema test | A§10, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_secret_value_in_values`) |
+| TS-DEP-012 | `it_chart_values_schema_rejects_invalid_cron_expression` | Negative | S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_invalid_cron_expression`) |
+| TS-DEP-013 | `it_chart_values_schema_rejects_weights_not_summing_to_100_in_override` | Negative | S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_weights_not_summing_to_100_in_override`) |
 | TS-DEP-014 | `it_chart_stoke_profile_renders_only_arm64_compatible_images_no_gpu` | Stoke profile | S8-T02 | Deferred |
 | TS-DEP-015 | `it_chart_stoke_values_contain_no_cluster_identifiers_or_hostnames` | Public repo rule | A§9, S8-T02 | Deferred |
-| TS-DEP-016 | `it_chart_security_context_probes_pdb_networkpolicy_hpa_present_in_render` | Template checks | A§9, S8-T01 | Deferred |
-| TS-DEP-017 | `it_chart_every_container_has_requests_and_limits` | Resources | A§9 | Deferred |
-| TS-DEP-018 | `it_chart_automount_service_account_token_false` | Least privilege | A§9 | Deferred |
+| TS-DEP-016 | `it_chart_security_context_probes_pdb_networkpolicy_hpa_present_in_render` | Template checks | A§9, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_hardening_probes_pdb_networkpolicy_hpa_present_when_enabled`) |
+| TS-DEP-017 | `it_chart_every_container_has_requests_and_limits` | Resources | A§9 | Automated (`tests/unit/test_chart_full.py::test_chart_every_container_has_requests_and_limits`) |
+| TS-DEP-018 | `it_chart_automount_service_account_token_false` | Least privilege | A§9 | Automated (`tests/unit/test_chart_full.py::test_chart_automount_service_account_token_false`) |
 | TS-DEP-019 | `it_kind_install_helm_test_and_smoke_pass` | `make kind-up image kind-load helm-install helm-test smoke` (CI job `kind-e2e`; the run trigger lands after S3-T07/T09) | A§10, S3-T11 | Automated |
-| TS-DEP-020 | `it_kind_migration_job_runs_before_api_and_completes` | Migration hook | A§10 | Deferred |
+| TS-DEP-020 | `it_kind_migration_job_runs_before_api_and_completes` | Migration hook | A§10 | Automated (`tests/unit/test_chart_full.py::test_chart_migrate_job_is_pre_hook_with_lowest_job_weight; kind run recorded in the S8-T01 PR`) |
 | TS-DEP-021 | `it_kind_upgrade_previous_chart_to_current_with_migration_then_rollback_smoke_green` | Upgrade and rollback | A§10, S8-T06 | Deferred |
 | TS-DEP-022 | `it_kind_air_gap_install_from_local_registry_with_global_image_registry` | Air gap | A§10, S8-T06 | Deferred |
 | TS-DEP-023 | `it_flux_kustomize_build_succeeds_for_stage_and_prod_overlays` | Flux manifests | A§10, S8-T04 | Deferred |
@@ -1695,6 +1695,16 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/ticker/BRK.B` (dotted symbols, SYMBOL_PATTERN), `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
 | TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` paths stay problem+json 404 and `GET /mcp` is the MCP endpoint's problem+json 405 (S7-T02); `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
 | TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
+| TS-DEP-160 | `unit_chart_values_schema_rejects_unknown_keys_bad_types_and_enums` | Unknown key, bad type, bad enum fail; every object has `additionalProperties: false` | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-161 | `unit_chart_every_profile_renders_with_an_image_digest` | `image.digest` renders `@sha256:...` in every profile; a short digest fails | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-162 | `unit_chart_global_image_registry_prefixes_every_image` | `global.imageRegistry` prefixes every image (air-gap) | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-163 | `unit_chart_networkpolicy_default_deny_and_allowances` | Default deny, DNS, Postgres, API ingress, provider and LLM egress, metrics scrape, kind NodePort | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-164 | `unit_chart_hosted_and_selfhost_profiles` | Hosted: external DB, ExternalSecret, HPA 2 to 3, PDB, ingress; self-host: bundled DB, template narratives, ingress off | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-165 | `unit_chart_stoke_profile_generic_arm64_with_placeholders` | Stoke generic profile: arm64, ServiceMonitor, rule, dashboard, `REPLACE_FROM_STOKE_INVENTORY`, no hostnames or IPs | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-166 | `unit_chart_scoring_override_rendered_and_mounted_everywhere` | `scoring.config` becomes a ConfigMap the app parses, mounted in API, worker, CronJob | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-167 | `unit_chart_notes_disclaimer_and_api_test_checks_latest` | NOTES.txt disclaimer; `test-api` accepts 200 or a well-formed 404 | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-168 | `unit_make_helm_lint_kubeconform_negatives_and_uninstall` | `make helm-lint` runs kubeconform and schema negatives; `helm-uninstall` implemented | A§10, S8-T01, ADR-111, ADR-112 | Automated |
+| TS-DEP-169 | `unit_ci_kubeconform_pinned_and_seed_job_fixture_only` | CI installs kubeconform with a pinned version and sha256; `job-seed` only with fixture providers | A§10, S8-T01, ADR-111, ADR-112 | Automated |
 
 ### 10.17 Security (TS-SEC)
 

@@ -811,6 +811,25 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The job needs a Docker build (about the cost of the `demo` job). Its result appears only after a push to `staging` or a tag, so the S7-T05 acceptance (`job green on staging`) waits for the owner's promotion.
 - **Status:** Accepted.
 
+### ADR-111: Chart values schema, cross-field checks, and the scoring override (S8-T01)
+- **Context:** The chart must reject bad values at render time: unknown keys, secret literals, a bad cron, an invalid image digest, and a scoring override whose factor weights do not total 100. JSON Schema cannot sum map values.
+- **Decision:**
+  - `values.schema.json` (draft 7) closes every object with `additionalProperties: false` and types every key. Any key whose name contains password, passwd, token, apiKey, api_key, privateKey, or credential (any letter case) must be the empty string, in free-form maps too (`scoring.config`, probes, affinity). Label and annotation maps reject such key names. `dailyRun.schedule` must match a five-field cron expression or an `@` macro. `image.digest` matches `^(sha256:[a-f0-9]{64})?$`.
+  - `scoring.config` is a complete scoring document in the shape of `config/scoring.yaml`, rendered to the ConfigMap `<release>-scoring` and mounted at `/etc/supertrends/scoring.yaml` in the API, worker, daily-run CronJob, and seed Job through `SUPERTRENDS_SCORING_CONFIG`, the variable the CLI and API already read. The weights live in its top-level `weights` map.
+  - `templates/validate.yaml` calls the helper `st.validate`, which `fail`s with a message starting `stokeai-supertrends:` when the weights do not sum to 100 (the tolerance of `Weights._sum_to_100`), the bundled and external database are both on, External Secrets lacks a store or key, the ingress has no host, `minReplicas` exceeds `maxReplicas`, or `seed.enabled` is used with a vendor provider. The application still validates the full document at start.
+  - `externalsecret.yaml` is a `pre-install` hook so the Secret exists before the migration hook on first install.
+  - `make helm-lint` pipes every profile through `kubeconform -strict -summary` with the datree CRDs-catalog as a second schema location and `-ignore-missing-schemas`, renders every profile with an `image.digest`, and runs six schema negative cases. CI installs kubeconform v0.8.0 with a sha256 check (versions and checksum verified against the upstream release on 2026-12-01).
+- **Alternatives rejected:** Validating weights only in the application (a bad override would install and then crash the pods); one schema regex per secret key name without a free-form walk (nested keys escape it); a `lookup` of the Secret (breaks `helm template`).
+- **Consequences:** A weight change in an override needs the whole document, which is verbose but lets the application's own validation own every other rule. `helm-uninstall` leaves the bundled Postgres PVC until the namespace or kind cluster is deleted.
+- **Status:** Accepted.
+
+### ADR-112: The in-chart LLM mock is deferred (S8-T01)
+- **Context:** Section 10.6 lists `llmMock.enabled`, `deployment-llm-mock.yaml`, and `service-llm-mock.yaml` for the kind profile. The codebase has no OpenAI-compatible mock server, and the narrative layer already falls back to templates when no gateway answers. Writing a server only for the chart would add code that is not under test elsewhere.
+- **Decision:** The chart does not ship `llmMock` values or templates. `values-kind.yaml` uses `llm.narrativeProvider: template`. The NetworkPolicy keeps an LLM egress allowance (`networkPolicy.llmEgress`, `llmEgressPorts`) for a real gateway. A mock can be added later as its own task (an `supertrends-llm-mock` entry point plus the two templates) without changing the values schema contract. The kind profile also enables `seed.enabled`, so the first read after install has a published run.
+- **Alternatives rejected:** A stub container with a shell or Python one-liner server (untested, runs as an unreviewed script in the image); a third-party mock image (adds an unpinned dependency).
+- **Consequences:** The kind loop does not exercise the openai_compatible narrative path. That path is covered by the narrative unit tests and the Stoke deployment.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -2020,7 +2039,7 @@ This section mirrors the Build and Deployment, Versioning, Environment Model, an
 | GitHub repository references (OCI `source` label, cosign identity regexps, Flux `matchOIDCIdentity.subject`, `git clone` URL, `SUPERTRENDS_SOURCE_URL`) use `mohnishbasha/stokeai-trading-supertrends`. Image, chart, package, CLI, chart directory, and namespaces keep `stokeai-supertrends` / `supertrends`. | Makefile `image-verify`, Path 1, Dockerfile label, Path 3 verify, Flux `OCIRepository` | ADR-017 |
 | Worker Deployment for manual runs: chart template `deployment-worker.yaml`, values key `worker`, Compose service `worker` in `docker-compose.local.yml`, `docker-compose.demo.yml`, `docker-compose.prod.yml`, and `docker-compose.dev.yml` (dev runs it on the host with `uv run supertrends worker`). Stage at `replicaCount: 0` also runs zero workers. | chart tree, values, Compose | ADR-020 |
 | Chart appends the in-cluster Service DNS names to `SUPERTRENDS_ALLOWED_HOSTS`; probes and `/metrics` are exempt from the Host check. | `_helpers.tpl`, `deployment-api.yaml` | ADR-024 |
-| Values keys named in the profile table but missing from the seed values are defined: `llmMock` (template `deployment-llm-mock.yaml`, kind only), `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
+| Values keys named in the profile table but missing from the seed values are defined: `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
 | Secret keys: the chart reads the `existingSecret` keys exactly as named in the seed values and owner commands (`SUPERTRENDS_API_TOKEN`, `SUPERTRENDS_MASSIVE_API_KEY`, `SUPERTRENDS_LLM_API_KEY`, `SUPERTRENDS_DATABASE_URL`, optional `SUPERTRENDS_FUNDAMENTALS_API_KEY`) via `envFrom`. Section 9.3 lists logical key names; the env var names are authoritative. | `deployment-*.yaml`, `cronjob-daily-run.yaml` | none (clarification) |
 | Make target `narrative-eval` (S5-T03): `uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)`, needs `SUPERTRENDS_LLM_BASE_URL` and `SUPERTRENDS_LLM_MODEL`; prints a JSON report (`--record DIR` saves raw responses, `--texts` includes the narratives); results are copied into `docs/NARRATIVE_EVAL.md` by hand (ADR-097). | Makefile | none (named by S5-T03) |
 | Make target `harness-validate` (S7-T04): `uv run python scripts/validate_harness_configs.py` starts each Goose, OpenCode, and Claude Code stdio config and lists the MCP tools. The Claude Code example is `integrations/claude-code/mcp.json` (copied to `.mcp.json` by the user) so it does not configure this repository. | Makefile, `integrations/` | ADR-109 |
@@ -2053,15 +2072,11 @@ worker:
     requests: { cpu: 50m, memory: 192Mi }
     limits: { cpu: "2", memory: 1536Mi }
 
-llmMock:
-  enabled: false           # kind profile only: OpenAI-compatible mock for narratives
-  image: { repository: ghcr.io/mohnishbasha/stokeai-supertrends, tag: "", digest: "" }   # same image, command: supertrends-llm-mock
-
 seed:
   enabled: false           # kind profile only: post-install Job runs fixture ingest and one run
 ```
 
-Additional chart templates: `deployment-worker.yaml`, `deployment-llm-mock.yaml` (when `llmMock.enabled`), `service-llm-mock.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). The llm mock is a console script `supertrends-llm-mock` shipped in the same wheel (dev-only behavior, deterministic canned responses that pass the numeric guard plus one forced-failure mode for fallback tests).
+Additional chart templates: `deployment-worker.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). As built (S8-T01), the llm mock (`llmMock`, `deployment-llm-mock.yaml`, `service-llm-mock.yaml`, `supertrends-llm-mock`) is deferred: ADR-112.
 
 ### 10.1 Overview
 This section is mandatory and explicit. `docs/ARCHITECTURE.md` must mirror it, and Sprint 8 produces `docs/DEPLOYMENT.md` from it. The root `Makefile` is the only documented way to build and deploy.
@@ -2429,7 +2444,7 @@ deploy/helm/stokeai-supertrends/
   Chart.yaml
   values.yaml
   values.schema.json
-  values-kind.yaml          # local kind, bundled Postgres, fixture provider, LLM mock
+  values-kind.yaml          # local kind, bundled Postgres, fixture provider, template narratives (LLM mock deferred, ADR-112)
   values-stoke.yaml         # existing k3s ARM64 cluster on DGX Spark (stage and prod)
   values-selfhost.yaml      # any single cluster, bundled Postgres, template narratives by default
   values-hosted.yaml        # AWS: external Postgres, ALB ingress, External Secrets
@@ -2438,15 +2453,12 @@ deploy/helm/stokeai-supertrends/
     configmap-scoring.yaml
     deployment-api.yaml
     deployment-worker.yaml        # manual-run worker (ADR-020)
-    deployment-llm-mock.yaml      # when llmMock.enabled (kind)
-    service-llm-mock.yaml         # when llmMock.enabled (kind)
     service.yaml
     cronjob-daily-run.yaml
     job-migrate.yaml              # pre-install, pre-upgrade hook
     job-seed.yaml                 # post-install hook when seed.enabled (kind)
     statefulset-postgres.yaml     # when postgres.enabled
     service-postgres.yaml
-    pvc.yaml
     ingress.yaml
     hpa.yaml
     pdb.yaml
@@ -2584,7 +2596,7 @@ Profiles:
 
 | Profile | Database | Provider | LLM | Exposure | Notes |
 |---|---|---|---|---|---|
-| `values-kind.yaml` | bundled | fixture | in-chart mock (`llmMock.enabled`) | port-forward | CI and local loop; seeds data and triggers a run with a post-install Job |
+| `values-kind.yaml` | bundled | fixture | template narratives (in-chart mock deferred, ADR-112) | NodePort 30080 | CI and local loop; seeds fixture sessions with a post-install Job (`seed.enabled`) |
 | `values-stoke.yaml` | bundled on `local-path` (or the class found in the inventory) | massive | Stoke gateway | `supertrends.openstoke.com` (stage: `supertrends-stage.openstoke.com`) through the tailnet service or the existing ingress found in the inventory; reachable only privately | `nodeSelector: {kubernetes.io/arch: arm64}`, ServiceMonitor and dashboard on, no GPU |
 | `values-selfhost.yaml` | bundled | massive | template (LLM optional) | ingress off by default | air-gap friendly: `global.imageRegistry` override |
 | `values-hosted.yaml` | external (AWS RDS Postgres) | massive | any OpenAI-compatible endpoint | ALB ingress with TLS | External Secrets from AWS Secrets Manager, HPA 2 to 3, PDB on, amd64 or arm64 (Graviton) |

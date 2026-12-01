@@ -93,7 +93,7 @@ def test_chart_values_schema_rejects_secret_value_in_values(setting: str) -> Non
     out = helm(None, setting)
     assert out.returncode != 0
     assert "values don't meet the specifications of the schema" in out.stderr
-    key = setting.split("=")[0].split(".")[-1].lower()
+    key = setting.split("=", maxsplit=1)[0].rsplit(".", maxsplit=1)[-1].lower()
     assert key in out.stderr.lower()
 
 
@@ -138,14 +138,20 @@ def test_chart_values_schema_rejects_weights_not_summing_to_100_in_override(tmp_
 
 
 def test_chart_scoring_override_rendered_and_mounted_everywhere(tmp_path: Path) -> None:
-    """TS-DEP-166: scoring.config becomes a ConfigMap the app accepts, mounted in api, worker, cron."""
+    """TS-DEP-166: scoring.config is a ConfigMap the app accepts, mounted in api, worker, cron."""
     docs = render("kind", values=scoring_values(), tmp=tmp_path)
     cm = one(docs, "ConfigMap", "scoring")
     parse_scoring_config(yaml.safe_load(cm["data"]["scoring.yaml"]))
     specs = dict(pod_specs(docs))
-    for name in ("Deployment/supertrends", "Deployment/supertrends-worker", "CronJob/supertrends-daily-run"):
+    for name in (
+        "Deployment/supertrends",
+        "Deployment/supertrends-worker",
+        "CronJob/supertrends-daily-run",
+    ):
         spec = specs[name]
-        assert {"name": "scoring", "configMap": {"name": "supertrends-scoring"}} in spec["volumes"], name
+        assert {"name": "scoring", "configMap": {"name": "supertrends-scoring"}} in spec[
+            "volumes"
+        ], name
         main = spec["containers"][0]
         assert any(m["name"] == "scoring" and m["readOnly"] for m in main["volumeMounts"]), name
         env = {e["name"]: e.get("value") for e in main["env"]}
@@ -195,14 +201,18 @@ def test_chart_every_profile_renders_with_an_image_digest(profile: str | None) -
     assert app
     assert all(i.endswith(f"@{DIGEST}") for i in app), app
     assert helm(profile, "image.digest=sha256:short").returncode != 0
-    assert helm(profile, f"image.digest={DIGEST.upper().replace('SHA256', 'sha256')}").returncode != 0
+    assert (
+        helm(profile, f"image.digest={DIGEST.upper().replace('SHA256', 'sha256')}").returncode != 0
+    )
 
 
 # TS-DEP-162
 @pytest.mark.parametrize("profile", [None, *PROFILES])
 def test_chart_global_image_registry_prefixes_every_image(profile: str | None) -> None:
     """TS-DEP-162: global.imageRegistry is honoured by the app, Postgres, and every hook pod."""
-    docs = render(profile, "global.imageRegistry=registry.internal:5000/mirror", "seed.enabled=false")
+    docs = render(
+        profile, "global.imageRegistry=registry.internal:5000/mirror", "seed.enabled=false"
+    )
     imgs = [c["image"] for _, c in containers(docs)]
     assert imgs
     assert all(i.startswith("registry.internal:5000/mirror/") for i in imgs), imgs
@@ -258,9 +268,12 @@ def test_chart_hosted_profile_external_database_and_external_secret() -> None:
     assert es["spec"]["target"]["name"] == "supertrends-secrets"
     assert es["spec"]["dataFrom"][0]["extract"]["key"] == "supertrends/prod"
     assert es["metadata"]["annotations"]["helm.sh/hook"] == "pre-install"
-    egress = [p for p in of_kind(docs, "NetworkPolicy") if p["metadata"]["name"].endswith("app-egress")]
+    egress = [
+        p for p in of_kind(docs, "NetworkPolicy") if p["metadata"]["name"].endswith("app-egress")
+    ]
     flat = json.dumps(egress)
-    assert "10.0.0.0/16" in flat and "5432" in flat
+    assert "10.0.0.0/16" in flat
+    assert "5432" in flat
     assert helm("hosted", "externalSecrets.remoteKey=").returncode != 0
     assert helm("hosted", "postgres.enabled=true").returncode != 0
     assert helm("hosted", "ingress.host=").returncode != 0
@@ -270,56 +283,76 @@ def test_chart_hosted_profile_external_database_and_external_secret() -> None:
 @pytest.mark.parametrize("profile", [None, *PROFILES])
 def test_chart_every_container_has_requests_and_limits(profile: str | None) -> None:
     """TS-DEP-017: every container, including hook and test pods, sets requests and limits."""
-    docs = render(profile, "seed.enabled=true", "providers.market=fixture", "providers.fundamentals=fixture")
+    docs = render(
+        profile, "seed.enabled=true", "providers.market=fixture", "providers.fundamentals=fixture"
+    )
     names = {n for n, _ in containers(docs)}
-    assert any("test-api" in n for n in names) and any("migrate" in n for n in names)
+    assert any("test-api" in n for n in names)
+    assert any("migrate" in n for n in names)
     assert any("-seed" in n for n in names)
     for name, c in containers(docs):
         res = c.get("resources", {})
         for side in ("requests", "limits"):
-            assert res.get(side, {}).get("cpu") and res[side].get("memory"), (name, c["name"])
+            assert res.get(side, {}).get("cpu"), (name, c["name"])
+            assert res[side].get("memory"), (name, c["name"])
 
 
 # TS-DEP-018
 @pytest.mark.parametrize("profile", [None, *PROFILES])
 def test_chart_automount_service_account_token_false(profile: str | None) -> None:
     """TS-DEP-018: no pod mounts a token, and the chart ServiceAccount does not either."""
-    docs = render(profile, "seed.enabled=true", "providers.market=fixture", "providers.fundamentals=fixture")
+    docs = render(
+        profile, "seed.enabled=true", "providers.market=fixture", "providers.fundamentals=fixture"
+    )
     for name, spec in pod_specs(docs):
         assert spec["automountServiceAccountToken"] is False, name
     sa = one(docs, "ServiceAccount")
     assert sa["automountServiceAccountToken"] is False
-    assert of_kind(docs, "Role") == [] and of_kind(docs, "ClusterRole") == []
+    assert of_kind(docs, "Role") == []
+    assert of_kind(docs, "ClusterRole") == []
 
 
 # TS-DEP-020
 @pytest.mark.parametrize("profile", [None, *PROFILES])
 def test_chart_migrate_job_is_pre_hook_with_lowest_job_weight(profile: str | None) -> None:
-    """TS-DEP-020: the migrate Job is a pre-install,pre-upgrade hook that runs before the other Jobs."""
-    docs = render(profile, "seed.enabled=true", "providers.market=fixture", "providers.fundamentals=fixture")
+    """TS-DEP-020: the migrate Job is a pre-install,pre-upgrade hook ordered before other Jobs."""
+    docs = render(
+        profile, "seed.enabled=true", "providers.market=fixture", "providers.fundamentals=fixture"
+    )
     jobs = of_kind(docs, "Job")
-    weights = {j["metadata"]["name"]: int(j["metadata"]["annotations"]["helm.sh/hook-weight"]) for j in jobs}
+    weights = {
+        j["metadata"]["name"]: int(j["metadata"]["annotations"]["helm.sh/hook-weight"])
+        for j in jobs
+    }
     mig = one(docs, "Job", "migrate")
     assert mig["metadata"]["annotations"]["helm.sh/hook"] == "pre-install,pre-upgrade"
     assert weights[mig["metadata"]["name"]] == min(weights.values())
-    assert [w for n, w in weights.items() if n != mig["metadata"]["name"] and w <= weights[mig["metadata"]["name"]]] == []
+    assert [
+        w
+        for n, w in weights.items()
+        if n != mig["metadata"]["name"] and w <= weights[mig["metadata"]["name"]]
+    ] == []
     seed = one(docs, "Job", "seed")
     assert seed["metadata"]["annotations"]["helm.sh/hook"] == "post-install"
 
 
 # TS-DEP-163
 def test_chart_networkpolicy_default_deny_and_allowances() -> None:
-    """TS-DEP-163: default deny plus DNS, Postgres, API ingress, provider and LLM egress, metrics."""
+    """TS-DEP-163: default deny plus DNS, Postgres, API, provider and LLM egress, metrics."""
     docs = render(
         "kind",
         "networkPolicy.metricsFrom[0].namespaceSelector.matchLabels.team=obs",
         "networkPolicy.llmEgress[0].namespaceSelector.matchLabels.team=llm",
         "networkPolicy.providerEgressCIDRs={203.0.113.0/24}",
     )
-    pols = {p["metadata"]["name"].removeprefix("supertrends-"): p["spec"] for p in of_kind(docs, "NetworkPolicy")}
+    pols = {
+        p["metadata"]["name"].removeprefix("supertrends-"): p["spec"]
+        for p in of_kind(docs, "NetworkPolicy")
+    }
     deny = pols["default-deny"]
     assert deny["policyTypes"] == ["Ingress", "Egress"]
-    assert "ingress" not in deny and "egress" not in deny
+    assert "ingress" not in deny
+    assert "egress" not in deny
     dns = pols["allow-dns"]["egress"][0]["ports"]
     assert {(p["protocol"], p["port"]) for p in dns} == {("UDP", 53), ("TCP", 53)}
     egress = pols["app-egress"]["egress"]
@@ -327,18 +360,22 @@ def test_chart_networkpolicy_default_deny_and_allowances() -> None:
     assert {5432, 8080, 443} <= ports
     assert any(r["to"][0].get("ipBlock", {}).get("cidr") == "203.0.113.0/24" for r in egress)
     assert any("llm" in json.dumps(r["to"]) for r in egress)
-    assert pols["api-ingress"]["ingress"] == [{"ports": [{"protocol": "TCP", "port": 8080}]}], "kind NodePort"
+    assert pols["api-ingress"]["ingress"] == [{"ports": [{"protocol": "TCP", "port": 8080}]}], (
+        "kind NodePort"
+    )
     assert pols["postgres-ingress"]["ingress"][0]["ports"][0]["port"] == 5432
     closed = {
         p["metadata"]["name"].removeprefix("supertrends-"): p["spec"]
         for p in of_kind(
-            render("selfhost", "networkPolicy.metricsFrom[0].namespaceSelector.matchLabels.team=obs"),
+            render(
+                "selfhost", "networkPolicy.metricsFrom[0].namespaceSelector.matchLabels.team=obs"
+            ),
             "NetworkPolicy",
         )
     }
     src = closed["api-ingress"]["ingress"][0]["from"]
     assert any("obs" in json.dumps(s) for s in src)
-    assert [p for p in of_kind(render("kind", "networkPolicy.enabled=false"), "NetworkPolicy")] == []
+    assert list(of_kind(render("kind", "networkPolicy.enabled=false"), "NetworkPolicy")) == []
 
 
 # TS-DEP-165
@@ -382,26 +419,39 @@ def test_chart_notes_carry_the_disclaimer_and_api_test_checks_latest() -> None:
     assert pod["metadata"]["annotations"]["helm.sh/hook"] == "test"
     script = " ".join(pod["spec"]["containers"][0]["args"])
     assert "/api/v1/recommendations/latest" in script
-    assert "404" in script and "no-published-run" in script
+    assert "404" in script
+    assert "no-published-run" in script
 
 
 def test_chart_seed_job_only_with_fixture_providers() -> None:
     """TS-DEP-169: job-seed renders only when enabled and refuses vendor providers."""
-    assert of_kind(render("kind", "seed.enabled=false"), "Job", ) and not any(
-        "seed" in j["metadata"]["name"] for j in of_kind(render("kind", "seed.enabled=false"), "Job")
+    assert of_kind(
+        render("kind", "seed.enabled=false"),
+        "Job",
+    )
+    assert not any(
+        "seed" in j["metadata"]["name"]
+        for j in of_kind(render("kind", "seed.enabled=false"), "Job")
     )
     seed = one(render("kind", "seed.enabled=true"), "Job", "seed")
-    env = {e["name"]: e.get("value") for e in seed["spec"]["template"]["spec"]["containers"][0]["env"]}
+    env = {
+        e["name"]: e.get("value") for e in seed["spec"]["template"]["spec"]["containers"][0]["env"]
+    }
     assert env["SUPERTRENDS_DEMO"] == "1"
     out = helm("selfhost", "seed.enabled=true")
-    assert out.returncode != 0 and "fixture providers" in out.stderr
+    assert out.returncode != 0
+    assert "fixture providers" in out.stderr
 
 
 # TS-DEP-168
 def test_make_helm_lint_runs_kubeconform_schema_negatives_and_uninstall_is_real() -> None:
     """TS-DEP-168: `make helm-lint` checks every profile with kubeconform; helm-uninstall works."""
     out = subprocess.run(
-        ["make", "-n", "helm-lint", "helm-uninstall"], cwd=REPO, capture_output=True, text=True, check=False
+        ["make", "-n", "helm-lint", "helm-uninstall"],
+        cwd=REPO,
+        capture_output=True,
+        text=True,
+        check=False,
     )
     assert out.returncode == 0, out.stderr
     text = out.stdout
@@ -413,7 +463,7 @@ def test_make_helm_lint_runs_kubeconform_schema_negatives_and_uninstall_is_real(
 
 
 def test_ci_installs_a_pinned_checksummed_kubeconform_before_helm_lint() -> None:
-    """TS-DEP-169: the CI job that runs `make helm-lint` installs kubeconform, pinned by version and sha256."""
+    """TS-DEP-169: CI installs kubeconform pinned by version and sha256 before `make helm-lint`."""
     ci = (REPO / ".github" / "workflows" / "ci.yml").read_text()
     install = ci.index("Install kubeconform")
     lint = ci.index("run: make helm-lint")
