@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Upgrade, rollback, and air-gap tests on kind (S8-T06, ARCHITECTURE section 10.6 and 10.7,
+# ADR-117). upgrade-rollback installs the chart and image built from the latest sprint-*-complete
+# tag, upgrades to this commit (migration hook), rolls back, and runs the smoke suite at each step.
+# airgap installs from a local registry with global.imageRegistry. Both need full git history for
+# the tag. Actions are pinned by SHA, tools by version and SHA-256. No cluster credentials.
+name: kind-upgrade
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "migrations/**"
+      - "deploy/helm/**"
+      - "deploy/kind/**"
+      - "Dockerfile"
+      - "scripts/upgrade-rollback-test.sh"
+      - "scripts/airgap-install-test.sh"
+      - "tests/smoke/**"
+      - ".github/workflows/kind-upgrade.yml"
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kind-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.5"
+  ORAS_VERSION: "1.4.0"
+  ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1   # linux_amd64
+  SUPERTRENDS_HOST_PORT: "18080"
+
+jobs:
+  upgrade-rollback:
+    name: kind-upgrade / upgrade-rollback
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0   # the previous version is the latest sprint-*-complete tag
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+          version: v0.33.0
+      - run: uv sync --locked
+      - name: Upgrade and rollback (previous tag to this commit, smoke at each step)
+        run: make helm-upgrade-test
+      - name: Delete the kind cluster
+        if: always()
+        run: make kind-down
+
+  airgap:
+    name: kind-upgrade / airgap
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+          version: v0.33.0
+      - name: Install oras (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/oras.tgz" \
+            "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
+          echo "${ORAS_SHA256}  $RUNNER_TEMP/oras.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/oras-bin"
+          tar -xzf "$RUNNER_TEMP/oras.tgz" -C "$RUNNER_TEMP/oras-bin" oras
+          echo "$RUNNER_TEMP/oras-bin" >> "$GITHUB_PATH"
+      - run: uv sync --locked
+      - name: Air-gap install from a local registry (global.imageRegistry)
+        run: make airgap-test

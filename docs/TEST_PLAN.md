@@ -1610,8 +1610,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-018 | `it_chart_automount_service_account_token_false` | Least privilege | A§9 | Automated (`tests/unit/test_chart_full.py::test_chart_automount_service_account_token_false`) |
 | TS-DEP-019 | `it_kind_install_helm_test_and_smoke_pass` | `make kind-up image kind-load helm-install helm-test smoke` (CI job `kind-e2e`; the run trigger lands after S3-T07/T09) | A§10, S3-T11 | Automated |
 | TS-DEP-020 | `it_kind_migration_job_runs_before_api_and_completes` | Migration hook | A§10 | Automated (`tests/unit/test_chart_full.py::test_chart_migrate_job_is_pre_hook_with_lowest_job_weight; kind run recorded in the S8-T01 PR`) |
-| TS-DEP-021 | `it_kind_upgrade_previous_chart_to_current_with_migration_then_rollback_smoke_green` | Upgrade and rollback | A§10, S8-T06 | Deferred |
-| TS-DEP-022 | `it_kind_air_gap_install_from_local_registry_with_global_image_registry` | Air gap | A§10, S8-T06 | Deferred |
+| TS-DEP-021 | `it_kind_upgrade_previous_chart_to_current_with_migration_then_rollback_smoke_green` | Upgrade and rollback | A§10, S8-T06 | Automated (`scripts/upgrade-rollback-test.sh` via `make helm-upgrade-test` and the `kind-upgrade` workflow job `upgrade-rollback`; kind run recorded in the S8-T06 PR; static wiring in `tests/unit/test_upgrade_airgap.py`) |
+| TS-DEP-022 | `it_kind_air_gap_install_from_local_registry_with_global_image_registry` | Air gap | A§10, S8-T06 | Automated (`scripts/airgap-install-test.sh` via `make airgap-test` and the `kind-upgrade` workflow job `airgap`; kind run recorded in the S8-T06 PR; static wiring in `tests/unit/test_upgrade_airgap.py`) |
 | TS-DEP-023 | `tests/unit/test_flux_manifests.py::test_flux_kustomize_build_succeeds_for_stage_and_prod_overlays` | Flux manifests | A§10, S8-T04 | Automated |
 | TS-DEP-024 | `tests/unit/test_flux_manifests.py::test_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Validation | A§10, S8-T04 | Automated |
 | TS-DEP-025 | `tests/unit/test_flux_manifests.py::test_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | Digest, remediation | A§10, S8-T04 | Automated |
@@ -1730,6 +1730,11 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-192 | `tests/unit/test_chart_stoke.py::test_stoke_inventory_script_maps_every_row_to_values_keys` | The inventory output maps each row to the values keys it resolves | A§10.6, S8-T02 | Automated |
 | TS-DEP-193 | `tests/unit/test_chart_stoke.py::test_flux_overlay_values_over_stoke_profile_pass_schema_and_render` | Stage and prod overlay `spec.values` (placeholders filled with dummies) over `values-stoke.yaml` pass the schema and render (skips without helm or kustomize when `CI` is unset) | A§10.6, S8-T02 | Automated |
 | TS-DEP-194 | `tests/unit/test_chart_stoke.py::test_private_directory_is_git_ignored` | `git check-ignore` matches `private/stoke-values.yaml` and `private/STOKE_INVENTORY.md`; `git ls-files private` is empty | A§9, S8-T02 | Automated |
+| TS-DEP-195 | `tests/unit/test_upgrade_airgap.py::test_scripts_are_strict_executable_and_shellcheck_clean` | Both S8-T06 scripts use `set -euo pipefail`, are executable, and pass shellcheck | A§10.6, S8-T06 | Automated |
+| TS-DEP-196 | `tests/unit/test_upgrade_airgap.py::test_makefile_targets_exist_with_help_comment_and_phony` | Targets `helm-upgrade-test` and `airgap-test` exist with a help comment | A§10.6, S8-T06 | Automated |
+| TS-DEP-197 | `tests/unit/test_upgrade_airgap.py::test_kind_upgrade_workflow_triggers_history_pins_and_timeouts` | `kind-upgrade.yml`: `pull_request` on src, migrations, chart, Dockerfile; push to `staging`; `fetch-depth: 0`; timeouts; pinned actions and oras checksum | A§10.7, S8-T06 | Automated |
+| TS-DEP-198 | `tests/unit/test_upgrade_airgap.py::test_upgrade_script_covers_install_upgrade_rollback_with_smoke` | Script order: install previous, smoke, upgrade (hook Job must complete), smoke, rollback, smoke; acts only on a kind context and exports the ref with `git archive` | A§10.6, S8-T06 | Automated |
+| TS-DEP-199 | `tests/unit/test_upgrade_airgap.py::test_airgap_registry_is_pinned_by_digest_and_chart_goes_through_oci` | Registry image pinned by digest, chart pushed with `helm push --plain-http`, `oras copy`, `global.imageRegistry`, no `kind load`; `cluster-airgap.yaml` adds `certs.d` and leaves `cluster.yaml` unchanged | A§10.6, S8-T06 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
