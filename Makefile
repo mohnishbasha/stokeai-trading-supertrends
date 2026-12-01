@@ -35,7 +35,7 @@ BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --buil
 export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi \
+.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
@@ -130,6 +130,9 @@ openapi: ## Regenerate docs/openapi.json and the UI client
 	uv run supertrends config export-schema --mcp --output docs/schemas/mcp-tools.json
 	@if [ -f ui/scripts/generate-api-client.sh ]; then ./ui/scripts/generate-api-client.sh; \
 	else echo "make openapi: UI client generator not present, skipped"; fi
+
+harness-validate: ## Start each Goose, OpenCode, and Claude Code stdio config and list the MCP tools
+	uv run python scripts/validate_harness_configs.py
 
 version-sync: ## Write VERSION into the checked files
 	./scripts/version-sync.sh
