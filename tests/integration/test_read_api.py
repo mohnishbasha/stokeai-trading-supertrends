@@ -31,6 +31,7 @@ from supertrends.data.models import (
     FactorScore,
     IndicatorSnapshot,
     Narrative,
+    ProviderCall,
     Recommendation,
     Run,
     Ticker,
@@ -384,6 +385,39 @@ def test_it_runs_list_detail_and_trigger(client: TestClient) -> None:
     again = client.post("/api/v1/runs", json={"date": "2026-11-13"}, headers=AUTH)
     assert again.status_code == 409
     assert again.json()["active_run_id"] == new_id
+
+
+def test_it_status_from_postgres(client: TestClient, engine: Engine) -> None:
+    """`GET /status` reads the latest and active run, bar freshness, and provider calls."""
+    body = client.get("/api/v1/status").json()
+    assert body["latest_run"]["id"] == RUN_ID
+    assert body["active_run"] is None
+    assert body["data_freshness"]["latest_bar_date"] == TRADE_DATE.isoformat()
+    ok_at = datetime(2026, 11, 16, 21, 0, tzinfo=UTC)
+    with _sessions(engine)() as s, s.begin():
+        s.add(
+            ProviderCall(provider="massive", endpoint="/a", status="200", duration_ms=5, ts=ok_at)
+        )
+        s.add(
+            ProviderCall(
+                provider="massive",
+                endpoint="/a",
+                status="503",
+                duration_ms=5,
+                ts=ok_at + timedelta(minutes=5),
+            )
+        )
+    facts = PgStore(engine, load_scoring_config(CONFIG)).status_facts()
+    assert facts.provider_calls["massive"].last_status == "503"
+    assert facts.provider_calls["massive"].last_success_at == ok_at
+    queued = client.post("/api/v1/runs", json={"date": "2026-11-16"}, headers=AUTH).json()
+    body = client.get("/api/v1/status").json()
+    assert body["active_run"] == {
+        "id": queued["run_id"],
+        "trade_date": "2026-11-16",
+        "state": "queued",
+    }
+    assert body["latest_run"]["id"] == queued["run_id"]
 
 
 def test_it_config_scoring(client: TestClient) -> None:
