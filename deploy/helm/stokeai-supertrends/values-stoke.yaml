@@ -1,14 +1,33 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
 #
-# Stoke profile (ARCHITECTURE section 10.6): generic part only. It reuses what the platform already
-# runs and installs nothing cluster-wide. Every REPLACE_FROM_STOKE_INVENTORY value comes from the
-# git-ignored private/STOKE_INVENTORY.md; S8-T02 fills them in a private overlay. No hostnames, no
-# cluster identifiers, CPU only.
+# Stoke profile (ARCHITECTURE section 10.6, ADR-116): the generic, non-identifying part. It reuses
+# what the platform already runs and installs nothing cluster-wide. CPU only, ARM64 nodes.
+#
+# Every REPLACE_FROM_STOKE_INVENTORY value is cluster specific. The real values live only in the
+# owner's Stoke GitOps repository, as a values patch layered over this file (the HelmRelease
+# values in deploy/flux). private/stoke-values.yaml (git-ignored) is the template for that patch;
+# each placeholder there names the inventory row that resolves it. No hostnames, no IPs, no
+# cluster identifiers, no model names in this file.
 env: prod
 
 nodeSelector:
   kubernetes.io/arch: arm64
+
+# The nodes are shared with GPU workloads. Requests stay small so the scheduler packs this release
+# next to them; no pod asks for a GPU or a GPU runtime class.
+api:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 512Mi }
+worker:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 1Gi }
+dailyRun:
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { cpu: "2", memory: 1536Mi }
 
 providers:
   market: massive
@@ -16,8 +35,8 @@ providers:
 
 llm:
   narrativeProvider: openai_compatible
-  baseUrl: http://REPLACE_FROM_STOKE_INVENTORY/v1
-  model: REPLACE_FROM_STOKE_INVENTORY
+  baseUrl: http://REPLACE_FROM_STOKE_INVENTORY/v1   # gateway row: in-cluster service URL
+  model: REPLACE_FROM_STOKE_INVENTORY               # gateway row: a served model name
 
 secrets:
   existingSecret: supertrends-secrets   # created by the owner or the platform secret manager
@@ -25,20 +44,34 @@ secrets:
 postgres:
   enabled: true
   storage: { size: 10Gi, storageClass: "" }   # empty: the cluster default class
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: 500m, memory: 1Gi }
+
+# Off here. The route and its host come from the GitOps patch (ingress row of the inventory).
+# Set ingress.enabled, className, host, and api.allowedHosts there.
+ingress:
+  enabled: false
 
 networkPolicy:
   enabled: true
-  metricsFrom:
+  # Peers come from the GitOps patch; the placeholders below match nothing.
+  ingressFrom:           # ingress or tailnet proxy namespace (ingress row)
     - namespaceSelector:
         matchLabels:
-          kubernetes.io/metadata.name: monitoring
-  llmEgress:
+          kubernetes.io/metadata.name: REPLACE_FROM_STOKE_INVENTORY
+  metricsFrom:           # Prometheus namespace (kube-prometheus-stack row)
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: REPLACE_FROM_STOKE_INVENTORY
+  llmEgress:             # LLM gateway namespace (gateway row)
     - namespaceSelector:
         matchLabels:
           kubernetes.io/metadata.name: REPLACE_FROM_STOKE_INVENTORY
   llmEgressPorts: [80, 443]
 
 metrics:
+  # Selector labels the Prometheus and Grafana instances use come from the GitOps patch.
   serviceMonitor: { enabled: true, labels: {} }
   prometheusRule: { enabled: true, labels: {} }
   dashboard: { enabled: true, labels: { grafana_dashboard: "1" } }
