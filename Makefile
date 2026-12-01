@@ -9,9 +9,20 @@ GH_OWNER ?= mohnishbasha
 VERSION  := $(shell tr -d '[:space:]' < VERSION)
 COMMIT   := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 CREATED  := $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-IMAGE    ?= ghcr.io/$(GH_OWNER)/stokeai-supertrends
+REGISTRY ?= ghcr.io
+IMAGE    ?= $(REGISTRY)/$(GH_OWNER)/stokeai-supertrends
+# Tag pushed by image-push. Never "latest" (ARCHITECTURE section 10.5).
+TAG      ?= sha-$(COMMIT)
 CHART    := deploy/helm/stokeai-supertrends
-CHART_REPO ?= oci://ghcr.io/$(GH_OWNER)/charts
+CHART_REPO ?= oci://$(REGISTRY)/$(GH_OWNER)/charts
+# Chart and app version for helm-package and helm-push; default to Chart.yaml (ADR-113).
+CHART_VERSION ?= $(shell sed -n 's/^version: *//p' $(CHART)/Chart.yaml | tr -d '"')
+APP_VERSION   ?=
+DIST     ?= dist
+# Reference to scan or verify (tag or, preferably, digest), and the workflow that signed it.
+IMAGE_REF ?=
+SIGNER_WORKFLOW ?= release-images.yml
+SCAN_PLATFORM ?=
 KIND_CLUSTER ?= supertrends
 RELEASE  ?= supertrends
 NAMESPACE ?= supertrends
@@ -146,14 +157,25 @@ image: ## Build the image for the local architecture
 image-multiarch: ## Build for linux/amd64 and linux/arm64 (no push)
 	docker buildx build $(BUILD_ARGS) --platform $(PLATFORMS) -t $(IMAGE):$(VERSION) .
 
-image-push: ## Build multi-arch, push, sign, attach SBOM and provenance
-	@echo "make image-push: not available until Sprint 8"
+image-push: ## Build multi-arch, push, sign, attach SBOM and provenance (REGISTRY, IMAGE, TAG override)
+	@mkdir -p $(DIST)
+	docker buildx build $(BUILD_ARGS) --platform $(PLATFORMS) -t $(IMAGE):$(TAG) \
+	  --sbom=true --provenance=mode=max --metadata-file $(DIST)/image-metadata.json --push .
+	@digest=$$(sed -n 's/.*"containerimage.digest": *"\(sha256:[0-9a-f]*\)".*/\1/p' $(DIST)/image-metadata.json); \
+	  test -n "$$digest" || { echo "no image digest in $(DIST)/image-metadata.json"; exit 1; }; \
+	  echo "digest: $$digest"; \
+	  cosign sign --yes $(IMAGE)@$$digest
 
-image-scan: ## Vulnerability scan, fails on HIGH or CRITICAL
-	@echo "make image-scan: not available until Sprint 8"
+image-scan: ## Vulnerability scan of IMAGE_REF, fails on HIGH or CRITICAL (fixed only)
+	@test -n "$(IMAGE_REF)" || { echo "usage: make image-scan IMAGE_REF=<image tag or digest>"; exit 2; }
+	trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+	  $(if $(SCAN_PLATFORM),--platform $(SCAN_PLATFORM)) $(IMAGE_REF)
 
-image-verify: ## Verify the image signature
-	@echo "make image-verify: not available until Sprint 8"
+image-verify: ## Verify the signature of IMAGE_REF (chart: SIGNER_WORKFLOW=release-chart.yml)
+	@test -n "$(IMAGE_REF)" || { echo "usage: make image-verify IMAGE_REF=<image or chart ref>"; exit 2; }
+	cosign verify $(IMAGE_REF) \
+	  --certificate-identity-regexp '^https://github.com/$(GH_OWNER)/stokeai-trading-supertrends/.github/workflows/$(SIGNER_WORKFLOW)@.*$$' \
+	  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 obs-check: ## Validate alert rules (promtool) and the Grafana dashboard import, via Docker
 	./scripts/check-observability.sh
@@ -167,11 +189,14 @@ helm-lint: ## Lint and template every profile (values.yaml and each values-<prof
 	  helm template $(RELEASE) $(CHART) -f $$f > /dev/null || exit 1; \
 	done
 
-helm-package: ## Package the chart at the current version
-	@echo "make helm-package: not available until Sprint 8"
+helm-package: ## Package the chart into dist/ (CHART_VERSION and APP_VERSION override Chart.yaml)
+	@mkdir -p $(DIST)
+	helm package $(CHART) --destination $(DIST) --version $(CHART_VERSION) \
+	  $(if $(APP_VERSION),--app-version $(APP_VERSION))
 
-helm-push: ## Push the chart to the OCI registry
-	@echo "make helm-push: not available until Sprint 8"
+helm-push: ## Push the dist/ chart package to CHART_REPO (OCI); the log keeps the digest
+	@test -f $(DIST)/stokeai-supertrends-$(CHART_VERSION).tgz || { echo "run make helm-package first"; exit 1; }
+	set -o pipefail; helm push $(DIST)/stokeai-supertrends-$(CHART_VERSION).tgz $(CHART_REPO) 2>&1 | tee $(DIST)/helm-push.log
 
 kind-up: ## Create the local kind cluster (host port from SUPERTRENDS_HOST_PORT, default 18080)
 	sed -e "s/hostPort: 18080/hostPort: $(KIND_HOST_PORT)/" \
