@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
+import pytest
 from pydantic import SecretStr
 
 from supertrends.api.routes.status import build_status, next_scheduled_run
@@ -96,3 +97,18 @@ def test_next_scheduled_run_skips_weekend() -> None:
     assert (nxt.hour, nxt.minute) == (17, 30)
     monday_noon = dt.datetime(2026, 11, 23, 17, 0, tzinfo=dt.UTC)
     assert next_scheduled_run("30 17 * * 1-5", monday_noon).date() == dt.date(2026, 11, 23)
+
+
+def test_contract_api_status_returns_version_commit_and_license_notice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TS-API-022: /healthz carries version and commit; /status carries the license notice."""
+    monkeypatch.setenv("SUPERTRENDS_VERSION", "9.8.7")
+    monkeypatch.setenv("SUPERTRENDS_COMMIT", "abc1234")
+    client, _ = make_client()
+    health = client.get("/healthz").json()
+    assert (health["version"], health["commit"]) == ("9.8.7", "abc1234")
+    license_ = client.get("/api/v1/status").json()["license"]
+    assert license_["spdx"] == "PolyForm-Noncommercial-1.0.0"
+    assert license_["notice"]
+    assert license_["source_url"].startswith("https://")
