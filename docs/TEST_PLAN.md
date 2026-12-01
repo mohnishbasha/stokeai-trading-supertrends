@@ -1615,9 +1615,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-023 | `it_flux_kustomize_build_succeeds_for_stage_and_prod_overlays` | Flux manifests | A§10, S8-T04 | Deferred |
 | TS-DEP-024 | `it_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Validation | A§10, S8-T04 | Deferred |
 | TS-DEP-025 | `it_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | Digest, remediation | A§10, S8-T04 | Deferred |
-| TS-DEP-026 | `it_release_image_scan_trivy_fails_on_seeded_critical_cve_in_test_branch` | Supply chain | A§10, S8-T03 | Deferred |
-| TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual: run the documented `cosign verify` command (`make image-verify`) after the first `staging` publish and again after the v1.0.0 release |
-| TS-DEP-028 | `it_release_sbom_and_provenance_attached_to_image_manifest` | SBOM | A§10, S8-T03 | Deferred |
+| TS-DEP-026 | `it_release_image_scan_trivy_fails_on_seeded_critical_cve_in_test_branch` | Supply chain | A§10, S8-T03 | Automated: `test_seeded_cve_check_runs_image_scan_and_asserts_failure`, `test_seeded_cve_fixture_pins_an_old_base_by_digest`; CI job `seeded-cve-check` runs the real scan (local run 2026-12-01: exit 1, 1 CRITICAL) |
+| TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual after the first `staging` publish and again after v1.0.0: `make image-verify IMAGE_REF=ghcr.io/mohnishbasha/stokeai-supertrends@<digest from the job summary>` and `make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/stokeai-supertrends@<chart digest from the job summary>`; then `docker buildx imagetools inspect ghcr.io/mohnishbasha/stokeai-supertrends@<digest> --format '{{json .SBOM}}'` and `--format '{{json .Provenance}}'` (the command shape is tested by `test_make_image_verify_pins_workflow_identity_and_oidc_issuer`) |
+| TS-DEP-028 | `it_release_sbom_and_provenance_attached_to_image_manifest` | SBOM | A§10, S8-T03 | Automated: `test_release_images_builds_both_architectures_with_sbom_and_max_provenance` checks the workflow inputs; the attached manifests are checked by TS-DEP-027 manual step `docker buildx imagetools inspect` |
 | TS-DEP-029 | `it_release_chart_pullable_from_oci_registry_at_version` | OCI chart | A§10, S9-T06 | Skipped: requires the real registry after release; manual: `helm pull oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends --version 1.0.0` |
 | TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: section 9.4 commands, record digest and result in the release PR |
 | TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published` |
@@ -1695,6 +1695,16 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/ticker/BRK.B` (dotted symbols, SYMBOL_PATTERN), `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
 | TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` paths stay problem+json 404 and `GET /mcp` is the MCP endpoint's problem+json 405 (S7-T02); `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
 | TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
+| TS-DEP-170 | `test_release_workflows_trigger_on_staging_push_version_tags_and_dispatch` | Release triggers | A§10.7, S8-T03 | Automated |
+| TS-DEP-171 | `test_release_workflows_pin_actions_by_sha_and_set_least_privilege_permissions` | Permissions, pins | A§9, S8-T03 | Automated |
+| TS-DEP-172 | `test_release_workflows_use_a_concurrency_group_per_ref_without_cancelling` | Concurrency | S8-T03 | Automated |
+| TS-DEP-173 | `test_release_images_builds_both_architectures_with_sbom_and_max_provenance` | Multi-arch, SBOM | A§10.5, S8-T03 | Automated |
+| TS-DEP-174 | `test_release_images_signs_by_digest_only_after_the_digest_scan` | Sign by digest | A§9, S8-T03 | Automated |
+| TS-DEP-175 | `test_release_images_scans_before_push_and_again_by_digest_for_each_platform` | Scan gates | ADR-113, S8-T03 | Automated |
+| TS-DEP-176 | `test_release_images_tag_must_equal_version_file` | Tag equals VERSION | A§10.16, S8-T03 | Automated |
+| TS-DEP-177 | `test_release_chart_version_scheme_staging_sha_and_tag_version` | Chart version scheme | ADR-114, S8-T03 | Automated |
+| TS-DEP-178 | `test_release_chart_pushes_to_oci_and_signs_by_digest` | Chart push and sign | ADR-114, S8-T03 | Automated |
+| TS-DEP-179 | `test_make_image_scan_fails_on_high_and_critical_and_requires_image_ref` | Scan target | ADR-113, S8-T03 | Automated |
 
 ### 10.17 Security (TS-SEC)
 

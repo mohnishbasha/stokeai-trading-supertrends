@@ -811,6 +811,30 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The job needs a Docker build (about the cost of the `demo` job). Its result appears only after a push to `staging` or a tag, so the S7-T05 acceptance (`job green on staging`) waits for the owner's promotion.
 - **Status:** Accepted.
 
+### ADR-113: Image publishing, scan gates and signing (S8-T03)
+- **Context:** S8-T03 publishes the image to GHCR for every `staging` push and release tag, with a scan gate and a signature a consumer can verify.
+- **Decision:**
+  - `.github/workflows/release-images.yml` runs on push to `staging` (tag `sha-<7 char sha>`), tags `v*` (tags `<VERSION>` and the sha tag; the git tag must equal `v<VERSION>`), and manual dispatch (which only publishes from `staging` or a `v*` tag). Never `latest`. One job has `contents: read`, `packages: write` and `id-token: write`, and nothing wider. Concurrency is per ref and does not cancel a running publish.
+  - Trivy runs twice. Gate 1 scans a local amd64 build before anything is pushed, so a finding leaves no package. Gate 2 scans the pushed digest for linux/amd64 and linux/arm64, because arm64 packages can differ. Cosign signs only after both pass, so a digest in the registry without a signature is never one that was accepted.
+  - `make image-scan IMAGE_REF=<ref>` runs `trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`. `--ignore-unfixed` skips findings with no fixed version, since the build cannot act on them; fixed HIGH and CRITICAL findings fail. There is no ignore file.
+  - The push uses `sbom: true` and `provenance: mode=max`. Cosign signs `ghcr.io/mohnishbasha/stokeai-supertrends@<digest>` keyless. The digest is a job output (`digest`) and in the job summary.
+  - `make image-push` is the local equivalent (buildx push, then `cosign sign` by digest from `--metadata-file`). `make image-verify IMAGE_REF=<ref>` runs `cosign verify` with `--certificate-identity-regexp '^https://github.com/mohnishbasha/stokeai-trading-supertrends/.github/workflows/<SIGNER_WORKFLOW>@.*$'` and issuer `https://token.actions.githubusercontent.com`; `SIGNER_WORKFLOW` is `release-images.yml` by default and `release-chart.yml` for the chart.
+  - TS-DEP-026: `tests/fixtures/seeded-cve/Dockerfile` pins `alpine:3.10` by digest (fixed CRITICAL CVE-2021-36159 in apk-tools). Workflow `seeded-cve-check.yml` builds it and requires `make image-scan` to fail and name a CVE. Run locally on 2026-12-01 with Trivy: exit 1, 1 CRITICAL.
+  - Action versions and SHAs were checked against the GitHub API on 2026-12-01.
+- **Alternatives rejected:** scanning only after push (leaves a vulnerable package in the registry); scanning only before push (misses arm64 differences); failing on unfixed findings (blocks releases with no possible fix); a `latest` tag (deployments use digests).
+- **Consequences:** Two scans cost a few minutes. A new base image CVE with a fix blocks the next publish until the digest in the Dockerfile is refreshed. Signature verification (TS-DEP-027) needs a published artifact and stays manual.
+- **Status:** Accepted.
+
+### ADR-114: Chart publishing and version scheme (S8-T03)
+- **Context:** Flux and the staging install consume the chart from `oci://ghcr.io/mohnishbasha/charts`. They need a version rule they can match.
+- **Decision:**
+  - `.github/workflows/release-chart.yml` has the same triggers as the image workflow and the same permissions. It runs `make helm-lint`, `make helm-package`, `make helm-push`, reads the digest from the `helm push` output, and signs `ghcr.io/mohnishbasha/charts/stokeai-supertrends@<digest>` with cosign keyless.
+  - Version scheme: on `staging` the chart version is `<VERSION>-sha-<7 char sha>` and appVersion is `sha-<7 char sha>` (a SemVer pre-release, so it sorts below `<VERSION>`). On tag `v<VERSION>` both are `<VERSION>`. The `Chart.yaml` version is a development placeholder; the workflow overrides it with `helm package --version` and `--app-version` through `CHART_VERSION` and `APP_VERSION`.
+  - Packages go to `dist/`. `make helm-push` logs to `dist/helm-push.log`.
+- **Alternatives rejected:** a moving `staging` chart tag (not immutable); committing the version into `Chart.yaml` per merge (noise and merge conflicts).
+- **Consequences:** The sha chart version contains the commit that was built, so a Flux semver range on `>=<VERSION>-0` selects staging builds. The chart's default image tag is overridden by appVersion or by digest in the Flux values.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -2243,7 +2267,7 @@ Build outputs:
 | Python wheel (includes the CLI) | `dist/supertrends-{VERSION}-py3-none-any.whl` | `uv build --wheel` |
 | UI bundle | `ui/dist/` | `npm --prefix ui run build` |
 | Container image | `ghcr.io/mohnishbasha/stokeai-supertrends:{VERSION}` | `make image` |
-| Helm chart package | `dist/charts/stokeai-supertrends-{VERSION}.tgz` | `make helm-package` |
+| Helm chart package | `dist/stokeai-supertrends-{VERSION}.tgz` | `make helm-package` |
 | Pi extension | `integrations/pi/dist/` | `npm --prefix integrations/pi run build` |
 
 Rules: a clean clone must build with `make setup && make build`, and CI proves it on every PR. Release builds use `make build-release` (locked dependencies, pinned toolchain through `.python-version` and `.nvmrc`). The CLI and `/healthz` report version and commit.
@@ -2412,7 +2436,7 @@ Commands:
 ```bash
 make image                 # local arch, loaded into Docker
 make image-multiarch       # both arches, proves the build
-make image-scan
+make image-scan IMAGE_REF=<ref>   # trivy, fixed HIGH and CRITICAL fail
 make image-push            # CI only: build, push, SBOM, provenance, cosign sign
 make image-verify          # what a consumer runs:
 cosign verify ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0 \
@@ -2737,8 +2761,9 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 |---|---|---|
 | `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds (Postgres service, so integration tests count), integration (Postgres service), e2e (Playwright on Compose: `make image`, `make up`, `make e2e`; the global setup publishes a run for the last completed session, failure screenshots upload as `e2e-results`), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
 | `kind-e2e.yml` | PR touching `src/`, `deploy/`, `Dockerfile`; push to `staging` | kind install, Helm tests, smoke suite, upgrade and rollback test |
-| `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag) | multi-arch build, Trivy, push to GHCR, cosign sign, SBOM and provenance |
-| `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |
+| `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag, must equal `VERSION`), manual dispatch from `staging` or a tag | as built S8-T03 (ADR-113): amd64 build and Trivy before push, multi-arch push with `sbom: true` and `provenance: mode=max`, Trivy again on the pushed digest per platform, cosign keyless sign by digest, digest as job output and in the summary; per-ref concurrency without cancel |
+| `release-chart.yml` | same as above | as built S8-T03 (ADR-114): `make helm-lint`, `make helm-package`, `make helm-push` to `oci://ghcr.io/mohnishbasha/charts`, cosign keyless sign by digest; chart version `<VERSION>-sha-<7 char sha>` on `staging`, `<VERSION>` on a tag |
+| `seeded-cve-check.yml` | PR touching the release image workflow, `Dockerfile`, `Makefile` or `tests/fixtures/seeded-cve/`; manual dispatch | builds the seeded vulnerable fixture and requires `make image-scan` to exit non-zero (TS-DEP-026, ADR-113) |
 | `release.yml` | tag `v*` | version check, full suite, calls the two workflows above, creates the GitHub Release |
 | `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data (as built S7-T05: job `harness-smoke-tests` runs `make demo`, `make harness-smoke`, and `make harness-validate`; ADR-110) |
 | `flux-validate.yml` | PR touching `deploy/flux/` | `kustomize build`, schema validation |
