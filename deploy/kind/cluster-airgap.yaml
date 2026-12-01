@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Air-gap test cluster (S8-T06, ADR-117). Same node and port mapping as cluster.yaml, plus the
+# containerd setting that reads per-registry settings from /etc/containerd/certs.d. The test script
+# then writes certs.d/<registry>/hosts.toml on each node so the local registry container is reached
+# over plain HTTP (kind docs, "local registry"). The default cluster.yaml is unchanged.
+# scripts/airgap-install-test.sh rewrites hostPort 18080 and the node image like "make kind-up".
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".registry]
+      config_path = "/etc/containerd/certs.d"
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.34.11@sha256:44e222ee2132dab25ff87301682f89eb82c7880ea3a1bf543bfe9708fd08d67d
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 18080
+        listenAddress: 127.0.0.1
+        protocol: TCP
