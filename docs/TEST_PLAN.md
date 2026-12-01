@@ -1481,27 +1481,27 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
 | TS-CLI-001 | `unit_cli_version_prints_version_and_commit_and_license_notice` | `supertrends {VERSION} ({commit})` | FR-8xx, S0-T01 | Automated |
-| TS-CLI-002 | `unit_cli_every_command_has_help_text` | `--help` for each command | FR-8xx, S7-T01 | Deferred |
-| TS-CLI-003 | `unit_cli_today_json_validates_against_api_schema` | `--json` | FR-8xx | Deferred |
-| TS-CLI-004 | `unit_cli_today_json_matches_api_payload` | Same answers as API | FR-8xx, S7 checklist | Deferred |
-| TS-CLI-005 | `unit_cli_today_text_output_includes_disclaimer` | Disclaimer | A§9 | Deferred |
-| TS-CLI-006 | `unit_cli_analyze_ticker_date_json_validates` | `analyze` | FR-8xx | Deferred |
-| TS-CLI-007 | `unit_cli_rank_top_n_limits_rows` | `rank --top` | FR-8xx | Deferred |
-| TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Deferred |
+| TS-CLI-002 | `unit_cli_every_command_has_help_text` | `--help` for each command | FR-8xx, S7-T01 | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-003 | `unit_cli_today_json_validates_against_api_schema` | `--json` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-004 | `unit_cli_today_json_matches_api_payload` | Same answers as API | FR-8xx, S7 checklist | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-005 | `unit_cli_today_text_output_includes_disclaimer` | Disclaimer | A§9 | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-006 | `unit_cli_analyze_ticker_date_json_validates` | `analyze` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-007 | `unit_cli_rank_top_n_limits_rows` | `rank --top` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Automated: tests/unit/test_cli_reads.py (remote mode); local mode by the watchlist integration tests |
 | TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
-| TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Deferred |
+| TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Automated: tests/unit/test_cli_run_daily.py |
 | TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
 | TS-CLI-012 | `test_unit_backtest_cli_prints_the_hypothetical_label_and_writes_both_files` | Label, disclaimer and both files | FR-6xx, FR-8xx | Automated |
-| TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Deferred |
-| TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Deferred |
-| TS-CLI-015 | `unit_cli_healthcheck_exits_0_when_ready_3_when_not_ready` | Exit codes | FR-8xx, A§6.2 | Deferred |
-| TS-CLI-016 | `unit_cli_usage_error_exits_2` | Bad flags | FR-8xx | Deferred |
-| TS-CLI-017 | `unit_cli_runtime_error_exits_1` | Generic error | FR-8xx | Deferred |
-| TS-CLI-018 | `unit_cli_remote_mode_api_url_and_token_env_used` | `--api-url`, `SUPERTRENDS_API_TOKEN` | FR-8xx | Deferred |
-| TS-CLI-019 | `unit_cli_remote_mode_write_without_token_exits_1_with_message` | Auth failure | FR-8xx | Deferred |
+| TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Automated: tests/unit/test_cli_reads.py; `/status` by tests/unit/api/test_status_api.py and tests/integration/test_read_api.py |
+| TS-CLI-015 | `unit_cli_healthcheck_exits_0_when_ready_3_when_not_ready` | Exit codes | FR-8xx, A§6.2 | Automated: tests/unit/test_cli_healthcheck.py |
+| TS-CLI-016 | `unit_cli_usage_error_exits_2` | Bad flags | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-017 | `unit_cli_runtime_error_exits_1` | Generic error | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-018 | `unit_cli_remote_mode_api_url_and_token_env_used` | `--api-url`, `SUPERTRENDS_API_TOKEN` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-019 | `unit_cli_remote_mode_write_without_token_exits_1_with_message` | Auth failure | FR-8xx | Automated: tests/unit/test_cli_reads.py |
 | TS-CLI-020 | `unit_cli_config_show_and_validate_unknown_key_fails_naming_key` | Config commands | FR-8xx, S0-T09 | Automated |
 | TS-CLI-021 | `unit_cli_db_migrate_and_backup_invoke_expected_operations` | DB commands | FR-8xx | Automated: `db migrate` by TS-CLI-024; `db backup` and `db prune` by TS-ING-077 to TS-ING-079 |
-| TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Deferred |
+| TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Automated: tests/unit/test_cli_reads.py (token absent from output) |
 | TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Deferred |
 | TS-CLI-024 | `unit_cli_db_migrate_prints_applied_revision_and_exits_3_when_unreachable` | `supertrends db migrate [--revision]` | A§6.2, S1-T01 | Automated |
 
