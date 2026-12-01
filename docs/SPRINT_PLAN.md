@@ -1197,7 +1197,7 @@ Retention job: intraday bars older than 90 days are deleted; daily bars, recomme
 - [x] Metrics, dashboard, and alert rules validated (`make obs-check`, and `/metrics` in kind after a CronJob run. The fallback alert fires on template-only installs, logged as GD-030)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (2026-11-30, sprint-end branch: helm-lint, helm test Succeeded, smoke 11 passed and 2 skipped; `KIND_NODE_IMAGE=kindest/node:v1.34.0`)
 - [x] Spec docs audited (PRD FR-601 to 613 and FR-910 match the code and `config/scoring.yaml`: horizons 1, 5, 10, 20, `small_sample` 20, hit definition, 5-session equity curve, 90-day intraday and 30-day `provider_calls` retention. ADR-100 to 105 are folded into the ARCHITECTURE decision log)
-- [ ] Retrospective written; tag `sprint-6-complete` pushed (retrospective written. The tag waits on the owner merges and the promotion to `staging`, GD-029)
+- [x] Retrospective written; tag `sprint-6-complete` pushed (2026-12-01, on the `staging` merge commit bcfa14f of #230, after smoke passed there; GD-029 resolved)
 
 ---
 
@@ -1303,13 +1303,13 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 
 ### Sprint 7 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
-- [ ] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint
-- [ ] CLI commands tested; `supertrends today --json` matches the API payload
-- [ ] MCP tools callable over stdio and HTTP; write tools require the token
-- [ ] Pi, Goose, OpenCode, and Claude Code integration files validated
-- [ ] Image builds, chart installs on kind, smoke suite passes against it
-- [ ] Spec docs audited
-- [ ] Retrospective written; tag `sprint-7-complete` pushed
+- [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (2026-12-01, sprint-end branch: 0 failed with the UI, 7 screens. The new "CLI and MCP parity with the API" row passes: `supertrends today --json` and `supertrends_recommend` equal `GET /recommendations/latest`, `supertrends_analyze` equals the REST analysis, and `tools/list` returns 7 tools)
+- [x] CLI commands tested; `supertrends today --json` matches the API payload (every command has `--help` and a test, exit codes 0/1/2/3, `--json` validated against the API schemas. TS-CLI-011 `ingest` against the fixture provider and TS-CLI-023 `serve` are Deferred, GD-032)
+- [x] MCP tools callable over stdio and HTTP; write tools require the token (an MCP SDK client lists and calls every tool over both transports; unauthenticated `POST /mcp` returns 401, and remote stdio writes without a token are refused; TS-MCP-001 to 013)
+- [x] Pi, Goose, OpenCode, and Claude Code integration files validated (`make harness-validate` starts each stdio entry with its own command line and gets 7 tools; Pi: Vitest with a mocked API and the TS-MCP-014 schema mirror. The Pi dev tree has high `npm audit` findings, GD-033)
+- [x] Image builds, chart installs on kind, smoke suite passes against it (2026-12-01, sprint-end branch: `make image`, kind with `KIND_NODE_IMAGE=kindest/node:v1.34.0`, helm test Succeeded, smoke 12 passed and 1 skipped (no published run before `test_run.py`); unauthenticated `POST /mcp` returns 401 in the cluster)
+- [x] Spec docs audited (PRD FR-810 to 819 match the code; FR-813 and the section 12.3 table now list the watchlist tool's `groups` input. ARCHITECTURE 6.2 and 6.3 carry as-built notes and ADR-106 to 110. TEST_PLAN TS-CLI, TS-MCP and TS-DEP-033 and 158 match the tests. DESIGN: no UI change this sprint)
+- [ ] Retrospective written; tag `sprint-7-complete` pushed (retrospective written. #234, #233 and #235 to #240 wait on the owner's merges, then the promotion to `staging`; the tag follows smoke on `staging`, GD-031, owner item #36)
 
 ---
 

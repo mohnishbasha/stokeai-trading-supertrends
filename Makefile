@@ -35,7 +35,7 @@ BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --buil
 export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi \
+.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
@@ -46,29 +46,35 @@ setup: ## Check prerequisites and install dependencies
 	@./scripts/check-prereqs.sh
 	uv sync --locked
 	npm --prefix ui ci
+	npm --prefix integrations/pi ci
 
 build: ## Build the UI and the Python wheel
 	npm --prefix ui run build
+	npm --prefix integrations/pi run build
 	uv build --wheel
 
 build-release: ## Reproducible release build (locked, clean)
-	rm -rf dist ui/dist
+	rm -rf dist ui/dist integrations/pi/dist
 	npm --prefix ui ci && npm --prefix ui run build
+	npm --prefix integrations/pi ci && npm --prefix integrations/pi run build
 	uv sync --locked --no-dev && uv build --wheel
 
 check: ## Lint, format check, type-check (Python and TypeScript)
 	uv run ruff check . && uv run ruff format --check . && uv run mypy --strict src
 	npm --prefix ui run lint && npm --prefix ui run type-check
+	npm --prefix integrations/pi run lint && npm --prefix integrations/pi run type-check
 	./ui/scripts/generate-api-client.sh --check
 	./scripts/check-versions.sh
 
 test: ## Unit tests
 	uv run pytest tests/unit tests/golden tests/narrative_eval -q
 	npm --prefix ui run test -- --run
+	npm --prefix integrations/pi run test -- --run
 
 coverage: ## Coverage with thresholds
 	uv run pytest tests/unit tests/golden tests/narrative_eval tests/integration --cov=src/supertrends --cov-report=term --cov-report=xml
 	npm --prefix ui run test -- --run --coverage
+	npm --prefix integrations/pi run test -- --run --coverage
 	uv run python scripts/check_coverage.py .coverage-thresholds.toml
 
 narrative-eval: ## Live narrative evaluation against SUPERTRENDS_LLM_BASE_URL and SUPERTRENDS_LLM_MODEL
@@ -121,8 +127,15 @@ endif
 
 openapi: ## Regenerate docs/openapi.json and the UI client
 	uv run supertrends config export-openapi --output docs/openapi.json
+	uv run supertrends config export-schema --mcp --output docs/schemas/mcp-tools.json
 	@if [ -f ui/scripts/generate-api-client.sh ]; then ./ui/scripts/generate-api-client.sh; \
 	else echo "make openapi: UI client generator not present, skipped"; fi
+
+harness-validate: ## Start each Goose, OpenCode, and Claude Code stdio config and list the MCP tools
+	uv run python scripts/validate_harness_configs.py
+
+harness-smoke: ## MCP client through every read tool against the running demo (make demo first)
+	uv run python scripts/harness_smoke.py --base-url http://localhost:$(DEMO_PORT)
 
 version-sync: ## Write VERSION into the checked files
 	./scripts/version-sync.sh

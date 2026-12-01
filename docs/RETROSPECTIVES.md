@@ -429,7 +429,7 @@ The sprint-end branch `docs/s5-sprint-end` holds this entry and the checklist. I
   - Marked Automated: the narrative scenarios (TS-NAR-015 and 201 to 208 added), TS-REG-015 to 023 and 030, TS-SCR-176 and 177, and TS-UI-027 and 028
   - TS-DEP-033 now covers the Sprint 5 demo rows
 - `docs/NARRATIVE_EVAL.md`: new, with the two local runs and a pending row for Stoke.
-- `docs/GATE_DEBT.md`: GD-023 and GD-026 to GD-028. `docs/OWNER_CHECKLIST.md`: #32 and #33.
+- `docs/GATE_DEBT.md`: GD-035 (first numbered GD-023, a duplicate) and GD-026 to GD-028. `docs/OWNER_CHECKLIST.md`: #32 and #33.
 
 ### Tests added (counts by type)
 
@@ -478,6 +478,10 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,469 to 9,263 
 ## Sprint 6: Track Record and Backtest (work done 2026-11-30)
 
 All six tasks are implemented test-first, each in its own PR with green CI, together with a small fix the sprint-end demo run turned up (#228). The agent cannot run `gh pr merge`, so every PR waits on the owner (docs/OWNER_CHECKLIST.md #34, GD-029). Until they merge, #57 to #62 stay open, `develop` is not promoted to `staging`, and `sprint-6-complete` is not pushed. The figures below were measured on the sprint-end branch `docs/s6-sprint-end`, which merges every Sprint 6 PR.
+
+**Closeout 2026-11-30:** the owner merged #222 to #229, and #57 to #62 are closed. The agent opened the promotion #230 and #231, which turns the TS-DEP-150 track-record smoke placeholder into a real check. Compose smoke on the `develop` tree gives 13 passed with #231. `sprint-6-complete` is pushed once #230 merges and smoke passes on `staging` (owner item #35, GD-029). The owner merged #231 and #230, and `sprint-6-complete` is pushed on `staging` bcfa14f (GD-029 resolved, recorded 2026-12-01).
+
+**Tagged 2026-12-01:** the owner merged the promotion #230 and then #231. Because #230 merged first, `staging` bcfa14f does not have the TS-DEP-150 check yet; it reaches `staging` with the next promotion. Compose smoke on `staging` bcfa14f: 12 passed, 1 skipped (the old track-record placeholder). Run against the same build, the `develop` smoke suite with #231 gives 13 passed. `sprint-6-complete` is pushed on bcfa14f, and GD-029 is resolved. Next time, merge the PR that adds the smoke check before the promotion, or fold the check into the promotion branch.
 
 ### What was built
 
@@ -550,3 +554,87 @@ With Postgres, Python coverage stayed at 97%. The code grew from 9,263 to 10,486
 - Keep integration tests in every CI job that reports coverage, and match client tool versions to the service image.
 - Keep asking for daily merges, or for `gh pr merge` permission, and keep the merge order current in the owner checklist.
 - The owner decides GD-013.
+
+## Sprint 7: CLI, MCP, Harnesses (work done 2026-12-01)
+
+All six tasks are implemented test-first, each in its own PR on a stack. Two extra PRs came out of the sprint: a lockfile fix (#234) and these sprint-end docs (#240). The agent cannot run `gh pr merge` (denied again on 2026-12-01), so every PR waits on the owner (docs/OWNER_CHECKLIST.md #36, GD-031). Until they merge, #63 to #68 stay open, `develop` is not promoted to `staging`, and `sprint-7-complete` is not pushed. The figures below were measured on the sprint-end branch `docs/s7-sprint-end`, the top of the stack, which holds every Sprint 7 PR.
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S7-T01 | [#63](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/63) | #233 | Typer `supertrends` CLI with every FR-810 command, `--help` on each, `--json` validated against the API schemas, and exit codes 0, 1, 2 and 3. Remote mode (`--api-url`, `SUPERTRENDS_API_TOKEN`) and local mode share one HTTP-shaped client; local mode runs the API app in process. `GET /api/v1/status` is built from stored facts (ADR-107) |
+| S7-T02 | [#64](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/64) | #235 | The MCP server on the SDK's low-level `Server` (MCP SDK 2.3), with seven tools. Input schemas are strict JSON Schema 2020-12; output schemas are generated from the API response models, with the disclaimer as a `const`. Tool results equal the REST bodies. Transports: `supertrends mcp` over stdio, and stateless Streamable HTTP at `POST /mcp` behind the bearer token. Every description ends with the FR-815 notice (ADR-108) |
+| S7-T03 | [#65](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/65) | #236 | `@stokeai-supertrends/pi-extension` on `@mariozechner/pi-agent-core` and `pi-coding-agent`. TypeBox tools mirror the exported MCP schemas, with a test that checks the mirror. It adds `/supertrends today`, `analyze` and `rank`, and streams `supertrends_run` progress through `onUpdate`. It calls the HTTP API (ADR-106) |
+| S7-T04 | [#66](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/66) | #237 | Goose, OpenCode and Claude Code configs, each with a stdio and an HTTP entry. Each README embeds its config verbatim. `make harness-validate` starts every stdio entry with its own command line and requires the seven tools (ADR-109) |
+| S7-T05 | [#67](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/67) | #238 | The `harness-smoke-tests` workflow runs on `staging`, on `v*` tags and on manual dispatch. It starts `make demo`, then an MCP client calls every read tool over HTTP and over stdio, checking each result's schema, text and structured content, and disclaimer (ADR-110) |
+| S7-T06 | [#68](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/68) | #239 | The `.agent/skills/daily-brief/` skill: `run.sh` prints today's picks from a running instance, and `SKILL.md` covers how to summarize faithfully and what must not be done. Also the demo matrix's "CLI and MCP parity with the API" row, with a fix so the token-less `/demo` tour checks only the CLI half |
+| (fix) | n/a | #234 | `cross-spawn` 7.1.2 in `ui/package-lock.json` (GHSA-ghv9-86vm-4v8m). The critical advisory failed `ci / lint-and-typecheck` on every open PR |
+
+### Spec sections updated
+
+- `docs/ARCHITECTURE.md`:
+  - ADR-106 to 110 in the decision log.
+  - As-built notes in section 6.2 (CLI) and section 6.3 (MCP tool table, transports, auth).
+  - The section 10 `harness-smoke.yml` row and the Sprint 7 demo-matrix note.
+  - GD-035 replaces the duplicate GD-023 in the ADR-097 consequences.
+- `docs/PRD.md`: FR-813 and the section 12.3 tool table list the watchlist tool's `groups` input. The audit found FR-810 to 819 otherwise consistent with the code.
+- `docs/TEST_PLAN.md`:
+  - TS-CLI-001 to 024 are Automated except TS-CLI-011 and 023 (Deferred, GD-032).
+  - TS-MCP-001 to 027 are Automated.
+  - TS-DEP-033 and TS-DEP-158 are updated.
+- `docs/openapi.json` (the status route) and `docs/schemas/mcp-tools.json` (the exported tool list) are regenerated.
+- `docs/DESIGN.md`: no change; there was no UI work this sprint.
+- `docs/GATE_DEBT.md`:
+  - GD-031 to 034 are new.
+  - GD-029 is resolved.
+  - The Sprint 5 entry that reused GD-023 is renumbered GD-035.
+- `docs/OWNER_CHECKLIST.md`: #35 is done and #36 is new.
+
+### Tests added (counts by type)
+
+Counts are on the sprint-end branch. Sprint 6's end is in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 76 (1,838 to 1,914) | CLI commands, help and exit codes. MCP schemas, executor, stdio and HTTP transports, and auth. Harness config parsers and the validator. Harness smoke result checks. The daily-brief `run.sh`. The demo parity check and its read-only mode |
+| Golden | 0 (9) | Unchanged |
+| Narrative eval | 0 (9) | Unchanged |
+| Integration | 1 (111 to 112) | Status from stored facts against Postgres |
+| Smoke | 0 (13) | On kind: 12 passed, 1 skipped (no published run before `test_run.py`) |
+| UI unit (Vitest) | 0 (598) | No UI work |
+| Pi extension (Vitest) | 51 (new) | Tools against a mocked API, slash commands, `supertrends_run` progress, and the MCP schema mirror |
+
+With Postgres, `make coverage` gives 2,036 Python tests passed and 8 skipped, 598 UI tests and 51 Pi tests.
+
+### Coverage delta
+
+- **Python, with Postgres:** 96% of statements and branches, down from 97%. The code grew from 10,486 to 11,320 statements, and 313 are missed (250 before). The new `cli` and `mcp` packages are at 91.6% of 1,125 statements. The misses are small branches spread across commands and transport error paths, not one untested area.
+- **UI:** unchanged at 96.23% of statements, 91.1% of branches and 97.65% of lines.
+- **Pi extension:** 95.68% of statements, 84.28% of branches and 97.56% of lines. The S7-T03 criterion is 70 percent.
+- Every threshold in `.coverage-thresholds.toml` passes.
+
+### What worked
+
+- Routing the CLI and MCP through the same HTTP-shaped client as remote mode made parity structural. `supertrends today --json`, `supertrends_recommend` and `GET /recommendations/latest` return the same body, and the demo parity row checks this on the live stack.
+- Generating MCP output schemas from the API response models kept the tool contract and the REST contract the same. The Pi mirror test checks the TypeScript tools against the exported schemas.
+- Validating each harness config by starting its own command line, and checking each README against its config byte for byte, means the documented snippets are the tested ones.
+- Running the demo matrix at sprint end found a real defect again. The token-less `/demo` tour would have shown the new parity row as FAIL.
+
+### What did not work
+
+- The critical `cross-spawn` advisory turned `ci / lint-and-typecheck` red on every open PR, including the unrelated #232. That needed a separate PR and a cherry-pick onto the stack.
+- Late fixes to a lower PR meant rebasing every unpushed branch above it. `THIRD_PARTY_LICENSES.md` conflicted wherever the Pi lockfile added rows, and regenerating the file fixed each conflict.
+- A full `make coverage` with Postgres takes longer than a 10-minute background slot, because the backtest perf test alone takes about 2.5 minutes. The first run was stopped by the limit and looked like a hang.
+- The parity row's unit test was adjusted to allow `POST /mcp` in read-only mode instead of asking whether the tour has a token. The API-level demo test caught the problem, but only in the full run.
+- The Pi package's dev dependency tree has high `npm audit` findings that CI does not check (GD-033).
+- The Sprint 6 backtest perf test (TS-BKT-010, a 180-second budget) took 185 seconds once on a CI runner and failed `integration-tests` on #233. A rerun was requested. The budget leaves little headroom on shared runners.
+- Merges stopped again. Every Sprint 7 PR is stacked waiting on the owner.
+
+### What to change
+
+- Audit every npm lockfile in CI (`ui/` and `integrations/pi/`), and update vulnerable lockfiles in a small PR as soon as the advisory lands, before it blocks open work.
+- Run long suites with a timeout that fits them, and look at progress before calling a run hung.
+- Watch the TS-BKT-010 timing in CI. If it fails again, profile the backtest rather than raising the budget.
+- When a test changes to accommodate new behavior, check the callers the test stands for (here, the token-less tour) before relaxing the assertion.
+- Keep asking for daily merges or for `gh pr merge` permission, and keep the merge order current in the owner checklist.

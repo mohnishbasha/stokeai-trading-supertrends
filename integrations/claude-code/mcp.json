@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "supertrends": {
+      "command": "supertrends",
+      "args": ["mcp"],
+      "env": {
+        "SUPERTRENDS_LOG_LEVEL": "warning"
+      }
+    },
+    "supertrends-http": {
+      "type": "http",
+      "url": "${SUPERTRENDS_URL:-http://127.0.0.1:8080}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SUPERTRENDS_API_TOKEN}"
+      }
+    }
+  }
+}

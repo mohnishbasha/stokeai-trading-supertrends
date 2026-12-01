@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Super Trends for Goose (https://github.com/block/goose). Copy one entry under `extensions:` in
+# ~/.config/goose/config.yaml, or add it with `goose configure`. Field names checked against the
+# Goose extension docs and source on 2026-12-01 (ADR-109).
+#
+# supertrends       stdio, local mode: Goose starts `supertrends mcp`, which serves the API in
+#                   process (needs SUPERTRENDS_DATABASE_URL and the scoring config like the CLI).
+# supertrends-http  Streamable HTTP to a running service at /mcp with the API bearer token.
+#                   Replace the placeholder with the token if your Goose version does not expand
+#                   environment variables in headers, and keep config.yaml private.
+#
+# Every tool result is informational market analysis only; Super Trends places no trades and
+# gives no personalized advice.
+extensions:
+  supertrends:
+    name: supertrends
+    description: Super Trends daily picks, analysis, rankings, and track record (informational only)
+    type: stdio
+    cmd: supertrends
+    args:
+      - mcp
+    envs:
+      SUPERTRENDS_LOG_LEVEL: warning
+    enabled: true
+    timeout: 300
+  supertrends-http:
+    name: supertrends-http
+    description: Super Trends over Streamable HTTP (informational only)
+    type: streamable_http
+    uri: http://127.0.0.1:8080/mcp
+    headers:
+      Authorization: Bearer ${SUPERTRENDS_API_TOKEN}
+    enabled: false
+    timeout: 300

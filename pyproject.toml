@@ -34,6 +34,8 @@ dependencies = [
     "exchange-calendars>=4.13.3",
     "prometheus-client>=0.21",
     "numpy>=2",
+    "mcp>=2.3",
+    "jsonschema>=4.26",
 ]
 
 [project.urls]
@@ -54,8 +56,8 @@ dev = [
     "pip-audit>=2.7",
     "pip-licenses>=5.0",
     "pytest-socket>=0.8.1",
-    "jsonschema>=4.26.0",
     "pandas>=2",
+    "types-jsonschema>=4.26",
 ]
 
 [tool.hatch.version]

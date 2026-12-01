@@ -6,7 +6,7 @@
 |---|---|---|
 | `run-tests` | `.agent/skills/run-tests/` | Run the unit test suites (Python and UI) before reporting work as done |
 | `check-types` | `.agent/skills/check-types/` | Run lint, format check, type-check, and version check |
-| `daily-brief` | `.agent/skills/daily-brief/` | Fetch the daily read from a running instance. Not available until Sprint 7 |
+| `daily-brief` | `.agent/skills/daily-brief/` | Fetch today's picks from a running instance (`SUPERTRENDS_API_URL`) and summarize them faithfully with the disclaimer; never trade or size positions |
 
 ## Skill format
 

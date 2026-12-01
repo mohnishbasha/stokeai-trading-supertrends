@@ -1481,27 +1481,27 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
 | TS-CLI-001 | `unit_cli_version_prints_version_and_commit_and_license_notice` | `supertrends {VERSION} ({commit})` | FR-8xx, S0-T01 | Automated |
-| TS-CLI-002 | `unit_cli_every_command_has_help_text` | `--help` for each command | FR-8xx, S7-T01 | Deferred |
-| TS-CLI-003 | `unit_cli_today_json_validates_against_api_schema` | `--json` | FR-8xx | Deferred |
-| TS-CLI-004 | `unit_cli_today_json_matches_api_payload` | Same answers as API | FR-8xx, S7 checklist | Deferred |
-| TS-CLI-005 | `unit_cli_today_text_output_includes_disclaimer` | Disclaimer | A§9 | Deferred |
-| TS-CLI-006 | `unit_cli_analyze_ticker_date_json_validates` | `analyze` | FR-8xx | Deferred |
-| TS-CLI-007 | `unit_cli_rank_top_n_limits_rows` | `rank --top` | FR-8xx | Deferred |
-| TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Deferred |
+| TS-CLI-002 | `unit_cli_every_command_has_help_text` | `--help` for each command | FR-8xx, S7-T01 | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-003 | `unit_cli_today_json_validates_against_api_schema` | `--json` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-004 | `unit_cli_today_json_matches_api_payload` | Same answers as API | FR-8xx, S7 checklist | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-005 | `unit_cli_today_text_output_includes_disclaimer` | Disclaimer | A§9 | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-006 | `unit_cli_analyze_ticker_date_json_validates` | `analyze` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-007 | `unit_cli_rank_top_n_limits_rows` | `rank --top` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Automated: tests/unit/test_cli_reads.py (remote mode); local mode by the watchlist integration tests |
 | TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
-| TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Deferred |
+| TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Automated: tests/unit/test_cli_run_daily.py |
 | TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
 | TS-CLI-012 | `test_unit_backtest_cli_prints_the_hypothetical_label_and_writes_both_files` | Label, disclaimer and both files | FR-6xx, FR-8xx | Automated |
-| TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Deferred |
-| TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Deferred |
-| TS-CLI-015 | `unit_cli_healthcheck_exits_0_when_ready_3_when_not_ready` | Exit codes | FR-8xx, A§6.2 | Deferred |
-| TS-CLI-016 | `unit_cli_usage_error_exits_2` | Bad flags | FR-8xx | Deferred |
-| TS-CLI-017 | `unit_cli_runtime_error_exits_1` | Generic error | FR-8xx | Deferred |
-| TS-CLI-018 | `unit_cli_remote_mode_api_url_and_token_env_used` | `--api-url`, `SUPERTRENDS_API_TOKEN` | FR-8xx | Deferred |
-| TS-CLI-019 | `unit_cli_remote_mode_write_without_token_exits_1_with_message` | Auth failure | FR-8xx | Deferred |
+| TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Automated: tests/unit/test_cli_reads.py; `/status` by tests/unit/api/test_status_api.py and tests/integration/test_read_api.py |
+| TS-CLI-015 | `unit_cli_healthcheck_exits_0_when_ready_3_when_not_ready` | Exit codes | FR-8xx, A§6.2 | Automated: tests/unit/test_cli_healthcheck.py |
+| TS-CLI-016 | `unit_cli_usage_error_exits_2` | Bad flags | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-017 | `unit_cli_runtime_error_exits_1` | Generic error | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-018 | `unit_cli_remote_mode_api_url_and_token_env_used` | `--api-url`, `SUPERTRENDS_API_TOKEN` | FR-8xx | Automated: tests/unit/test_cli_reads.py |
+| TS-CLI-019 | `unit_cli_remote_mode_write_without_token_exits_1_with_message` | Auth failure | FR-8xx | Automated: tests/unit/test_cli_reads.py |
 | TS-CLI-020 | `unit_cli_config_show_and_validate_unknown_key_fails_naming_key` | Config commands | FR-8xx, S0-T09 | Automated |
 | TS-CLI-021 | `unit_cli_db_migrate_and_backup_invoke_expected_operations` | DB commands | FR-8xx | Automated: `db migrate` by TS-CLI-024; `db backup` and `db prune` by TS-ING-077 to TS-ING-079 |
-| TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Deferred |
+| TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Automated: tests/unit/test_cli_reads.py (token absent from output) |
 | TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Deferred |
 | TS-CLI-024 | `unit_cli_db_migrate_prints_applied_revision_and_exits_3_when_unreachable` | `supertrends db migrate [--revision]` | A§6.2, S1-T01 | Automated |
 
@@ -1509,26 +1509,33 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-MCP-001 | `it_mcp_stdio_client_lists_seven_tools` | `supertrends_recommend`, `supertrends_analyze`, `supertrends_rank`, `supertrends_watchlist`, `supertrends_status`, `supertrends_track_record`, `supertrends_run` | FR-8xx, A§6.3 | Deferred |
-| TS-MCP-002 | `it_mcp_http_client_lists_seven_tools_with_bearer_token` | Streamable HTTP at `/mcp` | FR-8xx, A§6.3 | Deferred |
-| TS-MCP-003 | `it_mcp_recommend_returns_picks_with_evidence_and_disclaimer` | US-015 | US-015, FR-8xx | Deferred |
-| TS-MCP-004 | `it_mcp_analyze_returns_full_factor_breakdown_and_levels` | US-016 | US-016, FR-8xx | Deferred |
-| TS-MCP-005 | `it_mcp_rank_top_n_returns_ranked_list` | Rank | FR-8xx | Deferred |
-| TS-MCP-006 | `it_mcp_status_and_track_record_return_expected_shape` | Read tools | FR-8xx | Deferred |
-| TS-MCP-007 | `it_mcp_watchlist_add_remove_over_http_without_token_returns_error` | Write tool auth | FR-8xx, A§9 | Deferred |
-| TS-MCP-008 | `it_mcp_run_over_http_without_token_returns_error` | Write tool auth | FR-8xx | Deferred |
-| TS-MCP-009 | `contract_mcp_tool_schemas_strict_no_additional_properties` | Strict schemas | FR-8xx, S7-T02 | Deferred |
-| TS-MCP-010 | `contract_mcp_every_tool_description_ends_with_informational_notice` | "Informational market analysis only..." | FR-8xx, A§9 | Deferred |
-| TS-MCP-011 | `contract_mcp_every_pick_result_includes_disclaimer` | Disclaimer | A§9 | Deferred |
-| TS-MCP-012 | `contract_mcp_invalid_ticker_input_rejected_by_schema` | Input validation | FR-8xx | Deferred |
-| TS-MCP-013 | `it_mcp_no_trade_or_sizing_fields_in_any_tool_output` | No order instructions | A§9 | Deferred |
-| TS-MCP-014 | `unit_pi_extension_tools_mirror_mcp_tool_schemas` | TypeBox mirrors MCP | FR-8xx, S7-T03 | Deferred |
-| TS-MCP-015 | `unit_pi_extension_slash_commands_call_http_api_mocked` | `/supertrends today`, `analyze`, `rank` | S7-T03 | Deferred |
-| TS-MCP-016 | `unit_pi_extension_run_streams_progress_through_on_update` | Progress | S7-T03 | Deferred |
-| TS-MCP-017 | `it_harness_goose_opencode_claude_code_configs_start_stdio_server_and_list_tools` | Config validation script | S7-T04 | Deferred |
-| TS-MCP-018 | `it_harness_smoke_mcp_client_runs_all_read_tools_on_staging_and_tags` | CI `harness-smoke-tests` | S7-T05 | Deferred |
-| TS-MCP-019 | `unit_agent_skill_daily_brief_run_sh_prints_picks_from_running_instance` | Skill script | S7-T06 | Deferred |
+| TS-MCP-001 | `it_mcp_stdio_client_lists_seven_tools` | `supertrends_recommend`, `supertrends_analyze`, `supertrends_rank`, `supertrends_watchlist`, `supertrends_status`, `supertrends_track_record`, `supertrends_run` | FR-8xx, A§6.3 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-002 | `it_mcp_http_client_lists_seven_tools_with_bearer_token` | Streamable HTTP at `/mcp` | FR-8xx, A§6.3 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-003 | `it_mcp_recommend_returns_picks_with_evidence_and_disclaimer` | US-015 | US-015, FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-004 | `it_mcp_analyze_returns_full_factor_breakdown_and_levels` | US-016 | US-016, FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-005 | `it_mcp_rank_top_n_returns_ranked_list` | Rank | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-006 | `it_mcp_status_and_track_record_return_expected_shape` | Read tools | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-007 | `it_mcp_watchlist_add_remove_over_http_without_token_returns_error` | Write tool auth | FR-8xx, A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-008 | `it_mcp_run_over_http_without_token_returns_error` | Write tool auth | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-009 | `contract_mcp_tool_schemas_strict_no_additional_properties` | Strict schemas | FR-8xx, S7-T02 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-010 | `contract_mcp_every_tool_description_ends_with_informational_notice` | "Informational market analysis only..." | FR-8xx, A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-011 | `contract_mcp_every_pick_result_includes_disclaimer` | Disclaimer | A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-012 | `contract_mcp_invalid_ticker_input_rejected_by_schema` | Input validation | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-013 | `it_mcp_no_trade_or_sizing_fields_in_any_tool_output` | No order instructions | A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-014 | `unit_pi_extension_tools_mirror_mcp_tool_schemas` | TypeBox mirrors MCP | FR-8xx, S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-015 | `unit_pi_extension_slash_commands_call_http_api_mocked` | `/supertrends today`, `analyze`, `rank` | S7-T03 | Automated: `integrations/pi/tests/extension.test.ts` |
+| TS-MCP-016 | `unit_pi_extension_run_streams_progress_through_on_update` | Progress | S7-T03 | Automated: `integrations/pi/tests/run.test.ts` |
+| TS-MCP-017 | `it_harness_goose_opencode_claude_code_configs_start_stdio_server_and_list_tools` | Config validation script | S7-T04 | Automated: `tests/unit/test_harness_configs.py` (`make harness-validate`) |
+| TS-MCP-018 | `it_harness_smoke_mcp_client_runs_all_read_tools_on_staging_and_tags` | CI `harness-smoke-tests` | S7-T05 | Automated: `scripts/harness_smoke.py` in `.github/workflows/harness-smoke.yml` (`make harness-smoke`; checks unit-tested in `tests/unit/test_harness_smoke.py`) |
+| TS-MCP-019 | `unit_agent_skill_daily_brief_run_sh_prints_picks_from_running_instance` | Skill script | S7-T06 | Automated: `tests/unit/test_scripts.py` (fake CLI); checked by hand against `make demo` on 2026-12-01 |
 | TS-MCP-020 | `unit_agent_skills_run_tests_and_check_types_run_sh_exit_0` | Agent harness skills | S0-T07 | Automated |
+| TS-MCP-021 | `unit_pi_extension_picks_results_keep_api_disclaimer_and_text_ends_with_it` | Recommend, analyze, rank, track record | FR-805, S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-022 | `unit_pi_extension_rank_pages_by_200_to_reach_top_and_validates_bounds` | `top` 1..300 | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-023 | `unit_pi_extension_validates_date_and_ticker_and_uppercases_before_call` | No API call on bad input | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-024 | `unit_pi_extension_watchlist_writes_need_token_and_send_bearer` | list, add, remove | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-025 | `unit_pi_extension_api_problem_json_surfaces_title_and_detail_without_token` | RFC 9457 errors, unreachable API | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-026 | `unit_pi_extension_run_market_closed_already_running_failed_abort_and_timeout` | Non-happy run paths | S7-T03 | Automated: `integrations/pi/tests/run.test.ts` |
+| TS-MCP-027 | `unit_pi_extension_config_env_defaults_and_extension_registers_tools_and_command` | `SUPERTRENDS_API_URL`, `SUPERTRENDS_API_TOKEN` | S7-T03 | Automated: `integrations/pi/tests/extension.test.ts` |
 
 ### 10.15 Operations and run state machine (TS-OPS)
 
@@ -1615,7 +1622,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: section 9.4 commands, record digest and result in the release PR |
 | TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published` |
 | TS-DEP-032 | `demo_compose_runs_app_worker_and_a_one_shot_seed_in_demo_mode`, `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data`, `make_demo_builds_starts_and_prints_the_url`, `ci_demo_job_runs_make_demo_then_demo_verify_and_uploads_the_report` | Demo mode: Compose wiring, demo watchlist with one excluded ticker, `make demo` ends with the URL; CI job `demo` runs it live and logs the duration (3-minute budget) | A§10, S3-T13 | Automated |
-| TS-DEP-033 | `demo_verify_rows_up_to_sprint_5_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, rows checked by Sprint 5 PASS (narrative numeric guard and source, weights sum to 100 with regime, market-regime shift and event risk; the broken narrative and weights fakes FAIL only their row), later-sprint rows SKIP, exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed | A§10, S3-T13, S4-T09 | Automated |
+| TS-DEP-033 | `demo_verify_rows_up_to_sprint_7_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, rows checked by Sprint 7 PASS (narrative numeric guard and source, weights sum to 100 with regime, market-regime shift and event risk; the broken narrative and weights fakes FAIL only their row), later-sprint rows SKIP, the read-only mode sends only GET requests (the parity row checks the CLI half and leaves `POST /mcp` to `make demo-verify`), exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed | A§10, S3-T13, S4-T09 | Automated |
 | TS-DEP-034 | `unit_demo_mode_cannot_use_a_real_provider`, `unit_demo_seed_requires_demo_mode` | Guard: demo mode with a real provider is a configuration error; the seed refuses to run without `SUPERTRENDS_DEMO=1` | A§10, S3-T13 | Automated |
 | TS-DEP-035 | `unit_demo_seed_replays_the_last_60_sessions_in_order`, `unit_demo_seed_skips_published_dates_and_honours_days`, `unit_demo_seed_failed_run_exits_1`, `demo_verify_replayed_history_needs_60_published_days` | Seed: the last 60 XNYS sessions oldest first with trigger `demo`, resumable, a failed run exits 1; the live replay through the real orchestrator is CI job `demo` (matrix row "Replayed history") | A§10, S3-T13 | Automated |
 | TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction` | Synthetic tickers constructed for it | A§10, S3-T13 | Deferred: the fixture universe gives 1 buy and 2 sells; reshaping it changes the golden hashes (GATE_DEBT GD-021) |
@@ -1678,7 +1685,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-147 | `smoke_watchlist_writes_without_token_are_401` | The same writes without the token are 401 and change nothing | 9.1 check 4, S3-T12 | Automated |
 | TS-DEP-148 | `smoke_ui_shell_served` | `/` serves the UI shell | 9.1 check 7, S3-T12 | Automated |
 | TS-DEP-149 | `smoke_ui_root_shows_as_of_date_and_disclaimer` | `/` loads a bundle carrying the "As of" line and the disclaimer, and `recommendations/latest` serves the date and the disclaimer; `tests/smoke/test_health.py`. The rendered page is asserted in a browser by `ui/tests/e2e/stack/shell.spec.ts` and `us001-today.spec.ts` | 9.1 check 7 | Automated |
-| TS-DEP-150 | `smoke_track_record_responds_with_sample_sizes` | Skipped until `GET /api/v1/track-record` exists (S6) | 9.1 check 6 | Skipped: track record arrives in Sprint 6; manual: `curl -fsS $BASE/api/v1/track-record` |
+| TS-DEP-150 | `smoke_track_record_responds_with_sample_sizes` | `GET /api/v1/track-record` returns 200 with `benchmark` SPY, a row for buy and sell at 1, 5, 10 and 20 sessions, and every row has an integer `n` and `small_sample` true exactly when `n` is below `track_record.small_sample` in `config/scoring.yaml` | 9.1 check 6 | Automated |
 | TS-DEP-151 | `unit_dependabot_never_bumps_the_postgres_major` | Compose Postgres stays on the major that CI and the chart pin; majors are an owner decision | fix | Automated |
 | TS-DEP-152 | `unit_worker_loop_beats_before_every_poll` | The worker touches its heartbeat before each poll | ADR-075, S3-T12 | Automated |
 | TS-DEP-153 | `unit_compose_worker_heartbeat_healthcheck_fixture_watchlist` | The Compose worker healthcheck reads the heartbeat on its tmpfs; app and worker seed the fixture watchlist | ADR-075, S3-T12 | Automated |
@@ -1686,7 +1693,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-155 | `unit_ui_assets_served_with_immutable_year_long_cache` | `/assets/app-abc123.js` returns 200 with `Cache-Control: public, max-age=31536000, immutable` | A§6.1, A§10, S4-T07 | Automated |
 | TS-DEP-156 | `unit_ui_index_html_served_with_no_cache` | `/` and `/index.html` return the shell with `Cache-Control: no-cache` | A§6.1, S4-T07 | Automated |
 | TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/ticker/BRK.B` (dotted symbols, SYMBOL_PATTERN), `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
-| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` and `/mcp` stay problem+json 404; `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
+| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` paths stay problem+json 404 and `GET /mcp` is the MCP endpoint's problem+json 405 (S7-T02); `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
 | TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
 
 ### 10.17 Security (TS-SEC)

@@ -211,6 +211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version, runs, freshness, health
+         * @description Latest and active run, data freshness, provider and LLM health (no secrets, no picks).
+         */
+        get: operations["status_api_v1_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tickers/{symbol}/analysis": {
         parameters: {
             query?: never;
@@ -438,6 +458,21 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActiveRun
+         * @description The run currently queued or executing; `state` is the current step.
+         */
+        ActiveRun: {
+            /** Id */
+            id: string;
+            /** State */
+            state: string;
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
+        };
         /**
          * AddItemRequest
          * @description Body of POST /watchlist/items.
@@ -729,6 +764,18 @@ export interface components {
             slug: string;
         };
         /**
+         * DataFreshness
+         * @description Freshness facts the StaleBanner reads (DESIGN.md).
+         */
+        DataFreshness: {
+            /** Latest Bar Date */
+            latest_bar_date: string | null;
+            /** Seconds Since Session Close */
+            seconds_since_session_close: number;
+            /** Stale Tickers */
+            stale_tickers: number;
+        };
+        /**
          * DemoFunction
          * @description One row of the demo matrix with its live status.
          */
@@ -924,6 +971,37 @@ export interface components {
             type: string;
         };
         /**
+         * LicenseOut
+         * @description The license notice (ADR-016).
+         */
+        LicenseOut: {
+            /** Notice */
+            notice: string;
+            /** Source Url */
+            source_url: string;
+            /** Spdx */
+            spdx: string;
+        };
+        /**
+         * LlmHealth
+         * @description The narrative provider. `template_fallback_last_run` is the template share (0..1).
+         */
+        LlmHealth: {
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Model */
+            model: string | null;
+            /** Provider */
+            provider: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded" | "unconfigured" | "unreachable";
+            /** Template Fallback Last Run */
+            template_fallback_last_run?: number | null;
+        };
+        /**
          * MarketClosedResponse
          * @description No session to run today (200).
          */
@@ -1045,6 +1123,33 @@ export interface components {
              * @enum {string}
              */
             side: "buy" | "sell";
+        };
+        /**
+         * ProviderHealth
+         * @description One data provider: health and the last successful call (never a secret).
+         */
+        ProviderHealth: {
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: boolean;
+            } | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "degraded" | "unconfigured" | "unreachable";
+        };
+        /**
+         * ProvidersOut
+         * @description Market and fundamentals providers.
+         */
+        ProvidersOut: {
+            fundamentals: components["schemas"]["ProviderHealth"];
+            market: components["schemas"]["ProviderHealth"];
         };
         /**
          * RankingItem
@@ -1298,12 +1403,70 @@ export interface components {
             trade_date: string;
         };
         /**
+         * ScoringRef
+         * @description The active scoring config.
+         */
+        ScoringRef: {
+            /** Hash */
+            hash: string;
+            /** Version */
+            version: number;
+        };
+        /**
          * SetGroupsRequest
          * @description Body of PUT /watchlist/items/{symbol}/groups.
          */
         SetGroupsRequest: {
             /** Groups */
             groups: string[];
+        };
+        /**
+         * StatusResponse
+         * @description `GET /api/v1/status`: version, license, runs, freshness, provider and LLM health.
+         */
+        StatusResponse: {
+            active_run: components["schemas"]["ActiveRun"] | null;
+            /** Commit */
+            commit: string;
+            data_freshness: components["schemas"]["DataFreshness"];
+            /** Demo */
+            demo: boolean;
+            /** Env */
+            env: string;
+            /**
+             * Last Completed Session
+             * Format: date
+             */
+            last_completed_session: string;
+            latest_run: components["schemas"]["StatusRun"] | null;
+            license: components["schemas"]["LicenseOut"];
+            llm: components["schemas"]["LlmHealth"];
+            /**
+             * Next Scheduled Run
+             * Format: date-time
+             */
+            next_scheduled_run: string;
+            providers: components["schemas"]["ProvidersOut"];
+            scoring: components["schemas"]["ScoringRef"];
+            /** Version */
+            version: string;
+        };
+        /**
+         * StatusRun
+         * @description The latest run in any state.
+         */
+        StatusRun: {
+            /** Id */
+            id: string;
+            /** Published At */
+            published_at?: string | null;
+            /** State */
+            state: string;
+            /**
+             * Trade Date
+             * Format: date
+             */
+            trade_date: string;
         };
         /**
          * SummaryCounts
@@ -1906,6 +2069,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    status_api_v1_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatusResponse"];
                 };
             };
         };
