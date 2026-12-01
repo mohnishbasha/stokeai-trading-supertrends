@@ -867,6 +867,17 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Updating Flux or the chart values keys means updating the base values and the catalog commit. The datreeio catalog is third party, pinned by commit.
 - **Status:** Accepted.
 
+### ADR-116: Stoke profile and inventory handling (S8-T02)
+- **Context:** The owner has not yet run `scripts/stoke-inventory.sh` (owner checklist item 4), so no cluster value is known. The repository is public, so the profile must hold no cluster identifiers.
+- **Decision:**
+  - `values-stoke.yaml` carries only generic settings: arm64 `nodeSelector`, small requests and limits for a shared node, CPU only, ServiceMonitor, PrometheusRule and dashboard on, NetworkPolicy on, ingress off (the host comes from the GitOps patch), bundled Postgres with an empty `storageClass` (cluster default). Cluster-specific values are `REPLACE_FROM_STOKE_INVENTORY` placeholders: LLM base URL and model, and the namespace selectors for ingress, metrics and LLM egress. The previous draft named a monitoring namespace; it is now a placeholder.
+  - `private/stoke-values.yaml` (git-ignored) is the owner's patch template with one `REPLACE_` key per cluster-specific value and a comment naming the inventory row that resolves it; `private/README.md` describes the copy step into the GitOps repository. All keys stay unresolved until the inventory runs. Each is an owner checklist entry.
+  - `scripts/stoke-inventory.sh` now ends its output with a "Where each row goes" list mapping each row to values keys. It stays read-only and keeps the 10-row table.
+  - Classification from the expected table, to be confirmed by the inventory: REUSE for Kubernetes, Flux, the LLM gateway, kube-prometheus-stack, storage class, ingress or tailnet, secret management when present, and NetworkPolicy enforcement when enforced. NOT NEEDED for the Postgres operator and GPU Operator or KubeRay. No INSTALL item is planned, so no INSTALL ADR is needed. If the inventory reports INSTALL for a row, a new ADR must justify it.
+  - Images in the Stoke render: the app image is built for `linux/amd64` and `linux/arm64` (Makefile `PLATFORMS`, `ci.yml` build step; the signed release workflow is S8-T03). The pinned Postgres digest is a manifest list. `docker buildx imagetools inspect postgres@sha256:40865bc8...b536` on 2026-12-01 listed `linux/386`, `linux/amd64`, `linux/arm/v7`, `linux/arm64/v8`, `linux/ppc64le`. TS-DEP-014 asserts the rendered image set equals these two references.
+- **Consequences:** TS-DEP-190 to TS-DEP-194 cover the profile. The overlay test fills placeholders with dummies, so a schema regression in the overlay values fails CI before the owner patches them.
+- **Status:** Accepted.
+
 ---
 
 ### ADR-117: Upgrade, rollback, and air-gap tests on kind (S8-T06)
@@ -2648,6 +2659,8 @@ Profiles:
 | `values-stoke.yaml` | bundled on `local-path` (or the class found in the inventory) | massive | Stoke gateway | `supertrends.openstoke.com` (stage: `supertrends-stage.openstoke.com`) through the tailnet service or the existing ingress found in the inventory; reachable only privately | `nodeSelector: {kubernetes.io/arch: arm64}`, ServiceMonitor and dashboard on, no GPU |
 | `values-selfhost.yaml` | bundled | massive | template (LLM optional) | ingress off by default | air-gap friendly: `global.imageRegistry` override |
 | `values-hosted.yaml` | external (AWS RDS Postgres) | massive | any OpenAI-compatible endpoint | ALB ingress with TLS | External Secrets from AWS Secrets Manager, HPA 2 to 3, PDB on, amd64 or arm64 (Graviton) |
+
+As built (S8-T02, ADR-116): `values-stoke.yaml` holds only generic settings and `REPLACE_FROM_STOKE_INVENTORY` placeholders (LLM URL and model, namespace selectors). The hostnames in the table above are the intended values; they are set only in the Stoke GitOps patch (template: git-ignored `private/stoke-values.yaml`), never in this repository. Ingress is off in the profile. The inventory output ends with a "Where each row goes" list that maps rows to values keys. No INSTALL item is planned.
 
 **Stoke profile and inventory.** Stoke already runs a platform. Super Trends reuses it and installs nothing cluster-wide. `scripts/stoke-inventory.sh` (read-only) writes `private/STOKE_INVENTORY.md` (git-ignored) with one row per dependency:
 
