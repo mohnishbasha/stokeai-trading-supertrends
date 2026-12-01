@@ -1432,7 +1432,7 @@ Local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets
 - [x] Staging on Stoke healthy and smoke-tested, or blocked only on recorded owner actions (blocked on owner checklist items 4, 5, 7 and 38; the bundle and verification tooling are built and tested, #248; GD-037)
 - [x] Upgrade and rollback test green (`kind-upgrade` workflow: sprint-7-complete to this commit on kind, migrate hook, smoke, `helm rollback`, smoke; green on #247 and #248)
 - [x] `docs/DEPLOYMENT.md` complete and `docs/ARCHITECTURE.md` deployment chapter matches it (#249; every command is run by CI or marked owner, cluster only, enforced by `tests/unit/test_deployment_doc.py`; a second agent session brought up kind from a clean clone using only the guide, TS-DEP-223)
-- [ ] Retrospective written; tag `sprint-8-complete` pushed
+- [ ] Retrospective written; tag `sprint-8-complete` pushed (retrospective written; tag waits on the promotion merge, GD-039)
 
 ## Sprint 9: Release v1.0.0
 
