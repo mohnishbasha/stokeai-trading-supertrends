@@ -714,3 +714,20 @@ With Postgres, `make coverage` gives 2,191 Python tests passed and 9 skipped, 59
 - Run `git rerere forget` on conflicted files before resolving a merge again, or turn rerere off in agent worktrees.
 - For release-only workflows, add a `workflow_dispatch` dry run that builds, scans and signs to a scratch tag, so the pipeline is proven before the first real promotion.
 - Keep owner-only steps in one script with a record file, as `stoke-stage-verify.sh` does, so the owner's run produces the evidence the sprint record needs.
+
+### Closeout (2026-12-01)
+
+The owner merged #250 into `develop` and #251 into `staging`, both as merge commits (0dbae19). Issues #69 to #75 are closed. On `staging` 0dbae19:
+- Compose smoke passed: 12 passed, 1 skipped (no published run before `test_run.py`).
+- `harness-smoke`, `kind-upgrade` and `flux-validate` were green.
+- `ci` passed every job except `integration-tests`, where the TS-BKT-010 backtest perf test took 238 seconds against its 180-second budget (GD-040, rerun requested).
+
+`sprint-8-complete` is pushed on 0dbae19, and GD-039 is resolved.
+
+The first `staging` push was also the first real run of the release workflows. Both failed before publishing anything:
+- `release-chart` failed at Lint because kubeconform was not installed.
+- `release-images` failed at the pre-push Trivy gate on fixed HIGH CVEs in the Debian base (libpam, libzstd and zlib).
+
+#252 fixes both and adds TS-DEP-224 and 225. A local build and Trivy scan of the fixed image pass. The owner merged #252 into `develop`. The signed publish and `cosign verify` wait for the next promotion (GD-038, owner item 40).
+
+Lesson: the release workflows had never run end to end before `staging`. Unit tests checked their structure, not their runtime dependencies. The "What to change" item for a `workflow_dispatch` dry run would have caught both failures before the promotion.
