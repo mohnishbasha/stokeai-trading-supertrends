@@ -479,6 +479,8 @@ With Postgres, Python coverage stayed at 97%. The code grew from 8,469 to 9,263 
 
 All six tasks are implemented test-first, each in its own PR with green CI, together with a small fix the sprint-end demo run turned up (#228). The agent cannot run `gh pr merge`, so every PR waits on the owner (docs/OWNER_CHECKLIST.md #34, GD-029). Until they merge, #57 to #62 stay open, `develop` is not promoted to `staging`, and `sprint-6-complete` is not pushed. The figures below were measured on the sprint-end branch `docs/s6-sprint-end`, which merges every Sprint 6 PR.
 
+**Closeout 2026-11-30:** the owner merged #222 to #229, and #57 to #62 are closed. The agent opened the promotion #230 and #231, which turns the TS-DEP-150 track-record smoke placeholder into a real check. Compose smoke on the `develop` tree gives 13 passed with #231. `sprint-6-complete` is pushed once #230 merges and smoke passes on `staging` (owner item #35, GD-029).
+
 ### What was built
 
 | Task | Issue | PR | Summary |
