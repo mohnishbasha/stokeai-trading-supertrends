@@ -65,9 +65,7 @@ def _secret_set(value: Any) -> bool:
     return bool(value.get_secret_value()) if value is not None else False
 
 
-def _provider(
-    name: str, key_set: bool, calls: Mapping[str, ProviderCallFacts]
-) -> m.ProviderHealth:
+def _provider(name: str, key_set: bool, calls: Mapping[str, ProviderCallFacts]) -> m.ProviderHealth:
     if name == "fixture":
         return m.ProviderHealth(name=name, status="ok")
     if not key_set:
