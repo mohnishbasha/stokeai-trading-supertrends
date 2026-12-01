@@ -891,6 +891,16 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Between sprint-7-complete and this commit no migration file differs, so the hook runs with nothing to apply and the alembic head is the same (`0002`); the test asserts the hook and the head, and begins to cover a real schema change when one lands. Local run on kind v0.30 (node v1.34.0, arm64): `make helm-upgrade-test` passed (smoke 12 passed 1 skipped on sprint-7-complete, 13 passed after upgrade, 13 passed after rollback; head 0002 throughout); `make airgap-test` passed in 3 minutes (helm test both suites Succeeded, pod images `supertrends-registry:5000/...` only, smoke 13 passed). The `--force-replace` bridge can go once the previous ref has a ServiceAccount.
 - **Status:** Accepted.
 
+### ADR-118: Stoke staging deploy without cluster access (S8-T05)
+- **Context:** S8-T05 asks for the `supertrends-stage` overlay as a pull request to the Stoke GitOps repository, then health, `helm test`, smoke, a fixture run, a real-provider run, and a rollback drill on Stoke. The agent has no Stoke credentials and no access to the GitOps repository, and `scripts/stoke-inventory.sh` has not run (owner checklist item 4). No `staging` push has published a `sha-` chart yet, so the chart version and image digest are unknown.
+- **Decision:**
+  - `scripts/stoke_gitops_bundle.py` (`make stoke-gitops-bundle CHART_VERSION= IMAGE_DIGEST= [PROVIDER=fixture|massive]`) writes a self-contained Kustomize directory to git-ignored `private/gitops/supertrends-stage/`: a copy of `deploy/flux/base`, a Kustomization with namespace `supertrends-stage`, a HelmRelease patch holding the `common` and `stage` sections of `private/stoke-values.yaml` (stage wins), the image digest and the provider, and an OCIRepository patch pinning the exact `sha-` chart. It refuses a release version, a malformed digest, and any output path inside the repository outside `private/`. It lists unresolved `REPLACE_` placeholders by name only (values are never printed), and `--strict` fails while any is left. It runs `kustomize build` on the output when kustomize is installed. The owner copies the directory into the GitOps repository and opens the pull request; that pull request is the S8-T05 pull request.
+  - The first deploy uses `PROVIDER=fixture` (the image carries the fixture data), so health, `helm test`, smoke and a run can pass before the provider key exists. Re-running the bundle with `PROVIDER=massive` after the owner creates the API key Secret is the real-provider step.
+  - `scripts/stoke-stage-verify.sh` (`make stoke-stage-verify KUBE_CONTEXT= STAGE_URL= [ROLLBACK=1] [RUN=0]`) runs on the owner's machine: `flux reconcile` and waits for the HelmRelease and API Deployment, `helm test`, the smoke suite, `supertrends run daily` in remote mode for the last completed session, and, only with `ROLLBACK=1`, `flux suspend`, `helm rollback` to the previous revision, smoke, `flux resume` (resume runs even when the rollback or smoke fails; the drill needs two revisions). It refuses a missing context or URL and the production namespace, names the context on every `kubectl` and `helm` call, reads the write token from the `<release>-credentials` Secret into the environment only, and appends PASS or FAIL per step to `private/stoke-stage-record.md`.
+- **Alternatives rejected:** committing a filled `supertrends-stage` overlay (cluster values in a public repository); a semver range for stage (ADR-115); making the rollback drill part of every verification (it changes the live release, so it is opt-in).
+- **Consequences:** TS-DEP-200 to 214 cover the bundle and the verification script with stub `kubectl`, `helm`, `flux` and `uv`. TS-DEP-030 stays manual until the owner runs the steps in owner checklist item 7; the Sprint 8 checklist item for staging on Stoke is met only as "blocked on recorded owner actions".
+- **Status:** Accepted.
+
 ## 4. Data Flows
 
 Each flow lists its trigger, its steps in order, the tables read and written, and its failure behavior. Formulas referenced here are defined in `docs/PRD.md` (Signal Engine Specification).
@@ -2826,6 +2836,8 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
+
+As built (S8-T05, ADR-118): `make stoke-gitops-bundle` writes the ready-to-copy `supertrends-stage` overlay to git-ignored `private/gitops/supertrends-stage/`, and the owner opens the GitOps pull request from it. After Flux reconciles, `make stoke-stage-verify KUBE_CONTEXT=<context> STAGE_URL=https://<stage host>` runs health, `helm test`, smoke and a run, and `ROLLBACK=1` adds the suspend, rollback, smoke, resume drill. Both are owner, cluster only.
 
 ### 10.8 Which sprint delivers which part
 

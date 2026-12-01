@@ -48,7 +48,8 @@ export IMAGE VERSION DEMO_PORT
 .DEFAULT_GOAL := help
 .PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
-        obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test
+        obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
+        stoke-gitops-bundle stoke-stage-verify
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -245,6 +246,16 @@ helm-upgrade-test: image ## Upgrade and rollback test on kind: previous git ref 
 airgap-test: image ## Air-gap install test on kind: local registry, mirrored images and chart, global.imageRegistry
 	IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
 	  KIND_NODE_IMAGE=$(KIND_NODE_IMAGE) scripts/airgap-install-test.sh
+
+# Stoke staging (S8-T05, ADR-118). The bundle is written under git-ignored private/ for the owner to
+# copy into the Stoke GitOps repository; the verification runs only where the Stoke context exists.
+stoke-gitops-bundle: ## Stage overlay for the Stoke GitOps repo: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
+	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \
+	  --provider $(or $(PROVIDER),fixture) $(BUNDLE_ARGS)
+
+stoke-stage-verify: ## Owner, cluster only: health, helm test, smoke, run, [ROLLBACK=1] on Stoke staging (KUBE_CONTEXT, STAGE_URL)
+	KUBE_CONTEXT="$(KUBE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
+	  RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) scripts/stoke-stage-verify.sh
 
 kind-down: ## Delete the kind cluster
 	kind delete cluster --name $(KIND_CLUSTER)
