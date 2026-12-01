@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Release images (S8-T03, ARCHITECTURE sections 9, 10.5, 10.7, 10.16, ADR-113): build the image
+# for linux/amd64 and linux/arm64, gate on Trivy, push to GHCR with SBOM and max provenance,
+# scan the pushed digest per platform, then sign the digest with cosign keyless.
+# Push to `staging` publishes `sha-<7 char sha>`. A `v*` tag publishes `<VERSION>` and the sha tag
+# (the tag must equal v<VERSION>). Never `latest`. Actions are pinned by SHA.
+name: release-images
+
+on:
+  push:
+    branches: [staging]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/mohnishbasha/stokeai-supertrends
+  TRIVY_VERSION: v0.76.2
+  COSIGN_VERSION: v3.1.4
+
+jobs:
+  publish:
+    name: release-images / publish
+    # Manual runs publish only from `staging` or a release tag, so a branch dispatch cannot push.
+    if: github.event_name == 'push' || github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write   # push the image, SBOM and provenance, and the signature
+      id-token: write   # cosign keyless: OIDC token for Fulcio
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      image: ${{ env.IMAGE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          cache: true
+      - name: Version and tags
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          short="${GITHUB_SHA::7}"
+          tags="${IMAGE}:sha-${short}"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            [[ "$REF_NAME" == "v${version}" ]] || { echo "tag $REF_NAME does not equal v${version} (VERSION)"; exit 1; }
+            tags="${IMAGE}:${version}"$'\n'"${tags}"
+          fi
+          {
+            echo "version=${version}"
+            echo "short=${short}"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Gate 1, before anything is pushed: a HIGH or CRITICAL finding stops the run with no package.
+      - name: Build linux/amd64 for the pre-push scan
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: release-scan:local
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ steps.meta.outputs.short }}
+            CREATED=${{ steps.meta.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Trivy scan before push (fails on HIGH or CRITICAL)
+        run: make image-scan IMAGE_REF=release-scan:local
+      - name: Build and push linux/amd64 and linux/arm64 with SBOM and provenance
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          sbom: true
+          provenance: mode=max
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ steps.meta.outputs.short }}
+            CREATED=${{ steps.meta.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      # Gate 2, on the pushed digest: scan each platform (the arm64 packages can differ).
+      # Nothing is signed unless both pass, so an unsigned digest is never accepted downstream.
+      - name: Trivy scan of the pushed digest (fails on HIGH or CRITICAL)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          for platform in linux/amd64 linux/arm64; do
+            make image-scan IMAGE_REF="${IMAGE}@${DIGEST}" SCAN_PLATFORM="$platform"
+          done
+      - name: Sign the image digest with cosign (keyless)
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE}@${DIGEST}"
+      - name: Job summary
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          {
+            echo "### Published image"
+            echo
+            echo "Digest: \`${DIGEST}\`"
+            echo
+            echo "Tags:"
+            echo '```'
+            echo "$TAGS"
+            echo '```'
+            echo "Verify:"
+            echo '```'
+            echo "make image-verify IMAGE_REF=${IMAGE}@${DIGEST}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
