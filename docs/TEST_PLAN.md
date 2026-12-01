@@ -1750,6 +1750,15 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-212 | `tests/unit/test_stoke_stage.py::test_stoke_stage_verify_skip_run_leaves_out_the_pipeline_run` | `RUN=0` skips the pipeline run | A§10.6, ADR-118, S8-T05 | Automated |
 | TS-DEP-213 | `tests/unit/test_stoke_stage.py::test_stoke_stage_verify_is_strict_executable_and_shellcheck_clean` | Strict mode, executable bits, shellcheck clean | A§10.6, ADR-118, S8-T05 | Automated |
 | TS-DEP-214 | `tests/unit/test_stoke_stage.py::test_stoke_make_targets_exist_with_help_comment` | `stoke-gitops-bundle` and `stoke-stage-verify` targets with help | A§10.6, ADR-118, S8-T05 | Automated |
+| TS-DEP-215 | `tests/unit/test_deployment_doc.py::test_deployment_doc_has_every_required_section` | DEPLOYMENT.md has local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, troubleshooting with provider rate limits, stale data, LLM gateway down, CronJob time zone | A§10, S8-T07 | Automated |
+| TS-DEP-216 | `tests/unit/test_deployment_doc.py::test_every_command_is_exercised_by_ci_or_marked_owner_cluster_only` | Every command in a bash block is a `make` target a workflow runs, appears verbatim in a workflow, names an existing `# ci: <path>`, or is marked `# owner, cluster only` | A§10, S8-T07 | Automated |
+| TS-DEP-217 | `tests/unit/test_deployment_doc.py::test_the_checker_rejects_an_unmarked_command_and_a_missing_reference` | The checker flags an unmarked command, a make target no workflow runs, and a `# ci:` path that does not exist; env prefixes are ignored | A§10, S8-T07 | Automated |
+| TS-DEP-218 | `tests/unit/test_deployment_doc.py::test_every_make_target_in_the_doc_exists_with_help` | Every `make` target named in the guide exists in the Makefile with a `##` help comment | A§10, S8-T07 | Automated |
+| TS-DEP-219 | `tests/unit/test_deployment_doc.py::test_kind_from_a_clean_clone_is_one_ordered_ci_backed_sequence` | The kind loop lists setup, image, kind-up, kind-load, helm-install, helm-test, smoke, kind-down in order, none owner-only, all run by CI | A§10, S8-T07 | Automated |
+| TS-DEP-220 | `tests/unit/test_deployment_doc.py::test_cluster_commands_against_stoke_are_marked_owner_only` | Every kubectl, helm, flux, and `stoke-stage-verify` command in the Stoke section is marked owner, cluster only | A§10, S8-T07 | Automated |
+| TS-DEP-221 | `tests/unit/test_deployment_doc.py::test_doc_names_no_cluster_details_or_secret_values` | No digest, IP address, or secret value in the guide; secrets are generated with `openssl rand` | A§10, S8-T07 | Automated |
+| TS-DEP-222 | `tests/unit/test_deployment_doc.py::test_architecture_points_at_the_deployment_doc_as_built` | ARCHITECTURE section 10 has the S8-T07 as-built paragraph naming the guide and its test | A§10, S8-T07 | Automated |
+| TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual |
 
 ### 10.17 Security (TS-SEC)
 

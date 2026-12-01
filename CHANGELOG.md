@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Deployment guide (S8-T07): `docs/DEPLOYMENT.md` covers local build, local deploy, images, chart, the kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting, with a verification command for every step. `tests/unit/test_deployment_doc.py` requires every command to be run by CI or marked `owner, cluster only`.
 - Stoke staging deploy tooling (S8-T05): `make stoke-gitops-bundle` writes the ready-to-copy `supertrends-stage` overlay (base, exact sha- chart, image digest, private Stoke values, fixture or massive provider) under git-ignored `private/`, and `make stoke-stage-verify` runs health, `helm test`, smoke, a run and an opt-in rollback drill on Stoke for the owner (ADR-118).
 - Upgrade, rollback, and air-gap tests (S8-T06): `scripts/upgrade-rollback-test.sh` (`make helm-upgrade-test`: previous `sprint-*-complete` tag to this commit on kind, smoke at each step), `scripts/airgap-install-test.sh` (`make airgap-test`: local registry, mirrored images and OCI chart, `global.imageRegistry`), `deploy/kind/cluster-airgap.yaml`, and the `kind-upgrade` workflow (ADR-117).
 - Stoke profile (S8-T02): generic `values-stoke.yaml` (arm64, shared-node resources, observability and NetworkPolicy on, ingress off, placeholders only), a row to values-key mapping in the `scripts/stoke-inventory.sh` output, and tests for arm64-only images, no GPU, no cluster identifiers, and the Flux overlay values over the profile (ADR-116).
