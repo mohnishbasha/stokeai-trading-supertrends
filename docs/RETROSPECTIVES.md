@@ -720,7 +720,7 @@ With Postgres, `make coverage` gives 2,191 Python tests passed and 9 skipped, 59
 The owner merged #250 into `develop` and #251 into `staging`, both as merge commits (0dbae19). Issues #69 to #75 are closed. On `staging` 0dbae19:
 - Compose smoke passed: 12 passed, 1 skipped (no published run before `test_run.py`).
 - `harness-smoke`, `kind-upgrade` and `flux-validate` were green.
-- `ci` passed every job except `integration-tests`, where the TS-BKT-010 backtest perf test took 238 seconds against its 180-second budget (GD-040, rerun requested).
+- `ci` passed every job except `integration-tests`, where the TS-BKT-010 backtest perf test took 238 seconds against its 180-second budget (GD-040). The rerun passed.
 
 `sprint-8-complete` is pushed on 0dbae19, and GD-039 is resolved.
 
