@@ -481,6 +481,8 @@ All six tasks are implemented test-first, each in its own PR with green CI, toge
 
 **Closeout 2026-11-30:** the owner merged #222 to #229, and #57 to #62 are closed. The agent opened the promotion #230 and #231, which turns the TS-DEP-150 track-record smoke placeholder into a real check. Compose smoke on the `develop` tree gives 13 passed with #231. `sprint-6-complete` is pushed once #230 merges and smoke passes on `staging` (owner item #35, GD-029).
 
+**Tagged 2026-12-01:** the owner merged the promotion #230 and then #231. Because #230 merged first, `staging` bcfa14f does not have the TS-DEP-150 check yet; it reaches `staging` with the next promotion. Compose smoke on `staging` bcfa14f: 12 passed, 1 skipped (the old track-record placeholder). Run against the same build, the `develop` smoke suite with #231 gives 13 passed. `sprint-6-complete` is pushed on bcfa14f, and GD-029 is resolved. Next time, merge the PR that adds the smoke check before the promotion, or fold the check into the promotion branch.
+
 ### What was built
 
 | Task | Issue | PR | Summary |
