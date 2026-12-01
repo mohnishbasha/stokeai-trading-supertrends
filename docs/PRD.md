@@ -612,7 +612,7 @@ Symbols listed under `needs_review` in the seed start excluded until the owner c
 - **Given** the owner confirms a needs-review symbol, **When** the next run starts, **Then** the symbol is ingested and scored like any other.
 
 #### FR-009: VIX is evidence only
-`VIX` is never scored. It is ingested only if the provider offers the index, and it is exposed as evidence for the market regime.
+`VIX` is never scored. It is ingested only if the provider offers the index, and it is exposed as evidence for the market regime. It is ingested like any other watchlist symbol with `scored = false` (A-60).
 - **Given** the provider offers VIX, **When** a run completes, **Then** VIX has no factor scores, never appears in rankings or picks, and its latest value appears in the market regime evidence.
 
 #### FR-010: Crypto pairs kept but not ingested
@@ -692,7 +692,7 @@ Fundamentals are refreshed weekly and on the day after an earnings report. Every
 - **Given** a fundamentals row with `known_at` = 2026-08-01, **When** a backtest scores 2026-07-31, **Then** that row is not used.
 
 #### FR-116: Earnings calendar and days to earnings
-Earnings dates are stored per ticker with a `confirmed` flag. `days_to_earnings` (in trading days, on the XNYS calendar) is computed and stored per ticker per run.
+Earnings dates are stored per ticker with a `confirmed` flag. `days_to_earnings` (in trading days, on the XNYS calendar) is computed and stored per ticker per run. In v1 earnings dates come only from the fundamentals provider; with none, `days_to_earnings` is null and no event-risk rule fires (A-61).
 - **Given** a confirmed earnings date 3 trading days after the run date, **When** the run computes, **Then** `days_to_earnings` = 3 for that ticker.
 
 #### FR-117: Liquidity statistics
@@ -2045,3 +2045,6 @@ The literal reading of section 7 is implemented. Where it leaves a choice open, 
 | A-42 | Holiday handling of the scheduled run | FR-905 says the command exits 0 with "market closed" on non-trading days, but a date given with `--date` is an explicit request, and the scheduled call has no date. | Only the no-date call (the CronJob and `make run-daily` without `DATE`) is market closed: exit 0, "market closed" printed, no database access, no `runs` row. An explicit `--date` that is not an XNYS session stays an error, exit 2 `not_a_trading_date`, as ADR-022 states. | ADR-074 |
 | A-43 | Smoke suite token and run executor | S3-T12 asks for one command that passes against Compose and kind, but the write token differs per target and the triggered run needs an executor. | The token travels in `SUPERTRENDS_API_TOKEN` (read from the kind Secret, else the environment, else the Compose development default); Compose and the kind profile run the worker and the fixture providers and seed `config/watchlist.fixture.yaml` through `SUPERTRENDS_WATCHLIST_SEED` (the default seed lists real symbols the fixture provider does not know); on a non-session day, or before the close, the suite triggers the last completed session. | ADR-075 |
 | A-44 | Demo mode before every function exists | FR-913 says `make demo-verify` prints PASS or FAIL per demo-matrix function, but in Sprint 3 the UI, the LLM narrative, the track record, and MCP do not exist yet, and the fixture universe does not give 3 buys and 2 sells. | Rows whose function a later sprint adds print SKIP with that sprint and do not fail the run; the Sprint 3 rows (plus "Replayed history (60 trading days)") must PASS. The pick row checks at most 3 buys and 2 sells until GATE_DEBT GD-021 tightens it. The excluded ticker is `FXZ` from `config/watchlist.demo.yaml`. | ARCHITECTURE section 10 Demo mode |
+| A-60 | VIX ingest and unstorable seed symbols | FR-009 says VIX is ingested when the provider offers it, while ARCHITECTURE section 4.1 said index symbols are not ingested; and a seed symbol that fails the ticker symbol format (`000660`) left no record. | PRD wins: index symbols such as VIX are ingested as regime evidence and never scored or picked, through the one rule `watchlist.symbols_to_ingest` (ADR-130). A symbol that fails the symbol-format check is recorded as `unresolved` with reason `invalid_symbol_format`, excluded, and never substituted. |
+| A-61 | Earnings dates in v1 | FR-116 needs earnings dates but the Massive API has no earnings calendar and no other source is approved. | Earnings dates come only from the fundamentals provider (fixture today). Without them `days_to_earnings` is null, no event-risk adjustment fires, and fundamentals data still ingests (ADR-131). |
+| A-62 | Rate limit and cache on every vendor | NFR text says vendor calls respect the vendor rate limit; only Massive did. | Every vendor adapter shares one token bucket, response cache and call recording (ADR-132). |

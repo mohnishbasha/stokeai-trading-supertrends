@@ -132,6 +132,30 @@ class WatchlistItem(Base):
     scored: Mapped[bool] = mapped_column(server_default=sa.true())
 
 
+class WatchlistSeedUnresolved(Base):
+    """A seed symbol that cannot be stored as a ticker, recorded `unresolved` (GD-005).
+
+    Used for symbols that fail the `tickers.symbol` format CHECK (`reason` is
+    `invalid_symbol_format`). They are excluded from scoring and ingest and never substituted;
+    `detail` keeps the seed note for the owner.
+    """
+
+    __tablename__ = "watchlist_seed_unresolved"
+    __table_args__ = (
+        sa.CheckConstraint(_in("resolution", ("unresolved",)), name="resolution"),
+        sa.CheckConstraint(_in("reason", ("invalid_symbol_format",)), name="reason"),
+    )
+
+    watchlist_id: Mapped[int] = mapped_column(
+        sa.ForeignKey("watchlists.id", ondelete="CASCADE"), primary_key=True
+    )
+    symbol: Mapped[str] = mapped_column(sa.Text, primary_key=True)
+    resolution: Mapped[str] = mapped_column(sa.Text, server_default="unresolved")
+    reason: Mapped[str] = mapped_column(sa.Text)
+    detail: Mapped[str | None] = mapped_column(sa.Text)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
+
+
 class WatchlistGroup(Base):
     """A display group inside a watchlist (ADR-019)."""
 

@@ -404,6 +404,8 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-WL-015 | `it_watchlist_seed_second_start_does_not_reseed_or_duplicate` | Seeding runs on first start only and is idempotent | FR-0xx | Automated |
 | TS-WL-016 | `unit_watchlist_fixture_seed_lists_the_synthetic_universe` | `config/watchlist.fixture.yaml` holds FXA to FXL with the SPY and QQQ stand-ins, exactly the fixture universe | ADR-075, S3-T12 | Automated |
 | TS-WL-017 | `unit_watchlist_seed_path_follows_the_setting` | `SUPERTRENDS_WATCHLIST_SEED` picks the seed file; unset keeps `config/watchlist.seed.yaml`; a missing file names the path | ADR-075, S3-T12 | Automated |
+| TS-WL-600 | `unit_watchlist_seed_invalid_symbol_format_recorded_unresolved_never_substituted` | A seed symbol failing the symbol CHECK (000660) is recorded `unresolved` with reason `invalid_symbol_format` in `watchlist_seed_unresolved`, excluded, never substituted | FR-0xx, GD-005 | Automated: tests/unit/test_watchlist_service.py, tests/integration/test_watchlist.py |
+| TS-WL-601 | `unit_watchlist_default_symbols_delegates_to_symbols_to_ingest_keeping_index` | `ingest.default_symbols` equals `watchlist.symbols_to_ingest`; VIX is ingested but never scored | FR-009, GD-013 | Automated: tests/unit/test_watchlist_service.py |
 
 ### 10.2 Ingestion and data (TS-ING)
 
@@ -492,8 +494,14 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-072 | `it_ingest_all_tickers_failing_raises_provider_unavailable` | Every ticker failing raises `IngestError(provider_unavailable)` | FR-1xx, S1-T06 | Automated |
 | TS-ING-073 | `it_ingest_unresolved_symbol_is_reported_not_stored` | Unknown symbol is reported `unresolved` and writes nothing | FR-1xx, S1-T06 | Automated |
 | TS-ING-074 | `it_ingest_intraday_keeps_regular_session_bars_only` | Stored 5-minute bars are regular session only | FR-1xx, S1-T06 | Automated |
-| TS-ING-075 | `it_ingest_default_symbols_exclude_unresolved_and_crypto_and_add_benchmarks` | Default universe is the resolved equity watchlist plus SPY and QQQ | FR-1xx, S1-T06 | Automated |
+| TS-ING-075 | `it_ingest_default_symbols_keep_index_and_add_benchmarks` | Default universe is `watchlist.symbols_to_ingest`: resolved active non-crypto items (index symbols such as VIX included) plus SPY and QQQ (GD-013, ADR-130) | FR-1xx, S1-T06 | Automated |
 | TS-ING-076 | `it_cli_ingest_fills_database_and_second_run_changes_nothing` | CLI end to end on the fixture provider: fill, idempotent rerun, `--full` | FR-1xx, S1-T06 | Automated |
+| TS-ING-600 | `unit_adapter_runtime_alternate_rate_limit_blocks_call_over_the_rate` | The alternate provider shares the token bucket: the call over the per-minute budget waits | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-601 | `unit_adapter_runtime_alternate_cache_hit_makes_no_second_http_call` | Same endpoint and params are served from the shared cache and recorded as `cache_hit` | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-602 | `unit_adapter_runtime_alternate_records_calls_without_secrets` | Alternate provider calls reach the recorder; no key id or secret in a record or cache key | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-603 | `unit_adapter_runtime_alternate_retry_attempts_each_take_a_token` | A retried call spends a token and a record per attempt | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-604 | `unit_adapter_runtime_base_is_shared_by_both_vendor_adapters` | Massive and the alternate provider both use `AdapterRuntime` | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-610 | `it_ingest_fundamentals_kept_when_provider_has_no_earnings_dates` | A fundamentals provider without an earnings feed (Massive) keeps stored quarters and leaves `days_to_earnings` null (ADR-131) | FR-1xx, GD-012 | Automated: tests/integration/test_ingest.py |
 
 ### 10.3 Indicators (TS-IND)
 
@@ -739,9 +747,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-SCR-002 | `unit_factor_result_score_minus_101_raises_validation_error` | A factor returning -101 raises | FR-3xx, S3-T01 | Automated |
 | TS-SCR-003 | `unit_factor_registry_every_config_factor_id_registered_and_reverse` | Config ids and registered factors match both ways | FR-3xx, S3-T01 | Automated |
 | TS-SCR-004 | `unit_factor_result_contains_evidence_items_name_value_unit_reason_and_quality` | FactorResult shape | FR-3xx | Automated |
-| TS-SCR-005 | `prop_factors_all_scores_within_minus_100_and_100_for_random_snapshots` | Range property for all 12 factors | FR-3xx | Deferred |
-| TS-SCR-006 | `unit_factor_reasons_one_deterministic_template_per_rule_that_fired` | Reasons come from templates, one per fired rule | FR-5xx | Deferred |
-| TS-SCR-007 | `prop_factors_all_truncation_does_not_change_score_at_t` | Factor-level no-look-ahead (section 6.2) | NFR-007 | Deferred |
+| TS-SCR-005 | `prop_factors_all_scores_within_minus_100_and_100_for_random_snapshots` | Range property for all 12 factors | FR-3xx | Automated: tests/unit/scoring/test_factor_properties.py |
+| TS-SCR-006 | `unit_factor_reasons_one_deterministic_template_per_rule_that_fired` | Reasons come from templates, one per fired rule | FR-5xx | Automated: tests/unit/scoring/test_factor_properties.py |
+| TS-SCR-007 | `prop_factors_all_truncation_does_not_change_score_at_t` | Factor-level no-look-ahead (section 6.2) | NFR-007 | Automated: tests/unit/scoring/test_factor_properties.py |
 | TS-SCR-301 | `unit_config_equals_appendix_e_ignoring_comments_and_the_version_bump` | `config/scoring.yaml` equals BUILD_PROMPT Appendix E line for line (comments ignored, `scoring.version` 2) | spec 1.1.0, S3-T01 | Automated |
 | TS-SCR-302 | `unit_config_scoring_version_is_2_for_spec_1_1_0` | The Ripster weights and block are a scoring change, so `scoring.version` is 2 | Spec Change Protocol, S3-T01 | Automated |
 | TS-SCR-303 | `unit_config_ripster_block_values_match_appendix_e` | The `ripster` block parses into typed values (pairs, points summing to 100, lookback 3, penalty 10, gate) | FR-333, S3-T01 | Automated |
@@ -988,7 +996,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Automated |
 | TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Automated |
 | TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Automated |
-| TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Deferred |
+| TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Automated: tests/unit/test_ingest_plan.py, tests/integration/test_ingest.py |
 
 #### 10.4.12 Factor 12: Ripster EMA Clouds
 
@@ -1359,19 +1367,19 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-019 | `contract_api_post_runs_with_token_returns_202_and_run_id` | Accepted | FR-8xx | Automated |
 | TS-API-020 | `contract_api_post_runs_while_running_returns_409_already_running` | Concurrency | FR-8xx, S3-T07 | Automated |
 | TS-API-021 | `contract_api_config_scoring_returns_active_config_and_hash` | Config view | FR-8xx | Automated |
-| TS-API-022 | `contract_api_status_returns_version_commit_and_license_notice` | License notice | FR-8xx, A§9 | Deferred |
+| TS-API-022 | `contract_api_status_returns_version_commit_and_license_notice` | License notice | FR-8xx, A§9 | Automated: tests/unit/api/test_status_api.py |
 | TS-API-023 | `contract_api_errors_use_rfc_9457_problem_json` | Error format | FR-8xx, S1-T08 | Automated |
 | TS-API-024 | `contract_api_openapi_document_matches_committed_docs_openapi_json` | Drift check | FR-8xx, S3-T09 | Automated |
-| TS-API-025 | `contract_api_write_endpoints_rate_limited_returns_429` | Rate limit | FR-8xx, A§9 | Deferred |
+| TS-API-025 | `contract_api_write_endpoints_rate_limited_returns_429` | Rate limit | FR-8xx, A§9 | Automated: tests/unit/test_api_watchlist.py |
 | TS-API-026 | `contract_api_unknown_host_header_rejected` | `SUPERTRENDS_ALLOWED_HOSTS` | FR-8xx, A§9 | Automated |
 | TS-API-027 | `contract_api_json_logs_valid_json_lines_with_request_id` | Log format | A§9, A§11 | Automated |
 | TS-API-028 | `unit_logging_scrubber_secret_values_never_appear_in_log_output` | Log-scrubbing test | NFR-009, S1-T08 | Automated |
 | TS-API-029 | `unit_perf_api_read_endpoints_p95_under_200ms_200_tickers_1_year_runs` | NFR-004 benchmark | NFR-004 | Deferred |
-| TS-API-030 | `contract_api_watchlist_endpoints_cover_every_documented_error` | Per-endpoint errors | FR-8xx, A§6.1 | Deferred |
-| TS-API-031 | `it_api_serves_ui_dist_with_hashed_assets_immutable_index_no_cache` | Cache headers | FR-8xx, S4-T07 | Deferred |
-| TS-API-032 | `it_api_spa_fallback_deep_link_returns_index_html` | Deep links | FR-8xx, S4-T07 | Deferred |
-| TS-API-033 | `contract_api_csp_header_present_no_inline_script_connect_src_self` | CSP | FR-8xx, A§9 | Deferred |
-| TS-API-034 | `contract_api_security_headers_nosniff_referrer_no_referrer_frame_ancestors_none` | Headers | A§9 | Deferred |
+| TS-API-030 | `contract_api_watchlist_endpoints_cover_every_documented_error` | Per-endpoint errors | FR-8xx, A§6.1 | Automated: tests/unit/test_api_watchlist.py |
+| TS-API-031 | `it_api_serves_ui_dist_with_hashed_assets_immutable_index_no_cache` | Cache headers | FR-8xx, S4-T07 | Automated: tests/unit/test_api_ui_serving.py |
+| TS-API-032 | `it_api_spa_fallback_deep_link_returns_index_html` | Deep links | FR-8xx, S4-T07 | Automated: tests/unit/test_api_ui_serving.py |
+| TS-API-033 | `contract_api_csp_header_present_no_inline_script_connect_src_self` | CSP | FR-8xx, A§9 | Automated: tests/unit/test_api_ui_serving.py |
+| TS-API-034 | `contract_api_security_headers_nosniff_referrer_no_referrer_frame_ancestors_none` | Headers | A§9 | Automated: tests/unit/test_api_ui_serving.py |
 | TS-API-035 | `contract_api_every_pick_payload_carries_disclaimer_on_all_endpoints` | Disclaimer on rankings, analysis, latest, by date | A§9 | Automated |
 | TS-API-036 | `contract_api_request_id_echoed_when_safe_else_generated` | `X-Request-ID` accepted if safe, else replaced; always in the response header | A§6.0, S1-T08 | Automated |
 | TS-API-037 | `contract_api_host_allowlist_exempts_healthz_readyz_metrics_only` | 421 problem for foreign Host except the three probe paths | A§9, ADR-024, S1-T08 | Automated |
@@ -1490,7 +1498,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Automated: tests/unit/test_cli_reads.py (remote mode); local mode by the watchlist integration tests |
 | TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
 | TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Automated: tests/unit/test_cli_run_daily.py |
-| TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
+| TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Automated: tests/integration/test_cli_serve.py |
 | TS-CLI-012 | `test_unit_backtest_cli_prints_the_hypothetical_label_and_writes_both_files` | Label, disclaimer and both files | FR-6xx, FR-8xx | Automated |
 | TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Automated: tests/unit/test_cli_reads.py |
 | TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Automated: tests/unit/test_cli_reads.py; `/status` by tests/unit/api/test_status_api.py and tests/integration/test_read_api.py |
@@ -1502,7 +1510,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-020 | `unit_cli_config_show_and_validate_unknown_key_fails_naming_key` | Config commands | FR-8xx, S0-T09 | Automated |
 | TS-CLI-021 | `unit_cli_db_migrate_and_backup_invoke_expected_operations` | DB commands | FR-8xx | Automated: `db migrate` by TS-CLI-024; `db backup` and `db prune` by TS-ING-077 to TS-ING-079 |
 | TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Automated: tests/unit/test_cli_reads.py (token absent from output) |
-| TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Deferred |
+| TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Automated: tests/integration/test_cli_serve.py |
 | TS-CLI-024 | `unit_cli_db_migrate_prints_applied_revision_and_exits_3_when_unreachable` | `supertrends db migrate [--revision]` | A§6.2, S1-T01 | Automated |
 
 ### 10.14 MCP and harnesses (TS-MCP)
