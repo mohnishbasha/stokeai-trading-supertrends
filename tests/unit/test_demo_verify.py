@@ -132,22 +132,45 @@ class FakeDemo:
             if self.broken != "remove":
                 self.watchlist.discard(path.rsplit("/", 1)[-1])
             return httpx.Response(204)
+        if path == "/mcp" and method == "POST":
+            return self.mcp(request)
         return httpx.Response(404, json={})
+
+    def mcp(self, request: httpx.Request) -> httpx.Response:
+        """Stateless MCP: tools/list and the two read tools the parity row calls."""
+        if request.headers.get("Authorization") != f"Bearer {DEV_API_TOKEN}":
+            return httpx.Response(401, json={})
+        rpc = json.loads(request.content)
+        if rpc["method"] == "tools/list":
+            count = 6 if self.broken == "mcp_tools" else 7
+            result: dict[str, Any] = {"tools": [{"name": f"t{i}"} for i in range(count)]}
+        else:
+            name, args = rpc["params"]["name"], rpc["params"]["arguments"]
+            path = (
+                f"/api/v1/tickers/{args['ticker']}/analysis"
+                if name == "supertrends_analyze"
+                else "/api/v1/recommendations/latest"
+            )
+            body = self(httpx.Request("GET", f"http://demo{path}")).json()
+            if self.broken == "mcp_drift":
+                body = {**body, "run_id": "OTHER"}
+            result = {"structuredContent": body, "isError": False}
+        return httpx.Response(200, json={"jsonrpc": "2.0", "id": rpc["id"], "result": result})
 
 
 def _client(fake: FakeDemo) -> httpx.Client:
     return httpx.Client(base_url="http://demo", transport=httpx.MockTransport(fake))
 
 
-def test_demo_verify_rows_up_to_sprint_6_pass_and_later_rows_skip() -> None:
-    """TS-DEP-033: one line per function; rows checked by Sprint 6 PASS, later rows SKIP.
+def test_demo_verify_rows_up_to_sprint_7_pass_and_later_rows_skip() -> None:
+    """TS-DEP-033: one line per function; rows checked by Sprint 7 PASS, later rows SKIP.
 
     The screens row is SKIP here: Playwright checks it in `make demo-verify`.
     """
     results = dv.verify(_client(FakeDemo()), token=DEV_API_TOKEN)
     by_name = {r.function: r for r in results}
     assert [r.function for r in results] == [f for f, _ in dv.MATRIX]
-    due = [f for f, sprint in dv.MATRIX if sprint <= 6 and f != dv.SCREENS_ROW]
+    due = [f for f, sprint in dv.MATRIX if sprint <= 7 and f != dv.SCREENS_ROW]
     for name in due:
         assert by_name[name].status == "PASS", (name, by_name[name].detail)
     assert {r.status for r in results if r.function not in due} == {"SKIP"}
@@ -170,6 +193,8 @@ def test_demo_verify_rows_up_to_sprint_6_pass_and_later_rows_skip() -> None:
         ("no_stats", "Track record and backtest"),
         ("no_disclaimer", "Track record and backtest"),
         ("backtest", "Track record and backtest"),
+        ("mcp_tools", "CLI and MCP parity with the API"),
+        ("mcp_drift", "CLI and MCP parity with the API"),
     ],
 )
 def test_demo_verify_each_broken_function_fails_only_its_row(broken: str, function: str) -> None:

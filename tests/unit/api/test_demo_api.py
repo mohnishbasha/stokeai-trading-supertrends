@@ -56,7 +56,10 @@ def test_demo_endpoint_lists_every_matrix_function_with_live_status() -> None:
     for name in dm.SPRINT_3:
         assert by_name[name]["status"] == "PASS", by_name[name]
     assert by_name[dm.FACTORS]["screen"] == "/ticker/FXA"
-    assert {m for m, _ in fake.seen} == {"GET"}  # read-only: no watchlist round trip
+    # The tour runs without a token, so the parity row checks the CLI path only (no POST /mcp).
+    assert by_name[dm.PARITY]["status"] == "PASS", by_name[dm.PARITY]
+    assert "read-only" in by_name[dm.PARITY]["detail"]
+    assert {m for m, _ in fake.seen} == {"GET"}  # read-only: no watchlist round trip, no MCP
 
 
 def test_demo_endpoint_caches_the_result() -> None:

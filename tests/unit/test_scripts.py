@@ -208,6 +208,57 @@ def test_agent_skills_run_tests_and_check_types_run_sh_exit_0(
     assert log.read_text().split() == [str(REPO), target]
 
 
+def _fake_bin(tmp_path: Path, name: str, log: Path, output: str = "") -> Path:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    fake = bin_dir / name
+    fake.write_text(f'#!/usr/bin/env bash\necho "$PWD $*" >> "{log}"\nprintf "%s" "{output}"\n')
+    fake.chmod(0o755)
+    return bin_dir
+
+
+def test_unit_agent_skill_daily_brief_run_sh_prints_picks_from_running_instance(
+    tmp_path: Path,
+) -> None:
+    """TS-MCP-019: run.sh calls `supertrends today` on SUPERTRENDS_API_URL and prints its output.
+
+    A fake `supertrends` stands in for the CLI; the CLI's `today` rendering is covered by the
+    CLI tests, and the skill was checked by hand against `make demo`.
+    """
+    directory = REPO / ".agent" / "skills" / "daily-brief"
+    skill = (directory / "SKILL.md").read_text()
+    assert skill.startswith("---\nname: daily-brief\n")
+    assert "disclaimer" in skill
+    assert "`daily-brief`" in (REPO / "SKILLS.md").read_text()
+    log = tmp_path / "cli.log"
+    bin_dir = _fake_bin(tmp_path, "supertrends", log, "#1 BUY FXE")
+    env = {
+        **os.environ,
+        "PATH": f"{bin_dir}:{os.environ['PATH']}",
+        "SUPERTRENDS_API_URL": "http://127.0.0.1:18091",
+    }
+    result = _run([str(directory / "run.sh"), "--json"], tmp_path, env)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "#1 BUY FXE"
+    assert log.read_text().split() == [
+        str(REPO),
+        "--api-url",
+        "http://127.0.0.1:18091",
+        "today",
+        "--json",
+    ]
+
+
+def test_agent_skill_daily_brief_defaults_to_localhost_8080(tmp_path: Path) -> None:
+    log = tmp_path / "cli.log"
+    bin_dir = _fake_bin(tmp_path, "supertrends", log)
+    env = {k: v for k, v in os.environ.items() if k != "SUPERTRENDS_API_URL"}
+    env["PATH"] = f"{bin_dir}:{env['PATH']}"
+    script = REPO / ".agent" / "skills" / "daily-brief" / "run.sh"
+    assert _run([str(script)], tmp_path, env).returncode == 0
+    assert log.read_text().split()[1:] == ["--api-url", "http://localhost:8080", "today"]
+
+
 def test_claude_md_imports_agents_md() -> None:
     first = (REPO / "CLAUDE.md").read_text().splitlines()[0]
     assert first == "@import AGENTS.md"

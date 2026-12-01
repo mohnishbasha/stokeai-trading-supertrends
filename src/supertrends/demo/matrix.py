@@ -17,6 +17,7 @@ from typing import Any
 
 import httpx
 
+from supertrends.cli.client import ApiError, call
 from supertrends.narrative.guard import check_numbers
 
 BANNER = "DEMO DATA: synthetic prices, not real markets"
@@ -326,6 +327,68 @@ def check_weights(demo: Demo) -> str:
     return f"market {market}; " + ", ".join(checked)
 
 
+MCP_TOOLS = 7
+MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+
+
+def _mcp(demo: Demo, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+    """One stateless JSON-RPC request to `POST /mcp` (read-only methods only)."""
+    body: dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "method": method}
+    if params is not None:
+        body["params"] = params
+    headers = {**MCP_HEADERS, "Authorization": f"Bearer {demo.token}"}
+    response = demo.client.post("/mcp", json=body, headers=headers)
+    _require(response.status_code == 200, f"POST /mcp {method} returned {response.status_code}")
+    out = response.json()
+    _require("result" in out, f"MCP {method} returned error {out.get('error')}")
+    result: dict[str, Any] = out["result"]
+    return result
+
+
+def _tool(demo: Demo, name: str, arguments: dict[str, Any]) -> Any:
+    result = _mcp(demo, "tools/call", {"name": name, "arguments": arguments})
+    _require(not result.get("isError"), f"{name} returned an error result")
+    return result.get("structuredContent")
+
+
+def check_parity(demo: Demo) -> str:
+    """`supertrends today --json` and the MCP tools return the REST bodies (ARCHITECTURE 6.3).
+
+    The CLI half runs the CLI's own request path (`supertrends.cli.client.call`, what `today
+    --json` prints in remote mode); the MCP half calls the read-only tools over `POST /mcp`.
+    With `mutate=False` (the `/demo` tour, which holds no token) only the CLI half runs:
+    `/mcp` needs the bearer token, and `make demo-verify` covers the MCP half.
+    """
+    rest = demo.latest()
+    try:
+        cli = call(demo.client, "GET", "/recommendations/latest")
+    except ApiError as exc:
+        raise CheckFailedError(f"supertrends today --json failed: {exc.detail}") from exc
+    _require(cli == rest, "supertrends today --json differs from GET /recommendations/latest")
+    if not demo.mutate:
+        return (
+            f"supertrends today --json equals GET /recommendations/latest "
+            f"(run {rest.get('run_id')}); MCP half runs in make demo-verify (read-only)"
+        )
+    tools = sorted(t["name"] for t in _mcp(demo, "tools/list")["tools"])
+    _require(len(tools) == MCP_TOOLS, f"MCP lists {len(tools)} tools, not {MCP_TOOLS}")
+    _require(
+        _tool(demo, "supertrends_recommend", {}) == rest,
+        "supertrends_recommend differs from GET /recommendations/latest",
+    )
+    symbol = demo.tickers()[0]
+    _require(
+        _tool(demo, "supertrends_analyze", {"ticker": symbol})
+        == demo.get(f"/api/v1/tickers/{symbol}/analysis"),
+        f"supertrends_analyze {symbol} differs from GET /tickers/{symbol}/analysis",
+    )
+    return (
+        f"supertrends today --json and supertrends_recommend equal GET /recommendations/latest "
+        f"(run {rest.get('run_id')}); supertrends_analyze {symbol} equals the REST analysis; "
+        f"{len(tools)} MCP tools"
+    )
+
+
 CHECKS: dict[str, Callable[[Demo], str]] = {
     INGEST: check_ingest,
     FACTORS: check_factors,
@@ -336,6 +399,7 @@ CHECKS: dict[str, Callable[[Demo], str]] = {
     WATCHLIST: check_watchlist,
     HISTORY: check_history,
     TRACK_RECORD: check_track_record,
+    PARITY: check_parity,
 }
 
 
