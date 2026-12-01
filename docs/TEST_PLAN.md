@@ -435,7 +435,7 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-024 | `unit_quality_exactly_250_bars_is_scoreable` | Boundary: 250 bars scores | FR-1xx | Automated |
 | TS-ING-025 | `unit_resample_weekly_week_ending_friday_ohlcv_correct` | Weekly bars: open first, high max, low min, close last, volume sum | FR-1xx, FR-2xx | Automated |
 | TS-ING-026 | `unit_resample_weekly_holiday_friday_uses_last_session_of_week` | A holiday Friday closes the week on Thursday | FR-1xx | Automated |
-| TS-ING-027 | `unit_calendar_xnys_session_times_dst_boundaries_correct` | Exchange time handling across DST in America/New_York | FR-1xx | Deferred |
+| TS-ING-027 | `unit_calendar_xnys_session_times_dst_boundaries_correct` | Exchange time handling across DST in America/New_York | FR-1xx | Automated: `tests/unit/test_calendar.py` |
 | TS-ING-028 | `it_ingest_grouped_daily_one_call_per_date_for_whole_watchlist` | Daily updates use the grouped endpoint, per-ticker calls only for backfill | FR-1xx, S1-T04 | Automated |
 | TS-ING-029 | `it_schema_migrations_upgrade_head_and_downgrade_base_succeed` | Alembic up and down on an empty database | A§5, S1-T01 | Automated |
 | TS-ING-030 | `it_schema_recommendations_update_rejected_by_append_only_trigger` | UPDATE on `recommendations` is rejected | A§5, NFR-006 | Automated |
@@ -447,11 +447,12 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-077 | `it_retention_protects_windows_of_recommendations_older_than_ten_sessions` | Evidence windows of old picks stay protected | FR-910, ADR-105 | Automated |
 | TS-ING-078 | `it_runs_published_run_applies_retention_and_a_retention_failure_does_not_fail_it` | Daily run calls retention after publication; failure is counted, run stays published | FR-910, ADR-031 | Automated |
 | TS-ING-079 | `unit_backup_runs_pg_dump_without_password_in_argv` (with `unit_backup_libpq_env_carries_password_not_argv`, `unit_backup_missing_pg_dump_is_a_clear_error`, `unit_backup_failure_removes_file_and_hides_password`, `unit_cli_db_backup_invokes_backup_and_prints_size`, `unit_cli_db_backup_failure_exits_1`, `unit_cli_db_prune_prints_counts_and_honors_dry_run`, `unit_retention_evidence_window_is_the_ten_sessions_ending_at_the_trade_date`) | Backup wrapper: libpq env, no secret in argv or output, 0600, clear errors; prune CLI; window definition | FR-910, FR-911, ADR-105 | Automated |
-| TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Deferred |
-| TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Deferred |
-| TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Deferred |
-| TS-ING-039 | `it_provider_capability_flags_intraday_trades_adjusted_reported_correctly` | Capability flags are exposed and respected | FR-1xx, A§7 | Deferred |
-| TS-ING-040 | `unit_fixtures_validate_script_recorded_responses_match_provider_models` | `scripts/validate-fixtures.sh` fails on a stale recorded response | A§12, Appendix G | Deferred |
+| TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Automated: `tests/unit/test_data_quality.py`; end to end by TS-OPS-019 |
+| TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Automated: `tests/unit/test_data_quality.py`; end to end by TS-OPS-020 |
+| TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Automated: `tests/unit/test_provider_massive_contract.py::TestMassiveFundamentalsContract` (recorded Massive fixtures; earnings calendar is a documented capability gap) |
+| TS-ING-039 | `it_provider_capability_flags_intraday_trades_adjusted_reported_correctly` | Capability flags are exposed and respected | FR-1xx, A§7 | Automated: `tests/integration/test_ingest.py` |
+| TS-ING-040 | `unit_fixtures_validate_script_recorded_responses_match_provider_models` | `scripts/validate-fixtures.sh` fails on a stale recorded response | A§12, Appendix G | Automated: `tests/unit/test_fixtures_validate.py`; `scripts/validate-fixtures.sh` runs `python -m tests.contract.validate_recorded` |
+| TS-ING-700 | `unit_fixtures_validate_emptied_or_reshaped_response_reported` | An emptied recorded response for intraday, splits, dividends, financials or reference data is reported by the validator | A§12, S9-T02 | Automated: `tests/unit/test_fixtures_validate.py` |
 | TS-ING-041 | `contract_provider_fake_passes_shared_contract_suite` | A fake provider (full and reduced capabilities) passes the shared market and fundamentals contract suite in `tests/contract/provider_contract.py` | FR-1xx, A§7, S1-T02 | Automated |
 | TS-ING-042 | `unit_provider_contract_suite_violating_provider_detected_assertion_fails` | The suite fails a provider with unsorted bars, out-of-range bars, or a missing `CapabilityNotSupported` | A§7, S1-T02 | Automated |
 | TS-ING-043 | `unit_provider_registry_mixed_vendors_market_and_fundamentals_selected_independently` | Market and fundamentals providers from different vendors can be combined; a registered name with no implementation fails with a clear `ConfigError` | A§7.4, S1-T02 | Automated |
@@ -1070,7 +1071,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Automated |
 | TS-REG-031 | `unit_weights_base_ripster_is_10_and_supertrend_is_20` | New base weights: supertrend 20, sma 7, macd 8, divergence 9, mean_reversion 7, fibonacci 5, levels 7, volatility 4, volume_osc 6, flow 9, fundamentals 8, ripster 10 | FR-3xx, A§13, S3-T14 | Automated |
 | TS-REG-032 | `unit_weights_multiplier_ripster_trending_1_20_ranging_0_70_transitional_1_00` | Ripster row of the regime table | FR-3xx, S5-T05 | Automated |
-| TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Deferred |
+| TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Automated: `tests/unit/test_scoring_config.py` |
+| TS-REG-700 | `unit_config_ripster_nested_key_and_twelfth_weight_required` | A missing cloud, a missing points key or a missing `weights.ripster` fails validation naming the key | FR-3xx, S9-T02 | Automated: `tests/unit/test_scoring_config.py` |
 | TS-REG-101 | `unit_weights_adjustments_name_regime_when_it_tilts` | Adjustments list names the regime when multipliers differ from 1.0; empty for transitional or no regime | FR-318, FR-323, S3-T05 | Automated |
 | TS-REG-102 | `unit_regime_classify_null_or_nan_adx_is_transitional` | ADX in warm-up gives no tilt | FR-317, S3-T05 | Automated |
 | TS-REG-103 | `unit_regime_classify_thresholds_read_from_config` | `regime.trending_min` and `regime.ranging_max` drive the boundaries | FR-317, S3-T05 | Automated |
@@ -1545,7 +1547,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-002 | `unit_runs_state_machine_illegal_transition_raises` | Cannot skip or reverse | FR-9xx, A§8 | Deferred |
 | TS-OPS-003 | `it_runs_publish_writes_recommendations_and_published_at_in_single_transaction` | Atomic publication | NFR-006, A§8 | Automated |
 | TS-OPS-004 | `it_runs_publish_midrun_process_kill_previous_run_stays_latest` | Kill during narrating | NFR-006, S3-T07 | Automated |
-| TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Deferred |
+| TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Automated: `tests/integration/test_resilience.py` (publishing backend terminated before commit) |
 | TS-OPS-006 | `it_runs_failed_run_leaves_previous_published_run_as_latest` | Failed state | NFR-006 | Automated |
 | TS-OPS-007 | `it_runs_two_simultaneous_triggers_one_run_one_already_running_response` | Advisory lock | FR-9xx, S3-T07 | Automated |
 | TS-OPS-008 | `it_runs_rerun_same_date_new_row_supersedes_only_on_success_both_stored` | Supersession | FR-9xx, S3-T07 | Automated |
@@ -1553,14 +1555,14 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-010 | `it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons` | Exclusions | FR-9xx, US-020 | Automated |
 | TS-OPS-011 | `it_runs_daily_on_a_holiday_exits_0_and_writes_no_run_row` | Holiday | FR-9xx, S3-T10 | Automated |
 | TS-OPS-012 | `it_runs_daily_twice_from_clean_databases_identical_picks` | Determinism (live path) | NFR-002, S3 checklist | Automated |
-| TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Deferred |
-| TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
-| TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
-| TS-OPS-016 | `it_runs_fault_llm_timeout_publishes_with_template_narratives` | Resilience | S9-T02, US-019 | Deferred |
-| TS-OPS-017 | `it_runs_fault_half_day_session_publishes_correctly` | Resilience | S9-T02 | Deferred |
-| TS-OPS-018 | `it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags` | Resilience | S9-T02 | Deferred |
-| TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Deferred |
-| TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Deferred |
+| TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (all-429 through the Massive client: clean failure; 429 on a subset: publish without them) |
+| TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (`pg_terminate_backend` on every backend of the database during scoring, then recovery) |
+| TS-OPS-016 | `it_runs_fault_llm_timeout_publishes_with_template_narratives` | Resilience | S9-T02, US-019 | Automated: `tests/integration/test_resilience.py` (local socket that never answers) |
+| TS-OPS-017 | `it_runs_fault_half_day_session_publishes_correctly` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-018 | `it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (empty and failing intraday endpoint) |
+| TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (scores equal a clean database that only saw the adjusted series) |
 | TS-OPS-021 | `unit_perf_full_scoring_200_tickers_under_60s_2_cores` | NFR-001 | NFR-001 | Deferred |
 | TS-OPS-022 | `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks`, `it_ops_provider_calls_increment_request_and_rate_limited_counters`, `it_ops_publication_overdue_and_freshness_when_next_session_has_no_run`, `it_ops_metrics_endpoint_serves_run_metrics_and_survives_unreachable_database`, `unit_ops_every_spec_metric_is_emitted_by_the_api` | Metric names and values on `/metrics` | A§11, S6-T05 | Automated |
 | TS-OPS-023 | `unit_ops_alert_rules_are_well_formed_and_use_emitted_metrics` (structure, metric names) plus `make obs-check` (`promtool check rules` in `prom/prometheus:v3.16.0`) | Alerts | A§11, S6-T05 | Automated (promtool step runs in CI job `observability`) |
