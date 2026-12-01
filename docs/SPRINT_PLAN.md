@@ -1309,7 +1309,7 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 - [x] Pi, Goose, OpenCode, and Claude Code integration files validated (`make harness-validate` starts each stdio entry with its own command line and gets 7 tools; Pi: Vitest with a mocked API and the TS-MCP-014 schema mirror. The Pi dev tree has high `npm audit` findings, GD-033)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (2026-12-01, sprint-end branch: `make image`, kind with `KIND_NODE_IMAGE=kindest/node:v1.34.0`, helm test Succeeded, smoke 12 passed and 1 skipped (no published run before `test_run.py`); unauthenticated `POST /mcp` returns 401 in the cluster)
 - [x] Spec docs audited (PRD FR-810 to 819 match the code; FR-813 and the section 12.3 table now list the watchlist tool's `groups` input. ARCHITECTURE 6.2 and 6.3 carry as-built notes and ADR-106 to 110. TEST_PLAN TS-CLI, TS-MCP and TS-DEP-033 and 158 match the tests. DESIGN: no UI change this sprint)
-- [ ] Retrospective written; tag `sprint-7-complete` pushed (retrospective written. #234, #233 and #235 to #240 wait on the owner's merges, then the promotion to `staging`; the tag follows smoke on `staging`, GD-031, owner item #36)
+- [x] Retrospective written; tag `sprint-7-complete` pushed (the owner merged #234, #233 and #235 to #240, then #241 promoted `develop` to `staging` as c1f0adc; smoke on `staging` 12 passed and 1 skipped, `staging` CI and `harness-smoke-tests` green; tag pushed on c1f0adc, 2026-12-01, GD-031 resolved)
 
 ---
 
