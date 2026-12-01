@@ -1197,7 +1197,7 @@ Retention job: intraday bars older than 90 days are deleted; daily bars, recomme
 - [x] Metrics, dashboard, and alert rules validated (`make obs-check`, and `/metrics` in kind after a CronJob run. The fallback alert fires on template-only installs, logged as GD-030)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (2026-11-30, sprint-end branch: helm-lint, helm test Succeeded, smoke 11 passed and 2 skipped; `KIND_NODE_IMAGE=kindest/node:v1.34.0`)
 - [x] Spec docs audited (PRD FR-601 to 613 and FR-910 match the code and `config/scoring.yaml`: horizons 1, 5, 10, 20, `small_sample` 20, hit definition, 5-session equity curve, 90-day intraday and 30-day `provider_calls` retention. ADR-100 to 105 are folded into the ARCHITECTURE decision log)
-- [ ] Retrospective written; tag `sprint-6-complete` pushed (retrospective written. The tag waits on the owner merges and the promotion to `staging`, GD-029)
+- [ ] Retrospective written; tag `sprint-6-complete` pushed (retrospective written. The owner merged #222 to #229 on 2026-11-30; the tag waits on the promotion #230 to `staging`, GD-029, owner item #35)
 
 ---
 
