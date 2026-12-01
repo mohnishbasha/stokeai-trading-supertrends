@@ -14,8 +14,8 @@ env: prod
 nodeSelector:
   kubernetes.io/arch: arm64
 
-# The nodes are shared with GPU workloads. Requests stay small so the scheduler packs this release
-# next to them; no pod asks for a GPU or a GPU runtime class.
+# The nodes are shared with other workloads. Requests stay small so the scheduler packs this
+# release next to them. Every pod is CPU only.
 api:
   resources:
     requests: { cpu: 100m, memory: 256Mi }

@@ -109,7 +109,13 @@ def test_chart_stoke_values_contain_no_cluster_identifiers_or_hostnames() -> Non
     host = re.compile(
         r"\b(?:[a-z0-9-]+\.)+(?:com|net|org|io|dev|local|lan|internal|ts\.net)\b", re.I
     )
-    allowed_hosts = {"ghcr.io", "github.com", "token.actions.githubusercontent.com"}
+    allowed_hosts = {
+        "ghcr.io",
+        "github.com",
+        "token.actions.githubusercontent.com",
+        "kubernetes.io",
+    }
+    api_group_suffixes = (".fluxcd.io", ".k8s.io", ".kubernetes.io", "external-secrets.io")
     banned = re.compile(
         r"openstoke|\.ts\.net|\bspark\b|\bdgx\b|\b\d{1,3}(?:\.\d{1,3}){3}\b|\blocal-path\b"
         r"|\bllama|\bqwen|\bmistral|\bgemma|\bnvidia",
@@ -118,7 +124,11 @@ def test_chart_stoke_values_contain_no_cluster_identifiers_or_hostnames() -> Non
     for f in files:
         text = f.read_text()
         code = "\n".join(line.split("#", 1)[0] for line in text.splitlines())
-        found = {m.group(0) for m in host.finditer(code)} - allowed_hosts
+        found = {
+            h
+            for m in host.finditer(code)
+            if (h := m.group(0)) not in allowed_hosts and not h.endswith(api_group_suffixes)
+        }
         assert not found, (f.name, found)
         assert not banned.search(code), (f.name, banned.search(code))
     values = yaml.safe_load((CHART / "values-stoke.yaml").read_text())
