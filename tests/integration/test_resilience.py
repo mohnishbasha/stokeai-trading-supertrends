@@ -103,7 +103,7 @@ def _deps(
     universe: FixtureUniverse, config: ScoringConfig, *, market: Any = None, **kw: Any
 ) -> RunDeps:
     return RunDeps(
-        market=market or FixtureProvider(universe),
+        market=market or Faulty(universe),
         fundamentals=FixtureFundamentals(universe),
         config=config,
         symbols=SYMBOLS,
@@ -196,11 +196,14 @@ class Faulty(FixtureProvider):
     per-ticker calls every call raises ProviderUnavailable. `no_intraday`: 5-minute bars come
     back empty; `intraday_error` makes them raise. `delisted`: symbol -> last traded session.
     `unadjusted`: symbol -> factor applied to prices (and divided out of volume), the view of a
-    vendor before it adjusts for a split. `splits`: extra corporate actions.
+    vendor before it adjusts for a split. `splits`: extra corporate actions. Intraday
+    capability is off unless asked for, which keeps cold ingests short in CI.
     """
 
-    def __init__(self, universe: FixtureUniverse) -> None:
+    def __init__(self, universe: FixtureUniverse, *, intraday: bool = False) -> None:
         super().__init__(universe)
+        # 5-minute ingest is most of a cold run's cost; only the intraday scenarios need it
+        self.capabilities = replace(FixtureProvider.capabilities, intraday=intraday)
         self.rate_limited: set[str] = set()
         self.outage_after: int | None = None
         self.no_intraday = False
@@ -583,7 +586,7 @@ def test_it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags(
     for variant in ("empty", "error"):
         if variant == "error":
             _reset(engine)
-        market = Faulty(universe)
+        market = Faulty(universe, intraday=True)
         market.no_intraday = variant == "empty"
         market.intraday_error = variant == "error"
         out = execute_run(engine, _deps(universe, config, market=market), trade_date=END)
