@@ -240,7 +240,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | colorette | 1.4.0 | MIT | dev |
 | convert-source-map | 2.0.0 | MIT | dev |
 | cookie-es | 3.1.1 | MIT | runtime |
-| cross-spawn | 7.0.6 | MIT | dev |
+| cross-spawn | 7.1.2 | MIT | dev |
 | css.escape | 1.5.1 | MIT | dev |
 | csstype | 3.2.3 | MIT | runtime |
 | data-urls | 8.0.0 | MIT | dev |
