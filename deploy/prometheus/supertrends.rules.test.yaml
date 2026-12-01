@@ -102,6 +102,18 @@ tests:
               description: More than half of the picks in the latest published run have template narratives instead of LLM text.
               runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsnarrativefallbackhigh
   - interval: 1m
+    name: template-only install reports a zero fallback ratio and stays quiet (GD-030)
+    input_series:
+      - series: "supertrends_run_narrative_fallback_ratio"
+        values: "0x10"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SuperTrendsNarrativeFallbackHigh
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: SuperTrendsNarrativeFallbackHigh
+        exp_alerts: []
+  - interval: 1m
     name: a failed run is reported
     input_series:
       - series: 'supertrends_run_state_total{state="failed"}'

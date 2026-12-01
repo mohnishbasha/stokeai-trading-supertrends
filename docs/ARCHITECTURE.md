@@ -3089,7 +3089,7 @@ All metrics are exposed at `GET /metrics` on the API (port 8080). Run-side metri
 | `supertrends_narrative_total` | counter | `source` (`llm`, `template`), `result` (`accepted`, `rejected`, `timeout`, `error`, `fallback`) | DB `metric_counters` | narrative attempts and outcomes |
 | `supertrends_narrative_tokens` | gauge | `kind` (`prompt`, `completion`) | DB: latest published run | max per-pick tokens in the latest run (budget 900 / 220) |
 | `supertrends_picks_published` | gauge | `side` (`buy`, `sell`) | DB: latest published run | picks in the latest published run |
-| `supertrends_run_narrative_fallback_ratio` | gauge | none | DB: latest published run | template narratives divided by picks (0 when no picks) |
+| `supertrends_run_narrative_fallback_ratio` | gauge | none | DB: latest published run | real fallbacks divided by picks (0 when no picks): a template narrative stored after a failed LLM attempt (it carries rejection reasons); the `template` provider is never a fallback, so a template-only install reports 0 |
 | `supertrends_last_published_run_timestamp_seconds` | gauge | none | DB | `published_at` of the latest current run, Unix seconds |
 | `supertrends_publication_overdue` | gauge | none | DB plus calendar | 1 when the last completed session has no published run and the time in America/New_York is past `SUPERTRENDS_PUBLICATION_DEADLINE` (default `19:00`) on that session's date or later, else 0 |
 | `supertrends_build_info` | gauge (always 1) | `version`, `commit` | process | build identity |
