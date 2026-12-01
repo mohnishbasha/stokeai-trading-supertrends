@@ -241,3 +241,39 @@ def test_release_workflows_pass_actionlint() -> None:
         ["actionlint", *map(str, ALL)], cwd=REPO, capture_output=True, text=True, check=False
     )
     assert out.returncode == 0, out.stdout
+
+
+@pytest.mark.parametrize("path", sorted(WF.glob("*.yml")), ids=lambda p: p.name)
+def test_every_workflow_running_helm_lint_installs_kubeconform_first(path: Path) -> None:
+    """TS-DEP-224. `make helm-lint` calls kubeconform, which runners do not ship.
+
+    The first staging push failed `release-chart / publish` at Lint with
+    `kubeconform: command not found` (2026-12-01).
+    """
+    for job in _load(path)["jobs"].values():
+        steps = job.get("steps", [])
+        lint = [i for i, s in enumerate(steps) if "make helm-lint" in s.get("run", "")]
+        if not lint:
+            continue
+        install = [
+            i
+            for i, s in enumerate(steps)
+            if "kubeconform/releases/download" in s.get("run", "") and "sha256sum -c" in s["run"]
+        ]
+        assert install, f"{path.name}: install kubeconform before helm-lint"
+        assert install[0] < lint[0], f"{path.name}: install kubeconform before helm-lint"
+
+
+def test_runtime_image_applies_debian_security_updates_before_dropping_root() -> None:
+    """TS-DEP-225. The pinned slim base lags Debian security fixes.
+
+    The first staging push failed the pre-push Trivy gate on fixed HIGH CVEs in libpam,
+    libzstd and zlib (2026-12-01), so the runtime stage upgrades its packages.
+    """
+    dockerfile = (REPO / "Dockerfile").read_text()
+    runtime = dockerfile.split(" AS runtime", 1)[1]
+    upgrade = runtime.find("apt-get upgrade -y")
+    assert upgrade >= 0
+    assert "apt-get update" in runtime[:upgrade]
+    assert "rm -rf /var/lib/apt/lists/*" in runtime[upgrade:]
+    assert upgrade < runtime.index("USER 10001:10001")

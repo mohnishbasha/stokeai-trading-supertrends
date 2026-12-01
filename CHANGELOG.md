@@ -63,6 +63,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Release workflows (S8-T03, found by the first staging push): `release-chart` installs kubeconform before `make helm-lint`, and the runtime image applies Debian security updates so the Trivy gate passes (fixed HIGH CVEs in libpam, libzstd and zlib).
 - `GET /api/v1/demo` answers 204 No Content outside demo mode instead of a 404 problem, so the UI no longer logs a console error on every page load and the stack e2e clean-console checks (TS-UI-045) pass; the UI still treats a 404 as demo mode off (S4-T09).
 - Compose Postgres back on 17 (the CI and chart pin, TS-DEP-111); the Dependabot bump to 19 (#172) broke `make up` because 18+ images reject a data mount at `/var/lib/postgresql/data`. Dependabot now skips Postgres majors (TS-DEP-151).
 - UI: TypeScript back to ^5.9.3, since typescript-eslint 8 supports only TypeScript <6.1 and the Dependabot bump to 7.0.2 broke `npm ci`.
