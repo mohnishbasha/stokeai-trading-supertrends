@@ -1758,7 +1758,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-220 | `tests/unit/test_deployment_doc.py::test_cluster_commands_against_stoke_are_marked_owner_only` | Every kubectl, helm, flux, and `stoke-stage-verify` command in the Stoke section is marked owner, cluster only | A§10, S8-T07 | Automated |
 | TS-DEP-221 | `tests/unit/test_deployment_doc.py::test_doc_names_no_cluster_details_or_secret_values` | No digest, IP address, or secret value in the guide; secrets are generated with `openssl rand` | A§10, S8-T07 | Automated |
 | TS-DEP-222 | `tests/unit/test_deployment_doc.py::test_architecture_points_at_the_deployment_doc_as_built` | ARCHITECTURE section 10 has the S8-T07 as-built paragraph naming the guide and its test | A§10, S8-T07 | Automated |
-| TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual |
+| TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual (passed 2026-12-01 at f268610: setup, image, kind-up, kind-load, helm-install, helm-test 2/2, smoke 13 passed, kind-down) |
 
 ### 10.17 Security (TS-SEC)
 
