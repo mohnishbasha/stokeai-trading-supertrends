@@ -1759,6 +1759,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-221 | `tests/unit/test_deployment_doc.py::test_doc_names_no_cluster_details_or_secret_values` | No digest, IP address, or secret value in the guide; secrets are generated with `openssl rand` | A§10, S8-T07 | Automated |
 | TS-DEP-222 | `tests/unit/test_deployment_doc.py::test_architecture_points_at_the_deployment_doc_as_built` | ARCHITECTURE section 10 has the S8-T07 as-built paragraph naming the guide and its test | A§10, S8-T07 | Automated |
 | TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual (passed 2026-12-01 at f268610: setup, image, kind-up, kind-load, helm-install, helm-test 2/2, smoke 13 passed, kind-down) |
+| TS-DEP-224 | `tests/unit/test_release_publishing.py::test_every_workflow_running_helm_lint_installs_kubeconform_first` | Every workflow job that runs `make helm-lint` installs a pinned, checksum-verified kubeconform first (the first staging push failed `release-chart` without it) | ADR-114, S8-T03 | Automated |
+| TS-DEP-225 | `tests/unit/test_release_publishing.py::test_runtime_image_applies_debian_security_updates_before_dropping_root` | The runtime stage runs `apt-get update && apt-get upgrade -y` and clears the lists before `USER`, so fixed Debian CVEs do not fail the pre-push Trivy gate | ADR-113, S8-T03 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
