@@ -1292,7 +1292,7 @@ Every API payload that contains picks includes the top-level `"disclaimer"` fiel
 
 #### FR-805: Authentication and rate limiting
 Read endpoints need no token inside the network boundary. Write endpoints (`POST /api/v1/runs`, watchlist changes, MCP write tools, `/mcp` over HTTP) require `Authorization: Bearer <SUPERTRENDS_API_TOKEN>`, compared in constant time, and are rate limited.
-- **Given** a wrong token, **Then** the write returns 401 problem JSON. **Given** writes above the rate limit, **Then** 429 is returned.
+- **Given** a wrong token, **Then** the write returns 401 problem JSON. **Given** writes above the rate limit, **Then** 429 is returned. The limit is `SUPERTRENDS_WRITE_RATE_PER_MIN` (default 30), counts every write attempt including wrong tokens, and the 429 carries a `Retry-After` header.
 
 #### FR-806: Validation and errors
 Every parameter is validated: symbols match `^[A-Z][A-Z0-9.\-]{0,9}$`, dates are trading dates, pagination is bounded. Errors follow RFC 9457 problem details.

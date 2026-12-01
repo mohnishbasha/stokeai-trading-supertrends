@@ -77,7 +77,7 @@ def client(engine: Engine, session: Session) -> TestClient:
 
     assert wl.seed_default_watchlist(session, Provider()) is not None
     session.commit()
-    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     app.dependency_overrides[routes.get_symbol_resolver] = Provider
     return TestClient(app, base_url="http://localhost")

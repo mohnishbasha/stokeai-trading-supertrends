@@ -71,6 +71,8 @@ jobs:
             -r "$RUNNER_TEMP/requirements.txt"
       - name: npm audit
         run: npm --prefix ui audit --audit-level=high
+      - name: npm audit (Pi package, GD-033)
+        run: npm audit --audit-level=high --prefix integrations/pi
       - name: gitleaks
         run: |
           docker run --rm -v "$PWD:/repo" \

@@ -41,7 +41,8 @@ def client(watchlist_engine: Engine) -> TestClient:
     with factory() as session:
         assert wl.seed_default_watchlist(session, wl.PermissiveResolver()) is not None
         session.commit()
-    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    # the cap test adds 101 items in one minute, far above the production write rate limit
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     app.dependency_overrides[routes.get_symbol_resolver] = Unknown
     return TestClient(app, base_url="http://localhost")
@@ -210,7 +211,8 @@ def test_contract_api_watchlist_endpoints_before_seed_return_404_problem(
         with factory() as session:
             yield session
 
-    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    # the cap test adds 101 items in one minute, far above the production write rate limit
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     _problem(
         TestClient(app, base_url="http://localhost").get("/api/v1/watchlist"), 404, "not-found"

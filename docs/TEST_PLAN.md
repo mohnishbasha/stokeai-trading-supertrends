@@ -1362,7 +1362,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-022 | `contract_api_status_returns_version_commit_and_license_notice` | License notice | FR-8xx, A§9 | Deferred |
 | TS-API-023 | `contract_api_errors_use_rfc_9457_problem_json` | Error format | FR-8xx, S1-T08 | Automated |
 | TS-API-024 | `contract_api_openapi_document_matches_committed_docs_openapi_json` | Drift check | FR-8xx, S3-T09 | Automated |
-| TS-API-025 | `contract_api_write_endpoints_rate_limited_returns_429` | Rate limit | FR-8xx, A§9 | Deferred |
+| TS-API-025 | `contract_api_write_endpoints_rate_limited_returns_429` | Rate limit | FR-8xx, A§9 | Automated |
 | TS-API-026 | `contract_api_unknown_host_header_rejected` | `SUPERTRENDS_ALLOWED_HOSTS` | FR-8xx, A§9 | Automated |
 | TS-API-027 | `contract_api_json_logs_valid_json_lines_with_request_id` | Log format | A§9, A§11 | Automated |
 | TS-API-028 | `unit_logging_scrubber_secret_values_never_appear_in_log_output` | Log-scrubbing test | NFR-009, S1-T08 | Automated |
@@ -1766,46 +1766,48 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-SEC-001 | `it_security_no_outbound_connection_except_configured_provider_and_llm_mocks` | App run with egress blocked except mocks; any other connection attempt fails the test | NFR-008, A§9 | Deferred |
-| TS-SEC-002 | `it_security_no_third_party_telemetry_in_ui_bundle_or_api` | Scan built UI for external hosts; CSP `connect-src 'self'` | NFR-008 | Deferred |
-| TS-SEC-003 | `unit_security_api_key_never_in_logs_errors_or_provider_calls` | Key redaction | NFR-009, S1-T04 | Deferred |
+| TS-SEC-001 | `it_security_no_outbound_connection_except_configured_provider_and_llm_mocks` | App run with egress blocked except mocks; any other connection attempt fails the test | NFR-008, A§9 | Automated |
+| TS-SEC-002 | `it_security_no_third_party_telemetry_in_ui_bundle_or_api` | Scan built UI for external hosts; CSP `connect-src 'self'` | NFR-008 | Automated |
+| TS-SEC-003 | `unit_security_api_key_never_in_logs_errors_or_provider_calls` | Key redaction Covered by `unit_provider_massive_key_never_in_logs_even_when_vendor_echoes_url`, `unit_provider_massive_key_never_in_exception_when_vendor_echoes_url`, and `unit_alternate_key_never_leaks_into_repr_status_errors_or_logs`. | NFR-009, S1-T04 | Automated |
 | TS-SEC-004 | `unit_security_structlog_processor_redacts_known_secret_fields` | Redaction processor | NFR-009 | Automated |
-| TS-SEC-005 | `contract_security_no_api_response_contains_secret_value` | Walk all endpoint responses with seeded secrets in the environment | NFR-009 | Deferred |
+| TS-SEC-005 | `contract_security_no_api_response_contains_secret_value` | Walk all endpoint responses with seeded secrets in the environment | NFR-009 | Automated |
 | TS-SEC-006 | `it_security_metrics_output_contains_no_secret_value` | `/metrics` scan | NFR-009 | Automated |
 | TS-SEC-007 | `unit_security_token_compare_uses_constant_time_function` | `hmac.compare_digest` | A§9 | Automated |
-| TS-SEC-008 | `unit_security_input_validation_symbol_regex_dates_pagination_bounds` | Parameter validation | A§9 | Deferred |
-| TS-SEC-009 | `unit_security_llm_and_provider_base_urls_from_config_only` | SSRF | A§9 | Deferred |
-| TS-SEC-010 | `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere` | Single source of truth | A§9 | Deferred |
-| TS-SEC-011 | `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` | Surface matrix test, a surface without it is a p0 bug | A§9, Impl. Notes 20 | Deferred |
-| TS-SEC-012 | `unit_security_no_output_field_for_position_size_options_leverage_or_orders` | Schema scan | A§9 | Deferred |
-| TS-SEC-013 | `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` | Hard boundary | A§9 | Deferred |
-| TS-SEC-014 | `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` | Schema scan | A§9 | Deferred |
-| TS-SEC-015 | `it_security_gitleaks_full_history_scan_reports_no_findings` | CI gate | A§9, S9-T01 | Deferred |
+| TS-SEC-008 | `unit_security_input_validation_symbol_regex_dates_pagination_bounds` | Parameter validation | A§9 | Automated |
+| TS-SEC-009 | `unit_security_llm_and_provider_base_urls_from_config_only` | SSRF | A§9 | Automated |
+| TS-SEC-010 | `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere` | Single source of truth | A§9 | Automated |
+| TS-SEC-011 | `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` | Surface matrix test, a surface without it is a p0 bug | A§9, Impl. Notes 20 | Automated |
+| TS-SEC-012 | `unit_security_no_output_field_for_position_size_options_leverage_or_orders` | Schema scan | A§9 | Automated |
+| TS-SEC-013 | `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` | Hard boundary | A§9 | Automated |
+| TS-SEC-014 | `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` | Schema scan | A§9 | Automated |
+| TS-SEC-015 | `it_security_gitleaks_full_history_scan_reports_no_findings` | CI gate Skips locally when `gitleaks` is not installed; CI runs the full-history scan in `ci / lint-and-typecheck`. | A§9, S9-T01 | Automated |
 | TS-SEC-016 | `it_security_pip_audit_and_npm_audit_no_high_or_critical` | Dependency audit | A§9, S0-T05 | Automated |
 | TS-SEC-017 | `it_security_license_script_fails_on_gpl_agpl_sspl_or_unknown` | Dependency licenses | A§9, S0-T08 | Automated |
 | TS-SEC-018 | `it_security_spdx_header_check_fails_on_source_file_without_header` | SPDX | A§9, S0-T08 | Automated |
-| TS-SEC-019 | `it_security_cla_check_blocks_pr_from_non_owner_without_signed_cla` | CLA | A§9, S0-T08 | Skipped: needs a real fork PR from a second GitHub account; manual: open a PR from a test account with no CLA and confirm the check blocks, then sign and confirm it passes |
-| TS-SEC-020 | `unit_security_docs_and_package_metadata_never_say_open_source` | Wording scan for README, docs, UI, package metadata, topics | A§9 | Deferred |
-| TS-SEC-021 | `unit_security_docs_contain_no_em_dash_or_hype_words` | Style lint for files written by the agent | Impl. Notes 19 | Deferred |
-| TS-SEC-022 | `unit_security_docs_contain_no_certainty_language_about_markets` | Banned phrase list over UI copy and templates | Impl. Notes 19 | Deferred |
-| TS-SEC-023 | `unit_security_recorded_fixtures_contain_no_real_vendor_prices_or_keys` | Fixture scrub check | A§9 | Deferred |
-| TS-SEC-024 | `unit_security_repo_has_no_committed_published_picks_or_run_output` | Scan for run output files | A§9 | Deferred |
-| TS-SEC-025 | `it_security_networkpolicy_default_deny_with_only_documented_allow_rules` | Render check | A§9 | Deferred |
-| TS-SEC-026 | `it_security_networkpolicy_enforced_on_stoke_cni` | Enforcement depends on the CNI | A§9 | Skipped: depends on the cluster CNI, only checkable on Stoke; manual: from a test pod in the namespace attempt a connection that policy should block and confirm failure |
-| TS-SEC-027 | `it_security_host_header_not_in_allowed_hosts_rejected_with_421_or_400` | Allowed hosts | A§9 | Deferred |
-| TS-SEC-028 | `it_security_default_profiles_have_no_public_loadbalancer_service` | Render check | A§9 | Deferred |
-| TS-SEC-029 | `it_security_secrets_only_via_existing_secret_env_not_values_files` | Chart render | NFR-009, A§9 | Deferred |
-| TS-SEC-030 | `it_security_env_example_lists_names_with_empty_values_and_env_files_ignored` | `.env.example` | A§9 | Deferred |
-| TS-SEC-031 | `it_security_base_images_pinned_by_digest_and_actions_pinned_by_sha` | Supply chain | A§9 | Deferred |
-| TS-SEC-032 | `it_security_workflow_permissions_minimal_per_job_fork_prs_no_secrets` | CI hygiene | A§9 | Deferred |
-| TS-SEC-033 | `it_security_write_endpoints_rate_limit_burst_returns_429_then_recovers` | Rate limit | A§9 | Deferred |
-| TS-SEC-034 | `it_security_llm_prompt_and_provider_strings_excluded_from_prompt_no_injection_path` | Duplicate coverage at integration level | A§9 | Deferred |
-| TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Deferred |
-| TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md` |
+| TS-SEC-019 | `it_security_cla_check_blocks_pr_from_non_owner_without_signed_cla` | CLA | A§9, S0-T08 | Skipped: needs a real fork PR from a second GitHub account; manual: open a PR from a test account with no CLA and confirm the check blocks, then sign and confirm it passes; manual result: pending owner (owner checklist #19) |
+| TS-SEC-020 | `unit_security_docs_and_package_metadata_never_say_open_source` | Wording scan for README, docs, UI, package metadata, topics | A§9 | Automated |
+| TS-SEC-021 | `unit_security_docs_contain_no_em_dash_or_hype_words` | Style lint for files written by the agent | Impl. Notes 19 | Automated |
+| TS-SEC-022 | `unit_security_docs_contain_no_certainty_language_about_markets` | Banned phrase list over UI copy and templates | Impl. Notes 19 | Automated |
+| TS-SEC-023 | `unit_security_recorded_fixtures_contain_no_real_vendor_prices_or_keys` | Fixture scrub check | A§9 | Automated |
+| TS-SEC-024 | `unit_security_repo_has_no_committed_published_picks_or_run_output` | Scan for run output files | A§9 | Automated |
+| TS-SEC-025 | `it_security_networkpolicy_default_deny_with_only_documented_allow_rules` | Render check | A§9 | Automated |
+| TS-SEC-026 | `it_security_networkpolicy_enforced_on_stoke_cni` | Enforcement depends on the CNI | A§9 | Skipped: depends on the cluster CNI, only checkable on Stoke; manual: from a test pod in the namespace attempt a connection that policy should block and confirm failure; manual result: pending owner (needs the Stoke cluster, see `docs/SECURITY_REVIEW.md` owner-only items) |
+| TS-SEC-027 | `it_security_host_header_not_in_allowed_hosts_rejected_with_421_or_400` | Allowed hosts Covered by `test_api_host_allowlist_rejects_foreign_host_with_421` in `tests/unit/test_api_observability.py`. | A§9 | Automated |
+| TS-SEC-028 | `it_security_default_profiles_have_no_public_loadbalancer_service` | Render check | A§9 | Automated |
+| TS-SEC-029 | `it_security_secrets_only_via_existing_secret_env_not_values_files` | Chart render | NFR-009, A§9 | Automated |
+| TS-SEC-030 | `it_security_env_example_lists_names_with_empty_values_and_env_files_ignored` | `.env.example` | A§9 | Automated |
+| TS-SEC-031 | `it_security_base_images_pinned_by_digest_and_actions_pinned_by_sha` | Supply chain | A§9 | Automated |
+| TS-SEC-032 | `it_security_workflow_permissions_minimal_per_job_fork_prs_no_secrets` | CI hygiene | A§9 | Automated |
+| TS-SEC-033 | `it_security_write_endpoints_rate_limit_burst_returns_429_then_recovers` | Rate limit Covered by `contract_api_write_endpoints_rate_limited_returns_429` and `contract_api_wrong_token_attempts_count_toward_the_limit` in `tests/unit/test_api_write_rate_limit.py`. | A§9 | Automated |
+| TS-SEC-034 | `it_security_llm_prompt_and_provider_strings_excluded_from_prompt_no_injection_path` | Duplicate coverage at integration level | A§9 | Automated |
+| TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Automated |
+| TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md`; manual result: performed 2026-12-01 by the S9-T01 author, every Security Guidelines subsection has an evidence row in `docs/SECURITY_REVIEW.md` |
 | TS-SEC-037 | `unit_network_outbound_connection_attempt_fails_blocked` | Unit tests run with sockets disabled (`pytest-socket`: `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1`); an outbound connection raises `SocketConnectBlockedError`, loopback still works | A§7, Sprint 1 checklist, S1-T02 | Automated |
 | TS-SEC-038 | `unit_security_headers_on_every_response_including_api_probe_and_error_responses` | CSP (exact string), nosniff, Referrer-Policy, COOP, Permissions-Policy on UI, API, 404, and 421 responses | A§6.1, A§9, S4-T07 | Automated |
 | TS-SEC-039 | `unit_security_csp_forbids_inline_script_and_style_and_external_connect` | The CSP has no `unsafe-inline`, `unsafe-eval`, or wildcard source; `connect-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'` | A§9, S4-T07 | Automated |
 | TS-SEC-040 | `it_security_built_index_html_has_no_inline_script_or_style` | When `ui/dist/index.html` exists (after `npm run build`), it holds no inline `<script>`, `<style>`, `style=`, or `on*=` handler | A§9, S4-T07 | Automated |
+| TS-SEC-800 | `contract_security_no_api_response_contains_secret_value` | Companion checks in `tests/unit/test_security_secrets_walk.py`: `/metrics` after traffic, Settings repr and dump, committed templates hold no seeded secret | NFR-009, S9-T01 | Automated |
+| TS-SEC-801 | `unit_security_write_rate_limiter_allows_burst_then_reports_retry_after` | Token bucket allows the burst, then returns Retry-After seconds (minimum 1), and refills with time | A§9, FR-805, S9-T01 | Automated |
 
 ### 10.18 Accessibility (TS-A11Y)
 
@@ -1846,7 +1848,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | MCP and harnesses | TS-MCP | 20 |
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
-| Security | TS-SEC | 37 |
+| Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 14 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
