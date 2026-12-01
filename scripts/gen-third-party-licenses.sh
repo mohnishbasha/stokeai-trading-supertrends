@@ -15,4 +15,5 @@ uv run --locked python scripts/gen_third_party_licenses.py \
   --python-json "$tmp/python.json" \
   --python-runtime "$tmp/runtime.txt" \
   --npm-lock ui/package-lock.json \
+  --npm-lock integrations/pi/package-lock.json \
   --output THIRD_PARTY_LICENSES.md

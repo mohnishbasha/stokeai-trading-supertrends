@@ -757,6 +757,19 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Status:** Accepted pending owner confirmation.
 
 
+### ADR-106: Pi extension packages and API shape (S7-T03)
+- **Context:** BUILD_PROMPT S7-T03 asks for an extension "built on `pi-agent-core`" and says to verify the package name and API at implementation time. Verified on 2026-12-01 with `npm view` and by reading the installed `.d.ts` files and docs.
+- **Decision:**
+  - The unscoped npm package `pi-agent-core` (0.0.1) is a name-reservation placeholder ("Placeholder package name reservation for pi-agent-core"); it is not used. The real packages are `@mariozechner/pi-agent-core` 0.73.1 (MIT; `AgentToolResult`, `AgentToolUpdateCallback`), `@mariozechner/pi-coding-agent` 0.73.1 (MIT; `ExtensionAPI`, `ToolDefinition`, `registerTool`, `registerCommand`, `sendMessage`), `@mariozechner/pi-ai` 0.73.1 (MIT), and TypeBox as the package `typebox` 1.x (installed 1.4.7), not `@sinclair/typebox`.
+  - Extension shape (docs/extensions.md and docs/packages.md of pi-coding-agent 0.73.1): `export default function (pi: ExtensionAPI)`; `pi.registerTool({name, label, description, parameters, execute(toolCallId, params, signal, onUpdate, ctx)})` where `onUpdate` receives partial `{content, details}` results; `pi.registerCommand(name, {description, getArgumentCompletions, handler(args, ctx)})`. The package declares `"pi": {"extensions": ["./dist/index.js"]}` and the `pi-package` keyword; users run `pi install npm:@stokeai-supertrends/pi-extension`.
+  - Pi bundles its core packages, so `@mariozechner/pi-agent-core`, `@mariozechner/pi-coding-agent`, and `typebox` are `peerDependencies` (`*`) and also dev dependencies for types and tests. The extension has no runtime dependencies of its own and imports only types from the Pi packages. String enums are plain JSON Schema (`Type.Unsafe` with `enum`), the same wire shape as `StringEnum` in `pi-ai`, so `pi-ai` is not imported.
+  - The extension calls the HTTP API (`SUPERTRENDS_API_URL`, default `http://127.0.0.1:8080`; `SUPERTRENDS_API_TOKEN`). The token is sent only on writes (`POST /runs`, watchlist add and remove), is never logged, and never appears in errors. Tool errors are thrown with the RFC 9457 `title: detail`. `supertrends_run` converts a 409 `run-in-progress` problem into an `already_running` result and a 200 `market_closed` body into a result, and otherwise polls `GET /runs/{id}` every 2 s, emitting each state change through `onUpdate`. `supertrends_rank` pages the 200-row API limit to reach `top` (up to 300).
+  - The slash command is a single `/supertrends today | analyze <ticker> | rank [top]`; output is sent with `pi.sendMessage` and ends with the API's disclaimer.
+  - `integrations/pi/package-lock.json` is added to the dependency-license check (`scripts/gen-third-party-licenses.sh`); the four BlueOak-1.0.0 dev-only packages in the Pi tree (`glob`, `graceful-fs`, `minipass`, `path-scurry`) join the reviewed dev exceptions.
+- **Alternatives rejected:** the placeholder `pi-agent-core`; a custom agent loop on `pi-agent-core` `Agent` (the coding-agent extension API is what Pi users load); bundling the Pi packages (Pi forbids it); importing `StringEnum` from `pi-ai` (an extra runtime peer for one line of schema).
+- **Consequences:** The Pi packages are pre-1.0 and change often; the versions above are the verified ones, and the type check and unit tests fail on a breaking change in `ToolDefinition` or `ExtensionAPI` when the dev dependencies are bumped. The tool schemas mirror ARCHITECTURE 6.3 by hand until the MCP server (S7-T01) can export them.
+- **Status:** Accepted.
+
 ### ADR-107: The CLI and MCP reach the API through one HTTP-shaped client; `GET /status` from stored facts (S7-T01)
 - **Context:** 6.2 says local mode "calls the service functions directly" and that `--json` validates against the API response schemas, and the S7 checklist requires `today --json` to match the API. The MCP tools (6.3) need the same payloads. Rebuilding each response from service calls in the CLI would duplicate the routes' assembly (picks, nearest miss, ribbon, disclaimer) and drift. `GET /api/v1/status` was specified (6.1) but not built, and the CLI `status`, MCP `supertrends_status` and the Pi extension all read it.
 - **Decision:**
@@ -779,6 +792,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** `MCPServer` decorators (schemas follow Python signatures, not the API models, and extras cannot be forbidden at every level); one stateful manager started in the lifespan (breaks in-process use and needs sticky sessions); calling service functions from tools (duplicates route assembly, see ADR-107).
 - **Consequences:** Each MCP POST builds a small task group (cheap next to the database reads). Internal tool calls go through the observability middleware a second time, so each tool call logs two request lines with distinct request IDs. Write tools called over `/mcp` share one write rate-limit bucket (the in-process client address), not one per remote caller. Server-to-client requests (sampling, elicitation) are not available over HTTP, and no tool needs them.
 - **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
