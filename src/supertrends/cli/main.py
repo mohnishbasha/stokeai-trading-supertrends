@@ -20,6 +20,8 @@ import typer
 import yaml
 from sqlalchemy.orm import Session
 
+from supertrends.cli import reads, remote
+from supertrends.cli.client import Mode
 from supertrends.errors import ConfigError
 from supertrends.scoring.config import config_hash, json_schema, load_scoring_config
 from supertrends.settings import load_settings
@@ -47,12 +49,13 @@ config_app = typer.Typer(help="Show, validate, and export the scoring config.")
 app.add_typer(config_app, name="config")
 db_app = typer.Typer(help="Database operations (local mode only).")
 app.add_typer(db_app, name="db")
-watchlist_app = typer.Typer(help="Watchlist operations (local mode only).")
+watchlist_app = typer.Typer(help="Watchlist operations (remote mode: list, add, remove).")
 app.add_typer(watchlist_app, name="watchlist")
-run_app = typer.Typer(help="Daily runs (local mode executes inline).")
+run_app = typer.Typer(help="Daily runs (local mode executes inline; remote mode enqueues).")
 app.add_typer(run_app, name="run")
 demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEMO=1).")
 app.add_typer(demo_app, name="demo")
+reads.register(app)
 
 
 class HealthExit(IntEnum):
@@ -72,6 +75,7 @@ def _version_callback(value: bool) -> None:
 
 @app.callback()
 def root(
+    ctx: typer.Context,
     version: Annotated[
         bool,
         typer.Option(
@@ -81,8 +85,36 @@ def root(
             help="Print version, commit, and the license notice.",
         ),
     ] = False,
+    api_url: Annotated[
+        str | None,
+        typer.Option(
+            "--api-url",
+            envvar="SUPERTRENDS_API_URL",
+            help="Remote mode: the API base URL (writes send $SUPERTRENDS_API_TOKEN).",
+        ),
+    ] = None,
+    log_level: Annotated[
+        str | None,
+        typer.Option(
+            "--log-level", envvar="SUPERTRENDS_LOG_LEVEL", help="debug|info|warning|error"
+        ),
+    ] = None,
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", envvar="SUPERTRENDS_SCORING_CONFIG", help="Scoring config path."),
+    ] = None,
 ) -> None:
     """Super Trends Market Agent. General market analysis, not investment advice."""
+    import os  # noqa: PLC0415
+
+    if log_level is not None:
+        if log_level not in ("debug", "info", "warning", "error"):
+            typer.echo(f"invalid --log-level {log_level!r}", err=True)
+            raise typer.Exit(CONFIG_INVALID_EXIT)
+        os.environ["SUPERTRENDS_LOG_LEVEL"] = log_level
+    if config is not None:
+        os.environ["SUPERTRENDS_SCORING_CONFIG"] = str(config)
+    ctx.obj = Mode(api_url=api_url or "", scoring_config=str(config) if config else None)
 
 
 @app.command()
@@ -179,9 +211,21 @@ def config_validate(
 
 @config_app.command("show")
 def config_show(
+    ctx: typer.Context,
     path: Annotated[Path | None, typer.Option(help="Config file (default: active).")] = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Print `GET /config/scoring` as one JSON document.")
+    ] = False,
 ) -> None:
-    """Print the validated config with its hash."""
+    """Print the validated config with its hash (remote mode: the server's active config)."""
+    if as_json or reads.mode_of(ctx).remote:
+        body = reads.fetch(ctx, "/config/scoring")
+        if as_json:
+            reads.emit_json(body)
+        else:
+            typer.echo(f"# config_hash: {body['hash']}")
+            typer.echo(yaml.safe_dump(body["document"], sort_keys=False), nl=False)
+        return
     try:
         cfg = load_scoring_config(_config_path(path))
     except ConfigError as exc:
@@ -327,9 +371,14 @@ def watchlist_seed() -> None:
 
 @watchlist_app.command("list")
 def watchlist_list(
+    ctx: typer.Context,
     as_json: Annotated[bool, typer.Option("--json", help="Print one JSON document.")] = False,
 ) -> None:
     """List groups and items."""
+    mode = reads.mode_of(ctx)
+    if mode.remote:
+        remote.watchlist_list(mode, as_json=as_json)
+        return
     from supertrends.api.schemas.watchlist import WatchlistResponse  # noqa: PLC0415
     from supertrends.data import watchlist as wl  # noqa: PLC0415
 
@@ -347,10 +396,15 @@ def watchlist_list(
 
 @watchlist_app.command("add")
 def watchlist_add(
+    ctx: typer.Context,
     symbol: Annotated[str, typer.Argument(help="Ticker symbol.")],
     group: Annotated[list[str] | None, typer.Option(help="Group slug (repeatable).")] = None,
 ) -> None:
-    """Add a symbol to the watchlist."""
+    """Add a symbol to the watchlist (remote mode sends $SUPERTRENDS_API_TOKEN)."""
+    mode = reads.mode_of(ctx)
+    if mode.remote:
+        remote.watchlist_add(mode, symbol, group or [])
+        return
     from supertrends.data import watchlist as wl  # noqa: PLC0415
 
     item = _watchlist_call(
@@ -360,8 +414,14 @@ def watchlist_add(
 
 
 @watchlist_app.command("remove")
-def watchlist_remove(symbol: Annotated[str, typer.Argument(help="Ticker symbol.")]) -> None:
-    """Remove a symbol from the watchlist."""
+def watchlist_remove(
+    ctx: typer.Context, symbol: Annotated[str, typer.Argument(help="Ticker symbol.")]
+) -> None:
+    """Remove a symbol from the watchlist (remote mode sends $SUPERTRENDS_API_TOKEN)."""
+    mode = reads.mode_of(ctx)
+    if mode.remote:
+        remote.watchlist_remove(mode, symbol)
+        return
     from supertrends.data import watchlist as wl  # noqa: PLC0415
 
     _watchlist_call(lambda s: wl.remove_item(s, symbol))
@@ -533,14 +593,21 @@ def _report_trade_date_error(exc: "TradeDateError", *, as_json: bool) -> None:
 
 
 @run_app.command("daily")
-def run_daily(
+def run_daily(  # noqa: PLR0915 (inline pipeline wiring)
+    ctx: typer.Context,
     date_: Annotated[
         str | None,
         typer.Option("--date", help="Trade date YYYY-MM-DD (default: today in New York)."),
     ] = None,
     as_json: Annotated[bool, typer.Option("--json", help="Print the outcome as JSON.")] = False,
+    no_wait: Annotated[
+        bool, typer.Option("--no-wait", help="Remote mode: enqueue and return.")
+    ] = False,
 ) -> None:
     """Run the daily pipeline inline and publish atomically (FR-901 to FR-906).
+
+    Remote mode (`--api-url`) enqueues through `POST /runs` and polls `GET /runs/{id}` every
+    2 s, printing transitions, unless `--no-wait`.
 
     Prints one line per state transition, then the summary. Exit 0 published, market closed
     (no `--date` and today is not a session), or already running for the same date; 1 failed;
@@ -563,6 +630,13 @@ def run_daily(
     from supertrends.runs.narrator import narrator_for  # noqa: PLC0415
     from supertrends.runs.state import RunState  # noqa: PLC0415
 
+    mode = reads.mode_of(ctx)
+    if mode.remote:
+        day = reads.parse_date(date_)
+        remote.run_daily_remote(
+            mode, day.isoformat() if day else None, as_json=as_json, no_wait=no_wait
+        )
+        return
     try:
         requested = date.fromisoformat(date_) if date_ else None
     except ValueError as exc:

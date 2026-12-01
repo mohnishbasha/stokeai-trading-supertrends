@@ -1,6 +1,31 @@
 {
   "components": {
     "schemas": {
+      "ActiveRun": {
+        "description": "The run currently queued or executing; `state` is the current step.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade_date",
+          "state"
+        ],
+        "title": "ActiveRun",
+        "type": "object"
+      },
       "AddItemRequest": {
         "additionalProperties": false,
         "description": "Body of POST /watchlist/items.",
@@ -751,6 +776,38 @@
         "title": "CreateGroupRequest",
         "type": "object"
       },
+      "DataFreshness": {
+        "description": "Freshness facts the StaleBanner reads (DESIGN.md).",
+        "properties": {
+          "latest_bar_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Bar Date"
+          },
+          "seconds_since_session_close": {
+            "title": "Seconds Since Session Close",
+            "type": "integer"
+          },
+          "stale_tickers": {
+            "title": "Stale Tickers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "latest_bar_date",
+          "stale_tickers",
+          "seconds_since_session_close"
+        ],
+        "title": "DataFreshness",
+        "type": "object"
+      },
       "DemoFunction": {
         "description": "One row of the demo matrix with its live status.",
         "properties": {
@@ -1222,6 +1279,90 @@
         "title": "ItemResponse",
         "type": "object"
       },
+      "LicenseOut": {
+        "description": "The license notice (ADR-016).",
+        "properties": {
+          "notice": {
+            "title": "Notice",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "spdx": {
+            "title": "Spdx",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notice",
+          "spdx",
+          "source_url"
+        ],
+        "title": "LicenseOut",
+        "type": "object"
+      },
+      "LlmHealth": {
+        "description": "The narrative provider. `template_fallback_last_run` is the template share (0..1).",
+        "properties": {
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unconfigured",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template_fallback_last_run": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Fallback Last Run"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "status"
+        ],
+        "title": "LlmHealth",
+        "type": "object"
+      },
       "MarketClosedResponse": {
         "description": "No session to run today (200).",
         "properties": {
@@ -1518,6 +1659,74 @@
           "recommendation_id"
         ],
         "title": "PickedRef",
+        "type": "object"
+      },
+      "ProviderHealth": {
+        "description": "One data provider: health and the last successful call (never a secret).",
+        "properties": {
+          "capabilities": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capabilities"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unconfigured",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ProviderHealth",
+        "type": "object"
+      },
+      "ProvidersOut": {
+        "description": "Market and fundamentals providers.",
+        "properties": {
+          "fundamentals": {
+            "$ref": "#/components/schemas/ProviderHealth"
+          },
+          "market": {
+            "$ref": "#/components/schemas/ProviderHealth"
+          }
+        },
+        "required": [
+          "market",
+          "fundamentals"
+        ],
+        "title": "ProvidersOut",
         "type": "object"
       },
       "RankingItem": {
@@ -2304,6 +2513,25 @@
         "title": "RunTriggerResponse",
         "type": "object"
       },
+      "ScoringRef": {
+        "description": "The active scoring config.",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "hash"
+        ],
+        "title": "ScoringRef",
+        "type": "object"
+      },
       "SetGroupsRequest": {
         "additionalProperties": false,
         "description": "Body of PUT /watchlist/items/{symbol}/groups.",
@@ -2320,6 +2548,126 @@
           "groups"
         ],
         "title": "SetGroupsRequest",
+        "type": "object"
+      },
+      "StatusResponse": {
+        "description": "`GET /api/v1/status`: version, license, runs, freshness, provider and LLM health.",
+        "properties": {
+          "active_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "data_freshness": {
+            "$ref": "#/components/schemas/DataFreshness"
+          },
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "last_completed_session": {
+            "format": "date",
+            "title": "Last Completed Session",
+            "type": "string"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "license": {
+            "$ref": "#/components/schemas/LicenseOut"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/LlmHealth"
+          },
+          "next_scheduled_run": {
+            "format": "date-time",
+            "title": "Next Scheduled Run",
+            "type": "string"
+          },
+          "providers": {
+            "$ref": "#/components/schemas/ProvidersOut"
+          },
+          "scoring": {
+            "$ref": "#/components/schemas/ScoringRef"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "commit",
+          "env",
+          "license",
+          "demo",
+          "latest_run",
+          "active_run",
+          "last_completed_session",
+          "data_freshness",
+          "providers",
+          "llm",
+          "scoring",
+          "next_scheduled_run"
+        ],
+        "title": "StatusResponse",
+        "type": "object"
+      },
+      "StatusRun": {
+        "description": "The latest run in any state.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade_date",
+          "state"
+        ],
+        "title": "StatusRun",
         "type": "object"
       },
       "SummaryCounts": {
@@ -3484,6 +3832,28 @@
           }
         },
         "summary": "One run with its history"
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "description": "Latest and active run, data freshness, provider and LLM health (no secrets, no picks).",
+        "operationId": "status_api_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Version, runs, freshness, health",
+        "tags": [
+          "status"
+        ]
       }
     },
     "/api/v1/tickers/{symbol}/analysis": {

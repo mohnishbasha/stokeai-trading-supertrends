@@ -756,6 +756,18 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Each pick keeps about 10 sessions x 78 bars for its symbol forever (a few hundred KB per year of picks). Retention joins `recommendations` and `bars_intraday` through a temporary table inside one transaction.
 - **Status:** Accepted pending owner confirmation.
 
+
+### ADR-107: The CLI and MCP reach the API through one HTTP-shaped client; `GET /status` from stored facts (S7-T01)
+- **Context:** 6.2 says local mode "calls the service functions directly" and that `--json` validates against the API response schemas, and the S7 checklist requires `today --json` to match the API. The MCP tools (6.3) need the same payloads. Rebuilding each response from service calls in the CLI would duplicate the routes' assembly (picks, nearest miss, ribbon, disclaimer) and drift. `GET /api/v1/status` was specified (6.1) but not built, and the CLI `status`, MCP `supertrends_status` and the Pi extension all read it.
+- **Decision:**
+  - `supertrends.cli.client` returns an HTTP client for the mode. Local mode runs `create_app(settings)` in process with Starlette's `TestClient` (base URL `http://localhost`, which the Host allowlist accepts; logs to stderr; `raise_server_exceptions=False` so failures come back as problem details) and sends the configured `SUPERTRENDS_API_TOKEN`. Remote mode uses `httpx.Client` on `--api-url` and sends the bearer token from the environment when set. Read commands print the response body unchanged for `--json`.
+  - One mapping from status and problem slug to exit code (`exit_code_for`, 6.2).
+  - `watchlist`, `run daily` and the other write commands keep their direct local paths (no change in behavior) and gain remote branches in `supertrends.cli.remote`; remote `run daily` polls `GET /runs/{id}` every 2 s.
+  - `GET /api/v1/status` is assembled by a pure `build_status(facts, settings, config, now)` from `PgStore.status_facts()` (latest run, active run, max daily bar date, last status and last 2xx time per provider in `provider_calls`). No live vendor or LLM probe, so no 60 s cache and no `unreachable` value yet (6.1 as built).
+  - Dependency: `mcp>=2.3` (MCP Python SDK 2.3.0, PyPI, checked 2026-12-01) for S7-T02, which depends on `httpx2`; Starlette's `TestClient` is `httpx2`-based, so the client module types against a small protocol and treats both libraries' transport errors as `unreachable`.
+- **Alternatives rejected:** CLI-side reassembly from service functions (duplicate logic, schema drift); always requiring a running server for the CLI (breaks local use and tests); live provider probes in `/status` (slow, spends vendor quota, needs secrets on every call).
+- **Consequences:** Local read commands import FastAPI at call time (start-up of about 1 s); `--help` and the local-only commands stay lazy. The in-process app opens its own engine per command and disposes it. `capabilities` in `/status` is null until providers report them.
+- **Status:** Accepted.
 ---
 
 ## 4. Data Flows
@@ -1533,6 +1545,8 @@ Field semantics used by clients for freshness and stale detection (docs/DESIGN.m
 
 Provider and LLM `status` values: `ok`, `degraded`, `unconfigured`, `unreachable`. Status checks are cached for 60 s and never send secrets in the response. No disclaimer (no pick).
 
+As built (S7-T01, `supertrends.api.routes.status`): health is derived from stored facts only, so no request reaches a vendor or the LLM and no cache is needed. Market and fundamentals: `fixture` is `ok`; a vendor without its key is `unconfigured`; a vendor whose most recent `provider_calls` row is not 2xx is `degraded`; otherwise `ok`. `last_success_at` is the newest 2xx `provider_calls.ts` of that provider. `capabilities` is null. LLM: `template` is `unconfigured` (`model` null); `openai_compatible` is `degraded` when `template_fallback_last_run` is at least 0.5, otherwise `ok`; `last_success_at` is the latest published run's `published_at` when it used the LLM at least once. `unreachable` is reserved for a future live probe and is not produced. `next_scheduled_run` is the next firing of `SUPERTRENDS_RUN_CRON` in America/New_York. `PgStore.status_facts()` supplies the facts.
+
 #### GET `/api/v1/demo` (S4-T09)
 Auth: none. Only in demo mode (`SUPERTRENDS_DEMO=1`); otherwise 204 No Content (not a 404, which the browser would log as a console error on every page). Response 200:
 ```json
@@ -1557,7 +1571,9 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 
 **Global options** (before the command): `--version` (prints `supertrends {VERSION} ({commit})` and the line `Copyright Serverless Ventures LLC. Noncommercial use only. {SUPERTRENDS_SOURCE_URL}`, exit 0), `--api-url URL` (remote mode; env `SUPERTRENDS_API_URL`), `--log-level LEVEL` (env `SUPERTRENDS_LOG_LEVEL`), `--config PATH` (scoring config, env `SUPERTRENDS_SCORING_CONFIG`).
 
-**Modes.** Local mode (no `--api-url`): talks to Postgres through `SUPERTRENDS_DATABASE_URL` and calls the service functions directly. Remote mode (`--api-url`): calls the HTTP API; write commands send `Authorization: Bearer $SUPERTRENDS_API_TOKEN`. Commands marked "local only" exit 2 with a message in remote mode.
+**Modes.** Local mode (no `--api-url`): talks to Postgres through `SUPERTRENDS_DATABASE_URL`. The read commands (`today`, `analyze`, `rank`, `status`, `track-record`, `config show --json`) and the MCP tools run the API app in process (`supertrends.cli.client`, Starlette `TestClient` on `http://localhost` with the configured token), so their `--json` output is the API body (ADR-107); `watchlist`, `run daily`, `ingest`, `backtest` and the `db` commands call the service functions directly. Remote mode (`--api-url`): calls the HTTP API (`supertrends.cli.client`, `supertrends.cli.remote`); every request sends `Authorization: Bearer $SUPERTRENDS_API_TOKEN` when the variable is set, and the API requires it for writes. Commands marked "local only" exit 2 with a message in remote mode.
+
+API errors map to exit codes in one place (`supertrends.cli.client.exit_code_for`): problem slugs `no-published-run`, `session-not-complete`, `not-ready`, `run-in-progress` and any 503 are 3; 400 and 422 are 2; every other non-2xx, including 401 and a 404 for a ticker, is 1; a transport failure (`unreachable`) is 1. The problem `slug: detail` goes to stderr.
 
 **Exit codes** (all commands):
 
@@ -1572,7 +1588,7 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 |---|---|---|---|---|
 | `today` | `[--date D] [--json]` | both | cards: rank, ticker, score, band, confidence, Supertrend state, invalidation, expected 1-day move, narrative; also qualified; nearest miss; disclaimer | exit 3 if no published run |
 | `analyze TICKER` | `[--date D] [--json]` | both | factor table (score, weight, contribution, quality, reasons), levels, regime, adjustments, disclaimer | exit 2 invalid symbol; exit 1 on 404 with message |
-| `rank` | `[--date D] [--top N] [--group SLUG] [--json]` | both | ranked table; `--top` default 20, max 300 | |
+| `rank` | `[--date D] [--top N] [--group SLUG] [--json]` | both | ranked table; `--top` default 20, max 300 | pages `GET /rankings` by 200; `--json` is one `RankingsResponse` with `limit` = N |
 | `watchlist list` | `[--json]` | both | groups and items | |
 | `watchlist add SYMBOL` | `[--group SLUG]...` | both | confirmation | remote mode needs the token |
 | `watchlist remove SYMBOL` | | both | confirmation | remote mode needs the token |
@@ -1581,14 +1597,14 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 | `ingest` | `[--date D] [--symbols A,B] [--full]` | local only | per-ticker summary and data-quality counts | idempotent; `--full` refetches full adjusted history |
 | `backtest` | `--from D --to D [--config PATH] [--out PREFIX] [--json]` ; `--list` ; `--delete ID` | local only | statistics table, equity summary, "Backtest (hypothetical)" header, disclaimer; files `PREFIX.json` and `PREFIX.md` | |
 | `track-record` | `[--from D] [--to D] [--side buy|sell] [--band B] [--config HASH] [--refresh] [--json]` | both (`--refresh` local only) | stats table with sample sizes and "small sample" labels, disclaimer | `--refresh` runs outcome measurement (4.5) |
-| `status` | `[--json]` | both | version, license notice, latest run, freshness, provider and LLM health | exit 3 if not ready |
+| `status` | `[--json]` | both | version, license notice, latest run, freshness, provider and LLM health | exit 3 if not ready: no run published yet (`latest_run` null or unpublished) or the API returns 503 |
 | `serve` | `[--bind HOST:PORT] [--workers N]` | local only | logs | default bind `SUPERTRENDS_BIND`; runs uvicorn with the app factory; serves UI from `SUPERTRENDS_UI_DIR` |
 | `mcp` | | both | MCP over stdio | local mode uses the database; remote mode proxies to the HTTP API with the token |
 | `healthcheck` | `--url URL [--timeout S]` or `--heartbeat FILE [--max-age S]` | n/a | `ok` or reason | GET `{url}/readyz`, or the heartbeat file age (default 900 s, ADR-075); exit 0 ready, 3 not ready or stale, 1 unreachable or no heartbeat; default timeout 3 s; used by Compose health checks |
 | `db migrate` | `[--revision REV]` | local only | revision applied | advisory-locked (5.4) |
 | `db backup` | `--out PATH` | local only | file path and size | wraps `pg_dump --format=custom`; file mode 0600 |
 | `db prune` | `[--dry-run]` | local only | rows deleted per table | ADR-031 |
-| `config show` | `[--json]` | both | active scoring config, version, hash | |
+| `config show` | `[--path P] [--json]` | both | active scoring config, version, hash | `--json` and remote mode print `GET /config/scoring`; local text mode reads the file (`--path`) |
 | `config validate` | `[PATH]` | n/a | `valid sha256:...` or errors | exit 2 on invalid (weights not summing to 100, unknown factor ID, missing factor) |
 | `config export-openapi` | `[--out PATH]` | n/a | OpenAPI 3.1 JSON to stdout or file | used by `make openapi` |
 | `config export-schema` | `[--out DIR]` | n/a | JSON schemas: evidence document, scoring config, MCP tool schemas | committed under `docs/schemas/` and diffed in CI |

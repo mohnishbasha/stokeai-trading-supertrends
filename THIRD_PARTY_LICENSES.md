@@ -13,13 +13,15 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | annotated-types | 0.8.0 | MIT | runtime |
 | anyio | 4.16.0 | MIT | runtime |
 | ast_serialize | 0.13.1 | MIT | dev |
-| attrs | 26.1.0 | MIT | dev |
+| attrs | 26.1.0 | MIT | runtime |
 | boolean.py | 5.0 | BSD-2-Clause | dev |
 | CacheControl | 0.14.4 | Apache-2.0 | dev |
 | certifi | 2026.10.23 | Mozilla Public License 2.0 (MPL 2.0) | runtime |
+| cffi | 2.1.1 | MIT-0 | runtime |
 | charset-normalizer | 3.5.2 | MIT | dev |
 | click | 8.5.1 | BSD-3-Clause | runtime |
 | coverage | 7.17.3 | Apache-2.0 | dev |
+| cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | runtime |
 | cyclonedx-python-lib | 11.12.0 | Apache Software License | dev |
 | defusedxml | 0.7.1 | Python Software Foundation License | dev |
 | exchange_calendars | 4.13.3 | Apache-2.0 | runtime |
@@ -27,19 +29,23 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | filelock | 4.2.10 | MIT | dev |
 | h11 | 0.16.0 | MIT License | runtime |
 | httpcore | 1.0.9 | BSD-3-Clause | runtime |
+| httpcore2 | 2.17.0 | BSD-3-Clause | runtime |
 | httptools | 0.9.0 | MIT | runtime |
 | httpx | 0.29.0 | BSD-3-Clause | runtime |
+| httpx2 | 2.17.0 | BSD-3-Clause | runtime |
 | hypothesis | 6.170.17 | MPL-2.0 | dev |
 | idna | 3.20 | BSD-3-Clause | runtime |
 | iniconfig | 2.3.1 | MIT | dev |
-| jsonschema | 4.26.0 | MIT | dev |
-| jsonschema-specifications | 2025.9.1 | MIT | dev |
+| jsonschema | 4.26.0 | MIT | runtime |
+| jsonschema-specifications | 2025.9.1 | MIT | runtime |
 | korean_lunar_calendar | 0.4.0 | MIT | runtime |
 | librt | 0.16.0 | MIT | dev |
 | license-expression | 30.4.4 | Apache-2.0 | dev |
 | Mako | 1.4.3 | MIT | runtime |
 | markdown-it-py | 4.3.0 | MIT License | runtime |
 | MarkupSafe | 3.0.4 | BSD-3-Clause | runtime |
+| mcp | 2.3.0 | MIT License | runtime |
+| mcp-types | 2.3.0 | MIT License | runtime |
 | mdurl | 0.1.2 | MIT License | runtime |
 | msgpack | 1.2.4 | Apache-2.0 | dev |
 | mypy | 2.4.1 | MIT | dev |
@@ -59,10 +65,12 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | psycopg | 3.3.9 | LGPL-3.0-only | runtime |
 | psycopg-binary | 3.3.9 | LGPL-3.0-only | runtime |
 | py-serializable | 2.2.0 | Apache Software License | dev |
+| pycparser | 3.12 | BSD-3-Clause | runtime |
 | pydantic | 2.14.4 | MIT | runtime |
 | pydantic-settings | 2.16.3 | MIT | runtime |
 | pydantic_core | 2.50.5 | MIT | runtime |
 | Pygments | 2.21.0 | BSD-2-Clause | runtime |
+| PyJWT | 2.15.1 | MIT | runtime |
 | pyluach | 2.3.0 | MIT License | runtime |
 | pyparsing | 3.3.3 | MIT | dev |
 | pytest | 9.2.0 | MIT | dev |
@@ -71,20 +79,23 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | pytest-socket | 0.8.1 | MIT | dev |
 | python-dateutil | 4.0.0 | BSD-3-Clause | runtime |
 | python-dotenv | 1.2.4 | BSD-3-Clause | runtime |
+| python-multipart | 0.0.34 | Apache-2.0 | runtime |
 | PyYAML | 6.0.4 | MIT License | runtime |
-| referencing | 0.37.0 | MIT | dev |
+| referencing | 0.37.0 | MIT | runtime |
 | requests | 2.34.2 | Apache Software License | dev |
 | rich | 15.0.0 | MIT License | runtime |
-| rpds-py | 2026.9.1 | MIT | dev |
+| rpds-py | 2026.9.1 | MIT | runtime |
 | ruff | 0.17.6 | MIT | dev |
 | shellingham | 1.5.4 | ISC License (ISCL) | runtime |
 | sortedcontainers | 2.4.0 | Apache Software License | dev |
 | SQLAlchemy | 2.1.9 | MIT | runtime |
+| sse-starlette | 3.7.1 | BSD-3-Clause | runtime |
 | starlette | 1.10.0 | BSD-3-Clause | runtime |
 | structlog | 26.1.0 | MIT OR Apache-2.0 | runtime |
 | tomli | 2.5.0 | MIT | dev |
 | tomli_w | 1.2.0 | MIT License | dev |
 | toolz | 1.2.0 | BSD-3-Clause | runtime |
+| truststore | 0.10.5 | MIT | runtime |
 | typer | 0.29.3 | MIT | runtime |
 | types-PyYAML | 6.0.12.20261122 | Apache-2.0 | dev |
 | typing-inspection | 0.4.5 | MIT | runtime |
@@ -229,7 +240,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | colorette | 1.4.0 | MIT | dev |
 | convert-source-map | 2.0.0 | MIT | dev |
 | cookie-es | 3.1.1 | MIT | runtime |
-| cross-spawn | 7.0.6 | MIT | dev |
+| cross-spawn | 7.1.2 | MIT | dev |
 | css.escape | 1.5.1 | MIT | dev |
 | csstype | 3.2.3 | MIT | runtime |
 | data-urls | 8.0.0 | MIT | dev |
