@@ -56,3 +56,4 @@ spec:
   volumes:
     - name: tmp
       emptyDir: {}
+  {{- include "st.scheduling" . | nindent 2 }}

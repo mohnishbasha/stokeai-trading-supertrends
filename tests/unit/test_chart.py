@@ -329,7 +329,7 @@ def test_chart_kind_cluster_node_image_pinned_by_digest() -> None:
 
 def test_chart_helm_test_pod_checks_readyz_from_inside_the_cluster() -> None:
     """TS-DEP-118: `helm test` Pod calls the Service /readyz and is hardened."""
-    pod = one(render("kind"), "Pod")
+    pod = one(render("kind"), "Pod", "test-health")
     assert pod["metadata"]["annotations"]["helm.sh/hook"] == "test"
     assert pod["spec"]["restartPolicy"] == "Never"
     c = pod["spec"]["containers"][0]

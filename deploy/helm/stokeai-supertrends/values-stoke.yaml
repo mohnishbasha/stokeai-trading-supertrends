@@ -4,7 +4,7 @@
 # Stoke profile (ARCHITECTURE section 10.6): generic part only. It reuses what the platform already
 # runs and installs nothing cluster-wide. Every REPLACE_FROM_STOKE_INVENTORY value comes from the
 # git-ignored private/STOKE_INVENTORY.md; S8-T02 fills them in a private overlay. No hostnames, no
-# cluster identifiers, no GPU requests.
+# cluster identifiers, CPU only.
 env: prod
 
 nodeSelector:
