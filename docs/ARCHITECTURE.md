@@ -2147,6 +2147,8 @@ seed:
 
 Additional chart templates: `deployment-worker.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). As built (S8-T01), the llm mock (`llmMock`, `deployment-llm-mock.yaml`, `service-llm-mock.yaml`, `supertrends-llm-mock`) is deferred: ADR-112.
 
+As built in Sprint 8 (S8-T07): `docs/DEPLOYMENT.md` is the operator guide produced from this section. It has eleven parts: local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), with a verification command for every step. Each command in its `bash` blocks is either run by a CI workflow as written (a `make` target a workflow invokes, or the same text in a workflow), annotated `# ci: <path>` with the workflow, test, or script that runs it in CI, or marked `# owner, cluster only`. `tests/unit/test_deployment_doc.py` enforces this, together with the required sections, the ordered kind sequence (`make setup`, `image`, `kind-up`, `kind-load`, `helm-install`, `helm-test`, `smoke`, `kind-down`, matching the `ci / kind-e2e` job), the owner-only marking of every `kubectl`, `helm`, and `flux` command against Stoke, and the absence of digests, addresses, and secret values. `make dev` is still a stub, so the guide uses Compose and the demo for native development. When a command, target, or workflow in this section changes, update the guide in the same pull request.
+
 ### 10.1 Overview
 This section is mandatory and explicit. `docs/ARCHITECTURE.md` must mirror it, and Sprint 8 produces `docs/DEPLOYMENT.md` from it. The root `Makefile` is the only documented way to build and deploy.
 
