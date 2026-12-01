@@ -811,6 +811,19 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** The job needs a Docker build (about the cost of the `demo` job). Its result appears only after a push to `staging` or a tag, so the S7-T05 acceptance (`job green on staging`) waits for the owner's promotion.
 - **Status:** Accepted.
 
+### ADR-115: Flux manifests, overlays and validation (S8-T04)
+- **Context:** Stoke deploys through Flux (ADR-012). S8-T04 ships `deploy/flux/` that the Stoke GitOps repository references or copies. CI must hold no cluster credentials, and the chart values schema allows only known keys.
+- **Decision:**
+  - API versions checked 2026-12-01 against flux2 v2.10.1: `source.toolkit.fluxcd.io/v1` (OCIRepository) and `helm.toolkit.fluxcd.io/v2` (HelmRelease). The Stoke Flux version stays unknown until owner checklist item 4; the README says to confirm the cluster serves both.
+  - Base holds Namespace, OCIRepository with cosign keyless `verify` (issuer `^https://token.actions.githubusercontent.com$`, subject regex of `release-chart.yml` in this repository) and a HelmRelease with `chartRef`, install remediation retries, upgrade remediation `strategy: rollback`, `test.enable`, `rollback.cleanupOnFail`, and Stoke-profile values inline. A `chartRef` cannot select a values file in the chart, so the values are copied from `values-stoke.yaml` and use only schema keys.
+  - Stage pins one exact `sha-` chart tag (placeholder `REPLACE_WITH_SHA_CHART_VERSION`) because `<VERSION>-sha-<7>` prereleases compare by the sha text, not by time, so a semver range cannot pick the newest. Prod pins an exact released semver and the image by digest. Promotion is a pull request.
+  - No Secret is in git. The base expects owner-created `supertrends-secrets` and `supertrends-postgres`. An optional kustomize Component `components/external-secrets` renders two ExternalSecrets with placeholder store and remote keys. SOPS is described in the README only.
+  - `make flux-validate` runs `scripts/flux-validate.sh`: `kustomize build` for both overlays and the component into `kubeconform -strict -summary` with the Kubernetes schemas and a commit-pinned datreeio CRDs-catalog (checked 2026-12-01). `.github/workflows/flux-validate.yml` runs it on pull requests that touch `deploy/flux/**` and on pushes to `develop` and `staging`, with kustomize 5.8.3 and kubeconform 0.8.0 installed by version and SHA-256.
+  - The `unit-tests` job does not install kustomize. The manifest tests skip there (as `test_chart.py` skips without helm) and run in `flux-validate.yml`, where kustomize is pinned. This keeps one pinned install and avoids a network-dependent schema test in `unit-tests`.
+- **Alternatives rejected:** `valuesFrom` a ConfigMap (more moving parts, drifts from the chart); a semver range for stage (picks the wrong sha); installing kustomize in `unit-tests` (second pinned copy to maintain).
+- **Consequences:** Updating Flux or the chart values keys means updating the base values and the catalog commit. The datreeio catalog is third party, pinned by commit.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -2656,10 +2669,16 @@ deploy/flux/
     stage/                  # namespace supertrends-stage, sha- chart or prerelease, replicas may be 0
       kustomization.yaml
       patch-helmrelease.yaml
+      patch-ocirepository.yaml   # as built: pins one sha- chart tag
     prod/                   # namespace supertrends, released chart version, image by digest
       kustomization.yaml
       patch-helmrelease.yaml
+      patch-ocirepository.yaml   # as built: pins the released semver
+  components/
+    external-secrets/       # as built: optional ExternalSecret objects, no values
 ```
+
+As built (S8-T04, ADR-115): the chart tag lives in `patch-ocirepository.yaml` in each overlay, and `deploy/flux/README.md` lists every placeholder and the promotion and rollback commands.
 
 Shape of the two key objects (confirm API versions against the Flux version found in the inventory):
 
@@ -2741,7 +2760,7 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 | `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |
 | `release.yml` | tag `v*` | version check, full suite, calls the two workflows above, creates the GitHub Release |
 | `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data (as built S7-T05: job `harness-smoke-tests` runs `make demo`, `make harness-smoke`, and `make harness-validate`; ADR-110) |
-| `flux-validate.yml` | PR touching `deploy/flux/` | `kustomize build`, schema validation |
+| `flux-validate.yml` | PR touching `deploy/flux/**`, push to `develop` and `staging` | `kustomize build`, schema validation (as built S8-T04: `make flux-validate` runs `kubeconform -strict -summary` against Kubernetes and Flux CRD schemas, then the Flux manifest unit tests; kustomize and kubeconform pinned by SHA-256; ADR-115) |
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
@@ -3112,7 +3131,7 @@ stokeai-trading-supertrends/
     compose/   docker-compose.dev.yml  docker-compose.local.yml  docker-compose.prod.yml
                docker-compose.demo.yml (+ named in Path 2)
     helm/stokeai-supertrends/
-    flux/      base/  overlays/stage/  overlays/prod/
+    flux/      base/  overlays/stage/  overlays/prod/  components/external-secrets/
     kind/      cluster.yaml
     systemd/   supertrends.service  supertrends-daily.timer
     dashboards/ supertrends.json
