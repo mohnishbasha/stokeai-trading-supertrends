@@ -141,7 +141,10 @@ def test_it_security_no_third_party_telemetry_in_ui_bundle_or_api() -> None:
             if host not in allowed and not host.endswith((".w3.org", "reactjs.org", "react.dev")):
                 found.setdefault(host, set()).add(path.name)
     assert not found, found
-    forbidden = re.compile(r"google-analytics|googletagmanager|segment\.|sentry|datadog|mixpanel")
+    forbidden = re.compile(
+        r"google-analytics\.com|googletagmanager\.com|segment\.(io|com)|sentry\.io|datadoghq|"
+        r"mixpanel\.com|plausible\.io|posthog\.com|amplitude\.com"
+    )
     for path in files:
         assert not forbidden.search(path.read_text(encoding="utf-8", errors="replace")), path
     client, _ = make_client()
