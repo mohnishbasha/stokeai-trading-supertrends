@@ -9,9 +9,13 @@ the run, recommendations, analysis, and watchlist checks are in the sibling modu
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import httpx
 import pytest
+import yaml
+
+SCORING_YAML = Path(__file__).resolve().parents[2] / "config" / "scoring.yaml"
 
 
 def test_smoke_healthz_reports_ok_with_the_deployed_version_and_commit(
@@ -53,9 +57,19 @@ def test_smoke_ui_root_shows_as_of_date_and_disclaimer(client: httpx.Client) -> 
     assert body["disclaimer"]
 
 
-def test_smoke_track_record_responds_with_sample_sizes() -> None:
-    """TS-DEP-150: skipped until GET /api/v1/track-record exists (Sprint 6)."""
-    pytest.skip("GET /api/v1/track-record arrives with the track record in Sprint 6")
+def test_smoke_track_record_responds_with_sample_sizes(client: httpx.Client) -> None:
+    """TS-DEP-150: GET /api/v1/track-record answers with every side and horizon, and every
+    statistic carries its sample size `n` and the `small_sample` flag (FR-604, TS-TRK)."""
+    small_sample_n = yaml.safe_load(SCORING_YAML.read_text())["track_record"]["small_sample"]
+    body = client.get("/api/v1/track-record").raise_for_status().json()
+    assert body["benchmark"] == "SPY"
+    stats = body["stats"]
+    pairs = {(row["side"], row["horizon_days"]) for row in stats}
+    assert pairs >= {(side, h) for side in ("buy", "sell") for h in (1, 5, 10, 20)}
+    for row in stats:
+        assert isinstance(row["n"], int)
+        assert row["n"] >= 0
+        assert row["small_sample"] is (row["n"] < small_sample_n)
 
 
 def test_smoke_ui_deep_link_returns_shell_with_csp(client: httpx.Client) -> None:
