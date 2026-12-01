@@ -144,8 +144,8 @@ step "rollback to the previous revision"
 rollback_args=()
 if ! helm template "${RELEASE}" "${WORK}/prev/${CHART_REL}" -f "${WORK}/prev/${CHART_REL}/values-kind.yaml" \
      | grep -q '^kind: ServiceAccount$'; then
-  echo "note: the previous chart has no ServiceAccount; rolling back with --force-replace (ADR-117)"
-  rollback_args+=(--force-replace)
+  echo "note: the previous chart has no ServiceAccount; rolling back with --force-replace and client-side apply (ADR-117)"
+  rollback_args+=(--force-replace --server-side=false)
 fi
 hm rollback "${RELEASE}" "$((upgraded_rev - 1))" "${rollback_args[@]}" --wait --timeout 5m
 [ "$(api_image)" = "${IMAGE}:${PREV_TAG}" ] || { echo "rollback did not restore ${IMAGE}:${PREV_TAG}" >&2; exit 1; }
