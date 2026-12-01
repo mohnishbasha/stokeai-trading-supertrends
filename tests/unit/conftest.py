@@ -23,9 +23,17 @@ from supertrends.data.models import (
     WatchlistGroup,
     WatchlistGroupMember,
     WatchlistItem,
+    WatchlistSeedUnresolved,
 )
 
-WATCHLIST_TABLES = (Ticker, Watchlist, WatchlistItem, WatchlistGroup, WatchlistGroupMember)
+WATCHLIST_TABLES = (
+    Ticker,
+    Watchlist,
+    WatchlistItem,
+    WatchlistGroup,
+    WatchlistGroupMember,
+    WatchlistSeedUnresolved,
+)
 
 
 @pytest.fixture

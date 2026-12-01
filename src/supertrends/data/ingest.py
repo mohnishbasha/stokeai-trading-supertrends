@@ -47,7 +47,6 @@ from supertrends.data.models import (
     EarningsCalendar,
     Fundamental,
     Ticker,
-    WatchlistItem,
 )
 from supertrends.data.providers.base import (
     Bar,
@@ -56,7 +55,8 @@ from supertrends.data.providers.base import (
     validate_bar,
 )
 from supertrends.data.quality import Quality, classify_quality
-from supertrends.errors import IngestError, ProviderDataError, ProviderError
+from supertrends.data.watchlist import symbols_to_ingest
+from supertrends.errors import CapabilityNotSupported, IngestError, ProviderDataError, ProviderError
 
 log = logging.getLogger("supertrends.ingest")
 
@@ -121,19 +121,12 @@ class IngestSummary:
 
 
 def default_symbols(session: Session) -> list[str]:
-    """Symbols to ingest by default: resolved, non-crypto, non-index watchlist items plus
-    the SPY and QQQ benchmarks.
+    """Symbols to ingest by default: `watchlist.symbols_to_ingest`, the one rule.
 
-    Differs from `watchlist.symbols_to_ingest` only in excluding index symbols such as VIX,
-    following ARCHITECTURE section 6 "Exclusions"; PRD FR-009 allows ingesting VIX when the
-    provider offers it. Unify once that conflict is decided (docs/GATE_DEBT.md GD-013).
+    Resolved, active, non-crypto watchlist items (index symbols such as VIX included, PRD
+    FR-009, ADR-130 and A-60; they are never scored) plus the SPY and QQQ benchmarks.
     """
-    rows = session.scalars(
-        sa.select(WatchlistItem.symbol)
-        .join(Ticker, Ticker.symbol == WatchlistItem.symbol)
-        .where(Ticker.resolution == "resolved", Ticker.type.not_in(("crypto", "index")))
-    )
-    return sorted({*rows, *BENCHMARKS})
+    return symbols_to_ingest(session)
 
 
 def _chunks(rows: Sequence[_Row]) -> Iterable[Sequence[_Row]]:
@@ -347,13 +340,19 @@ def _ingest_fundamentals(  # noqa: PLR0913
         Fundamental.__table__,  # type: ignore[arg-type]
         quarters,
     )
-    dates = {
-        e.date: {"symbol": symbol, "date": e.date, "confirmed": e.confirmed}
-        for e in fundamentals.earnings_dates(
+    try:
+        fetched = fundamentals.earnings_dates(
             symbol,
             as_of - timedelta(days=EARNINGS_LOOKBACK_DAYS),
             as_of + timedelta(days=EARNINGS_LOOKAHEAD_DAYS),
         )
+    except CapabilityNotSupported:
+        # ADR-131: a provider without an earnings calendar leaves `days_to_earnings` null; the
+        # quarters stored above must still be kept.
+        return
+    dates = {
+        e.date: {"symbol": symbol, "date": e.date, "confirmed": e.confirmed}
+        for e in fetched
         if e.symbol == symbol
     }
     result.earnings_rows = _upsert_changed(

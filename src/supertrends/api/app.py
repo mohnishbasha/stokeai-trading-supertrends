@@ -27,6 +27,7 @@ from supertrends.api.deps import EngineDep, build_engine
 from supertrends.api.metrics import HttpMetrics
 from supertrends.api.middleware import ObservabilityMiddleware
 from supertrends.api.problems import ProblemError, install_problem_handlers
+from supertrends.api.ratelimit import WriteRateLimiter
 from supertrends.api.router import api_router
 from supertrends.api.security_headers import SecurityHeadersMiddleware
 from supertrends.api.ui import SpaStaticFiles
@@ -64,6 +65,7 @@ def create_app(
     app = FastAPI(title="Super Trends Market Agent", version=get_version(), lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = None
+    app.state.write_limiter = WriteRateLimiter(settings.write_rate_per_min)
 
     def _engine() -> Engine:
         if app.state.engine is None:
