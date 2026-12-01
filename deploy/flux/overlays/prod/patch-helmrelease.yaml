@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: supertrends
+spec:
+  values:
+    # Digest of the released multi-arch image index (from the release workflow summary).
+    image:
+      digest: sha256:REPLACE_WITH_RELEASE_DIGEST

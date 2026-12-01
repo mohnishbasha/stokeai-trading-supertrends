@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Prod pins the exact released chart version. Promotion is a pull request that changes it.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: stokeai-supertrends
+spec:
+  ref:
+    semver: "1.0.0"
