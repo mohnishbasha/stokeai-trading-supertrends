@@ -121,6 +121,7 @@ endif
 
 openapi: ## Regenerate docs/openapi.json and the UI client
 	uv run supertrends config export-openapi --output docs/openapi.json
+	uv run supertrends config export-schema --mcp --output docs/schemas/mcp-tools.json
 	@if [ -f ui/scripts/generate-api-client.sh ]; then ./ui/scripts/generate-api-client.sh; \
 	else echo "make openapi: UI client generator not present, skipped"; fi
 
