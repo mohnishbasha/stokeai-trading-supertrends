@@ -48,7 +48,7 @@ export IMAGE VERSION DEMO_PORT
 .DEFAULT_GOAL := help
 .PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
-        obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
+        obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -236,6 +236,15 @@ helm-test: ## Run Helm tests
 
 helm-uninstall: ## Uninstall the release (the bundled Postgres PVC stays until the namespace or cluster is deleted)
 	helm uninstall $(RELEASE) -n $(NAMESPACE) $(HELM_CTX) --wait --ignore-not-found
+
+helm-upgrade-test: image ## Upgrade and rollback test on kind: previous git ref (PREV_REF) to current, smoke each step
+	@kind get clusters | grep -qx '$(KIND_CLUSTER)' || $(MAKE) kind-up
+	KUBE_CONTEXT=kind-$(KIND_CLUSTER) IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
+	  scripts/upgrade-rollback-test.sh
+
+airgap-test: image ## Air-gap install test on kind: local registry, mirrored images and chart, global.imageRegistry
+	IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
+	  KIND_NODE_IMAGE=$(KIND_NODE_IMAGE) scripts/airgap-install-test.sh
 
 kind-down: ## Delete the kind cluster
 	kind delete cluster --name $(KIND_CLUSTER)
