@@ -829,6 +829,17 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** A stub container with a shell or Python one-liner server (untested, runs as an unreviewed script in the image); a third-party mock image (adds an unpinned dependency).
 - **Consequences:** The kind loop does not exercise the openai_compatible narrative path. That path is covered by the narrative unit tests and the Stoke deployment.
 
+### ADR-117: Upgrade, rollback, and air-gap tests on kind (S8-T06)
+- **Context:** No chart is published to GHCR yet, so "the previous chart version" cannot be pulled. The self-host profile needs an air-gap procedure that is exercised, not only written.
+- **Decision:**
+  - The previous version is the chart and image built from a git ref: the latest `sprint-*-complete` tag reachable from HEAD, or `PREV_REF`. `scripts/upgrade-rollback-test.sh` exports it with `git archive` into a temp directory (no change to the repo or its worktree list), builds the image as `prev-<sha>`, loads it into kind, installs the previous chart with its own kind profile, runs the smoke suite, upgrades to the current chart and image, checks that the migrate pre-upgrade hook Job reported Completed (the Job is deleted on success, its event stays) and records the alembic head, runs smoke, runs `helm rollback` to the previous revision, checks the old image is back and the schema head did not change, and runs smoke again. It refuses any context that is not `kind-*`. After v1.0.0 the job can switch to the OCI chart at the previous release.
+  - Rolling back to a chart that has no ServiceAccount (the sprint-7 chart) fails with a plain merge: the Deployments keep `serviceAccountName`, Helm deletes the ServiceAccount, and the worker pods are refused. The script detects that the previous chart renders no ServiceAccount and uses `helm rollback --force-replace --server-side=false` for that bridge only (Helm 4 refuses force replace with server-side apply). Once both charts carry a ServiceAccount the rollback is a plain one, as Flux does it.
+  - Air gap: `scripts/airgap-install-test.sh` creates its own cluster from `deploy/kind/cluster-airgap.yaml` (adds the containerd `certs.d` config path), starts `registry:2@sha256:a3d8aaa6...` (index digest checked 2026-12-01) on the kind network, and writes `certs.d/<registry>:5000/hosts.toml` on each node for plain HTTP. The app image is pushed with `docker push`, because it exists only in the local daemon. Postgres is copied with `oras copy --recursive` (the full index keeps the digest pinned in the profile valid; a single-platform copy would change it). The chart goes up with `helm push --plain-http` and installs from `oci://localhost:<port>/charts` with `global.imageRegistry=<container name>:5000`. The test asserts every init and app container image starts with that registry, that no Pulling event names another registry, then runs `helm test` and the smoke suite. The nodes never get `kind load`.
+  - CI: `kind-upgrade.yml`, jobs `upgrade-rollback` (checkout with `fetch-depth: 0`) and `airgap` (oras 1.4.0 with a SHA-256 check; setup-oras was not used so the tool path matches the other jobs). Actions use the same pinned SHAs as `ci.yml` (verified 2026-12-01).
+- **Alternatives rejected:** `git worktree add` for the previous ref (writes to the repo's git metadata); skopeo (not installed on the dev machine, and oras is already in the toolchain); a single-platform Postgres copy (breaks the digest pin); `kind load` for the air-gap images (would not prove the registry path).
+- **Consequences:** Between sprint-7-complete and this commit no migration file differs, so the hook runs with nothing to apply and the alembic head is the same (`0002`); the test asserts the hook and the head, and begins to cover a real schema change when one lands. The Postgres index copy moves about 1.4 GB, so the air-gap job is slow on a cold runner. The `--force-replace` bridge can go once the previous ref has a ServiceAccount.
+- **Status:** Accepted.
+
 ### ADR-115: Flux manifests, overlays and validation (S8-T04)
 - **Context:** Stoke deploys through Flux (ADR-012). S8-T04 ships `deploy/flux/` that the Stoke GitOps repository references or copies. CI must hold no cluster credentials, and the chart values schema allows only known keys.
 - **Decision:**
@@ -2756,10 +2767,10 @@ Chart verification in CI:
 - `helm lint` and `helm template` for every profile (`make helm-lint`), output validated with `kubeconform`.
 - Schema negative tests: a values file with a literal secret, an invalid cron, and an unknown key must each fail.
 - `kind-e2e`: kind install with the kind profile, post-install seed and run, Helm tests, smoke suite.
-- Upgrade and rollback test: previous released chart to current, smoke, rollback, smoke.
+- Upgrade and rollback test (`make helm-upgrade-test`, workflow `kind-upgrade`, ADR-117): chart and image built from the previous git ref (default: the latest `sprint-*-complete` tag; `PREV_REF` overrides; once v1.0.0 is published the job can pull `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at the previous release instead) to the current chart, smoke, `helm rollback`, smoke. Rollback keeps the newer schema, so the last smoke run is old code on the new schema.
 - `kustomize build` and schema validation for both Flux overlays.
 
-Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands.
+Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands. As built (S8-T06, ADR-117): `make airgap-test` starts `registry:2` (pinned by digest) on the kind network, mirrors the app image with `docker push` and Postgres with `oras copy` (full index, so the pinned digest holds), pushes the chart with `helm push --plain-http`, installs from the OCI chart with `global.imageRegistry=<registry as the nodes see it>`, asserts every pod image comes from the local registry, and runs Helm tests and smoke. `deploy/kind/cluster-airgap.yaml` and `deploy/kind/README-airgap.md` hold the node setup.
 
 ### 10.7 CI and CD pipeline map
 
@@ -2772,6 +2783,7 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 | `release.yml` | tag `v*` | version check, full suite, calls the two workflows above, creates the GitHub Release |
 | `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data (as built S7-T05: job `harness-smoke-tests` runs `make demo`, `make harness-smoke`, and `make harness-validate`; ADR-110) |
 | `flux-validate.yml` | PR touching `deploy/flux/**`, push to `develop` and `staging` | `kustomize build`, schema validation (as built S8-T04: `make flux-validate` runs `kubeconform -strict -summary` against Kubernetes and Flux CRD schemas, then the Flux manifest unit tests; kustomize and kubeconform pinned by SHA-256; ADR-115) |
+| `kind-upgrade.yml` | PR touching `src/`, `migrations/`, `deploy/helm/`, `deploy/kind/`, `Dockerfile`, the two scripts; push to `staging` | jobs `upgrade-rollback` (`make helm-upgrade-test`, full git history for the tag) and `airgap` (`make airgap-test`, oras pinned by SHA-256); ADR-117 |
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
