@@ -1509,19 +1509,19 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-MCP-001 | `it_mcp_stdio_client_lists_seven_tools` | `supertrends_recommend`, `supertrends_analyze`, `supertrends_rank`, `supertrends_watchlist`, `supertrends_status`, `supertrends_track_record`, `supertrends_run` | FR-8xx, A§6.3 | Deferred |
-| TS-MCP-002 | `it_mcp_http_client_lists_seven_tools_with_bearer_token` | Streamable HTTP at `/mcp` | FR-8xx, A§6.3 | Deferred |
-| TS-MCP-003 | `it_mcp_recommend_returns_picks_with_evidence_and_disclaimer` | US-015 | US-015, FR-8xx | Deferred |
-| TS-MCP-004 | `it_mcp_analyze_returns_full_factor_breakdown_and_levels` | US-016 | US-016, FR-8xx | Deferred |
-| TS-MCP-005 | `it_mcp_rank_top_n_returns_ranked_list` | Rank | FR-8xx | Deferred |
-| TS-MCP-006 | `it_mcp_status_and_track_record_return_expected_shape` | Read tools | FR-8xx | Deferred |
-| TS-MCP-007 | `it_mcp_watchlist_add_remove_over_http_without_token_returns_error` | Write tool auth | FR-8xx, A§9 | Deferred |
-| TS-MCP-008 | `it_mcp_run_over_http_without_token_returns_error` | Write tool auth | FR-8xx | Deferred |
-| TS-MCP-009 | `contract_mcp_tool_schemas_strict_no_additional_properties` | Strict schemas | FR-8xx, S7-T02 | Deferred |
-| TS-MCP-010 | `contract_mcp_every_tool_description_ends_with_informational_notice` | "Informational market analysis only..." | FR-8xx, A§9 | Deferred |
-| TS-MCP-011 | `contract_mcp_every_pick_result_includes_disclaimer` | Disclaimer | A§9 | Deferred |
-| TS-MCP-012 | `contract_mcp_invalid_ticker_input_rejected_by_schema` | Input validation | FR-8xx | Deferred |
-| TS-MCP-013 | `it_mcp_no_trade_or_sizing_fields_in_any_tool_output` | No order instructions | A§9 | Deferred |
+| TS-MCP-001 | `it_mcp_stdio_client_lists_seven_tools` | `supertrends_recommend`, `supertrends_analyze`, `supertrends_rank`, `supertrends_watchlist`, `supertrends_status`, `supertrends_track_record`, `supertrends_run` | FR-8xx, A§6.3 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-002 | `it_mcp_http_client_lists_seven_tools_with_bearer_token` | Streamable HTTP at `/mcp` | FR-8xx, A§6.3 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-003 | `it_mcp_recommend_returns_picks_with_evidence_and_disclaimer` | US-015 | US-015, FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-004 | `it_mcp_analyze_returns_full_factor_breakdown_and_levels` | US-016 | US-016, FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-005 | `it_mcp_rank_top_n_returns_ranked_list` | Rank | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-006 | `it_mcp_status_and_track_record_return_expected_shape` | Read tools | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-007 | `it_mcp_watchlist_add_remove_over_http_without_token_returns_error` | Write tool auth | FR-8xx, A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-008 | `it_mcp_run_over_http_without_token_returns_error` | Write tool auth | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-009 | `contract_mcp_tool_schemas_strict_no_additional_properties` | Strict schemas | FR-8xx, S7-T02 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-010 | `contract_mcp_every_tool_description_ends_with_informational_notice` | "Informational market analysis only..." | FR-8xx, A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-011 | `contract_mcp_every_pick_result_includes_disclaimer` | Disclaimer | A§9 | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-012 | `contract_mcp_invalid_ticker_input_rejected_by_schema` | Input validation | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
+| TS-MCP-013 | `it_mcp_no_trade_or_sizing_fields_in_any_tool_output` | No order instructions | A§9 | Automated (`tests/unit/test_mcp.py`) |
 | TS-MCP-014 | `unit_pi_extension_tools_mirror_mcp_tool_schemas` | TypeBox mirrors MCP | FR-8xx, S7-T03 | Deferred |
 | TS-MCP-015 | `unit_pi_extension_slash_commands_call_http_api_mocked` | `/supertrends today`, `analyze`, `rank` | S7-T03 | Deferred |
 | TS-MCP-016 | `unit_pi_extension_run_streams_progress_through_on_update` | Progress | S7-T03 | Deferred |

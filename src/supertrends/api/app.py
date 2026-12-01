@@ -20,6 +20,7 @@ from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.routing import Route
 
 from supertrends.api.collector import RunMetricsCollector
 from supertrends.api.deps import EngineDep, build_engine
@@ -99,12 +100,22 @@ def create_app(
         return Response(generate_latest(metrics.registry), media_type=CONTENT_TYPE_LATEST)
 
     app.include_router(api_router)
+    _mount_mcp(app, settings)
 
     static = ui_dir or Path(os.environ.get("SUPERTRENDS_UI_DIR", DEFAULT_UI_DIR))
     if static.is_dir():
         app.mount("/", SpaStaticFiles(directory=static, html=True), name="ui")
 
     return app
+
+
+def _mount_mcp(app: FastAPI, settings: Settings) -> None:
+    """Serve MCP over Streamable HTTP at /mcp (ARCHITECTURE 6.3), before the UI mount."""
+    from supertrends.mcp.server import MCP_PATH, McpHttpEndpoint  # noqa: PLC0415 (import cycle)
+
+    app.router.routes.append(
+        Route(MCP_PATH, McpHttpEndpoint(app, settings), include_in_schema=False)
+    )
 
 
 def _not_ready(reason: str, detail: str) -> ProblemError:

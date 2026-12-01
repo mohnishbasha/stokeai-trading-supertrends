@@ -16,14 +16,13 @@ from typing import Annotated, Any
 
 import typer
 
-from supertrends.cli.client import ApiError, Exit, Mode, api_client, call
+from supertrends.cli.client import ApiError, Exit, Mode, api_client, call, rankings_top
 
 __all__ = ["RANK_TOP_MAX", "mode_of", "register"]
 
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
 RANK_TOP_DEFAULT = 20
 RANK_TOP_MAX = 300
-RANK_PAGE = 200  # `GET /rankings` caps `limit` at 200
 TRACK_RECORD_PAGE = 100
 ARROW = {"buy": "BUY ↑", "sell": "SELL ↓"}
 
@@ -265,24 +264,11 @@ def rank(
 ) -> None:
     """The ranked table of every scored ticker."""
     day = parse_date(date)
-    params: dict[str, Any] = {"date": day.isoformat() if day else None, "group": group}
-    body = fetch(ctx, "/rankings", {**params, "limit": min(top, RANK_PAGE), "offset": 0})
-    items = list(body["items"])
-    while len(items) < min(top, body["total"]):
-        page = fetch(
-            ctx,
-            "/rankings",
-            {
-                **params,
-                "date": body["date"],
-                "limit": min(top - len(items), RANK_PAGE),
-                "offset": len(items),
-            },
-        )
-        if not page["items"]:
-            break
-        items.extend(page["items"])
-    body = {**body, "items": items[:top], "limit": top, "offset": 0}
+    try:
+        with api_client(mode_of(ctx)) as client:
+            body = rankings_top(client, day.isoformat() if day else None, top, group)
+    except ApiError as exc:
+        raise fail(str(exc), exc.exit_code) from exc
     if as_json:
         emit_json(body)
     else:

@@ -97,6 +97,7 @@ or the UI bundle; `dev` dependencies are build, test, and lint tools only.
 | toolz | 1.2.0 | BSD-3-Clause | runtime |
 | truststore | 0.10.5 | MIT | runtime |
 | typer | 0.29.3 | MIT | runtime |
+| types-jsonschema | 4.26.0.20261006 | Apache-2.0 | dev |
 | types-PyYAML | 6.0.12.20261122 | Apache-2.0 | dev |
 | typing-inspection | 0.4.5 | MIT | runtime |
 | typing_extensions | 4.16.0 | PSF-2.0 | runtime |

@@ -8,6 +8,7 @@ Sprint 1 adds db migrate, ingest, and watchlist. Sprint 3 adds run daily (ADR-06
 
 import json
 import re
+import sys
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -240,9 +241,17 @@ def config_export_schema(
     output: Annotated[
         Path | None, typer.Option(help="Write to this file instead of stdout.")
     ] = None,
+    mcp: Annotated[
+        bool, typer.Option("--mcp", help="Export the MCP tool list and schemas instead.")
+    ] = False,
 ) -> None:
-    """Export the scoring config JSON schema."""
-    text = json.dumps(json_schema(), indent=2, sort_keys=True) + "\n"
+    """Export the scoring config JSON schema, or with --mcp the MCP tools (docs/schemas)."""
+    if mcp:
+        from supertrends.mcp.server import tool_list_json  # noqa: PLC0415
+
+        text = tool_list_json()
+    else:
+        text = json.dumps(json_schema(), indent=2, sort_keys=True) + "\n"
     if output is None:
         typer.echo(text, nl=False)
     else:
@@ -700,6 +709,22 @@ def run_daily(  # noqa: PLR0915 (inline pipeline wiring)
         signal.signal(signal.SIGTERM, previous)
         engine.dispose()
     _report_run(outcome, picks, trade_date, as_json=as_json)
+
+
+@app.command("mcp")
+def mcp_command(ctx: typer.Context) -> None:
+    """Serve the MCP tools over stdio (local in-process API, or --api-url remote).
+
+    Protocol messages use stdout; logs go to stderr. Seven tools: supertrends_recommend,
+    supertrends_analyze, supertrends_rank, supertrends_watchlist, supertrends_status,
+    supertrends_track_record, supertrends_run. Informational market analysis only.
+    """
+    from supertrends.logs import configure_logging  # noqa: PLC0415
+    from supertrends.mcp.server import run_stdio  # noqa: PLC0415
+
+    mode = reads.mode_of(ctx)
+    configure_logging(load_settings(), stream=sys.stderr)
+    run_stdio(mode)
 
 
 @app.command()

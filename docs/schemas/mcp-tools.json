@@ -1,0 +1,2810 @@
+{
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Today's published picks (or a past date's): up to 5 buys and 5 sells with score, band, confidence, Supertrend state, invalidation level, top factors, narrative, also qualified, nearest misses, and the disclaimer. Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "supertrends_recommend",
+      "outputSchema": {
+        "$defs": {
+          "AlsoQualified": {
+            "additionalProperties": false,
+            "description": "A ticker that qualified but duplicates a pick (ADR-007 correlation limit).",
+            "properties": {
+              "confidence": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Confidence"
+              },
+              "correlation": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Correlation"
+              },
+              "display_score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Display Score"
+              },
+              "duplicates": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Duplicates"
+              },
+              "side": {
+                "title": "Side",
+                "type": "string"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ticker",
+              "side"
+            ],
+            "title": "AlsoQualified",
+            "type": "object"
+          },
+          "ConfigRef": {
+            "additionalProperties": false,
+            "description": "The scoring config a run used. `version` is null when it is not the active config.",
+            "properties": {
+              "hash": {
+                "title": "Hash",
+                "type": "string"
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Version"
+              }
+            },
+            "required": [
+              "version",
+              "hash"
+            ],
+            "title": "ConfigRef",
+            "type": "object"
+          },
+          "Excluded": {
+            "additionalProperties": false,
+            "description": "A ticker left out of the run and why.",
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ticker",
+              "reason"
+            ],
+            "title": "Excluded",
+            "type": "object"
+          },
+          "Invalidation": {
+            "additionalProperties": false,
+            "description": "The level that invalidates the pick and the rule.",
+            "properties": {
+              "level": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Level"
+              },
+              "rule": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Rule"
+              }
+            },
+            "title": "Invalidation",
+            "type": "object"
+          },
+          "NarrativeOut": {
+            "additionalProperties": false,
+            "description": "Stored narrative text and provenance.",
+            "properties": {
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Model"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string"
+              },
+              "text": {
+                "title": "Text",
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ],
+            "title": "NarrativeOut",
+            "type": "object"
+          },
+          "NearestMiss": {
+            "additionalProperties": false,
+            "description": "The closest ticker to a threshold when a side has no pick.",
+            "properties": {
+              "display_score": {
+                "title": "Display Score",
+                "type": "number"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ticker",
+              "display_score",
+              "reason"
+            ],
+            "title": "NearestMiss",
+            "type": "object"
+          },
+          "NearestMisses": {
+            "additionalProperties": false,
+            "description": "Nearest miss per side.",
+            "properties": {
+              "buy": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NearestMiss"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "sell": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NearestMiss"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              }
+            },
+            "title": "NearestMisses",
+            "type": "object"
+          },
+          "Pick": {
+            "additionalProperties": false,
+            "description": "A published pick (FR-801).",
+            "properties": {
+              "band": {
+                "title": "Band",
+                "type": "string"
+              },
+              "confidence": {
+                "title": "Confidence",
+                "type": "integer"
+              },
+              "days_on_list": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Days On List"
+              },
+              "display_score": {
+                "title": "Display Score",
+                "type": "number"
+              },
+              "entry_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Entry Date"
+              },
+              "entry_price": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Entry Price"
+              },
+              "expected_1d_move": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Expected 1D Move"
+              },
+              "flags": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Flags",
+                "type": "array"
+              },
+              "invalidation": {
+                "$ref": "#/$defs/Invalidation"
+              },
+              "levels": {
+                "anyOf": [
+                  {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Levels"
+              },
+              "narrative": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/NarrativeOut"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "rank": {
+                "title": "Rank",
+                "type": "integer"
+              },
+              "recommendation_id": {
+                "title": "Recommendation Id",
+                "type": "string"
+              },
+              "regime": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Regime"
+              },
+              "ribbon": {
+                "title": "Ribbon",
+                "type": "string"
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ],
+                "title": "Side",
+                "type": "string"
+              },
+              "supertrend": {
+                "$ref": "#/$defs/SupertrendBlock"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              },
+              "top_factors": {
+                "items": {
+                  "$ref": "#/$defs/TopFactor"
+                },
+                "title": "Top Factors",
+                "type": "array"
+              }
+            },
+            "required": [
+              "recommendation_id",
+              "side",
+              "rank",
+              "ticker",
+              "display_score",
+              "band",
+              "confidence",
+              "supertrend",
+              "invalidation",
+              "top_factors",
+              "ribbon",
+              "flags"
+            ],
+            "title": "Pick",
+            "type": "object"
+          },
+          "SummaryCounts": {
+            "additionalProperties": false,
+            "description": "Run counts shown with the picks.",
+            "properties": {
+              "duration_seconds": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Duration Seconds"
+              },
+              "narrative_llm": {
+                "default": 0,
+                "title": "Narrative Llm",
+                "type": "integer"
+              },
+              "narrative_template": {
+                "default": 0,
+                "title": "Narrative Template",
+                "type": "integer"
+              },
+              "tickers_excluded": {
+                "default": 0,
+                "title": "Tickers Excluded",
+                "type": "integer"
+              },
+              "tickers_scored": {
+                "default": 0,
+                "title": "Tickers Scored",
+                "type": "integer"
+              },
+              "tickers_total": {
+                "default": 0,
+                "title": "Tickers Total",
+                "type": "integer"
+              }
+            },
+            "title": "SummaryCounts",
+            "type": "object"
+          },
+          "SupersededOut": {
+            "additionalProperties": false,
+            "description": "An earlier published run of the same date.",
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "published_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Published At"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "title": "SupersededOut",
+            "type": "object"
+          },
+          "SupertrendBlock": {
+            "additionalProperties": false,
+            "description": "Supertrend state of the pick or ticker.",
+            "properties": {
+              "bars_since_flip": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bars Since Flip"
+              },
+              "dir_d": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dir D"
+              },
+              "dir_w": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dir W"
+              },
+              "distance_atr": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Distance Atr"
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Line"
+              }
+            },
+            "title": "SupertrendBlock",
+            "type": "object"
+          },
+          "TopFactor": {
+            "additionalProperties": false,
+            "description": "One of the factors that moved the score most.",
+            "properties": {
+              "contribution": {
+                "title": "Contribution",
+                "type": "number"
+              },
+              "id": {
+                "title": "Id",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "contribution"
+            ],
+            "title": "TopFactor",
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "Picks of one trade date (`GET /recommendations/latest` and `GET /recommendations`).",
+        "properties": {
+          "also_qualified": {
+            "items": {
+              "$ref": "#/$defs/AlsoQualified"
+            },
+            "title": "Also Qualified",
+            "type": "array"
+          },
+          "buys": {
+            "items": {
+              "$ref": "#/$defs/Pick"
+            },
+            "title": "Buys",
+            "type": "array"
+          },
+          "config": {
+            "$ref": "#/$defs/ConfigRef"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "disclaimer": {
+            "const": "Super Trends output is general market analysis generated by an algorithm from technical and fundamental data. It is not investment advice, not a recommendation tailored to you, and not an offer to buy or sell any security. The algorithm can be and often is wrong. Past and backtested performance does not predict future results. You are responsible for your own decisions.",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/$defs/Excluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "market_regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Regime"
+          },
+          "nearest_miss": {
+            "$ref": "#/$defs/NearestMisses"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sells": {
+            "items": {
+              "$ref": "#/$defs/Pick"
+            },
+            "title": "Sells",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/$defs/SummaryCounts"
+          },
+          "superseded_runs": {
+            "items": {
+              "$ref": "#/$defs/SupersededOut"
+            },
+            "title": "Superseded Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "run_id",
+          "published_at",
+          "market_regime",
+          "config",
+          "buys",
+          "sells",
+          "also_qualified",
+          "nearest_miss",
+          "excluded",
+          "summary",
+          "superseded_runs",
+          "disclaimer"
+        ],
+        "title": "RecommendationsResponse",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Full factor breakdown of one ticker for the latest (or a given) published run: factor scores, weights, contributions, data quality, levels, regime, adjustments, narrative, and the disclaimer. Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "ticker": {
+            "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker"
+        ],
+        "type": "object"
+      },
+      "name": "supertrends_analyze",
+      "outputSchema": {
+        "$defs": {
+          "ConfigRef": {
+            "additionalProperties": false,
+            "description": "The scoring config a run used. `version` is null when it is not the active config.",
+            "properties": {
+              "hash": {
+                "title": "Hash",
+                "type": "string"
+              },
+              "version": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Version"
+              }
+            },
+            "required": [
+              "version",
+              "hash"
+            ],
+            "title": "ConfigRef",
+            "type": "object"
+          },
+          "FactorOut": {
+            "additionalProperties": false,
+            "description": "One factor's score and its stated reasons.",
+            "properties": {
+              "base_weight": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Base Weight"
+              },
+              "contribution": {
+                "title": "Contribution",
+                "type": "number"
+              },
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "quality": {
+                "title": "Quality",
+                "type": "string"
+              },
+              "reasons": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Reasons",
+                "type": "array"
+              },
+              "score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Score"
+              },
+              "weight": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Weight"
+              }
+            },
+            "required": [
+              "id",
+              "score",
+              "base_weight",
+              "weight",
+              "contribution",
+              "quality",
+              "reasons"
+            ],
+            "title": "FactorOut",
+            "type": "object"
+          },
+          "FundamentalItem": {
+            "additionalProperties": false,
+            "description": "One stored fundamentals evidence item (a named sub-score with its reason).",
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "unit": {
+                "title": "Unit",
+                "type": "string"
+              },
+              "value": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Value"
+              }
+            },
+            "required": [
+              "name",
+              "value",
+              "unit",
+              "reason"
+            ],
+            "title": "FundamentalItem",
+            "type": "object"
+          },
+          "FundamentalsOut": {
+            "additionalProperties": false,
+            "description": "The fundamentals factor as scored: score, quality and its evidence items (S5-T06).",
+            "properties": {
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/FundamentalItem"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "quality": {
+                "title": "Quality",
+                "type": "string"
+              },
+              "score": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Score"
+              }
+            },
+            "required": [
+              "score",
+              "quality",
+              "items"
+            ],
+            "title": "FundamentalsOut",
+            "type": "object"
+          },
+          "NarrativeOut": {
+            "additionalProperties": false,
+            "description": "Stored narrative text and provenance.",
+            "properties": {
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Model"
+              },
+              "source": {
+                "title": "Source",
+                "type": "string"
+              },
+              "text": {
+                "title": "Text",
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "source"
+            ],
+            "title": "NarrativeOut",
+            "type": "object"
+          },
+          "PickedRef": {
+            "additionalProperties": false,
+            "description": "The pick the ticker became in this run.",
+            "properties": {
+              "rank": {
+                "title": "Rank",
+                "type": "integer"
+              },
+              "recommendation_id": {
+                "title": "Recommendation Id",
+                "type": "string"
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "side",
+              "rank",
+              "recommendation_id"
+            ],
+            "title": "PickedRef",
+            "type": "object"
+          },
+          "RipsterBlock": {
+            "additionalProperties": false,
+            "description": "Ripster EMA cloud state (Factor 12).",
+            "properties": {
+              "bars_since_stack_flip": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bars Since Stack Flip"
+              },
+              "bias": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bias"
+              },
+              "c2_dir": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "C2 Dir"
+              },
+              "c3_bot": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "C3 Bot"
+              },
+              "c3_dir": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "C3 Dir"
+              },
+              "c3_top": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "C3 Top"
+              },
+              "dir_w": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dir W"
+              },
+              "stack": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Stack"
+              }
+            },
+            "title": "RipsterBlock",
+            "type": "object"
+          },
+          "SupertrendBlock": {
+            "additionalProperties": false,
+            "description": "Supertrend state of the pick or ticker.",
+            "properties": {
+              "bars_since_flip": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Bars Since Flip"
+              },
+              "dir_d": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dir D"
+              },
+              "dir_w": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Dir W"
+              },
+              "distance_atr": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Distance Atr"
+              },
+              "line": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Line"
+              }
+            },
+            "title": "SupertrendBlock",
+            "type": "object"
+          },
+          "Thresholds": {
+            "additionalProperties": false,
+            "description": "The buy and sell display-score thresholds applied to the ticker.",
+            "properties": {
+              "buy": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Buy"
+              },
+              "sell": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Sell"
+              }
+            },
+            "required": [
+              "buy",
+              "sell"
+            ],
+            "title": "Thresholds",
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "Full factor breakdown of one ticker in one run (FR-803).",
+        "properties": {
+          "adjustments": {
+            "items": {},
+            "title": "Adjustments",
+            "type": "array"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "composite": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "config": {
+            "$ref": "#/$defs/ConfigRef"
+          },
+          "data_quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Quality"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "days_to_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Earnings"
+          },
+          "disclaimer": {
+            "const": "Super Trends output is general market analysis generated by an algorithm from technical and fundamental data. It is not investment advice, not a recommendation tailored to you, and not an offer to buy or sell any security. The algorithm can be and often is wrong. Past and backtested performance does not predict future results. You are responsible for your own decisions.",
+            "type": "string"
+          },
+          "display_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Score"
+          },
+          "event_risk": {
+            "title": "Event Risk",
+            "type": "boolean"
+          },
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclusion Reason"
+          },
+          "expected_1d_move": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected 1D Move"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/$defs/FactorOut"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "flags": {
+            "items": {},
+            "title": "Flags",
+            "type": "array"
+          },
+          "fundamentals": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/FundamentalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "market_regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Regime"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "narrative": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/NarrativeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picked": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/PickedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
+          "ripster": {
+            "$ref": "#/$defs/RipsterBlock"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supertrend": {
+            "$ref": "#/$defs/SupertrendBlock"
+          },
+          "thresholds": {
+            "$ref": "#/$defs/Thresholds"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "name",
+          "date",
+          "run_id",
+          "market_regime",
+          "config",
+          "status",
+          "exclusion_reason",
+          "data_quality",
+          "display_score",
+          "band",
+          "confidence",
+          "composite",
+          "regime",
+          "candidate",
+          "thresholds",
+          "factors",
+          "adjustments",
+          "flags",
+          "event_risk",
+          "days_to_earnings",
+          "fundamentals",
+          "supertrend",
+          "ripster",
+          "expected_1d_move",
+          "picked",
+          "narrative",
+          "ribbon",
+          "disclaimer"
+        ],
+        "title": "AnalysisResponse",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Every scored ticker of a published run in rank order (top N, default 20, max 300), with score, band, confidence, Supertrend direction, and the disclaimer. Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "top": {
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "supertrends_rank",
+      "outputSchema": {
+        "$defs": {
+          "Excluded": {
+            "additionalProperties": false,
+            "description": "A ticker left out of the run and why.",
+            "properties": {
+              "reason": {
+                "title": "Reason",
+                "type": "string"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ticker",
+              "reason"
+            ],
+            "title": "Excluded",
+            "type": "object"
+          },
+          "RankingItem": {
+            "additionalProperties": false,
+            "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.",
+            "properties": {
+              "band": {
+                "title": "Band",
+                "type": "string"
+              },
+              "bars_since_flip": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Bars Since Flip"
+              },
+              "candidate": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Candidate"
+              },
+              "composite": {
+                "title": "Composite",
+                "type": "number"
+              },
+              "confidence": {
+                "title": "Confidence",
+                "type": "integer"
+              },
+              "display_score": {
+                "title": "Display Score",
+                "type": "number"
+              },
+              "flags": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Flags",
+                "type": "array"
+              },
+              "groups": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "picked": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "buy",
+                      "sell",
+                      "also_qualified"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Picked"
+              },
+              "rank": {
+                "title": "Rank",
+                "type": "integer"
+              },
+              "regime": {
+                "title": "Regime",
+                "type": "string"
+              },
+              "ribbon": {
+                "title": "Ribbon",
+                "type": "string"
+              },
+              "st_dir_d": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "St Dir D"
+              },
+              "st_dir_w": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "St Dir W"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "rank",
+              "ticker",
+              "display_score",
+              "band",
+              "confidence",
+              "composite",
+              "regime",
+              "st_dir_d",
+              "st_dir_w",
+              "bars_since_flip",
+              "candidate",
+              "flags",
+              "groups",
+              "picked",
+              "ribbon"
+            ],
+            "title": "RankingItem",
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "A page of the run's ranking, with data-quality exclusions.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "disclaimer": {
+            "const": "Super Trends output is general market analysis generated by an algorithm from technical and fundamental data. It is not investment advice, not a recommendation tailored to you, and not an offer to buy or sell any security. The algorithm can be and often is wrong. Past and backtested performance does not predict future results. You are responsible for your own decisions.",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/$defs/Excluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/$defs/RankingItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "run_id",
+          "total",
+          "limit",
+          "offset",
+          "items",
+          "excluded",
+          "disclaimer"
+        ],
+        "title": "RankingsResponse",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "List the watchlist, or add or remove a ticker (add and remove are writes that need the API token over HTTP or in remote mode). Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "action": {
+              "enum": [
+                "add",
+                "remove"
+              ]
+            }
+          },
+          "required": [
+            "action"
+          ]
+        },
+        "properties": {
+          "action": {
+            "enum": [
+              "list",
+              "add",
+              "remove"
+            ],
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ticker": {
+            "pattern": "^[A-Za-z][A-Za-z0-9.\\-]{0,9}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "then": {
+          "required": [
+            "ticker"
+          ]
+        },
+        "type": "object"
+      },
+      "name": "supertrends_watchlist",
+      "outputSchema": {
+        "$defs": {
+          "GroupResponse": {
+            "additionalProperties": false,
+            "description": "A watchlist group.",
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "position": {
+                "title": "Position",
+                "type": "integer"
+              },
+              "slug": {
+                "title": "Slug",
+                "type": "string"
+              },
+              "symbols": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Symbols",
+                "type": "array"
+              }
+            },
+            "required": [
+              "slug",
+              "name",
+              "position",
+              "symbols"
+            ],
+            "title": "GroupResponse",
+            "type": "object"
+          },
+          "ItemResponse": {
+            "additionalProperties": false,
+            "description": "A watchlist item.",
+            "properties": {
+              "added_at": {
+                "format": "date-time",
+                "title": "Added At",
+                "type": "string"
+              },
+              "groups": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Name"
+              },
+              "resolution": {
+                "title": "Resolution",
+                "type": "string"
+              },
+              "resolution_reason": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Resolution Reason"
+              },
+              "scored": {
+                "title": "Scored",
+                "type": "boolean"
+              },
+              "symbol": {
+                "title": "Symbol",
+                "type": "string"
+              },
+              "type": {
+                "title": "Type",
+                "type": "string"
+              }
+            },
+            "required": [
+              "symbol",
+              "name",
+              "type",
+              "scored",
+              "resolution",
+              "resolution_reason",
+              "added_at",
+              "groups"
+            ],
+            "title": "ItemResponse",
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "list",
+              "add",
+              "remove"
+            ],
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "watchlist": {
+            "additionalProperties": false,
+            "description": "GET /watchlist.",
+            "properties": {
+              "benchmarks": {
+                "items": {
+                  "type": "string"
+                },
+                "title": "Benchmarks",
+                "type": "array"
+              },
+              "count": {
+                "title": "Count",
+                "type": "integer"
+              },
+              "groups": {
+                "items": {
+                  "$ref": "#/$defs/GroupResponse"
+                },
+                "title": "Groups",
+                "type": "array"
+              },
+              "id": {
+                "title": "Id",
+                "type": "integer"
+              },
+              "items": {
+                "items": {
+                  "$ref": "#/$defs/ItemResponse"
+                },
+                "title": "Items",
+                "type": "array"
+              },
+              "max": {
+                "title": "Max",
+                "type": "integer"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "count",
+              "max",
+              "groups",
+              "items",
+              "benchmarks"
+            ],
+            "title": "WatchlistResponse",
+            "type": "object"
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "watchlist"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Version, license, latest and active run, data freshness, provider and LLM health, active scoring config, and the next scheduled run. Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {},
+        "type": "object"
+      },
+      "name": "supertrends_status",
+      "outputSchema": {
+        "$defs": {
+          "ActiveRun": {
+            "additionalProperties": false,
+            "description": "The run currently queued or executing; `state` is the current step.",
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "state": {
+                "title": "State",
+                "type": "string"
+              },
+              "trade_date": {
+                "format": "date",
+                "title": "Trade Date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "trade_date",
+              "state"
+            ],
+            "title": "ActiveRun",
+            "type": "object"
+          },
+          "DataFreshness": {
+            "additionalProperties": false,
+            "description": "Freshness facts the StaleBanner reads (DESIGN.md).",
+            "properties": {
+              "latest_bar_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Latest Bar Date"
+              },
+              "seconds_since_session_close": {
+                "title": "Seconds Since Session Close",
+                "type": "integer"
+              },
+              "stale_tickers": {
+                "title": "Stale Tickers",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "latest_bar_date",
+              "stale_tickers",
+              "seconds_since_session_close"
+            ],
+            "title": "DataFreshness",
+            "type": "object"
+          },
+          "LicenseOut": {
+            "additionalProperties": false,
+            "description": "The license notice (ADR-016).",
+            "properties": {
+              "notice": {
+                "title": "Notice",
+                "type": "string"
+              },
+              "source_url": {
+                "title": "Source Url",
+                "type": "string"
+              },
+              "spdx": {
+                "title": "Spdx",
+                "type": "string"
+              }
+            },
+            "required": [
+              "notice",
+              "spdx",
+              "source_url"
+            ],
+            "title": "LicenseOut",
+            "type": "object"
+          },
+          "LlmHealth": {
+            "additionalProperties": false,
+            "description": "The narrative provider. `template_fallback_last_run` is the template share (0..1).",
+            "properties": {
+              "last_success_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Last Success At"
+              },
+              "model": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Model"
+              },
+              "provider": {
+                "title": "Provider",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "unconfigured",
+                  "unreachable"
+                ],
+                "title": "Status",
+                "type": "string"
+              },
+              "template_fallback_last_run": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Template Fallback Last Run"
+              }
+            },
+            "required": [
+              "provider",
+              "model",
+              "status"
+            ],
+            "title": "LlmHealth",
+            "type": "object"
+          },
+          "ProviderHealth": {
+            "additionalProperties": false,
+            "description": "One data provider: health and the last successful call (never a secret).",
+            "properties": {
+              "capabilities": {
+                "anyOf": [
+                  {
+                    "additionalProperties": {
+                      "type": "boolean"
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Capabilities"
+              },
+              "last_success_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Last Success At"
+              },
+              "name": {
+                "title": "Name",
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "ok",
+                  "degraded",
+                  "unconfigured",
+                  "unreachable"
+                ],
+                "title": "Status",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "status"
+            ],
+            "title": "ProviderHealth",
+            "type": "object"
+          },
+          "ProvidersOut": {
+            "additionalProperties": false,
+            "description": "Market and fundamentals providers.",
+            "properties": {
+              "fundamentals": {
+                "$ref": "#/$defs/ProviderHealth"
+              },
+              "market": {
+                "$ref": "#/$defs/ProviderHealth"
+              }
+            },
+            "required": [
+              "market",
+              "fundamentals"
+            ],
+            "title": "ProvidersOut",
+            "type": "object"
+          },
+          "ScoringRef": {
+            "additionalProperties": false,
+            "description": "The active scoring config.",
+            "properties": {
+              "hash": {
+                "title": "Hash",
+                "type": "string"
+              },
+              "version": {
+                "title": "Version",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "version",
+              "hash"
+            ],
+            "title": "ScoringRef",
+            "type": "object"
+          },
+          "StatusRun": {
+            "additionalProperties": false,
+            "description": "The latest run in any state.",
+            "properties": {
+              "id": {
+                "title": "Id",
+                "type": "string"
+              },
+              "published_at": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Published At"
+              },
+              "state": {
+                "title": "State",
+                "type": "string"
+              },
+              "trade_date": {
+                "format": "date",
+                "title": "Trade Date",
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "trade_date",
+              "state"
+            ],
+            "title": "StatusRun",
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`GET /api/v1/status`: version, license, runs, freshness, provider and LLM health.",
+        "properties": {
+          "active_run": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ActiveRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "data_freshness": {
+            "$ref": "#/$defs/DataFreshness"
+          },
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "last_completed_session": {
+            "format": "date",
+            "title": "Last Completed Session",
+            "type": "string"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StatusRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "license": {
+            "$ref": "#/$defs/LicenseOut"
+          },
+          "llm": {
+            "$ref": "#/$defs/LlmHealth"
+          },
+          "next_scheduled_run": {
+            "format": "date-time",
+            "title": "Next Scheduled Run",
+            "type": "string"
+          },
+          "providers": {
+            "$ref": "#/$defs/ProvidersOut"
+          },
+          "scoring": {
+            "$ref": "#/$defs/ScoringRef"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "commit",
+          "env",
+          "license",
+          "demo",
+          "latest_run",
+          "active_run",
+          "last_completed_session",
+          "data_freshness",
+          "providers",
+          "llm",
+          "scoring",
+          "next_scheduled_run"
+        ],
+        "title": "StatusResponse",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Measured track record of published picks: hit rate and excess return against SPY by side, horizon, and band, with sample sizes and small-sample labels, and the disclaimer. Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "supertrends_track_record",
+      "outputSchema": {
+        "$defs": {
+          "Distribution": {
+            "additionalProperties": false,
+            "description": "Excess-return histogram of one side and horizon (same filters as `stats`).",
+            "properties": {
+              "bins": {
+                "items": {
+                  "$ref": "#/$defs/HistogramBinOut"
+                },
+                "title": "Bins",
+                "type": "array"
+              },
+              "horizon_days": {
+                "title": "Horizon Days",
+                "type": "integer"
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ],
+                "title": "Side",
+                "type": "string"
+              }
+            },
+            "required": [
+              "side",
+              "horizon_days",
+              "bins"
+            ],
+            "title": "Distribution",
+            "type": "object"
+          },
+          "HistogramBinOut": {
+            "additionalProperties": false,
+            "description": "Excess-return bin `[from_pct, to_pct)` in percent; a null edge is open ended.",
+            "properties": {
+              "count": {
+                "title": "Count",
+                "type": "integer"
+              },
+              "from_pct": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "From Pct"
+              },
+              "to_pct": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "To Pct"
+              }
+            },
+            "required": [
+              "from_pct",
+              "to_pct",
+              "count"
+            ],
+            "title": "HistogramBinOut",
+            "type": "object"
+          },
+          "TrackRecordFilters": {
+            "additionalProperties": false,
+            "description": "The filters the response was computed with (null means not filtered).",
+            "properties": {
+              "band": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Band"
+              },
+              "config": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Config"
+              },
+              "from": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "From"
+              },
+              "side": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Side"
+              },
+              "to": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "To"
+              }
+            },
+            "title": "TrackRecordFilters",
+            "type": "object"
+          },
+          "TrackRecordOutcome": {
+            "additionalProperties": false,
+            "description": "Forward return of a pick at one horizon, in percent.",
+            "properties": {
+              "benchmark_pct": {
+                "title": "Benchmark Pct",
+                "type": "number"
+              },
+              "excess_pct": {
+                "title": "Excess Pct",
+                "type": "number"
+              },
+              "pick_pct": {
+                "title": "Pick Pct",
+                "type": "number"
+              }
+            },
+            "required": [
+              "pick_pct",
+              "benchmark_pct",
+              "excess_pct"
+            ],
+            "title": "TrackRecordOutcome",
+            "type": "object"
+          },
+          "TrackRecordPick": {
+            "additionalProperties": false,
+            "description": "A past pick with its measured outcomes; a horizon not yet measured is null.",
+            "properties": {
+              "band": {
+                "title": "Band",
+                "type": "string"
+              },
+              "confidence": {
+                "title": "Confidence",
+                "type": "integer"
+              },
+              "config_hash": {
+                "title": "Config Hash",
+                "type": "string"
+              },
+              "date": {
+                "format": "date",
+                "title": "Date",
+                "type": "string"
+              },
+              "display_score": {
+                "title": "Display Score",
+                "type": "number"
+              },
+              "entry_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Entry Date"
+              },
+              "entry_price": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Entry Price"
+              },
+              "outcomes": {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/TrackRecordOutcome"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "title": "Outcomes",
+                "type": "object"
+              },
+              "rank": {
+                "title": "Rank",
+                "type": "integer"
+              },
+              "recommendation_id": {
+                "title": "Recommendation Id",
+                "type": "string"
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ],
+                "title": "Side",
+                "type": "string"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "recommendation_id",
+              "date",
+              "ticker",
+              "side",
+              "rank",
+              "band",
+              "display_score",
+              "confidence",
+              "config_hash",
+              "entry_price",
+              "entry_date",
+              "outcomes"
+            ],
+            "title": "TrackRecordPick",
+            "type": "object"
+          },
+          "TrackRecordStat": {
+            "additionalProperties": false,
+            "description": "Statistics of one side and horizon, overall (`band` null) or for one band.\n\nWith `n` 0 every number is 0 and `worst` is null.",
+            "properties": {
+              "band": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Band"
+              },
+              "hit_rate": {
+                "title": "Hit Rate",
+                "type": "number"
+              },
+              "horizon_days": {
+                "title": "Horizon Days",
+                "type": "integer"
+              },
+              "mean_excess_pct": {
+                "title": "Mean Excess Pct",
+                "type": "number"
+              },
+              "median_excess_pct": {
+                "title": "Median Excess Pct",
+                "type": "number"
+              },
+              "n": {
+                "title": "N",
+                "type": "integer"
+              },
+              "side": {
+                "enum": [
+                  "buy",
+                  "sell"
+                ],
+                "title": "Side",
+                "type": "string"
+              },
+              "small_sample": {
+                "title": "Small Sample",
+                "type": "boolean"
+              },
+              "worst": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/TrackRecordWorst"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "side",
+              "horizon_days",
+              "band",
+              "n",
+              "small_sample",
+              "hit_rate",
+              "mean_excess_pct",
+              "median_excess_pct",
+              "worst"
+            ],
+            "title": "TrackRecordStat",
+            "type": "object"
+          },
+          "TrackRecordWorst": {
+            "additionalProperties": false,
+            "description": "Worst pick of a group: lowest excess for a buy, highest excess for a sell.",
+            "properties": {
+              "date": {
+                "format": "date",
+                "title": "Date",
+                "type": "string"
+              },
+              "excess_pct": {
+                "title": "Excess Pct",
+                "type": "number"
+              },
+              "recommendation_id": {
+                "title": "Recommendation Id",
+                "type": "string"
+              },
+              "ticker": {
+                "title": "Ticker",
+                "type": "string"
+              }
+            },
+            "required": [
+              "ticker",
+              "date",
+              "excess_pct",
+              "recommendation_id"
+            ],
+            "title": "TrackRecordWorst",
+            "type": "object"
+          }
+        },
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "description": "`GET /api/v1/track-record`: statistics, distributions and a page of past picks.",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "disclaimer": {
+            "const": "Super Trends output is general market analysis generated by an algorithm from technical and fundamental data. It is not investment advice, not a recommendation tailored to you, and not an offer to buy or sell any security. The algorithm can be and often is wrong. Past and backtested performance does not predict future results. You are responsible for your own decisions.",
+            "type": "string"
+          },
+          "distributions": {
+            "items": {
+              "$ref": "#/$defs/Distribution"
+            },
+            "title": "Distributions",
+            "type": "array"
+          },
+          "filters": {
+            "$ref": "#/$defs/TrackRecordFilters"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/$defs/TrackRecordPick"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "picks_total": {
+            "title": "Picks Total",
+            "type": "integer"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/$defs/TrackRecordStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filters",
+          "benchmark",
+          "stats",
+          "distributions",
+          "picks",
+          "picks_total",
+          "limit",
+          "offset",
+          "disclaimer"
+        ],
+        "title": "TrackRecordResponse",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Ask the service to run the daily pipeline for today (or a date). Returns queued, market_closed, or already_running with the active run ID. A write that needs the API token over HTTP or in remote mode. Informational market analysis only. Super Trends places no trades and gives no personalized advice.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "supertrends_run",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "active_run_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "market_closed",
+              "already_running"
+            ],
+            "type": "string"
+          },
+          "trade_date": {
+            "anyOf": [
+              {
+                "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "run_id",
+          "state",
+          "trade_date"
+        ],
+        "type": "object"
+      }
+    }
+  ]
+}

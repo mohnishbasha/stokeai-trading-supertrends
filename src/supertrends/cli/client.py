@@ -13,6 +13,7 @@ the CLI and MCP call exactly the routes, validation, and response models the HTT
 from __future__ import annotations
 
 import os
+import secrets
 import sys
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
@@ -21,17 +22,22 @@ from enum import IntEnum
 from typing import Any, Protocol
 
 import httpx
+from pydantic import SecretStr
 
 from supertrends.settings import Settings, load_settings
 
 __all__ = [
     "LOCAL_BASE_URL",
+    "PROBLEM_PREFIX",
     "ApiError",
     "Exit",
+    "HttpClient",
     "Mode",
     "api_client",
     "call",
     "exit_code_for",
+    "open_client",
+    "rankings_top",
     "set_local_factory",
 ]
 
@@ -133,8 +139,13 @@ def _default_local_client(mode: Mode) -> HttpClient:
     from supertrends.api.app import create_app  # noqa: PLC0415
 
     settings = _local_settings(mode)
-    app = create_app(settings=settings, log_stream=sys.stderr)
     token = settings.api_token.get_secret_value()
+    if not token:
+        # Local mode already has database access (6.3): the in-process app accepts a
+        # one-off token so write commands and MCP write tools work without a configured one.
+        token = secrets.token_urlsafe(32)
+        settings = settings.model_copy(update={"api_token": SecretStr(token)})
+    app = create_app(settings=settings, log_stream=sys.stderr)
     return TestClient(
         app,
         base_url=LOCAL_BASE_URL,
@@ -160,10 +171,15 @@ def _remote_client(mode: Mode) -> HttpClient:
     )
 
 
+def open_client(mode: Mode) -> HttpClient:
+    """A new client for the mode; the caller closes it."""
+    return _remote_client(mode) if mode.remote else _local_factory(mode)
+
+
 @contextmanager
 def api_client(mode: Mode) -> Iterator[HttpClient]:
     """An open client for the mode; closed on exit."""
-    client = _remote_client(mode) if mode.remote else _local_factory(mode)
+    client = open_client(mode)
     try:
         yield client
     finally:
@@ -204,3 +220,36 @@ def call(
     if response.status_code == 204 or not response.content:
         return None
     return response.json()
+
+
+RANK_PAGE = 200  # `GET /rankings` caps `limit` at 200
+
+
+def rankings_top(
+    client: HttpClient, day: str | None, top: int, group: str | None = None
+) -> dict[str, Any]:
+    """The first `top` ranking rows as one `RankingsResponse` body (`limit` = `top`).
+
+    Pages `GET /rankings` by 200 and pins later pages to the first page's date.
+    """
+    params: dict[str, Any] = {"date": day, "group": group}
+    body: dict[str, Any] = call(
+        client, "GET", "/rankings", params={**params, "limit": min(top, RANK_PAGE), "offset": 0}
+    )
+    items = list(body["items"])
+    while len(items) < min(top, body["total"]):
+        page = call(
+            client,
+            "GET",
+            "/rankings",
+            params={
+                **params,
+                "date": body["date"],
+                "limit": min(top - len(items), RANK_PAGE),
+                "offset": len(items),
+            },
+        )
+        if not page["items"]:
+            break
+        items.extend(page["items"])
+    return {**body, "items": items[:top], "limit": top, "offset": 0}
