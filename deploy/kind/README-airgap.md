@@ -14,8 +14,10 @@ docker exec NODE mkdir -p /etc/containerd/certs.d/$REG_NODE
 printf '[host."http://%s"]\n  capabilities = ["pull", "resolve"]\n' $REG_NODE \
   | docker exec -i NODE tee /etc/containerd/certs.d/$REG_NODE/hosts.toml
 
-# 3. Mirror the images. oras copy of the whole index keeps the pinned digest valid.
-oras copy --recursive --to-plain-http docker.io/library/postgres:17-bookworm@sha256:<digest> $REG_HOST/postgres:17-bookworm
+# 3. Mirror the images. Copy the manifest for your node platform (the full index is several GB) and
+#    install with --set postgres.image.digest=<that manifest digest>. To keep the index digest, use
+#    oras copy --recursive or skopeo copy --all instead.
+oras copy --to-plain-http docker.io/library/postgres@sha256:<platform-digest> $REG_HOST/postgres:17-bookworm
 docker tag IMAGE:VERSION $REG_HOST/IMAGE:VERSION && docker push $REG_HOST/IMAGE:VERSION
 # With skopeo instead: skopeo copy --all --dest-tls-verify=false docker://SRC docker://$REG_HOST/PATH
 
@@ -25,7 +27,8 @@ helm push stokeai-supertrends-<version>.tgz oci://$REG_HOST/charts --plain-http
 
 # 5. Install from the mirror
 helm install supertrends oci://$REG_HOST/charts/stokeai-supertrends --version <version> --plain-http \
-  -n supertrends --create-namespace -f values-selfhost.yaml --set global.imageRegistry=$REG_NODE
+  -n supertrends --create-namespace -f values-selfhost.yaml --set global.imageRegistry=$REG_NODE \
+  --set postgres.image.digest=sha256:<platform-digest>
 ```
 
 Production registries use TLS; drop `--plain-http`, the `hosts.toml` step, and `--to-plain-http`.

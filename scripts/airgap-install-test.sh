@@ -4,8 +4,8 @@
 #
 # Air-gap install test on kind (S8-T06, TS-DEP-022, ADR-117). Starts a local registry container on
 # the kind network, mirrors the application image (docker push, because the image only exists in the
-# local daemon) and the Postgres image (oras copy of the whole index, so the pinned digest stays
-# valid), pushes the packaged chart as an OCI artifact, installs from that chart with
+# local daemon) and the Postgres image (oras copy of the manifest for the node platform, installed
+# by that digest), pushes the packaged chart as an OCI artifact, installs from that chart with
 # global.imageRegistry, and asserts that every pod image comes from the local registry and that
 # the Helm tests pass.
 #
@@ -102,10 +102,26 @@ step "mirror the application image (docker push; the image exists only in the lo
 docker tag "${IMAGE}:${VERSION}" "${HOST_REGISTRY}/${IMAGE}:${VERSION}"
 docker push -q "${HOST_REGISTRY}/${IMAGE}:${VERSION}"
 
-step "mirror the Postgres image (oras copy of the full index keeps the pinned digest)"
-oras copy --recursive --to-plain-http \
-  "docker.io/library/${pg_repo}:${pg_tag}@${pg_digest}" "${HOST_REGISTRY}/${pg_repo}:${pg_tag}"
-oras manifest fetch --plain-http --descriptor "${HOST_REGISTRY}/${pg_repo}@${pg_digest}" >/dev/null
+step "mirror the Postgres image (oras copy of the manifest for the node platform)"
+# Copying the whole multi-platform index moves several GB from Docker Hub, so only the manifest for
+# the node platform is copied. Its digest differs from the index digest in the profile, so the
+# install overrides postgres.image.digest with it; the pin stays a digest.
+case "$(docker info --format '{{.Architecture}}')" in
+  x86_64|amd64) node_arch=amd64 ;;
+  aarch64|arm64) node_arch=arm64 ;;
+  *) echo "airgap-install-test: unsupported architecture" >&2; exit 2 ;;
+esac
+pg_platform_digest="$(oras manifest fetch "docker.io/library/${pg_repo}:${pg_tag}@${pg_digest}" \
+  | python3 -c 'import json,sys
+arch = sys.argv[1]
+for m in json.load(sys.stdin)["manifests"]:
+    p = m.get("platform", {})
+    if p.get("os") == "linux" and p.get("architecture") == arch:
+        print(m["digest"])
+        break' "${node_arch}")"
+[ -n "${pg_platform_digest}" ] || { echo "no linux/${node_arch} manifest in the Postgres index" >&2; exit 1; }
+oras copy --to-plain-http "docker.io/library/${pg_repo}@${pg_platform_digest}" "${HOST_REGISTRY}/${pg_repo}:${pg_tag}"
+oras manifest fetch --plain-http --descriptor "${HOST_REGISTRY}/${pg_repo}@${pg_platform_digest}" >/dev/null
 
 step "package the chart and push it to oci://${HOST_REGISTRY}/charts"
 helm package "${CHART_REL}" --destination "${WORK}" >/dev/null
@@ -118,7 +134,8 @@ step "install from the OCI chart with global.imageRegistry=${NODE_REGISTRY}"
 helm --kube-context "${KUBE_CONTEXT}" install "${RELEASE}" "oci://${HOST_REGISTRY}/charts/stokeai-supertrends" \
   --version "${chart_version}" --plain-http -n "${NAMESPACE}" --create-namespace \
   -f "${profile}" --set "global.imageRegistry=${NODE_REGISTRY}" \
-  --set "image.repository=${IMAGE}" --set "image.tag=${VERSION}" --wait --timeout 8m
+  --set "image.repository=${IMAGE}" --set "image.tag=${VERSION}" \
+  --set "postgres.image.digest=${pg_platform_digest}" --wait --timeout 8m
 
 step "helm test"
 helm --kube-context "${KUBE_CONTEXT}" test "${RELEASE}" -n "${NAMESPACE}" --logs
