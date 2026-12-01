@@ -63,10 +63,13 @@ def test_ui_deep_links_fall_back_to_index_html_with_200(client: TestClient, path
 
 def test_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths(client: TestClient) -> None:
     """TS-DEP-158."""
-    for path in ("/api/v1/nope", "/api/nope", "/mcp", "/assets/missing.js", "/missing.png"):
+    for path in ("/api/v1/nope", "/api/nope", "/assets/missing.js", "/missing.png"):
         r = client.get(path)
         assert r.status_code == 404, path
         assert r.headers["content-type"].startswith("application/problem+json"), path
+    mcp = client.get("/mcp")  # the MCP endpoint (S7-T02) answers GET itself, never the UI
+    assert mcp.status_code == 405
+    assert mcp.headers["content-type"].startswith("application/problem+json")
     assert client.get("/healthz").json()["status"] == "ok"
     assert client.get("/metrics").status_code == 200
     assert client.get("/readyz").status_code in (200, 503)

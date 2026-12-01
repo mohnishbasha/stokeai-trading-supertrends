@@ -1686,7 +1686,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-155 | `unit_ui_assets_served_with_immutable_year_long_cache` | `/assets/app-abc123.js` returns 200 with `Cache-Control: public, max-age=31536000, immutable` | A§6.1, A§10, S4-T07 | Automated |
 | TS-DEP-156 | `unit_ui_index_html_served_with_no_cache` | `/` and `/index.html` return the shell with `Cache-Control: no-cache` | A§6.1, S4-T07 | Automated |
 | TS-DEP-157 | `unit_ui_deep_links_fall_back_to_index_html_with_200` | `/ticker/NVDA`, `/ticker/BRK.B` (dotted symbols, SYMBOL_PATTERN), `/date/2026-11-27`, `/watchlist` return index.html with 200 and `no-cache` | A§6.1, S4-T07 | Automated |
-| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` and `/mcp` stay problem+json 404; `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
+| TS-DEP-158 | `unit_ui_fallback_does_not_swallow_api_probe_or_unknown_file_paths` | Unknown `/api/...` paths stay problem+json 404 and `GET /mcp` is the MCP endpoint's problem+json 405 (S7-T02); `/healthz`, `/readyz`, `/metrics` still answer; a missing `/assets/x.js` or `/x.png` is a 404 problem, not index.html; non-GET on a deep link is 405 | A§6.1, S4-T07 | Automated |
 | TS-DEP-159 | `smoke_ui_deep_link_returns_shell_with_csp` | On a running deployment `/` and `/ticker/NVDA` return the shell and the CSP header | 9.1 check 7, S4-T07 | Automated |
 
 ### 10.17 Security (TS-SEC)
