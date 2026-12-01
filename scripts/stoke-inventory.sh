@@ -139,7 +139,7 @@ if have_cluster; then connected=1; fi
       found="$UNKNOWN"
       class="$UNKNOWN"
     fi
-    echo "- $component: $found | $needs | $class"
+    echo "| $component | $found | $needs | $class |"
   done
   echo
   echo "## Where each row goes (S8-T02)"
