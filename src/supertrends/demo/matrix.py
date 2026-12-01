@@ -356,6 +356,8 @@ def check_parity(demo: Demo) -> str:
 
     The CLI half runs the CLI's own request path (`supertrends.cli.client.call`, what `today
     --json` prints in remote mode); the MCP half calls the read-only tools over `POST /mcp`.
+    With `mutate=False` (the `/demo` tour, which holds no token) only the CLI half runs:
+    `/mcp` needs the bearer token, and `make demo-verify` covers the MCP half.
     """
     rest = demo.latest()
     try:
@@ -363,6 +365,11 @@ def check_parity(demo: Demo) -> str:
     except ApiError as exc:
         raise CheckFailedError(f"supertrends today --json failed: {exc.detail}") from exc
     _require(cli == rest, "supertrends today --json differs from GET /recommendations/latest")
+    if not demo.mutate:
+        return (
+            f"supertrends today --json equals GET /recommendations/latest "
+            f"(run {rest.get('run_id')}); MCP half runs in make demo-verify (read-only)"
+        )
     tools = sorted(t["name"] for t in _mcp(demo, "tools/list")["tools"])
     _require(len(tools) == MCP_TOOLS, f"MCP lists {len(tools)} tools, not {MCP_TOOLS}")
     _require(

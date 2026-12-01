@@ -54,7 +54,7 @@ def test_verify_read_only_mode_never_writes_and_checks_the_watchlist_listing() -
     """GET /api/v1/demo runs the matrix with mutate=False: no add or remove round trip."""
     fake = Recording()
     results = {r.function: r for r in dm.verify(_client(fake), token=DEV_API_TOKEN, mutate=False)}
-    assert {(m, p) for m, p in fake.seen if m != "GET"} == {("POST", "/mcp")}  # read-only tools
+    assert {m for m, _ in fake.seen} == {"GET"}  # no writes and no POST /mcp (needs the token)
     assert results[dm.WATCHLIST].status == "PASS", results[dm.WATCHLIST].detail
     assert "read-only" in results[dm.WATCHLIST].detail
     for name in dm.SPRINT_3:
