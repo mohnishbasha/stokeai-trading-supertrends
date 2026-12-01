@@ -1522,18 +1522,18 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-MCP-011 | `contract_mcp_every_pick_result_includes_disclaimer` | Disclaimer | A§9 | Automated (`tests/unit/test_mcp.py`) |
 | TS-MCP-012 | `contract_mcp_invalid_ticker_input_rejected_by_schema` | Input validation | FR-8xx | Automated (`tests/unit/test_mcp.py`) |
 | TS-MCP-013 | `it_mcp_no_trade_or_sizing_fields_in_any_tool_output` | No order instructions | A§9 | Automated (`tests/unit/test_mcp.py`) |
-| TS-MCP-014 | `unit_pi_extension_tools_mirror_mcp_tool_schemas` | TypeBox mirrors MCP | FR-8xx, S7-T03 | Automated: `integrations/pi/tests/tools.test.ts` |
+| TS-MCP-014 | `unit_pi_extension_tools_mirror_mcp_tool_schemas` | TypeBox mirrors MCP | FR-8xx, S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
 | TS-MCP-015 | `unit_pi_extension_slash_commands_call_http_api_mocked` | `/supertrends today`, `analyze`, `rank` | S7-T03 | Automated: `integrations/pi/tests/extension.test.ts` |
 | TS-MCP-016 | `unit_pi_extension_run_streams_progress_through_on_update` | Progress | S7-T03 | Automated: `integrations/pi/tests/run.test.ts` |
 | TS-MCP-017 | `it_harness_goose_opencode_claude_code_configs_start_stdio_server_and_list_tools` | Config validation script | S7-T04 | Deferred |
 | TS-MCP-018 | `it_harness_smoke_mcp_client_runs_all_read_tools_on_staging_and_tags` | CI `harness-smoke-tests` | S7-T05 | Deferred |
 | TS-MCP-019 | `unit_agent_skill_daily_brief_run_sh_prints_picks_from_running_instance` | Skill script | S7-T06 | Deferred |
 | TS-MCP-020 | `unit_agent_skills_run_tests_and_check_types_run_sh_exit_0` | Agent harness skills | S0-T07 | Automated |
-| TS-MCP-021 | `unit_pi_extension_picks_results_keep_api_disclaimer_and_text_ends_with_it` | Recommend, analyze, rank, track record | FR-805, S7-T03 | Automated: `integrations/pi/tests/tools.test.ts` |
-| TS-MCP-022 | `unit_pi_extension_rank_pages_by_200_to_reach_top_and_validates_bounds` | `top` 1..300 | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts` |
-| TS-MCP-023 | `unit_pi_extension_validates_date_and_ticker_and_uppercases_before_call` | No API call on bad input | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts` |
-| TS-MCP-024 | `unit_pi_extension_watchlist_writes_need_token_and_send_bearer` | list, add, remove | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts` |
-| TS-MCP-025 | `unit_pi_extension_api_problem_json_surfaces_title_and_detail_without_token` | RFC 9457 errors, unreachable API | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts` |
+| TS-MCP-021 | `unit_pi_extension_picks_results_keep_api_disclaimer_and_text_ends_with_it` | Recommend, analyze, rank, track record | FR-805, S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-022 | `unit_pi_extension_rank_pages_by_200_to_reach_top_and_validates_bounds` | `top` 1..300 | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-023 | `unit_pi_extension_validates_date_and_ticker_and_uppercases_before_call` | No API call on bad input | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-024 | `unit_pi_extension_watchlist_writes_need_token_and_send_bearer` | list, add, remove | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
+| TS-MCP-025 | `unit_pi_extension_api_problem_json_surfaces_title_and_detail_without_token` | RFC 9457 errors, unreachable API | S7-T03 | Automated: `integrations/pi/tests/tools.test.ts`, `integrations/pi/tests/mcp-mirror.test.ts` (against `docs/schemas/mcp-tools.json`) |
 | TS-MCP-026 | `unit_pi_extension_run_market_closed_already_running_failed_abort_and_timeout` | Non-happy run paths | S7-T03 | Automated: `integrations/pi/tests/run.test.ts` |
 | TS-MCP-027 | `unit_pi_extension_config_env_defaults_and_extension_registers_tools_and_command` | `SUPERTRENDS_API_URL`, `SUPERTRENDS_API_TOKEN` | S7-T03 | Automated: `integrations/pi/tests/extension.test.ts` |
 
