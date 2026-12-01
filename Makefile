@@ -35,7 +35,7 @@ BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --buil
 export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate \
+.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down
 
@@ -133,6 +133,9 @@ openapi: ## Regenerate docs/openapi.json and the UI client
 
 harness-validate: ## Start each Goose, OpenCode, and Claude Code stdio config and list the MCP tools
 	uv run python scripts/validate_harness_configs.py
+
+harness-smoke: ## MCP client through every read tool against the running demo (make demo first)
+	uv run python scripts/harness_smoke.py --base-url http://localhost:$(DEMO_PORT)
 
 version-sync: ## Write VERSION into the checked files
 	./scripts/version-sync.sh

@@ -802,6 +802,15 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** A format change in a harness needs the parser in the script updated with the file. Goose expands environment variables in some fields only; the Goose README says to paste the token when headers are not expanded.
 - **Status:** Accepted.
 
+### ADR-110: Harness smoke runs on the demo stack over HTTP and stdio (S7-T05)
+- **Context:** S7-T05 asks for a CI job `harness-smoke-tests` on `staging` and release tags that starts the API with the fixture provider, runs an MCP client through all read tools, and asserts shape.
+- **Decision:**
+  - `.github/workflows/harness-smoke.yml` (push to `staging`, tags `v*`, and manual dispatch) runs `make demo` (the built image on the fixture provider with 60 seeded trading days), then `make harness-smoke` and `make harness-validate`.
+  - `scripts/harness_smoke.py` connects twice: Streamable HTTP to `/mcp` with the bearer token (MCP SDK `streamable_http_client` with an `httpx2` client that carries the header), and stdio through `supertrends --api-url <url> mcp`. Each time it requires exactly the seven tools and calls `supertrends_recommend`, `supertrends_rank` (top 5), `supertrends_analyze` on the top-ranked ticker, `supertrends_watchlist` (`list`), `supertrends_status`, and `supertrends_track_record`. A result passes when it is not an error, its structured content validates against the tool's listed output schema, its text item holds the same JSON, and every `disclaimer` in it is the product one. Write tools are not called.
+- **Alternatives rejected:** `make up` with an e2e-style run first (the demo already publishes runs and needs no token setup); HTTP only (the stdio path is what agent harnesses start).
+- **Consequences:** The job needs a Docker build (about the cost of the `demo` job). Its result appears only after a push to `staging` or a tag, so the S7-T05 acceptance (`job green on staging`) waits for the owner's promotion.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -2015,6 +2024,7 @@ This section mirrors the Build and Deployment, Versioning, Environment Model, an
 | Secret keys: the chart reads the `existingSecret` keys exactly as named in the seed values and owner commands (`SUPERTRENDS_API_TOKEN`, `SUPERTRENDS_MASSIVE_API_KEY`, `SUPERTRENDS_LLM_API_KEY`, `SUPERTRENDS_DATABASE_URL`, optional `SUPERTRENDS_FUNDAMENTALS_API_KEY`) via `envFrom`. Section 9.3 lists logical key names; the env var names are authoritative. | `deployment-*.yaml`, `cronjob-daily-run.yaml` | none (clarification) |
 | Make target `narrative-eval` (S5-T03): `uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)`, needs `SUPERTRENDS_LLM_BASE_URL` and `SUPERTRENDS_LLM_MODEL`; prints a JSON report (`--record DIR` saves raw responses, `--texts` includes the narratives); results are copied into `docs/NARRATIVE_EVAL.md` by hand (ADR-097). | Makefile | none (named by S5-T03) |
 | Make target `harness-validate` (S7-T04): `uv run python scripts/validate_harness_configs.py` starts each Goose, OpenCode, and Claude Code stdio config and lists the MCP tools. The Claude Code example is `integrations/claude-code/mcp.json` (copied to `.mcp.json` by the user) so it does not configure this repository. | Makefile, `integrations/` | ADR-109 |
+| Make target `harness-smoke` (S7-T05): `uv run python scripts/harness_smoke.py --base-url http://localhost:$(DEMO_PORT)` runs an MCP client through every read tool against the running demo, over HTTP and stdio. | Makefile | ADR-110 |
 | Retention runs after each daily run (no extra CronJob). | none | ADR-031 |
 | Metrics from the CronJob and worker are persisted to Postgres and exposed by the API, so ServiceMonitor targets only the API Service. | `servicemonitor.yaml` | ADR-023 |
 | Root `Makefile` adds `export IMAGE VERSION` so Compose can substitute `${IMAGE}:${VERSION}`. | Makefile | none (needed for Compose) |
@@ -2728,7 +2738,7 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 | `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag) | multi-arch build, Trivy, push to GHCR, cosign sign, SBOM and provenance |
 | `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |
 | `release.yml` | tag `v*` | version check, full suite, calls the two workflows above, creates the GitHub Release |
-| `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data |
+| `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data (as built S7-T05: job `harness-smoke-tests` runs `make demo`, `make harness-smoke`, and `make harness-validate`; ADR-110) |
 | `flux-validate.yml` | PR touching `deploy/flux/` | `kustomize build`, schema validation |
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
