@@ -144,7 +144,16 @@ jobs:
         with:
           install_only: true
           version: v0.33.0
-      - name: Lint and template every chart profile
+      - name: Install kubeconform (pinned, checksum verified)
+        run: |
+          curl -fsSL -o /tmp/kubeconform.tgz \
+            https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  /tmp/kubeconform.tgz" | sha256sum -c -
+          mkdir -p /tmp/kubeconform-bin
+          tar -xzf /tmp/kubeconform.tgz -C /tmp/kubeconform-bin kubeconform
+          sudo install /tmp/kubeconform-bin/kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+      - name: Lint, template, and kubeconform every chart profile
         run: make helm-lint
       - name: Build the image
         run: make image

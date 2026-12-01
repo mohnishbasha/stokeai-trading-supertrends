@@ -6,7 +6,7 @@
 # values.schema.json validates every key. Profiles: values-kind.yaml, values-stoke.yaml,
 # values-selfhost.yaml, values-hosted.yaml.
 global:
-  imageRegistry: ""        # air-gap: prefix for every image (app, postgres, llm mock)
+  imageRegistry: ""        # air-gap: prefix for every image (app and postgres)
 
 image:
   repository: ghcr.io/mohnishbasha/stokeai-supertrends
@@ -71,16 +71,6 @@ llm:
   baseUrl: ""              # empty with openai_compatible: the narrative layer falls back to templates
   model: ""
   timeoutSeconds: 8
-
-# OpenAI-compatible mock for narratives (kind). Runs the application image with the console script
-# supertrends-llm-mock; when enabled and llm.baseUrl is empty, llm.baseUrl points at it (ADR-111).
-llmMock:
-  enabled: false
-  port: 8000
-  image: { repository: "", tag: "", digest: "" }   # empty repository: the application image
-  resources:
-    requests: { cpu: 50m, memory: 64Mi }
-    limits: { cpu: 200m, memory: 256Mi }
 
 # Post-install Job (kind): fixture ingest and run replay through `supertrends demo seed`.
 # Only valid with the fixture providers.

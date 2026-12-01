@@ -158,14 +158,29 @@ image-verify: ## Verify the image signature
 obs-check: ## Validate alert rules (promtool) and the Grafana dashboard import, via Docker
 	./scripts/check-observability.sh
 
-helm-lint: ## Lint and template every profile (values.yaml and each values-<profile>.yaml)
+# kubeconform has no schema for the Prometheus Operator and External Secrets CRDs by default, so
+# the datree CRDs-catalog is the second schema location and a CRD missing from both is ignored.
+KUBECONFORM := kubeconform -strict -summary -ignore-missing-schemas -kubernetes-version 1.34.0 \
+  -schema-location default \
+  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+ZERO_DIGEST := sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+helm-lint: ## Lint, template, and kubeconform every profile; run the values schema negative tests
 	helm lint $(CHART)
-	helm template $(RELEASE) $(CHART) > /dev/null
+	helm template $(RELEASE) $(CHART) | $(KUBECONFORM) -
 	@for f in $(CHART)/values-*.yaml; do \
 	  echo "== $$f"; \
 	  helm lint $(CHART) -f $$f || exit 1; \
-	  helm template $(RELEASE) $(CHART) -f $$f > /dev/null || exit 1; \
+	  helm template $(RELEASE) $(CHART) -f $$f | $(KUBECONFORM) - || exit 1; \
+	  helm template $(RELEASE) $(CHART) -f $$f --set image.digest=$(ZERO_DIGEST) > /dev/null || exit 1; \
 	done
+	@# Each of these values must be rejected by values.schema.json.
+	@for bad in postgres.password=x secrets.token=x 'dailyRun.schedule=not a cron' unknown.key=1 \
+	  llm.narrativeProvider=nope image.digest=sha256:short; do \
+	  if helm template $(RELEASE) $(CHART) --set "$$bad" > /dev/null 2>&1; then \
+	    echo "schema negative test: '$$bad' was accepted"; exit 1; fi; \
+	done
+	@echo "schema negative tests ok"
 
 helm-package: ## Package the chart at the current version
 	@echo "make helm-package: not available until Sprint 8"
@@ -190,8 +205,8 @@ helm-install: ## Install or upgrade the chart with PROFILE (default kind)
 helm-test: ## Run Helm tests
 	helm test $(RELEASE) -n $(NAMESPACE) $(HELM_CTX) --logs
 
-helm-uninstall: ## Uninstall the release
-	@echo "make helm-uninstall: not available until Sprint 8"
+helm-uninstall: ## Uninstall the release (the bundled Postgres PVC stays until the namespace or cluster is deleted)
+	helm uninstall $(RELEASE) -n $(NAMESPACE) $(HELM_CTX) --wait --ignore-not-found
 
 kind-down: ## Delete the kind cluster
 	kind delete cluster --name $(KIND_CLUSTER)

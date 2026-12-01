@@ -3,8 +3,7 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- /*
 Default deny for every pod in the release, then the allowances of ARCHITECTURE section 9.4.
-"app pods" are api, worker, daily-run, migrate, seed, and test pods (everything but Postgres and
-the LLM mock). Policies are additive: a pod is allowed what any matching policy allows.
+"app pods" are api, worker, daily-run, migrate, seed, and test pods (everything but Postgres). Policies are additive: a pod is allowed what any matching policy allows.
 */}}
 {{- $np := .Values.networkPolicy }}
 {{- $dbPort := .Values.externalDatabase.port | default 5432 }}
@@ -57,7 +56,7 @@ spec:
     matchLabels:
       {{- include "st.selector" . | nindent 6 }}
     matchExpressions:
-      - { key: app.kubernetes.io/component, operator: NotIn, values: [postgres, llm-mock] }
+      - { key: app.kubernetes.io/component, operator: NotIn, values: [postgres] }
   policyTypes: [Egress]
   egress:
     {{- if .Values.postgres.enabled }}
@@ -76,15 +75,6 @@ spec:
         {{- end }}
       ports:
         - { protocol: TCP, port: {{ $dbPort }} }
-    {{- end }}
-    {{- if .Values.llmMock.enabled }}
-    - to:
-        - podSelector:
-            matchLabels:
-              {{- include "st.selector" . | nindent 14 }}
-              app.kubernetes.io/component: llm-mock
-      ports:
-        - { protocol: TCP, port: {{ .Values.llmMock.port }} }
     {{- end }}
     - to:
         - podSelector:
@@ -162,31 +152,8 @@ spec:
             matchLabels:
               {{- include "st.selector" . | nindent 14 }}
             matchExpressions:
-              - { key: app.kubernetes.io/component, operator: NotIn, values: [postgres, llm-mock] }
+              - { key: app.kubernetes.io/component, operator: NotIn, values: [postgres] }
       ports:
         - { protocol: TCP, port: 5432 }
-{{- end }}
-{{- if .Values.llmMock.enabled }}
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: {{ include "st.fullname" . }}-llm-mock-ingress
-  labels:
-    {{- include "st.labels" . | nindent 4 }}
-    app.kubernetes.io/component: network-policy
-spec:
-  podSelector:
-    matchLabels:
-      {{- include "st.selector" . | nindent 6 }}
-      app.kubernetes.io/component: llm-mock
-  policyTypes: [Ingress]
-  ingress:
-    - from:
-        - podSelector:
-            matchLabels:
-              {{- include "st.selector" . | nindent 14 }}
-      ports:
-        - { protocol: TCP, port: {{ .Values.llmMock.port }} }
 {{- end }}
 {{- end }}

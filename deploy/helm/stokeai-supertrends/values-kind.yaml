@@ -18,7 +18,10 @@ providers:
   fundamentals: fixture
 
 llm:
-  narrativeProvider: template
+  narrativeProvider: template   # the in-chart LLM mock is deferred (ADR-112)
+
+networkPolicy:
+  allowNodePort: true        # NodePort traffic is SNATed to the node, so allow any source to the API
 
 watchlist:
   seed: config/watchlist.fixture.yaml   # the fixture provider only knows FXA to FXL (ADR-075)

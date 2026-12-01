@@ -34,24 +34,6 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 {{- end -}}
 
-{{/* In-cluster LLM mock (llmMock.enabled): same image unless llmMock.image.repository is set. */}}
-{{- define "st.llmMockName" -}}
-{{ include "st.fullname" . }}-llm-mock
-{{- end -}}
-
-{{- define "st.llmMockImage" -}}
-{{- $registry := .Values.global.imageRegistry | default "" -}}
-{{- $prefix := ternary (printf "%s/" (trimSuffix "/" $registry)) "" (ne $registry "") -}}
-{{- $m := .Values.llmMock.image -}}
-{{- if not $m.repository -}}
-{{ include "st.image" . }}
-{{- else if $m.digest -}}
-{{ $prefix }}{{ $m.repository }}@{{ $m.digest }}
-{{- else -}}
-{{ $prefix }}{{ $m.repository }}:{{ $m.tag | default .Chart.AppVersion }}
-{{- end -}}
-{{- end -}}
-
 {{- define "st.postgresImage" -}}
 {{- $registry := .Values.global.imageRegistry | default "" -}}
 {{- $prefix := ternary (printf "%s/" (trimSuffix "/" $registry)) "" (ne $registry "") -}}
@@ -89,16 +71,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ .Values.llm.narrativeProvider | quote }}
 - name: SUPERTRENDS_LLM_TIMEOUT_SECONDS
   value: {{ .Values.llm.timeoutSeconds | quote }}
-{{- $mockUrl := printf "http://%s:%v/v1" (include "st.llmMockName" .) .Values.llmMock.port }}
-{{- $baseUrl := .Values.llm.baseUrl | default (ternary $mockUrl "" .Values.llmMock.enabled) }}
-{{- if $baseUrl }}
+{{- if .Values.llm.baseUrl }}
 - name: SUPERTRENDS_LLM_BASE_URL
-  value: {{ $baseUrl | quote }}
+  value: {{ .Values.llm.baseUrl | quote }}
 {{- end }}
-{{- $model := .Values.llm.model | default (ternary "mock" "" .Values.llmMock.enabled) }}
-{{- if $model }}
+{{- if .Values.llm.model }}
 - name: SUPERTRENDS_LLM_MODEL
-  value: {{ $model | quote }}
+  value: {{ .Values.llm.model | quote }}
 {{- end }}
 {{- if .Values.scoring.config }}
 - name: SUPERTRENDS_SCORING_CONFIG
