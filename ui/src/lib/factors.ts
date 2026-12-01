@@ -17,6 +17,14 @@ export const FACTOR_LABELS: Readonly<Record<string, string>> = {
   ripster: "Ripster EMA clouds",
 };
 
+/** The user guide on the default branch; every factor has a stable `factor-<id>` anchor in it. */
+export const USER_GUIDE_URL = "https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/USER_GUIDE.md";
+
+/** Link to the factor's section in docs/USER_GUIDE.md (anchors use hyphens, ids use underscores). */
+export function factorGuideUrl(id: string): string {
+  return `${USER_GUIDE_URL}#factor-${id.replace(/_/g, "-")}`;
+}
+
 /** "snake_case" to "Snake case", for API codes without a fixed label. */
 export function humanize(code: string | null | undefined): string {
   if (code === null || code === undefined || code === "") return "";
