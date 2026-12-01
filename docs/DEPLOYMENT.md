@@ -31,6 +31,8 @@ Prerequisites (`make setup` runs `scripts/check-prereqs.sh`, which prints anythi
 | kubeconform, kustomize | current | `make helm-lint`, `make flux-validate` |
 | cosign, trivy | current | image scan and signature checks |
 
+Docker must be running, and the first build needs network access to pull the base images and the `kindest/node` image. `make setup` may print `npm warn install-scripts` lines; they are expected.
+
 ```bash
 git clone https://github.com/mohnishbasha/stokeai-trading-supertrends.git && cd stokeai-trading-supertrends   # ci: .github/workflows/ci.yml
 make setup
@@ -131,7 +133,7 @@ make flux-validate
 
 ## 5. kind loop
 
-This is the full local cluster loop, starting from a clean clone. CI runs the same sequence in the `ci / kind-e2e` job.
+This is the full local cluster loop, starting from a clean clone (the `git clone` command in section 1). CI runs the same sequence in the `ci / kind-e2e` job.
 
 ```bash
 make setup
@@ -144,7 +146,7 @@ make smoke
 make kind-down
 ```
 
-- `make kind-up` creates the cluster `supertrends` and maps the API to host port 18080. If that port is taken, run `SUPERTRENDS_HOST_PORT=18090 make kind-up` and pass the same variable to `make smoke`.
+- `make kind-up` creates the cluster `supertrends` and maps the API to host port 18080. If that port is taken, export another one for the whole session (for example `export SUPERTRENDS_HOST_PORT=18090`) before `make kind-up`, so `make smoke` uses it too.
 - If your kind version's default node image does not start, pin one, for example `KIND_NODE_IMAGE=kindest/node:v1.34.0 make kind-up`.
 - `make helm-install` installs release `supertrends` into namespace `supertrends` with `PROFILE=kind`. It waits up to five minutes for the migrate Job, the API, the worker, and Postgres.
 - `make smoke` reads the generated API token from the `supertrends-credentials` Secret, triggers a run for the last completed session, and checks health, recommendations, the disclaimer, and the UI.

@@ -642,3 +642,75 @@ With Postgres, `make coverage` gives 2,036 Python tests passed and 8 skipped, 59
 ### Closeout (2026-12-01)
 
 The owner merged #234, #233 and #235 to #240 into `develop`, and #241 into `staging`; #63 to #68 are closed. On `staging` c1f0adc, smoke passed (12 passed, 1 skipped), `scripts/harness_smoke.py` passed 14 of 14 checks, and the `ci` and `harness-smoke` runs were green. `sprint-7-complete` is pushed on c1f0adc. GD-031 and GD-034 are resolved. #241 was squash-merged, so `staging` is not an ancestor of `develop`; #242 merges it back with no file changes (GD-036, owner item #37).
+
+## Sprint 8: Deploy (work done 2026-12-01)
+
+All seven tasks are implemented test-first, each in its own PR. The owner squash-merged #243 to #249 into `develop` on 2026-12-01, and issues #69 to #75 are closed. Stoke staging is blocked on owner-only items (no cluster or GitOps access, GD-037). The first signed publish runs on the promotion push to `staging` (GD-038).
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S8-T01 | [#69](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/69) | #245 | The full Helm chart: `values.schema.json` with cross-field checks, NetworkPolicies, PodDisruptionBudgets, the scoring override, and the kind, stoke, selfhost and hosted profiles. ADR-111 and ADR-112 (the in-chart LLM mock is deferred) |
+| S8-T02 | [#70](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/70) | #246 | The Stoke profile and the inventory mapping. Cluster values live only in git-ignored `private/`, and the public profile carries `REPLACE_` placeholders. ADR-116 |
+| S8-T03 | [#71](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/71) | #244 | The release-images and release-chart workflows push to GHCR on `staging` and `v*`. They have Trivy gates (a seeded-CVE fixture proves the gate fails), an SBOM, keyless cosign signing, and `make image-verify`. ADR-113 and ADR-114 |
+| S8-T04 | [#72](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/72) | #243 | The Flux base (OCIRepository with cosign verification, HelmRelease), the stage and prod overlays, and `make flux-validate` in CI. ADR-115 |
+| S8-T05 | [#73](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/73) | #248 | `make stoke-gitops-bundle` builds the `supertrends-stage` overlay under `private/`. `scripts/stoke-stage-verify.sh` (owner, cluster only) runs health, helm test, smoke, a daily run, and an optional rollback drill. ADR-118 |
+| S8-T06 | [#74](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/74) | #247 | `kind-upgrade` upgrades from the previous sprint tag to HEAD with data preserved, rolls back, and runs an air-gap install with fixture providers and no egress. ADR-117 |
+| S8-T07 | [#75](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/75) | #249 | `docs/DEPLOYMENT.md`, with a test that every command is a CI `make` target, is verbatim in a workflow, names a `# ci:` file, or is marked owner, cluster only. A second agent session ran the kind loop from a clean clone (TS-DEP-223) |
+
+### Spec sections updated
+
+- `docs/ARCHITECTURE.md`:
+  - ADR-111 to 118 in the decision log.
+  - As-built notes in chapter 10: chart templates and profiles, the release workflows, Flux, and the pointer to `docs/DEPLOYMENT.md`.
+- `docs/DEPLOYMENT.md`: new. It covers local build and deploy, images, the chart, the kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting.
+- `docs/TEST_PLAN.md`: TS-DEP-010 to 223 for Sprint 8. They are Automated, except the Stoke rows (owner-run, GD-037) and TS-DEP-223 (a manual run that passed).
+- `docs/PRD.md` and `docs/DESIGN.md`: no change. There was no product or UI behavior change.
+- `docs/GATE_DEBT.md`: GD-037 (Stoke staging) and GD-038 (the signed publish and verify) are new.
+- `docs/OWNER_CHECKLIST.md`: item 7 is rewritten for the Stoke overlay PR. Item 5 points at `docs/DEPLOYMENT.md` section 7. Items 37 and 38 are new; 37 is done.
+
+### Tests added (counts by type)
+
+Counts are on the sprint-end branch. Sprint 7's end is in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 156 (1,914 to 2,070) | Chart rendering and the schema for each profile. The Stoke profile and its placeholders. Release workflow structure and gates. Flux manifests. The Stoke bundle and the verify script. The upgrade and air-gap scripts. The deployment doc checker |
+| Golden | 0 (9) | Unchanged |
+| Narrative eval | 0 (9) | Unchanged |
+| Integration | 0 (112) | Unchanged |
+| Smoke | 0 (13) | 13 passed on the clean-clone kind run |
+| CI-only end to end | 2 jobs | `kind-upgrade` (upgrade, rollback, air-gap) and the seeded-CVE scan gate |
+| UI unit (Vitest) | 0 (598) | No UI work |
+| Pi extension (Vitest) | 0 (51) | Unchanged |
+
+With Postgres, `make coverage` gives 2,191 Python tests passed and 9 skipped, 598 UI tests and 51 Pi tests.
+
+### Coverage delta
+
+- **Python, with Postgres:** unchanged at 96% of statements and branches: 11,320 statements, 313 missed. Sprint 8 added no code under `src/`. The new scripts (`scripts/stoke_gitops_bundle.py` and the shell scripts) are tested by the unit suite but sit outside the measured package.
+- **UI:** unchanged at 96.23% of statements, 91.1% of branches and 97.65% of lines.
+- **Pi extension:** unchanged at 95.68% of statements, 84.28% of branches and 97.56% of lines.
+- Every threshold in `.coverage-thresholds.toml` passes.
+
+### What worked
+
+- Treating the cluster as unreachable from the start kept every Stoke step honest. The agent builds a bundle and a verify script that are fully tested offline, and the owner runs only the steps that need the cluster. Cluster values never enter the public repository.
+- Making `docs/DEPLOYMENT.md` testable (every command CI-backed or explicitly owner-only) caught several factual errors before merge, including a wrong values key, the PREV_REF default, and the exit code a UTC CronJob gets.
+- Having a second agent session follow the guide from a clean clone found real gaps, such as Docker needing network access and the host port setting needing to last the whole session. A reader with only the doc is a better test than the author.
+- The seeded-CVE fixture proves the Trivy gate fails closed, not only that it runs.
+
+### What did not work
+
+- The owner merged #249 while a follow-up commit was being pushed to it, so the commit landed on a dead branch and had to be cherry-picked onto the sprint-end branch.
+- Merging `develop` into the T05 branch replayed a stale rerere resolution. The owner had already pushed an equivalent merge, so the local work was thrown away.
+- The signed publish cannot run before the promotion push to `staging`, so S8-T03's end-to-end check (pull and `cosign verify` of the published digest) waits on the sprint end, not the task.
+- Integration and coverage CI jobs on #249 were cancelled by the next push, so the last green full run is on the sprint-end branch locally.
+
+### What to change
+
+- Check the PR state and the remote immediately before every push to an open PR, and open a new PR rather than pushing to one that may be merging.
+- Run `git rerere forget` on conflicted files before resolving a merge again, or turn rerere off in agent worktrees.
+- For release-only workflows, add a `workflow_dispatch` dry run that builds, scans and signs to a scratch tag, so the pipeline is proven before the first real promotion.
+- Keep owner-only steps in one script with a record file, as `stoke-stage-verify.sh` does, so the owner's run produces the evidence the sprint record needs.
