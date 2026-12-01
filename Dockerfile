@@ -42,6 +42,10 @@ LABEL org.opencontainers.image.title="Super Trends Market Agent" \
       org.opencontainers.image.source="https://github.com/mohnishbasha/stokeai-trading-supertrends" \
       org.opencontainers.image.vendor="Serverless Ventures LLC" \
       org.opencontainers.image.licenses="PolyForm-Noncommercial-1.0.0"
+# The pinned slim base lags Debian security fixes; apply them so the Trivy gate passes (TS-DEP-225).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN groupadd -g 10001 supertrends && useradd -u 10001 -g 10001 -M -s /usr/sbin/nologin supertrends
 ENV PATH=/opt/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     SUPERTRENDS_VERSION=${VERSION} SUPERTRENDS_COMMIT=${COMMIT} SUPERTRENDS_UI_DIR=/app/ui
