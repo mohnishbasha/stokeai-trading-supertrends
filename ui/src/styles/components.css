@@ -375,7 +375,7 @@ a {
 
 .factor__row {
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) 2fr 5.5rem 1.75rem;
+  grid-template-columns: minmax(8rem, 1fr) 1.25rem 2fr 5.5rem 1.75rem;
   align-items: center;
   gap: var(--s-2);
 }
@@ -388,6 +388,16 @@ a {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
+}
+
+.factor__help {
+  text-align: center;
+  color: var(--text-2, inherit);
+  font-size: var(--fs-12);
+  text-decoration: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  line-height: 1.1rem;
 }
 
 .factor__tag {
