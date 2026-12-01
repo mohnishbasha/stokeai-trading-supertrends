@@ -638,3 +638,7 @@ With Postgres, `make coverage` gives 2,036 Python tests passed and 8 skipped, 59
 - Watch the TS-BKT-010 timing in CI. If it fails again, profile the backtest rather than raising the budget.
 - When a test changes to accommodate new behavior, check the callers the test stands for (here, the token-less tour) before relaxing the assertion.
 - Keep asking for daily merges or for `gh pr merge` permission, and keep the merge order current in the owner checklist.
+
+### Closeout (2026-12-01)
+
+The owner merged #234, #233 and #235 to #240 into `develop`, and #241 into `staging`; #63 to #68 are closed. On `staging` c1f0adc, smoke passed (12 passed, 1 skipped), `scripts/harness_smoke.py` passed 14 of 14 checks, and the `ci` and `harness-smoke` runs were green. `sprint-7-complete` is pushed on c1f0adc. GD-031 and GD-034 are resolved. #241 was squash-merged, so `staging` is not an ancestor of `develop`; #242 merges it back with no file changes (GD-036, owner item #37).
