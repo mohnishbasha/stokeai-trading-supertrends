@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-# Validates committed fixtures: the synthetic dataset hash (TS-ING-003) and the golden policy
-# directories exist. Exits non-zero on any mismatch.
+# Validates committed fixtures: the synthetic dataset hash (TS-ING-003), the golden policy
+# directories, and the recorded Massive responses (TS-ING-040). Exits non-zero on any mismatch.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,3 +20,7 @@ if [[ "$committed" != "$computed" ]]; then
   exit 1
 fi
 echo "ok synthetic dataset hash $computed"
+
+# Recorded vendor responses must still parse into the provider models (TS-ING-040).
+uv run python -m tests.contract.validate_recorded >/dev/null
+echo "ok recorded massive fixtures parse into provider models"

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Resilience tests (S9-T02): `tests/integration/test_resilience.py` injects a provider 429 storm, a provider outage mid-run, a database restart mid-run (`pg_terminate_backend`), a failed publish commit, an LLM timeout, a half-day session, missing intraday data, a ticker delisted mid-history and a split on run day; each ends in a correct published run or a clean failed run with the previous run still latest. `scripts/validate-fixtures.sh` now also checks that the recorded Massive responses parse into the provider models (`python -m tests.contract.validate_recorded`).
 - Security review (S9-T01): `docs/SECURITY_REVIEW.md` with evidence for every Security Guidelines item, scan results (pip-audit, npm audit, Trivy, gitleaks), and accepted-risk rationale; `tests/unit/test_security_review.py` and `tests/unit/test_security_secrets_walk.py` (no API response, log line, or metric exposes a secret) resolve the deferred `TS-SEC-*` scenarios.
 - Write rate limit on `/mcp` (S9-T01): unauthorized `/mcp` calls draw from the same per-client write bucket as the REST write endpoints, so token guessing over MCP is bounded (429 with `Retry-After`).
 - CI step `npm audit --audit-level=high --prefix integrations/pi` (GD-033); the Pi package moves to `@earendil-works/pi-*` 1.7.0 with `cross-spawn` and `minimatch` overrides so the audit is clean.
