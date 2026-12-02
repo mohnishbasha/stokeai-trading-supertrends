@@ -103,7 +103,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
-| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/stack/a11y.spec.ts`; component axe checks in vitest | CI `e2e-tests` | under 3 min |
+| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/mocked/a11y.spec.ts` (mocked project, runs in the `e2e-tests` job); component axe checks in vitest | CI `e2e-tests` | under 3 min |
 | Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
 
 ---
@@ -1849,18 +1849,19 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | axe run on `/`, `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, `/settings`, `/date/:date` | NFR-011, S4 checklist | Deferred |
-| TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same in light theme | NFR-011 | Deferred |
+| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | Playwright mocked project, `ui/tests/e2e/mocked/a11y.spec.ts`; @axe-core/playwright, wcag2a/2aa/21a/21aa/22aa tags, one test per route, zero serious or critical (real layout, so color-contrast is checked) | NFR-011, S4 checklist | Automated |
+| TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same spec with `supertrends.ui` theme set to light; asserts `data-theme="light"` | NFR-011 | Automated |
 | TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs (WCAG relative luminance in `ui/src/lib/contrast.ts`, pairs from DESIGN 2.1, 2.2 and 2.5, with a negative control); `ui/src/styles/tokens.test.ts`. jsdom does not lay out or paint, so axe in vitest cannot compute contrast; the token pairs are checked here and rendered contrast is left to the Playwright axe runs (TS-A11Y-001, TS-A11Y-002) | NFR-011, S4-T01 | Automated |
-| TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | Grayscale screenshot check | NFR-011 | Deferred |
-| TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Non-color encoding | NFR-011 | Deferred |
-| TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | ARIA | NFR-011 | Deferred |
-| TS-A11Y-007 | `e2e_a11y_keyboard_only_navigation_reaches_every_interactive_element` | Tab order | NFR-011 | Deferred |
-| TS-A11Y-008 | `e2e_a11y_focus_visible_on_all_controls_and_chart_keyboard_reachable` | Focus | NFR-011, S4-T04 | Deferred |
-| TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table alternative | NFR-011, S4-T04 | Deferred |
-| TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | Announcements | NFR-011 | Deferred |
-| TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | `prefers-reduced-motion` | NFR-011 | Deferred |
-| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Zoom | NFR-011 | Deferred |
+| TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | DOM check: buy and sell badges carry different words and different glyph geometry; page stays legible under `filter: grayscale(1)` | NFR-011 | Automated |
+| TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Ribbon `aria-label` names direction and the flip; cell heights differ for up and down | NFR-011 | Automated |
+| TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | Dial `role="img"` label reads score, "out of 100" and the band in words (defect fixed: PickCard passed `strong_buy` raw; now `Strong Buy`); unit `PickCard.test.tsx` | NFR-011 | Automated |
+| TS-A11Y-007 | `e2e_a11y_keyboard_only_navigation_reaches_every_interactive_element` | Tab through six routes; every visible interactive control in `main` takes focus (radio groups and roving-tabindex members count once) | NFR-011 | Automated |
+| TS-A11Y-008 | `e2e_a11y_focus_visible_on_all_controls_and_chart_keyboard_reachable` | Every focused control on Ticker matches `:focus-visible` with a 2px outline or shadow; chart region focus and End key | NFR-011, S4-T04 | Automated |
+| TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table view row count and newest-row values equal the bars payload | NFR-011, S4-T04 | Automated |
+| TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | 500 response shows `role="alert"`; empty picks render a `role="status"` region | NFR-011 | Automated |
+| TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | With `reducedMotion: reduce` no element has a running animation or transition | NFR-011 | Automated |
+| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Root font-size 200%: heading, disclaimer and nav links visible, no horizontal page overflow on six routes | NFR-011 | Automated |
+| TS-A11Y-930 | `e2e_a11y_axe_negative_control_flags_seeded_contrast_and_label_violations` | Seeds a low-contrast paragraph and an unnamed button; the axe helper must report `color-contrast` and `button-name`, proving TS-A11Y-001 and 002 can fail | NFR-011, S9-T04 | Automated |
 | TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR |
 | TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
@@ -1885,7 +1886,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
 | Security | TS-SEC | 42 |
-| Accessibility | TS-A11Y | 14 |
+| Accessibility | TS-A11Y | 15 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
 
