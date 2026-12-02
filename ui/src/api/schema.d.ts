@@ -463,7 +463,11 @@ export interface paths {
         };
         /**
          * Readyz
-         * @description Readiness: the database answers and migrations are at head, else 503.
+         * @description Readiness: the database answers and its schema is at or ahead of this build, else 503.
+         *
+         *     A revision unknown to this build means a newer release migrated further (a rollback
+         *     keeps the newer schema, ADR-117); expand and contract keeps it usable, so it is ready
+         *     with a `schema_ahead` warning (ADR-133).
          */
         get: operations["readyz_readyz_get"];
         put?: never;

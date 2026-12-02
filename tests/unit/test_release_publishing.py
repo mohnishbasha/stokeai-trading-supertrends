@@ -171,6 +171,41 @@ def test_release_chart_pushes_to_oci_and_signs_by_digest() -> None:
     assert "outputs" in next(iter(data["jobs"].values()))
 
 
+def _logs_docker_config_into_ghcr(step: dict[str, Any]) -> bool:
+    """A step that writes ghcr.io credentials where cosign reads them (the Docker config)."""
+    uses = step.get("uses", "")
+    if uses.startswith("docker/login-action@"):
+        return step.get("with", {}).get("registry") == "ghcr.io"
+    run = step.get("run", "")
+    return bool(re.search(r"\b(cosign|docker) login ghcr\.io\b", run))
+
+
+@pytest.mark.parametrize("path", [IMAGES, CHART], ids=lambda p: p.name)
+def test_release_workflows_log_cosign_into_ghcr_before_signing(path: Path) -> None:
+    """TS-DEP-900. `helm registry login` writes Helm's config, which cosign does not read.
+
+    The first staging run of release-chart pushed the chart, then `cosign sign` failed with
+    `UNAUTHORIZED: unauthenticated` (2026-12-01).
+    """
+    for job in _load(path)["jobs"].values():
+        steps = job["steps"]
+        signs = [i for i, s in enumerate(steps) if "cosign sign" in s.get("run", "")]
+        assert signs, path.name
+        logins = [i for i, s in enumerate(steps) if _logs_docker_config_into_ghcr(s)]
+        assert logins, f"{path.name}: no ghcr.io login that cosign can use"
+        assert logins[0] < signs[0], f"{path.name}: log in before cosign sign"
+
+
+def test_cosign_login_detection_rejects_helm_registry_login() -> None:
+    """TS-DEP-900 (negative): a Helm login alone does not authenticate cosign."""
+    helm = {"run": 'echo "$T" | helm registry login ghcr.io --username a --password-stdin'}
+    assert not _logs_docker_config_into_ghcr(helm)
+    assert not _logs_docker_config_into_ghcr(
+        {"uses": "docker/login-action@" + "0" * 40, "with": {"registry": "docker.io"}}
+    )
+    assert _logs_docker_config_into_ghcr({"run": "cosign login ghcr.io -u a --password-stdin"})
+
+
 def test_make_image_scan_fails_on_high_and_critical_and_requires_image_ref() -> None:
     """TS-DEP-179."""
     out = _make_dry("image-scan", "IMAGE_REF=example:1")

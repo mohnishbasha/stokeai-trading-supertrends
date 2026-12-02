@@ -91,6 +91,15 @@ jobs:
           ACTOR: ${{ github.actor }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+      # cosign reads the Docker credential config, not Helm's registry config; without this the
+      # signature push fails with UNAUTHORIZED (first staging run, 2026-12-01). Same pin as
+      # release-images.yml.
+      - name: Log in to GHCR for cosign
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push
         id: push
         env:

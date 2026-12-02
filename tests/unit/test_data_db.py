@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+import structlog.testing
 from sqlalchemy import Engine, create_engine, text
 
 from supertrends.data import db
@@ -117,6 +118,41 @@ def test_unit_db_migrations_at_head_true_only_at_head(engine: Engine) -> None:
     assert db.migrations_at_head(engine) is True
 
 
+@pytest.mark.parametrize(
+    ("current", "expected"),
+    [(None, "behind"), ("0001", "behind"), ("head", "head"), ("9999", "ahead"), ("000", "ahead")],
+)
+def test_unit_db_classify_revision_head_ahead_behind(current: str | None, expected: str) -> None:
+    """TS-ING-900: unknown revisions (newer, or a prefix that is not an exact id) are ahead."""
+    value = db.head_revision() if current == "head" else current
+    assert db.classify_revision(value) == expected
+
+
+def test_unit_db_schema_status_reads_the_database_revision(engine: Engine) -> None:
+    """TS-ING-900."""
+    assert db.schema_status(engine) == "behind"
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)"))
+        conn.execute(text("INSERT INTO alembic_version VALUES ('9999')"))
+    assert db.schema_status(engine) == "ahead"
+    assert db.migrations_at_head(engine) is False
+
+
+def test_unit_db_migrate_to_head_on_schema_ahead_is_a_no_op(
+    engine: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TS-ING-901: the previous release's migrate hook must not fail on a newer schema."""
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE alembic_version (version_num varchar(32) NOT NULL)"))
+        conn.execute(text("INSERT INTO alembic_version VALUES ('9999')"))
+    upgrade = MagicMock()
+    monkeypatch.setattr(db.command, "upgrade", upgrade)
+    with structlog.testing.capture_logs() as logs:
+        assert db.migrate(engine) == "9999"
+    upgrade.assert_not_called()
+    assert any(e["event"] == "schema_ahead" and e["log_level"] == "warning" for e in logs)
+
+
 def test_unit_db_migrate_upgrades_on_the_supplied_connection(
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -135,7 +171,8 @@ def test_unit_db_migrate_takes_advisory_lock_on_postgres(monkeypatch: pytest.Mon
     engine.begin.return_value.__enter__.return_value = connection
     monkeypatch.setattr(db.command, "upgrade", MagicMock())
     monkeypatch.setattr(db, "database_revision", lambda _e: "0002")
+    monkeypatch.setattr(db, "classify_revision", lambda _r: "behind")
     assert db.migrate(engine) == "0002"
-    statement = str(connection.execute.call_args.args[0])
-    assert "pg_advisory_xact_lock" in statement
-    assert connection.execute.call_args.args[1] == {"key": "supertrends.migrate"}
+    first = connection.execute.call_args_list[0]
+    assert "pg_advisory_xact_lock" in str(first.args[0])
+    assert first.args[1] == {"key": "supertrends.migrate"}

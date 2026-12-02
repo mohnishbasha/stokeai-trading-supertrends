@@ -8,6 +8,7 @@ import inspect
 from pathlib import Path
 
 import pytest
+import structlog.testing
 from fastapi import APIRouter, Depends
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
@@ -63,6 +64,32 @@ def test_api_readyz_migrations_behind_returns_503(
 ) -> None:
     monkeypatch.setattr(app_module.db, "database_revision", lambda _e: "old")
     monkeypatch.setattr(app_module.db, "head_revision", lambda: "new")
+    monkeypatch.setattr(app_module.db, "revision_known", lambda _r: True)
+    response = client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["reason"] == "migrations_behind"
+
+
+def test_unit_api_readyz_schema_ahead_returns_200_and_logs_schema_ahead(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TS-API-900: a revision this build does not know is a newer schema; still ready (ADR-133)."""
+    monkeypatch.setattr(app_module.db, "database_revision", lambda _e: "9999")
+    with structlog.testing.capture_logs() as logs:
+        response = client.get("/readyz")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ready", "migrations": "ahead"}
+    ahead = [e for e in logs if e["event"] == "schema_ahead"]
+    assert ahead
+    assert ahead[0]["log_level"] == "warning"
+    assert ahead[0]["revision"] == "9999"
+
+
+def test_unit_api_readyz_known_non_head_revision_returns_503_behind(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TS-API-901: the first bundled revision is known and below head, so not ready."""
+    monkeypatch.setattr(app_module.db, "database_revision", lambda _e: "0001")
     response = client.get("/readyz")
     assert response.status_code == 503
     assert response.json()["reason"] == "migrations_behind"
@@ -83,7 +110,7 @@ def test_api_readyz_at_head_returns_200(
     monkeypatch.setattr(app_module.db, "head_revision", lambda: "rev")
     response = client.get("/readyz")
     assert response.status_code == 200
-    assert response.json()["status"] == "ready"
+    assert response.json() == {"status": "ready", "migrations": "head"}
 
 
 def test_api_healthz_does_not_touch_database(client: TestClient) -> None:
