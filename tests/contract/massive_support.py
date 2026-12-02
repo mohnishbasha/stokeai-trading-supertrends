@@ -23,33 +23,45 @@ def load(name: str) -> bytes:
     return (FIXTURES / name).read_bytes()
 
 
-def recorded_handler(request: httpx.Request) -> httpx.Response:
-    """Serve the scrubbed fixtures; fails the test if the key leaves by query string."""
-    assert request.headers["Authorization"] == f"Bearer {SECRET}"
-    assert "apikey" not in request.url.query.decode().lower()
-    path = request.url.path
-    ticker = request.url.params.get("ticker") or request.url.params.get("tickers") or ""
-    if m := re.match(r"/v2/aggs/ticker/([^/]+)/range/1/day/", path):
-        name = "daily_AAA.json" if m[1] == "AAA" else "daily_empty.json"
-    elif m := re.match(r"/v2/aggs/ticker/([^/]+)/range/5/minute/", path):
-        name = "intraday_AAA.json" if m[1] == "AAA" else "daily_empty.json"
-    elif m := re.match(r"/v2/aggs/grouped/locale/us/market/stocks/([\d-]+)$", path):
-        name = f"grouped_{m[1]}.json"
-        if not (FIXTURES / name).exists():
-            name = "empty_results.json"
-    elif path == "/stocks/v1/splits":
-        name = "splits_AAA.json" if ticker == "AAA" else "empty_results.json"
-    elif path == "/stocks/v1/dividends":
-        name = "dividends_AAA.json" if ticker == "AAA" else "empty_results.json"
-    elif path == "/stocks/financials/v1/income-statements":
-        name = "financials_AAA.json" if ticker == "AAA" else "empty_results.json"
-    elif m := re.match(r"/v3/reference/tickers/([^/]+)$", path):
-        if m[1] != "AAA":
+def make_recorded_handler(directory: Path = FIXTURES) -> Handler:
+    """A transport handler that serves the recorded responses in `directory`."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        """Serve the scrubbed fixtures; fails the test if the key leaves by query string."""
+        assert request.headers["Authorization"] == f"Bearer {SECRET}"
+        assert "apikey" not in request.url.query.decode().lower()
+        path = request.url.path
+        ticker = request.url.params.get("ticker") or request.url.params.get("tickers") or ""
+        if m := re.match(r"/v2/aggs/ticker/([^/]+)/range/1/day/", path):
+            name = "daily_AAA.json" if m[1] == "AAA" else "daily_empty.json"
+        elif m := re.match(r"/v2/aggs/ticker/([^/]+)/range/5/minute/", path):
+            name = "intraday_AAA.json" if m[1] == "AAA" else "daily_empty.json"
+        elif m := re.match(r"/v2/aggs/grouped/locale/us/market/stocks/([\d-]+)$", path):
+            name = f"grouped_{m[1]}.json"
+            if not (directory / name).exists():
+                name = "empty_results.json"
+        elif path == "/stocks/v1/splits":
+            name = "splits_AAA.json" if ticker == "AAA" else "empty_results.json"
+        elif path == "/stocks/v1/dividends":
+            name = "dividends_AAA.json" if ticker == "AAA" else "empty_results.json"
+        elif path == "/stocks/financials/v1/income-statements":
+            name = "financials_AAA.json" if ticker == "AAA" else "empty_results.json"
+        elif m := re.match(r"/v3/reference/tickers/([^/]+)$", path):
+            if m[1] != "AAA":
+                return httpx.Response(404, json={"status": "NOT_FOUND"})
+            name = "ticker_AAA.json"
+        else:
             return httpx.Response(404, json={"status": "NOT_FOUND"})
-        name = "ticker_AAA.json"
-    else:
-        return httpx.Response(404, json={"status": "NOT_FOUND"})
-    return httpx.Response(200, content=load(name), headers={"content-type": "application/json"})
+        return httpx.Response(
+            200,
+            content=(directory / name).read_bytes(),
+            headers={"content-type": "application/json"},
+        )
+
+    return handler
+
+
+recorded_handler = make_recorded_handler()
 
 
 class FakeClock:

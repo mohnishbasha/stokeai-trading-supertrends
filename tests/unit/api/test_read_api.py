@@ -39,6 +39,7 @@ from tests.unit.api.api_support import (
     TOKEN,
     make_client,
     make_store,
+    pick_view,
     problem,
     score_row,
 )
@@ -198,6 +199,45 @@ def test_contract_api_rankings_items_carry_ribbon() -> None:
     asked = [c for c in store.calls if c[0] == "ribbons"]
     assert len(asked) == 1, "one batched call for the whole page"
     assert asked[0][1] == tuple(i["ticker"] for i in body["items"])
+
+
+def test_contract_api_picks_carry_name_event_risk_and_earnings_date() -> None:
+    """TS-API-650 (GD-024): pick cards name the company and the next earnings date; event_risk
+    follows the run's flag."""
+    store = make_store()
+    rec = pick_view()
+    rec.evidence["flags"] = ["event_risk"]
+    store.picks_by_run = {RUN_ID: [rec]}
+    store.earnings = {"ORCL": (2, date(2026, 11, 17))}
+    client, _ = make_client(store)
+    pick = client.get(LATEST).json()["buys"][0]
+    assert pick["name"] == "Oracle Corporation"
+    assert pick["event_risk"] is True
+    assert pick["days_to_earnings"] == 2
+    assert pick["earnings_date"] == "2026-11-17"
+    plain = make_client()[0].get(LATEST).json()["buys"][0]
+    assert (plain["event_risk"], plain["days_to_earnings"], plain["earnings_date"]) == (
+        False,
+        None,
+        None,
+    )
+
+
+def test_contract_api_rankings_items_carry_name_relative_volume_and_data_quality() -> None:
+    """TS-API-651 (GD-024): ranking rows carry the name, relative volume (2 places) and the
+    ticker's data quality; unknown values are null."""
+    client, _ = make_client()
+    items = client.get("/api/v1/rankings", params={"date": "2026-11-13"}).json()["items"]
+    assert (items[0]["name"], items[0]["relative_volume"], items[0]["data_quality"]) == (
+        "Oracle Corporation",
+        1.23,
+        "ok",
+    )
+    assert (items[1]["name"], items[1]["relative_volume"], items[1]["data_quality"]) == (
+        None,
+        None,
+        None,
+    )
 
 
 def test_contract_api_rankings_validation_and_errors() -> None:
@@ -535,6 +575,46 @@ def test_contract_api_every_pick_payload_carries_disclaimer_on_all_endpoints() -
         "/api/v1/tickers/ABC/analysis",
     ):
         assert client.get(url).json()["disclaimer"] == DISCLAIMER, url
+
+
+def test_unit_narrative_disclaimer_present_in_every_narrative_payload() -> None:
+    """TS-NAR-038: every API response whose schema can carry a narrative also requires the
+    disclaimer, and the live payloads with a narrative carry the exact string."""
+    client, _ = make_client()
+    doc = client.get("/openapi.json").json()
+    schemas = doc["components"]["schemas"]
+
+    def refs(node: Any) -> set[str]:
+        if isinstance(node, dict):
+            out = {node["$ref"].rsplit("/", 1)[-1]} if "$ref" in node else set()
+            for value in node.values():
+                out |= refs(value)
+            return out
+        if isinstance(node, list):
+            return set().union(*(refs(v) for v in node)) if node else set()
+        return set()
+
+    def carries_narrative(name: str, seen: frozenset[str] = frozenset()) -> bool:
+        if name == "NarrativeOut":
+            return True
+        return any(
+            carries_narrative(r, seen | {name}) for r in refs(schemas[name]) if r not in seen
+        )
+
+    tops = {
+        r
+        for path in doc["paths"].values()
+        for op in path.values()
+        for r in refs(op.get("responses", {}).get("200", {}))
+    }
+    narrative_tops = sorted(t for t in tops if carries_narrative(t))
+    assert narrative_tops, "no response schema carries a narrative"
+    for name in narrative_tops:
+        assert "disclaimer" in schemas[name].get("required", []), name
+    for url in (LATEST, "/api/v1/tickers/ORCL/analysis"):
+        body = client.get(url).json()
+        assert "Daily Supertrend is up." in json.dumps(body), url
+        assert body["disclaimer"] == DISCLAIMER, url
 
 
 def test_contract_api_read_errors_use_problem_json_with_request_id() -> None:

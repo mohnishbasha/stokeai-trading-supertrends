@@ -373,8 +373,8 @@ def watchlist_seed() -> None:
         return
     typer.echo(
         f"seeded {result.groups} groups and {result.symbols} symbols "
-        f"({len(result.unresolved)} unresolved, {len(result.needs_review)} needs review, "
-        f"{len(result.rejected)} not storable)"
+        f"({len(result.unresolved)} unresolved of which {len(result.rejected)} have an invalid "
+        f"symbol format, {len(result.needs_review)} needs review)"
     )
 
 
@@ -727,6 +727,35 @@ def mcp_command(ctx: typer.Context) -> None:
     run_stdio(mode)
 
 
+@app.command("llm-mock")
+def llm_mock(
+    bind: Annotated[str, typer.Option(help="host:port to listen on.")] = "0.0.0.0:8089",
+    fail: Annotated[
+        str,
+        typer.Option(
+            envvar="SUPERTRENDS_LLM_MOCK_FAIL",
+            help="Comma-separated tickers answered with HTTP 500 (forced template fallback).",
+        ),
+    ] = "",
+) -> None:
+    """Serve a local OpenAI-compatible LLM mock (demo and development only, no network calls).
+
+    Answers POST /v1/chat/completions with a narrative built from the evidence in the prompt and
+    GET /readyz for health checks. Tickers in --fail get HTTP 500 on every attempt.
+    """
+    from supertrends.narrative.mock_server import make_server  # noqa: PLC0415
+
+    host, _, port = bind.rpartition(":")
+    server = make_server(host or "0.0.0.0", int(port), fail.split(","))  # noqa: S104
+    typer.echo(f"llm mock on {bind}, forced failures: {fail or 'none'}", err=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
 @app.command()
 def backtest(
     from_: Annotated[str, typer.Option("--from", help="First session YYYY-MM-DD.")],
@@ -966,7 +995,7 @@ def demo_seed(
     published = 0
     failed = False
     try:
-        wl.seed_if_empty(wl.PermissiveResolver())
+        wl.seed_if_empty(wl.NamedPermissiveResolver(deps.market))
         for day in sessions:
             if service.published_run_for_date(engine, day) is not None:
                 typer.echo(f"{day} already published")

@@ -35,6 +35,7 @@ LIVE_TABLES = {
     "outcomes",
     "provider_calls",
     "metric_counters",
+    "watchlist_seed_unresolved",
 }
 BACKTEST_TABLES = {
     "backtests.backtest_runs",

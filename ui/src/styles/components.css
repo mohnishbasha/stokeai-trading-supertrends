@@ -375,7 +375,7 @@ a {
 
 .factor__row {
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) 2fr 5.5rem 1.75rem;
+  grid-template-columns: minmax(8rem, 1fr) 1.25rem 2fr 5.5rem 1.75rem;
   align-items: center;
   gap: var(--s-2);
 }
@@ -388,6 +388,16 @@ a {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
+}
+
+.factor__help {
+  text-align: center;
+  color: var(--text-2, inherit);
+  font-size: var(--fs-12);
+  text-decoration: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  line-height: 1.1rem;
 }
 
 .factor__tag {
@@ -650,4 +660,91 @@ a {
   .dial__needle {
     transition: none;
   }
+}
+
+/* Toast (C-47) and ConfirmDialog (C-46). */
+.toasts {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding: 0 var(--s-5);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  width: 100%;
+}
+
+.toasts:empty {
+  display: none;
+}
+
+.toast {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-2) var(--s-3);
+  background: var(--bg-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  color: var(--text-0);
+  animation: toast-in 0ms linear;
+}
+
+.toast--error {
+  border-color: var(--down);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation-duration: 160ms;
+  }
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--s-4);
+  background: rgb(0 0 0 / 55%);
+}
+
+.modal {
+  width: 100%;
+  max-width: 28rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  background: var(--bg-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.modal__title {
+  font-size: var(--fs-16);
+}
+
+.modal__error {
+  color: var(--down);
+}
+
+.modal__actions {
+  display: flex;
+  gap: var(--s-2);
+  justify-content: flex-end;
 }

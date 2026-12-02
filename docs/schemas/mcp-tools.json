@@ -258,7 +258,7 @@
           },
           "Pick": {
             "additionalProperties": false,
-            "description": "A published pick (FR-801).",
+            "description": "A published pick (FR-801).\n\n`name` is the company or fund name, `event_risk` is true when earnings fall inside the\nevent window, `days_to_earnings` is the trading-day distance the run scored with and\n`earnings_date` the next known earnings date on or after the trade date (GD-024).",
             "properties": {
               "band": {
                 "title": "Band",
@@ -280,9 +280,34 @@
                 "default": null,
                 "title": "Days On List"
               },
+              "days_to_earnings": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Days To Earnings"
+              },
               "display_score": {
                 "title": "Display Score",
                 "type": "number"
+              },
+              "earnings_date": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Earnings Date"
               },
               "entry_date": {
                 "anyOf": [
@@ -308,6 +333,11 @@
                 ],
                 "default": null,
                 "title": "Entry Price"
+              },
+              "event_risk": {
+                "default": false,
+                "title": "Event Risk",
+                "type": "boolean"
               },
               "expected_1d_move": {
                 "anyOf": [
@@ -343,6 +373,18 @@
                 ],
                 "default": null,
                 "title": "Levels"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Name"
               },
               "narrative": {
                 "anyOf": [
@@ -1472,7 +1514,7 @@
           },
           "RankingItem": {
             "additionalProperties": false,
-            "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.",
+            "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.\n\n`relative_volume` is the session volume over its 20-day average and `data_quality` the\nticker's bar quality in the run (`ok`, `degraded`, ...); `name` is the company or fund name.",
             "properties": {
               "band": {
                 "title": "Band",
@@ -1508,6 +1550,18 @@
                 "title": "Confidence",
                 "type": "integer"
               },
+              "data_quality": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Data Quality"
+              },
               "display_score": {
                 "title": "Display Score",
                 "type": "number"
@@ -1525,6 +1579,18 @@
                 },
                 "title": "Groups",
                 "type": "array"
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Name"
               },
               "picked": {
                 "anyOf": [
@@ -1549,6 +1615,18 @@
               "regime": {
                 "title": "Regime",
                 "type": "string"
+              },
+              "relative_volume": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "title": "Relative Volume"
               },
               "ribbon": {
                 "title": "Ribbon",

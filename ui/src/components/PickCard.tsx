@@ -6,6 +6,7 @@ import { factorLabel, pickCardFactors } from "../lib/factors";
 import { useTickerAnalysis } from "../lib/api/hooks";
 import type { Pick } from "../lib/api/types";
 import { pluralize } from "../lib/format";
+import { earningsDateText } from "../lib/regime";
 import { orderFlowLevelFromFlags, type OrderFlowLevel } from "../lib/quality";
 import { Badge } from "./Badge";
 import { EventRiskFlag } from "./EventRisk";
@@ -21,7 +22,7 @@ import { TrendRibbon } from "./TrendRibbon";
 
 type Props = {
   pick: Pick;
-  /** Company or ETF name from the watchlist, when known. */
+  /** Fallback company or ETF name from the watchlist when the pick carries none. */
   name?: string | null | undefined;
   /** Display names of the watchlist groups the ticker belongs to. */
   groups: readonly string[];
@@ -114,6 +115,9 @@ export function PickCard({ pick, name, groups, date }: Props) {
     .filter((p): p is string => p !== null)
     .join(", ");
   const confidence = Math.round(pick.confidence);
+  const companyName = pick.name ?? name;
+  const earnings = earningsDateText(pick.earnings_date, pick.days_to_earnings);
+  const eventRisk = pick.event_risk || pick.flags.includes("event_risk");
 
   return (
     <li className="pick-card-item">
@@ -123,11 +127,11 @@ export function PickCard({ pick, name, groups, date }: Props) {
           <Link to={`/ticker/${pick.ticker}`} className="pick-card__ticker mono">
             {pick.ticker}
           </Link>
-          {name !== null && name !== undefined && name !== "" ? <span className="pick-card__name">{name}</span> : null}
+          {companyName !== null && companyName !== undefined && companyName !== "" ? <span className="pick-card__name">{companyName}</span> : null}
           <Badge kind={pick.side} label={bandLabel(pick.band, pick.side)} />
         </header>
         <div className="pick-card__score">
-          <ScoreDial score={pick.display_score} band={pick.band} />
+          <ScoreDial score={pick.display_score} band={bandLabel(pick.band, pick.side)} />
           <div className="pick-card__confidence">
             <p>Confidence {confidence} of 100</p>
             <span className="pick-card__meter" aria-hidden="true">
@@ -137,6 +141,7 @@ export function PickCard({ pick, name, groups, date }: Props) {
         </div>
         <TrendRibbon ribbon={pick.ribbon} barsSinceFlip={pick.supertrend.bars_since_flip} />
         <p className="pick-card__caption">{caption}</p>
+        {earnings === null ? null : <p className="pick-card__earnings">{earnings}</p>}
         {pick.days_on_list === null || pick.days_on_list === undefined ? null : (
           <p className="pick-card__days">Day {pick.days_on_list} on the list</p>
         )}
@@ -173,7 +178,7 @@ export function PickCard({ pick, name, groups, date }: Props) {
           cloud3450={Array.isArray(levels["cloud_34_50"]) ? (levels["cloud_34_50"] as unknown[]).map(numberOrNull) : null}
         />
         <div className="pick-card__flags">
-          {pick.flags.includes("event_risk") ? <EventRiskFlag /> : null}
+          {eventRisk ? <EventRiskFlag days={pick.days_to_earnings} /> : null}
           {flow !== null ? <DataQualityTag kind="order_flow" level={flow} /> : null}
           <RegimeBadge regime={pick.regime} />
           {otherFlags.map((f) => (

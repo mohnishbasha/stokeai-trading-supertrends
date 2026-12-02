@@ -10,12 +10,14 @@ import { ErrorState } from "../components/ErrorState";
 import { Glyph } from "../components/Glyph";
 import { Skeleton } from "../components/Skeleton";
 import { ApiError, errorView } from "../lib/api/client";
-import { useRun, useRuns, useTriggerRun } from "../lib/api/hooks";
+import { useRun, useRuns, useStatus, useTriggerRun } from "../lib/api/hooks";
 import type { RunListItem } from "../lib/api/types";
 import { formatDuration, pluralize } from "../lib/format";
 import { useRunPolling } from "../lib/runPolling";
 import { formatClock } from "../lib/runSteps";
-import { ACTIVE_RUN_STATES } from "../lib/staleness";
+import { ACTIVE_RUN_STATES, deriveStaleness } from "../lib/staleness";
+import { StaleBanner } from "../components/StaleBanner";
+import { toast } from "../store/toast";
 import { useUiStore } from "../store/ui";
 import "../styles/runs-settings.css";
 import { RunDetailPanel } from "./RunDetailPanel";
@@ -25,7 +27,6 @@ import { Page } from "./page";
 export const RUN_IN_PROGRESS = "A run is already in progress";
 export const RUN_STATUS_CHECKING = "Checking run status";
 export const RUN_STATUS_UNKNOWN = "Run status unknown";
-const TOAST_MS = 6000;
 
 type Tracked = { id: string; tradeDate: string };
 
@@ -104,9 +105,9 @@ export function Runs() {
   const [conflict, setConflict] = useState(false);
   const [promptOpen, setPromptOpen] = useState(false);
   const [marketClosed, setMarketClosed] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [handled, setHandled] = useState<string | null>(null);
+  const [publishedFor, setPublishedFor] = useState<string | null>(null);
 
   const items = query.data?.items;
   const listActive = items?.find((r) => ACTIVE_RUN_STATES.has(r.state));
@@ -121,19 +122,16 @@ export function Runs() {
   const finished = activeId !== null && polled !== undefined && !ACTIVE_RUN_STATES.has(polled.state) ? activeId : null;
   if (finished !== null && finished !== handled) {
     setHandled(finished);
-    if (polled?.state === "published") setMessage(`Run published for ${polled.trade_date}`);
+    setPublishedFor(polled?.state === "published" ? polled.trade_date : null);
     setTracked(null);
     setConflict(false);
   }
   useEffect(() => {
-    if (handled !== null) void qc.invalidateQueries({ queryKey: ["runs"] });
-  }, [handled, qc]);
-
-  useEffect(() => {
-    if (message === null) return;
-    const timer = window.setTimeout(() => setMessage(null), TOAST_MS);
-    return () => window.clearTimeout(timer);
-  }, [message]);
+    if (handled === null) return;
+    void qc.invalidateQueries({ queryKey: ["runs"] });
+    void qc.invalidateQueries({ queryKey: ["status"] });
+    if (publishedFor !== null) toast(`Run published for ${publishedFor}`);
+  }, [handled, publishedFor, qc]);
 
   const start = () => {
     setMarketClosed(false);
@@ -165,6 +163,9 @@ export function Runs() {
   else if (query.isError && items === undefined) disabledReason = RUN_STATUS_UNKNOWN;
   else if (inProgress) disabledReason = RUN_IN_PROGRESS;
 
+  const status = useStatus();
+  const latestPublished = items?.filter((r) => r.state === "published").reduce<string | null>((max, r) => (max === null || r.trade_date > max ? r.trade_date : max), null) ?? null;
+  const staleness = deriveStaleness({ showing: latestPublished, status: status.data, failed: false });
   const newest = items?.[0];
   const failed = newest?.state === "failed" ? newest : null;
   const errorText = trigger.isError ? triggerMessage(trigger.error) : null;
@@ -239,6 +240,7 @@ export function Runs() {
 
   return (
     <Page title="Runs">
+      {staleness.kind === "behind" ? <StaleBanner staleness={staleness} /> : null}
       <div className="runs__head">
         <Button
           label="Run now"
@@ -261,14 +263,6 @@ export function Runs() {
       ) : null}
       {errorText !== null ? <p className="runs__notice runs__notice--warn">{errorText}</p> : null}
       {marketClosed ? <p className="runs__notice">The market is closed, so there is no session to run.</p> : null}
-      {message !== null ? (
-        <p role="status" className="runs__toast">
-          <span>{message}</span>
-          <button type="button" className="btn btn--quiet" onClick={() => setMessage(null)}>
-            Dismiss
-          </button>
-        </p>
-      ) : null}
       {stillActive && activeId !== null ? (
         <RunStepper
           runId={activeId}

@@ -2,6 +2,8 @@
 // Copyright 2026 Serverless Ventures LLC
 // US-001, US-002, US-007, US-012 on the Today and date routes. The fixture run decides how many
 // picks qualify, so each story reads the published payload and checks the screen against it.
+// The CI stack seeds config/watchlist.demo.yaml (group "demo-cases": DBA, DEH, DMF, DFJ, DAB) and sets
+// E2E_EXPECT_DEMO_CASES=1; then US-001 is exact: 3 buys (DBA, DEH, DMF) and 2 sells (DAB, DFJ).
 import { expect, test } from "@playwright/test";
 import { api, runDate } from "./stack";
 
@@ -20,6 +22,10 @@ interface Recommendations {
   disclaimer: string;
 }
 
+interface Watchlist {
+  groups: Array<{ slug: string }>;
+}
+
 async function latest(): Promise<Recommendations> {
   const { status, body } = await api<Recommendations>("/api/v1/recommendations/latest");
   expect(status).toBe(200);
@@ -28,6 +34,18 @@ async function latest(): Promise<Recommendations> {
 
 test("e2e_us001_today_shows_published_buys_and_sells_without_clicks", async ({ page }) => {
   const rec = await latest();
+  const expectDemo = process.env["E2E_EXPECT_DEMO_CASES"] === "1";
+  const watchlist = await api<Watchlist>("/api/v1/watchlist");
+  expect(watchlist.status).toBe(200);
+  const hasDemoGroup = watchlist.body.groups.some((g) => g.slug === "demo-cases");
+  if (expectDemo) expect(hasDemoGroup, "E2E_EXPECT_DEMO_CASES=1 but the demo-cases group is missing").toBe(true);
+  const exact = expectDemo || hasDemoGroup;
+  if (exact) {
+    expect(rec.buys.length).toBe(3);
+    expect(rec.sells.length).toBe(2);
+    expect(rec.buys.map((p) => p.ticker).sort()).toEqual(["DBA", "DEH", "DMF"]);
+    expect(rec.sells.map((p) => p.ticker).sort()).toEqual(["DAB", "DFJ"]);
+  }
   await page.goto("/");
   await expect(page.getByText(`As of ${rec.date} close.`)).toBeVisible();
   const sides = [
@@ -37,7 +55,7 @@ test("e2e_us001_today_shows_published_buys_and_sells_without_clicks", async ({ p
   for (const side of sides) {
     const region = page.getByRole("region", { name: side.name });
     // Never padded: exactly the published picks, in rank order.
-    await expect(region.getByRole("article")).toHaveCount(side.picks.length);
+    await expect(region.getByRole("article")).toHaveCount(exact ? side.max : side.picks.length);
     for (const pick of side.picks) {
       await expect(region.getByRole("article", { name: new RegExp(`pick ${pick.rank}: ${pick.ticker}$`) })).toBeVisible();
     }

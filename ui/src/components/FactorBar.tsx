@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { useId, useState } from "react";
+import { factorGuideUrl } from "../lib/factors";
 import { formatScore, formatSigned, spokenSigned } from "../lib/format";
 import { Glyph } from "./Glyph";
 import { Skeleton } from "./Skeleton";
@@ -44,6 +45,9 @@ export function FactorBar({ factorId, label, contribution, score, weight, qualit
           {label}
           {tag !== null ? <span className="factor__tag">{tag}</span> : null}
         </span>
+        <a className="factor__help" href={factorGuideUrl(factorId)} target="_blank" rel="noopener noreferrer" aria-label={`What ${label} means (user guide)`}>
+          ?
+        </a>
         <span className="factor__bar" aria-hidden="true">
           <span className="factor__axis" />
           {missing ? null : (

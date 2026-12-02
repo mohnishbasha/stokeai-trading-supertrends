@@ -12,7 +12,9 @@ import { OutcomeBadge } from "../components/OutcomeBadge";
 import { Skeleton } from "../components/Skeleton";
 import { Tabs } from "../components/Tabs";
 import { errorView } from "../lib/api/client";
-import { useTrackRecord } from "../lib/api/hooks";
+import { useStatus, useTrackRecord } from "../lib/api/hooks";
+import { deriveStaleness } from "../lib/staleness";
+import { StaleBanner } from "../components/StaleBanner";
 import type { TrackRecordPick, TrackRecordResponse } from "../lib/api/types";
 import { formatInteger, formatPrice, formatScore } from "../lib/format";
 import {
@@ -51,9 +53,13 @@ export function TrackRecord() {
   const [params, setParams] = useSearchParams();
   const view = readView(params);
   const update = (patch: Partial<View>) => setParams(writeView({ ...view, ...patch }), { replace: true });
+  const status = useStatus();
+  // Outcomes are computed per run, so only a failed, running or unknown run state is shown here.
+  const staleness = deriveStaleness({ showing: null, status: status.data, failed: status.isError });
   const horizonTabs = HORIZONS.map((h) => ({ id: h, label: `${h} ${h === 1 ? "day" : "days"}` }));
   return (
     <Page title="Track record">
+      <StaleBanner staleness={staleness} />
       <Tabs<Tab> label="Track record sections" tabs={TABS} value={view.tab} onChange={(tab) => update({ tab })} idBase="tr-main" />
       <div role="tabpanel" id="tr-main-panel" aria-labelledby={`tr-main-tab-${view.tab}`} className="tr__panel">
         <div className="tr__horizon">

@@ -21,6 +21,7 @@ from datetime import date, datetime
 from typing import Any, Literal
 
 import sqlalchemy as sa
+import structlog
 from sqlalchemy import Engine
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -84,6 +85,7 @@ __all__ = [
 ]
 
 log = logging.getLogger(__name__)
+events = structlog.get_logger("supertrends.runs")
 
 RETENTION_FAILED_TOTAL = "supertrends_retention_failed_total"
 
@@ -179,6 +181,7 @@ class _Work:
 def _step(engine: Engine, work: _Work, state: RunState, progress: Progress | None) -> None:
     with session_scope(engine) as session:
         transition(session, work.run_id, state)
+    events.info("run_state", run_id=work.run_id, state=state.value)
     if progress is not None:
         progress(work.run_id, state)
 
@@ -397,6 +400,7 @@ def _fail(engine: Engine, work: _Work, deps: RunDeps, code: str, detail: str) ->
                 error_detail=detail[:_DETAIL_LIMIT],
                 summary=work.summary(deps),
             )
+        events.warning("run_state", run_id=work.run_id, state="failed", error_code=code)
     except (SQLAlchemyError, ValueError, LookupError):
         log.exception("could not mark run %s failed; the next executor reaps it", work.run_id)
 

@@ -38,6 +38,11 @@ function renderCard(pick = rich, groups: string[] = ["semis", "fab-7"], name: st
 }
 
 describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
+  it("TS-A11Y-006 the dial announces a snake_case API band as words, not as an identifier", () => {
+    renderCard({ ...rich, band: "strong_sell", side: "sell" });
+    expect(screen.getByRole("img", { name: /out of 100, band Strong Sell$/ })).toBeInTheDocument();
+  });
+
   it("shows header, score, confidence, side word and glyph", () => {
     renderCard();
     expect(screen.getByRole("link", { name: "ORCL" })).toHaveAttribute("href", "/ticker/ORCL");
@@ -46,6 +51,13 @@ describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
     expect(screen.getByText("84.0")).toBeInTheDocument();
     expect(screen.getByText("Confidence 71 of 100")).toBeInTheDocument();
     expect(document.querySelector('[data-shape="up"]')).not.toBeNull();
+  });
+
+  it("shows the company name from the pick, the earnings date and the event risk badge (GD-024)", () => {
+    renderCard(buildPick({ name: "Oracle Corporation", event_risk: true, earnings_date: "2026-12-03", days_to_earnings: 2, flags: [] }), [], null);
+    expect(screen.getByText("Oracle Corporation")).toBeInTheDocument();
+    expect(screen.getByText("Earnings 2026-12-03 (2 sessions)")).toBeInTheDocument();
+    expect(screen.getByText(/Event risk/)).toBeInTheDocument();
   });
 
   it("uses the down shape and the word Sell for a sell pick", () => {

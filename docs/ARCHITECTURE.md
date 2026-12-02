@@ -257,7 +257,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 
 ### ADR-018: Tables and columns added beyond the Appendix D seed
 - **Context:** The seed schema does not hold everything the specified behavior needs: rankings for every ticker, per-ticker exclusions, persisted state transitions, corporate-action detection, job metrics from a short-lived pod, and group membership.
-- **Decision:** Add `ticker_scores`, `run_transitions`, `corporate_actions`, `watchlist_groups`, `watchlist_group_members`, and `metric_counters`; add a `backtests` schema (ADR-029). Rename the seed column `outcomes.return` to `pick_return` (avoids a keyword-like identifier in SQL and in pydantic). Remove `group_name` from `watchlist_items` in favor of the many-to-many tables (ADR-019).
+- **Decision:** Add `ticker_scores`, `run_transitions`, `corporate_actions`, `watchlist_groups`, `watchlist_group_members`, `watchlist_seed_unresolved` (ADR-130), and `metric_counters`; add a `backtests` schema (ADR-029). Rename the seed column `outcomes.return` to `pick_return` (avoids a keyword-like identifier in SQL and in pydantic). Remove `group_name` from `watchlist_items` in favor of the many-to-many tables (ADR-019).
 - **Alternatives rejected:** Storing rankings and exclusions inside `runs.summary` JSONB only (no indexes, slow history queries, NFR-004 risk); recomputing rankings on read (violates "evidence is the contract").
 - **Consequences:** Section 5 is the complete schema. `ticker_scores` and the existing append-only tables are protected by triggers.
 - **Status:** Accepted.
@@ -604,7 +604,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Context:** ARCHITECTURE sections 4.1 and 8 fix the states, the advisory lock (ADR-021) and the publication transaction, but not how a trigger is executed, what a killed process leaves behind, how a rerun relates to the run it replaces, or what the run summary lists.
 - **Decision:** `runs.orchestrator.execute_run` (CLI and CronJob) takes the session-level advisory lock, reaps abandoned runs, inserts a `queued` run and drives it through the states; `runs.service.trigger_run` plus `run_next_queued` is the API and worker path over the same `drive_run`. Each step commits its own transaction (`run_transitions` row with the state), so a SIGKILL leaves a non-terminal run and no recommendations; the next executor holding the lock fails it as `abandoned`. A second trigger while the lock is held, or while another run is active, returns `already_running` and inserts nothing. Publication (`runs.publish`) is one SERIALIZABLE transaction retried 3 times: recommendations and narratives are inserted, the previous current run for the date gets `superseded_by`, and the run moves to `published`. Any failure before or inside it ends in `failed` (`error_code`, `error_detail`) and the previous published run stays current, so a failed rerun never supersedes. `runs.summary` holds counts, the exclusions with their reasons (`unresolved`, `no_data`, `insufficient_history`, `stale`), provider errors, picks, also-qualified, nearest misses, narrative counts per source and the duration. The trade date is validated first (`runs.dates`, ADR-022). The outcome of `execute_run` is a frozen `RunOutcome`, and the read functions in `runs.service` return frozen views.
 - **Alternatives rejected:** One long transaction for the whole run (a kill would hold row locks and the run would be invisible to the status API); a heartbeat column to detect dead runs (the advisory lock already proves liveness); deleting the superseded run's rows (the audit trail and track record need both).
-- **Consequences:** The Read API (S3-T09) calls `runs.service` only. The CronJob (S3-T10) runs `supertrends run daily`. Fault-injection scenarios (S9-T02) reuse `RunDeps` to inject providers.
+- **Consequences:** The Read API (S3-T09) calls `runs.service` only. The CronJob (S3-T10) runs `supertrends run daily`. Fault-injection scenarios (S9-T02, `tests/integration/test_resilience.py`) reuse `RunDeps` to inject providers and narrators, and simulate a database restart by terminating the database's backends with `pg_terminate_backend` (scoring transaction, advisory-lock session, publishing transaction); every scenario ends published or cleanly failed with the previous run current.
 - **Status:** Accepted pending owner confirmation.
 
 ### ADR-069: Narrator plug-in and fallback (PRD A-37)
@@ -760,14 +760,14 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 ### ADR-106: Pi extension packages and API shape (S7-T03)
 - **Context:** BUILD_PROMPT S7-T03 asks for an extension "built on `pi-agent-core`" and says to verify the package name and API at implementation time. Verified on 2026-12-01 with `npm view` and by reading the installed `.d.ts` files and docs.
 - **Decision:**
-  - The unscoped npm package `pi-agent-core` (0.0.1) is a name-reservation placeholder ("Placeholder package name reservation for pi-agent-core"); it is not used. The real packages are `@mariozechner/pi-agent-core` 0.73.1 (MIT; `AgentToolResult`, `AgentToolUpdateCallback`), `@mariozechner/pi-coding-agent` 0.73.1 (MIT; `ExtensionAPI`, `ToolDefinition`, `registerTool`, `registerCommand`, `sendMessage`), `@mariozechner/pi-ai` 0.73.1 (MIT), and TypeBox as the package `typebox` 1.x (installed 1.4.7), not `@sinclair/typebox`.
-  - Extension shape (docs/extensions.md and docs/packages.md of pi-coding-agent 0.73.1): `export default function (pi: ExtensionAPI)`; `pi.registerTool({name, label, description, parameters, execute(toolCallId, params, signal, onUpdate, ctx)})` where `onUpdate` receives partial `{content, details}` results; `pi.registerCommand(name, {description, getArgumentCompletions, handler(args, ctx)})`. The package declares `"pi": {"extensions": ["./dist/index.js"]}` and the `pi-package` keyword; users run `pi install npm:@stokeai-supertrends/pi-extension`.
-  - Pi bundles its core packages, so `@mariozechner/pi-agent-core`, `@mariozechner/pi-coding-agent`, and `typebox` are `peerDependencies` (`*`) and also dev dependencies for types and tests. The extension has no runtime dependencies of its own and imports only types from the Pi packages. String enums are plain JSON Schema (`Type.Unsafe` with `enum`), the same wire shape as `StringEnum` in `pi-ai`, so `pi-ai` is not imported.
+  - The unscoped npm package `pi-agent-core` (0.0.1) is a name-reservation placeholder ("Placeholder package name reservation for pi-agent-core"); it is not used. The real packages are `@earendil-works/pi-agent-core` 1.7.0 (MIT; `AgentToolResult`, `AgentToolUpdateCallback`), `@earendil-works/pi-coding-agent` 1.7.0 (MIT; `ExtensionAPI`, `ToolDefinition`, `registerTool`, `registerCommand`, `sendMessage`), `@earendil-works/pi-ai` 1.7.0 (MIT), and TypeBox as the package `typebox` 1.x (installed 1.4.7), not `@sinclair/typebox`.
+  - Extension shape (docs/extensions.md and docs/packages.md of pi-coding-agent 1.7.0): `export default function (pi: ExtensionAPI)`; `pi.registerTool({name, label, description, parameters, execute(toolCallId, params, signal, onUpdate, ctx)})` where `onUpdate` receives partial `{content, details}` results; `pi.registerCommand(name, {description, getArgumentCompletions, handler(args, ctx)})`. The package declares `"pi": {"extensions": ["./dist/index.js"]}` and the `pi-package` keyword; users run `pi install npm:@stokeai-supertrends/pi-extension`.
+  - Pi bundles its core packages, so `@earendil-works/pi-agent-core`, `@earendil-works/pi-coding-agent`, and `typebox` are `peerDependencies` (`*`) and also dev dependencies for types and tests. The extension has no runtime dependencies of its own and imports only types from the Pi packages. String enums are plain JSON Schema (`Type.Unsafe` with `enum`), the same wire shape as `StringEnum` in `pi-ai`, so `pi-ai` is not imported.
   - The extension calls the HTTP API (`SUPERTRENDS_API_URL`, default `http://127.0.0.1:8080`; `SUPERTRENDS_API_TOKEN`). The token is sent only on writes (`POST /runs`, watchlist add and remove), is never logged, and never appears in errors. Tool errors are thrown with the RFC 9457 `title: detail`. `supertrends_run` converts a 409 `run-in-progress` problem into an `already_running` result and a 200 `market_closed` body into a result, and otherwise polls `GET /runs/{id}` every 2 s, emitting each state change through `onUpdate`. `supertrends_rank` pages the 200-row API limit to reach `top` (up to 300).
   - The slash command is a single `/supertrends today | analyze <ticker> | rank [top]`; output is sent with `pi.sendMessage` and ends with the API's disclaimer.
   - `integrations/pi/package-lock.json` is added to the dependency-license check (`scripts/gen-third-party-licenses.sh`); the four BlueOak-1.0.0 dev-only packages in the Pi tree (`glob`, `graceful-fs`, `minipass`, `path-scurry`) join the reviewed dev exceptions.
 - **Alternatives rejected:** the placeholder `pi-agent-core`; a custom agent loop on `pi-agent-core` `Agent` (the coding-agent extension API is what Pi users load); bundling the Pi packages (Pi forbids it); importing `StringEnum` from `pi-ai` (an extra runtime peer for one line of schema).
-- **Consequences:** The Pi packages are pre-1.0 and change often; the versions above are the verified ones, and the type check and unit tests fail on a breaking change in `ToolDefinition` or `ExtensionAPI` when the dev dependencies are bumped. The tool schemas mirror ARCHITECTURE 6.3 by hand until the MCP server (S7-T01) can export them.
+- **Consequences:** The Pi packages moved from the `@mariozechner` scope to `@earendil-works` (verified on npm 2026-12-01, S9-T01; the old scope has no patched release for the npm audit advisories, GD-033). `integrations/pi/package.json` pins `cross-spawn` and `minimatch` through `overrides` so `npm audit --audit-level=high` is clean, and CI runs that audit on the package. The Pi packages change often; the versions above are the verified ones, and the type check and unit tests fail on a breaking change in `ToolDefinition` or `ExtensionAPI` when the dev dependencies are bumped. The tool schemas mirror ARCHITECTURE 6.3 by hand until the MCP server (S7-T01) can export them.
 - **Status:** Accepted.
 
 ### ADR-107: The CLI and MCP reach the API through one HTTP-shaped client; `GET /status` from stored facts (S7-T01)
@@ -886,6 +886,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
   - Air gap: `scripts/airgap-install-test.sh` creates its own cluster from `deploy/kind/cluster-airgap.yaml` (adds the containerd `certs.d` config path), starts `registry:2@sha256:a3d8aaa6...` (index digest checked 2026-12-01) on the kind network, and writes `certs.d/<registry>:5000/hosts.toml` on each node for plain HTTP. The app image is pushed with `docker push`, because it exists only in the local daemon. Postgres is copied with `oras copy` for the node platform only (the multi-platform index is several GB from Docker Hub; a first attempt at the full index ran over 40 minutes and was abandoned). The platform manifest has its own digest, so the install sets `postgres.image.digest` to it and the pin stays a digest. The chart goes up with `helm push --plain-http` and installs from `oci://localhost:<port>/charts` with `global.imageRegistry=<container name>:5000`. The test asserts every init and app container image starts with that registry, that no Pulling event names another registry, then runs `helm test` and the smoke suite. The nodes never get `kind load`.
   - CI: `kind-upgrade.yml`, jobs `upgrade-rollback` (checkout with `fetch-depth: 0`) and `airgap` (oras 1.4.0 with a SHA-256 check; setup-oras was not used so the tool path matches the other jobs). Actions use the same pinned SHAs as `ci.yml` (verified 2026-12-01).
 - **Alternatives rejected:** `git worktree add` for the previous ref (writes to the repo's git metadata); skopeo (not installed on the dev machine, and oras is already in the toolchain); copying the full Postgres index (too slow, GB per run); `kind load` for the air-gap images (would not prove the registry path).
+  - Readiness on rollback (ADR-133): the rolled-back pods must become Ready on the newer schema, so `/readyz` accepts a revision unknown to the older build. A previous ref built before ADR-133 cannot, and the script then asserts a safe stalled rollback instead.
 - **Consequences:** Between sprint-7-complete and this commit no migration file differs, so the hook runs with nothing to apply and the alembic head is the same (`0002`); the test asserts the hook and the head, and begins to cover a real schema change when one lands. Local run on kind v0.30 (node v1.34.0, arm64): `make helm-upgrade-test` passed (smoke 12 passed 1 skipped on sprint-7-complete, 13 passed after upgrade, 13 passed after rollback; head 0002 throughout); `make airgap-test` passed in 3 minutes (helm test both suites Succeeded, pod images `supertrends-registry:5000/...` only, smoke 13 passed). The `--force-replace` bridge can go once the previous ref has a ServiceAccount.
 - **Status:** Accepted.
 
@@ -898,6 +899,46 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** committing a filled `supertrends-stage` overlay (cluster values in a public repository); a semver range for stage (ADR-115); making the rollback drill part of every verification (it changes the live release, so it is opt-in).
 - **Consequences:** TS-DEP-200 to 214 cover the bundle and the verification script with stub `kubectl`, `helm`, `flux` and `uv`. TS-DEP-030 stays manual until the owner runs the steps in owner checklist item 7; the Sprint 8 checklist item for staging on Stoke is met only as "blocked on recorded owner actions".
 - **Status:** Accepted.
+
+### ADR-119: Performance NFRs measured in CI and locally; the Stoke measurement is owner-blocked (S9-T03)
+- **Context:** NFR-001, NFR-003, NFR-004 and NFR-010 name the Stoke cluster or a 200 ticker, one year dataset. The agent has no route to Stoke (owner checklist items 4, 5, 7, 38), and CI has neither the cluster nor the real provider. S9-T03 must show each NFR met, or explain the gap and the plan. The backtest budget (TS-BKT-010, 180 s) had also been exceeded on shared runners (185 to 238 s).
+- **Decision:**
+  - Every NFR has a test that runs without Stoke, results and method in `docs/PERFORMANCE.md`. NFR-001 compute: TS-OPS-021 (about 3 s for 200 tickers x 3 years, budget 60 s). NFR-001 run: TS-OPS-028 local half, a 200 symbol fixture run on real Postgres in a subprocess (budget 600 s). NFR-003: TS-UI-039 Playwright test in the CI e2e job (budget 1.5 s). NFR-004: TS-API-029, 200 tickers x 252 published runs, p95 of 11 read endpoints in process (budget 200 ms). NFR-010: TS-OPS-027, peak RSS of the API probe (512 MiB) and of the run process (1.5 GiB). The integration perf tests run only with `SUPERTRENDS_IT_DATABASE_URL` and skip under coverage tracing, so they measure untraced time. They are plain `pytest` tests with the existing `integration` marker; no new marker was registered.
+  - Regressions fixed rather than budgets moved: the track-record read (517 ms to 83 ms quiet) and the backtest replay (CPU 90.5 s to 58.3 s, output unchanged). The 180 s budget stays.
+  - The Stoke half is owner-blocked. The owner runs `make stoke-perf-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url>` (`scripts/stoke-perf-verify.sh`, after `make stoke-stage-verify` and a 200 symbol load) and copies the numbers into `docs/PERFORMANCE.md`. Thresholds: each read endpoint p95 at or under 200 ms over the stage URL (network included, so stricter than in process); a remote `supertrends run daily` at or under 600 s; highest sampled API pod at or under 512 Mi; highest sampled run job pod at or under 1536 Mi. The script refuses the production namespace and a missing context or URL, passes the token through the environment, names the context on every `kubectl` call, and writes `private/stoke-perf-record.md`. Its wiring is tested with stub `kubectl` and `uv` (TS-OPS-752 to 755).
+- **Alternatives rejected:** raising the 180 s backtest budget (hides the regression); a `perf` pytest marker (the repo registers only `integration`, and the tests already need the database URL); measuring NFR-003 with a headless browser at local load 53 (no usable number); scraping `container_memory_working_set_bytes` from the script (needs Prometheus access that varies by cluster; `kubectl top` is the lowest common denominator, and the doc says to cross-check).
+- **Consequences:** NFR-001 (Stoke wall time), NFR-003 on the tailnet and NFR-010 on the cluster stay `pending owner (owner checklist #38)` until the owner runs the script; the in-repo numbers have wide margins (run 119 s under load against 600 s, API 177 MiB against 512). The NFR-004 margin on the paginated rankings endpoint is the thinnest (144 ms quiet, 218 ms once at load 53). TS-OPS-030 adds `run_state` structured log events (run_id, state) to the orchestrator.
+- **Status:** Accepted. Date 2026-12-01.
+
+### ADR-130: One ingest rule for index symbols; seed symbols that cannot be stored (GD-005, GD-013)
+- **Context:** The PRD (FR-009) says VIX is ingested when the provider offers it and exposed as market-regime evidence, while section 4.1 said VIX-style index symbols are not ingested. `watchlist.symbols_to_ingest` already keeps resolved, active, non-crypto items (VIX included, `scored = false`) and adds SPY and QQQ, but `ingest.default_symbols` carried a second, stricter copy of the rule. Separately, a seed symbol that fails the `tickers` symbol-format CHECK (for example `000660`) was only reported in the seed result and left no trace in the database.
+- **Decision:** The PRD wins (it is the product-behavior source). `ingest.default_symbols` delegates to `watchlist.symbols_to_ingest`; index symbols are ingested and never scored or ranked, crypto is neither. A seed symbol that fails the symbol-format CHECK is recorded in the new table `watchlist_seed_unresolved` (migration 0003) as `resolution = 'unresolved'`, `reason = 'invalid_symbol_format'`, with the detail text; it is excluded from ingest and scoring and is never replaced by a similar symbol.
+- **Alternatives rejected:** Dropping index symbols from ingest (loses the VIX regime evidence, contradicts FR-009); storing the invalid symbol in `tickers` (violates the CHECK); keeping two ingest rules (they drift).
+- **Consequences:** Section 4.1 and section 5 updated. `SeedResult.unresolved` now includes invalid-format symbols. PRD A-60. Tests TS-WL-600, TS-WL-601, TS-ING-075.
+- **Status:** Accepted.
+
+### ADR-131: Earnings dates come from the fundamentals provider only (GD-012)
+- **Context:** `EarningsCalendar` rows feed `days_to_earnings`, which drives the event-risk rules (FR-116, FR-3xx). Massive's REST API offers no earnings-calendar endpoint (checked against the vendor documentation on 2026-12-01), the fixture provider generates dates, and no other earnings source is approved.
+- **Decision:** Earnings dates are read through `FundamentalsProvider.earnings_dates` and nothing else. A provider that cannot supply them raises `CapabilityNotSupported`; ingest keeps the stored fundamentals quarters, writes no earnings rows, and `days_to_earnings` stays null, so no event-risk adjustment fires. No scraped or unapproved source is added. Fixture runs carry earnings dates; real-provider runs carry them only if a future fundamentals adapter supplies them.
+- **Alternatives rejected:** Scraping a public earnings calendar (terms of service, reliability); guessing dates from the quarterly cadence (a wrong event-risk flag is worse than none).
+- **Consequences:** PRD A-61 states the limit. Test TS-ING-610. Choosing a real earnings source is a later ADR.
+- **Status:** Accepted.
+
+### ADR-132: Shared vendor adapter runtime (GD-008)
+- **Context:** The token bucket, response cache and `provider_calls` recording lived inside the Massive client; the alternate provider (Alpaca) had only retry and backoff, so a run could exceed its vendor rate limit.
+- **Decision:** `data/providers/adapter_base.py` holds `AdapterRuntime` (`TokenBucket`, a cache keyed by endpoint and sorted non-secret params, and call recording). `MassiveClient` and `AlternateProvider` both subclass it; every HTTP attempt takes a token and is recorded, and a cache hit makes no HTTP call. Status probes bypass the cache.
+- **Alternatives rejected:** A copy per adapter (drifts); an httpx transport wrapper (the cache and recording need the endpoint template, not the URL).
+- **Consequences:** Section 7.7 updated. `SUPERTRENDS_PROVIDER_RATE_PER_MIN` applies to both vendors. Tests TS-ING-600 to TS-ING-604.
+- **Status:** Accepted.
+
+### ADR-133: Forward-compatible readiness and migrate; a safe rollback check for older refs (Sprint 9 release gates)
+- **Context:** Migration 0003 (ADR-130) was the first schema change since the upgrade and rollback test began (ADR-117). The test installs sprint-8-complete (head 0002), upgrades to HEAD (0003), and runs `helm rollback`, which keeps the newer schema. The old `/readyz` returned 503 `migrations_behind` whenever the database revision differed from its own head, so the rolled-back pods never became Ready and `kind-upgrade / upgrade-rollback` failed on every pull request (`Pending termination: 1`). Section 5.4 promises expand and contract, so the old code can serve on the newer schema; readiness contradicted that. Reverting a release with `helm upgrade` (the GitOps revert path) would also run the older image's migrate hook, and alembic fails on a revision it does not know.
+- **Decision:**
+  - `db.classify_revision` compares the database revision with this build: `head` (equal to the bundled head), `behind` (none, or a revision id in the bundled graph below head), `ahead` (an exact id the bundled graph does not contain, meaning a newer release migrated further). `/readyz` is 200 for `head` and `ahead` (`"migrations": "ahead"`, warning log `schema_ahead` with both revisions), 503 `migrations_behind` for `behind`, 503 `database_unreachable` as before. `supertrends db migrate` to `head` on an `ahead` schema changes nothing, logs `schema_ahead`, and exits 0, so the older chart's migrate hook passes. No other code gates on the revision (worker and runs do not check it).
+  - Releases built before this ADR (sprint-8-complete and older) keep the strict check and cannot change. `scripts/upgrade-rollback-test.sh` detects that from the previous tree (no `schema_ahead` in `src/supertrends/api/app.py`). When the previous ref is strict and the alembic head changed, it asserts the safe outcome instead of a full rollback: `helm rollback` without `--wait`, the Deployment template carries the old image, an old pod passes its startup probe (`/healthz`) and does not restart, its own `/readyz` is 503 `migrations_behind`, a current pod is still Ready (`maxUnavailable: 0`, so the rollout stalls with the current pods serving), smoke passes through the Service, and the schema head is unchanged. It prints a note naming this ADR. Otherwise the full readiness path runs as before. The current tree carries the marker, so once a release after this ADR becomes the previous ref the full path returns.
+- **Alternatives rejected:** pinning the previous ref past sprint-8-complete (the tag is the published baseline; skipping it hides the real gap); a down migration on rollback (section 5.4 forbids downgrades in production); dropping the readiness migration check (a pod on a schema it does not know is behind would serve against missing tables); treating any non-head revision as ready (an image newer than the schema must wait for its migrate hook).
+- **Consequences:** Rolling back from a release after this ADR to one after this ADR works end to end. Rolling back to sprint-8-complete or older across a migration leaves the rollout stalled with the newer pods serving; the operator rolls forward or reverts again. Tests TS-API-900 to 903, TS-ING-900 to 902, TS-DEP-901. The same change set logs cosign into GHCR in `release-chart.yml` before signing (`docker/login-action`, the pin used by `release-images.yml`; cosign reads the Docker credential config, not Helm's), TS-DEP-900.
+- **Status:** Accepted. Date 2026-12-02.
 
 ---
 
@@ -951,7 +992,9 @@ post-publication (failures logged, never fail the run)
 release advisory lock, exit 0
 ```
 
-Exclusions: tickers with quality `stale` or `insufficient_history` get a `ticker_scores` row with `status = 'excluded'` and `exclusion_reason`, are not scored, and are listed in `runs.summary.excluded`. Tickers below the liquidity floor are scored (they appear in rankings) but are never candidates. VIX-style index symbols and crypto entries from the seed are not ingested or scored.
+Fundamentals schedule (FR-115, TS-SCR-179): `ingest_plan.fundamentals_due` runs inside every ingest, so the CronJob run and worker-queued runs share it. Fundamentals refresh on first load, on the first session of each ISO week, and on the session after a stored earnings date; other sessions skip the vendor call.
+
+Exclusions: tickers with quality `stale` or `insufficient_history` get a `ticker_scores` row with `status = 'excluded'` and `exclusion_reason`, are not scored, and are listed in `runs.summary.excluded`. Tickers below the liquidity floor are scored (they appear in rankings) but are never candidates. VIX-style index symbols are ingested as regime evidence but never scored, ranked or picked (`scored = false`, FR-009, ADR-130); crypto entries from the seed are neither ingested nor scored.
 
 Failure: any unhandled error in states `ingesting` through `narrating` moves the run to `failed` with `error_code` and `error_detail`; nothing from that run is visible as published; the previous published run remains latest. Narrative failures never fail the run (fallback to template). Provider rate limits wait inside the token bucket; persistent provider failure for a ticker degrades or excludes that ticker; failure of the benchmark data (SPY or QQQ) fails the run with `error_code = 'benchmark_unavailable'`, because market regime and outcomes depend on it.
 
@@ -1062,6 +1105,18 @@ PK (`watchlist_id`, `symbol`). The 300-item cap is enforced in the service (422)
 | `symbol` | `text` | no | | FK (`watchlist_id`, `symbol`) to `watchlist_items` ON DELETE CASCADE |
 
 PK (`group_id`, `symbol`). Index on (`watchlist_id`, `symbol`).
+
+#### `watchlist_seed_unresolved`
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `watchlist_id` | `integer` | no | | FK `watchlists(id)` ON DELETE CASCADE |
+| `symbol` | `text` | no | | seed symbol that cannot be stored in `tickers` (fails the symbol-format CHECK) |
+| `resolution` | `text` | no | `'unresolved'` | CHECK = `unresolved` |
+| `reason` | `text` | no | `'invalid_symbol_format'` | CHECK = `invalid_symbol_format` |
+| `detail` | `text` | yes | | seed note for the symbol |
+| `created_at` | `timestamptz` | no | `now()` | |
+
+PK (`watchlist_id`, `symbol`). Added by migration 0003 (ADR-130, GD-005). Such a symbol is excluded and never substituted.
 
 #### `bars_daily`
 | Column | Type | Null | Default | Notes |
@@ -1312,7 +1367,7 @@ Retention deletes (`bars_intraday`, `provider_calls`) are on tables without the 
 - `supertrends db migrate` runs `alembic upgrade head` under the advisory lock `hashtext('supertrends.migrate')` so concurrent migration Jobs serialize.
 - Expand and contract: a revision released in version N must leave the schema usable by version N-1 (add nullable columns or columns with defaults, add tables, backfill in a later release; drop or rename only one release after the code stopped using it). This makes `helm rollback` safe without a down migration.
 - `downgrade` is implemented for every revision and tested (`upgrade head` then `downgrade base` on an empty database in CI), but production rollback never runs downgrades.
-- `/readyz` returns 503 until the database revision equals the head revision bundled in the image.
+- `/readyz` returns 503 while the database revision is missing or a known revision below the head bundled in the image. A revision the image does not know means a newer release migrated further (a rollback keeps the newer schema); expand and contract keeps it usable, so `/readyz` is ready and logs `schema_ahead`, and `db migrate` to head does nothing (ADR-133).
 - Triggers and the `backtests` schema are created in migrations, not by SQLAlchemy `create_all`.
 
 ---
@@ -1389,8 +1444,13 @@ Shared JSON objects (used below):
   "narrative": {"text": "...", "source": "llm", "model": "..."},
   "ribbon": "UUUUDDDUUU",
   "recommendation_id": "01JCX...",
-  "entry_price": null
+  "entry_price": null,
+  "name": "Oracle Corporation", "event_risk": true, "days_to_earnings": 2, "earnings_date": "2026-11-17"
 }
+
+// Pick: `name` is the company or fund name, `event_risk` mirrors the event_risk flag,
+// `days_to_earnings` the trading-day distance the run scored with, `earnings_date` the next
+// stored earnings date on or after the trade date; each null when unknown (S9, GD-024).
 
 // AlsoQualified
 {"ticker": "VOO", "side": "buy", "display_score": 77.9, "confidence": 70, "duplicates": "SPY", "correlation": 0.99}
@@ -1415,7 +1475,7 @@ Response 200:
 
 #### GET `/readyz`
 Auth: none. Host check exempt.
-Response 200 `{"status": "ready", "database": "ok", "migrations": "head", "revision": "0007"}`. Response 503 (problem `not-ready`) with the same fields set to `"unreachable"` or `"behind"`.
+Response 200 `{"status": "ready", "migrations": "head"}`, or `"migrations": "ahead"` when the database is at a revision newer than this build (ADR-133). Response 503 (problem `not-ready`) with `reason` `database_unreachable` or `migrations_behind`.
 
 #### GET `/metrics`
 Auth: none (cluster-internal; NetworkPolicy limits callers to the monitoring namespace). Host check exempt. Response 200 Prometheus text format 0.0.4 (section 11).
@@ -1456,13 +1516,14 @@ Response 200:
     {"rank": 1, "ticker": "ORCL", "display_score": 78.4, "band": "Buy", "confidence": 71,
      "composite": 56.8, "regime": "trending", "st_dir_d": 1, "st_dir_w": 1, "bars_since_flip": 3,
      "candidate": "buy", "picked": "buy", "flags": [], "groups": ["ai-infra"],
-     "ribbon": "UUUUDDDUUU"}
+     "ribbon": "UUUUDDDUUU", "name": "Oracle Corporation", "relative_volume": 1.23,
+     "data_quality": "ok"}
   ],
   "excluded": [{"ticker": "ABC", "reason": "stale"}],
   "disclaimer": "..."
 }
 ```
-`picked` is `buy`, `sell`, `also_qualified`, or null. `ribbon` is the last 60 daily Supertrend directions (`U` or `D`, oldest first, empty without stored bars), computed at read time from one batched bars query for the page (ADR-076); the example is truncated. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
+`picked` is `buy`, `sell`, `also_qualified`, or null. `name`, `relative_volume` (session volume over its 20-day average, 2 places) and `data_quality` are null when unknown (S9, GD-024). `ribbon` is the last 60 daily Supertrend directions (`U` or `D`, oldest first, empty without stored bars), computed at read time from one batched bars query for the page (ADR-076); the example is truncated. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
 
 #### GET `/api/v1/tickers/{symbol}/analysis?date=`
 Auth: none. `date` optional (default latest published run date).
@@ -1580,6 +1641,9 @@ Auth: token. Body `{"slug": "ai-infra", "name": "AI Infra", "position": 0}`. Res
 
 #### DELETE `/api/v1/watchlist/groups/{slug}` (ADR-025)
 Auth: token. Deletes the group and memberships, never the items. Response 204. Errors: 401, 404, 429.
+
+#### POST `/api/v1/watchlist/seed` (S9, GD-023)
+Auth: token. No body. Fills an empty default watchlist from the configured seed (`SUPERTRENDS_WATCHLIST_SEED`), creating missing seed groups, or creates the default watchlist when none exists. Response 200 watchlist object (as `GET /api/v1/watchlist`). Errors: 401, 409 `already-exists` (a ticker remains; owner edits are never undone), 422 (query parameter), 429.
 
 #### GET `/api/v1/runs?limit=&before=`
 Auth: none. `limit` 1..200 default 30; `before` optional run ID cursor.
@@ -1939,7 +2003,7 @@ Massive was formerly Polygon.io. Endpoint paths below follow the vendor's docume
 
 ### 7.7 Alternate provider (`data/providers/alternate.py`)
 
-Implements `MarketDataProvider` for Alpaca Market Data (chosen over Tiingo, ADR-032, verified 2026-11-15). Header auth only, with the key pair in `SUPERTRENDS_ALTERNATE_API_KEY` as `KEY_ID:SECRET`; retry on 429, 5xx, and transport errors per 7.3. Daily bars are adjusted; intraday is 5-minute regular-session bars; `grouped_daily` and `trades` raise `CapabilityNotSupported`. Tested by the shared contract suite (`tests/contract/provider_contract.py`) against recorded fixtures in `tests/fixtures/providers/alpaca/`. The rate-limit token bucket, per-run cache, and `provider_calls` recording land with the shared HTTP helper (see ADR-032 consequences).
+Implements `MarketDataProvider` for Alpaca Market Data (chosen over Tiingo, ADR-032, verified 2026-11-15). Header auth only, with the key pair in `SUPERTRENDS_ALTERNATE_API_KEY` as `KEY_ID:SECRET`; retry on 429, 5xx, and transport errors per 7.3. Daily bars are adjusted; intraday is 5-minute regular-session bars; `grouped_daily` and `trades` raise `CapabilityNotSupported`. Tested by the shared contract suite (`tests/contract/provider_contract.py`) against recorded fixtures in `tests/fixtures/providers/alpaca/`. The rate-limit token bucket, response cache, and `provider_calls` recording come from the shared `AdapterRuntime` in `data/providers/adapter_base.py`, the same one Massive uses (ADR-132): every attempt takes a token and is recorded, and a cache hit makes no HTTP call.
 
 ### 7.8 Narrative provider (`narrative/`)
 
@@ -2065,7 +2129,7 @@ If any step fails, the transaction rolls back, the run moves to `failed` in a ne
 
 | Threat | Control |
 |---|---|
-| Unauthorized writes (runs, watchlist) | Bearer token from a Kubernetes Secret, constant-time compare, write rate limit, 401 without detail |
+| Unauthorized writes (runs, watchlist) | Bearer token from a Kubernetes Secret, constant-time compare, write rate limit per client IP (also on unauthorized `/mcp` calls), 401 without detail |
 | DNS rebinding or misrouted traffic | `SUPERTRENDS_ALLOWED_HOSTS` check (421), with probe exemptions only for `/healthz`, `/readyz`, `/metrics` (ADR-024) |
 | XSS through narrative or names | LLM output and provider strings rendered as text nodes only; strict CSP with no inline script or style; no Markdown rendering |
 | Prompt injection | Provider strings (names, descriptions, news) never enter the prompt; prompt contains only numbers and enumerated labels |
@@ -2364,7 +2428,7 @@ supertrends serve --bind 127.0.0.1:8080 &
 supertrends healthcheck --url http://127.0.0.1:8080     # exit 0 when ready
 ```
 
-Provide `deploy/systemd/supertrends.service` and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units.
+Provided: `deploy/systemd/supertrends.service` `deploy/systemd/supertrends-daily.service` (oneshot, `supertrends run daily`), and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units. The units are hardened (`NoNewPrivileges`, `ProtectSystem=strict`, empty capability set, and more), hold no secrets (they read `/etc/supertrends/supertrends.env`), and the API unit runs `db migrate` before `serve`. The install script is idempotent, never overwrites the env file, and has `--uninstall`. Tests: `tests/unit/test_systemd_units.py` (TS-DEP-037).
 
 **Compose run from the built image**
 
@@ -2416,6 +2480,8 @@ As built in Sprint 5 (sprint end): the narrative and dynamic-weights rows have c
 As built in Sprint 6 (S6-T03): the "Track record and backtest" row has a check (`check_track_record`). It requires `GET /api/v1/track-record` to return overall statistics with `n` above 0 for some horizon (the outcome refresh after each published replay day filled them), a sample size on every row and the disclaimer, and `GET /api/v1/backtests` to list a completed run with `hypothetical: true` whose detail is also hypothetical. `supertrends demo seed` therefore ends with a backtest over the last 10 replayed sessions (skipped when a completed backtest exists, so a restarted seed adds none; a failed backtest exits 1).
 
 As built in Sprint 7: the "CLI and MCP parity with the API" row has a check (`check_parity`). It runs the CLI's own request path (`supertrends.cli.client.call`, which `supertrends today --json` prints in remote mode) and requires the body to equal `GET /api/v1/recommendations/latest`; then it posts stateless JSON-RPC to `POST /mcp` with the token: `tools/list` must list 7 tools, and the `structuredContent` of `supertrends_recommend` and of `supertrends_analyze` for the first checked ticker must equal the REST bodies. Only read-only tools are called. The `mutate=False` mode of `GET /api/v1/demo` holds no token, and `/mcp` needs one, so the tour runs the CLI half only and says so in the row detail; `make demo-verify` runs both halves.
+
+As built in Sprint 9 (GATE_DEBT GD-020, GD-021, GD-025, GD-026): the latest demo run holds every matrix case by construction. `FixtureUniverse.demo_symbols()` adds five demo-only profiles outside `symbols()`, so the 14 golden symbols and their hashes are untouched: DBA, DEH (earnings 2 sessions out, so `event_risk`) and DMF (a range that breaks out on the last session) are the 3 buys, the ETFs DFJ and DAB are the 2 sells. They sit in the `demo-cases` group of `config/watchlist.demo.yaml`. The fixture values depend only on the seed and the session index counted back from the end date, so the latest run is the same for any end date. With the 12 fixture tickers the run also shows the three regimes, a fresh flip, a regular divergence, a Fibonacci hold and FXZ excluded. `docker-compose.demo.yml` runs `llm-mock` (`supertrends llm-mock`, `supertrends.narrative.mock_server`, same image, no key, no published port): an OpenAI-compatible endpoint whose 3-sentence answer uses only numbers from the rendered evidence, so it passes the validation chain. `SUPERTRENDS_LLM_MOCK_FAIL=DAB` makes DAB fall back to the template with no model named. The checks now require each case: exactly 3 buys and 2 sells, the three factor cases, a flip within 5 bars, at least one LLM and one template narrative, all three regimes and an event-risk pick inside the window (TS-DEP-033, TS-DEP-036, TS-DEP-650, TS-NAR-650). The CI e2e stack seeds the same watchlist (`SUPERTRENDS_WATCHLIST_SEED` overrides `docker-compose.local.yml`), so the US-001 stack story asserts the exact picks. `POST /api/v1/watchlist/seed` (token) fills an empty watchlist from the seed for the UI "Seed default list"; it returns 409 when a ticker remains.
 
 `docker-compose.local.yml`: the app image (read-only root filesystem, non-root, health check using `supertrends healthcheck`), Postgres with a named volume and health check, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest and one run), and an LLM mock. `docker-compose.prod.yml`: pinned image digests, resource limits, no published database port, an internal network, and secrets from an env file outside the repository.
 
@@ -2657,7 +2723,7 @@ Chart rules:
 - `values.schema.json` validates every key, rejects unknown keys, rejects any key named `password`, `token`, or `apiKey` that carries a literal value, and validates the cron expression format.
 - API Deployment: `RollingUpdate` with `maxUnavailable: 0`, `maxSurge: 1`; startup, readiness (`/readyz`), and liveness (`/healthz`) probes; `preStop` sleep of 5 seconds and SIGTERM handling so in-flight requests finish; `/tmp` as `emptyDir`.
 - The daily run is a CronJob with `concurrencyPolicy: Forbid`, `timeZone`, `startingDeadlineSeconds: 3600`, and history limits. Because the run is a CronJob, the API is stateless and can scale horizontally.
-- Migration Job runs as a `pre-install,pre-upgrade` hook with `hook-delete-policy: before-hook-creation,hook-succeeded`. Migrations are backward compatible for one version so rollback works.
+- Migration Job runs as a `pre-install,pre-upgrade` hook with `hook-delete-policy: before-hook-creation,hook-succeeded`. Migrations are backward compatible for one version so rollback works; readiness and the migrate hook accept a schema newer than the image (ADR-133).
 - Bundled Postgres is a single-replica StatefulSet with a PVC. With `externalDatabase.enabled` it is not rendered.
 - PodDisruptionBudget and HPA are rendered only when enabled and only make sense with more than one replica; the hosted profile enables both.
 - NetworkPolicy default deny with the allowances listed in Security Guidelines.
@@ -2817,7 +2883,7 @@ Chart verification in CI:
 - `helm lint` and `helm template` for every profile (`make helm-lint`), output validated with `kubeconform`.
 - Schema negative tests: a values file with a literal secret, an invalid cron, and an unknown key must each fail.
 - `kind-e2e`: kind install with the kind profile, post-install seed and run, Helm tests, smoke suite.
-- Upgrade and rollback test (`make helm-upgrade-test`, workflow `kind-upgrade`, ADR-117): chart and image built from the previous git ref (default: the latest `sprint-*-complete` tag; `PREV_REF` overrides; once v1.0.0 is published the job can pull `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at the previous release instead) to the current chart, smoke, `helm rollback`, smoke. Rollback keeps the newer schema, so the last smoke run is old code on the new schema.
+- Upgrade and rollback test (`make helm-upgrade-test`, workflow `kind-upgrade`, ADR-117): chart and image built from the previous git ref (default: the latest `sprint-*-complete` tag; `PREV_REF` overrides; once v1.0.0 is published the job can pull `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at the previous release instead) to the current chart, smoke, `helm rollback`, smoke. Rollback keeps the newer schema, so the last smoke run is old code on the new schema. When the previous ref predates forward-compatible readiness and a migration changed, the test asserts a safe stalled rollback instead (ADR-133).
 - `kustomize build` and schema validation for both Flux overlays.
 
 Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands. As built (S8-T06, ADR-117): `make airgap-test` starts `registry:2` (pinned by digest) on the kind network, mirrors the app image with `docker push` and Postgres with `oras copy` (the manifest for the node platform; the install overrides `postgres.image.digest` with that digest), pushes the chart with `helm push --plain-http`, installs from the OCI chart with `global.imageRegistry=<registry as the nodes see it>`, asserts every pod image comes from the local registry, and runs Helm tests and smoke. `deploy/kind/cluster-airgap.yaml` and `deploy/kind/README-airgap.md` hold the node setup.
@@ -3089,7 +3155,7 @@ All metrics are exposed at `GET /metrics` on the API (port 8080). Run-side metri
 | `supertrends_narrative_total` | counter | `source` (`llm`, `template`), `result` (`accepted`, `rejected`, `timeout`, `error`, `fallback`) | DB `metric_counters` | narrative attempts and outcomes |
 | `supertrends_narrative_tokens` | gauge | `kind` (`prompt`, `completion`) | DB: latest published run | max per-pick tokens in the latest run (budget 900 / 220) |
 | `supertrends_picks_published` | gauge | `side` (`buy`, `sell`) | DB: latest published run | picks in the latest published run |
-| `supertrends_run_narrative_fallback_ratio` | gauge | none | DB: latest published run | template narratives divided by picks (0 when no picks) |
+| `supertrends_run_narrative_fallback_ratio` | gauge | none | DB: latest published run | real fallbacks divided by picks (0 when no picks): a template narrative stored after a failed LLM attempt (it carries rejection reasons); the `template` provider is never a fallback, so a template-only install reports 0 |
 | `supertrends_last_published_run_timestamp_seconds` | gauge | none | DB | `published_at` of the latest current run, Unix seconds |
 | `supertrends_publication_overdue` | gauge | none | DB plus calendar | 1 when the last completed session has no published run and the time in America/New_York is past `SUPERTRENDS_PUBLICATION_DEADLINE` (default `19:00`) on that session's date or later, else 0 |
 | `supertrends_build_info` | gauge (always 1) | `version`, `commit` | process | build identity |
@@ -3209,7 +3275,7 @@ stokeai-trading-supertrends/
     helm/stokeai-supertrends/
     flux/      base/  overlays/stage/  overlays/prod/  components/external-secrets/
     kind/      cluster.yaml
-    systemd/   supertrends.service  supertrends-daily.timer
+    systemd/   supertrends.service  supertrends-daily.service  supertrends-daily.timer
     dashboards/ supertrends.json
   scripts/
     check-prereqs.sh  check-versions.sh  version-sync.sh  extract-changelog.sh

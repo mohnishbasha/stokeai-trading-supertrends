@@ -27,6 +27,7 @@ from supertrends.api.deps import EngineDep, build_engine
 from supertrends.api.metrics import HttpMetrics
 from supertrends.api.middleware import ObservabilityMiddleware
 from supertrends.api.problems import ProblemError, install_problem_handlers
+from supertrends.api.ratelimit import WriteRateLimiter
 from supertrends.api.router import api_router
 from supertrends.api.security_headers import SecurityHeadersMiddleware
 from supertrends.api.ui import SpaStaticFiles
@@ -64,6 +65,7 @@ def create_app(
     app = FastAPI(title="Super Trends Market Agent", version=get_version(), lifespan=lifespan)
     app.state.settings = settings
     app.state.engine = None
+    app.state.write_limiter = WriteRateLimiter(settings.write_rate_per_min)
 
     def _engine() -> Engine:
         if app.state.engine is None:
@@ -83,16 +85,24 @@ def create_app(
 
     @app.get("/readyz")
     def readyz(engine: EngineDep) -> dict[str, str]:
-        """Readiness: the database answers and migrations are at head, else 503."""
+        """Readiness: the database answers and its schema is at or ahead of this build, else 503.
+
+        A revision unknown to this build means a newer release migrated further (a rollback
+        keeps the newer schema, ADR-117); expand and contract keeps it usable, so it is ready
+        with a `schema_ahead` warning (ADR-133).
+        """
         try:
             current = db.database_revision(engine)
         except SQLAlchemyError as exc:
             log.warning("not_ready", reason="database_unreachable", exc_type=type(exc).__name__)
             raise _not_ready("database_unreachable", "The database is unreachable.") from None
-        if current != db.head_revision():
+        status = db.classify_revision(current)
+        if status == "behind":
             log.warning("not_ready", reason="migrations_behind")
             raise _not_ready("migrations_behind", "Database migrations are not at head.")
-        return {"status": "ready"}
+        if status == "ahead":
+            log.warning("schema_ahead", revision=current, head=db.head_revision())
+        return {"status": "ready", "migrations": status}
 
     @app.get("/metrics", include_in_schema=False)
     def metrics_endpoint(_request: Request) -> Response:

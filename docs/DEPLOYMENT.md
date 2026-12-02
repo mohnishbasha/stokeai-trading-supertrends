@@ -93,6 +93,18 @@ uv run supertrends healthcheck --url http://127.0.0.1:8080   # ci: tests/unit/te
 
 `healthcheck` exits 0 when the API is ready. `make dev` (API and UI on the host with reload) is still a stub; use Compose or the demo.
 
+### Single host with systemd (no Kubernetes)
+
+```bash
+make build-release   # ci: tests/unit/test_systemd_units.py
+sudo scripts/install.sh                 # ci: tests/unit/test_systemd_units.py
+sudoedit /etc/supertrends/supertrends.env   # owner, cluster only
+sudo systemctl restart supertrends   # owner, cluster only
+systemctl list-timers supertrends-daily.timer   # owner, cluster only
+```
+
+The API runs as `supertrends.service` (it applies migrations first). `supertrends-daily.timer` starts `supertrends-daily.service` at `Mon..Fri 17:30 America/New_York`, the same schedule as the CronJob. Re-running `install.sh` upgrades the wheel and units and keeps the env file. `sudo scripts/install.sh --uninstall` removes the units and `/opt/supertrends` and keeps `/etc/supertrends` and the database. Needs Python 3.12 and a reachable Postgres. A real-host install is an owner step.
+
 ## 3. Images
 
 ```bash
@@ -238,7 +250,7 @@ helm rollback supertrends <revision> -n supertrends --wait --kube-context <stoke
 flux resume helmrelease supertrends -n supertrends --context <stoke-context>   # owner, cluster only
 ```
 
-Resume Flux only after the fix is in git. Rollback never downgrades the schema (section 8).
+Resume Flux only after the fix is in git. Rollback never downgrades the schema (section 8). The rolled-back pods report Ready on the newer schema (`/readyz` returns `"migrations": "ahead"` and the API logs `schema_ahead`), and reverting to an older chart with an upgrade skips its migrate step for the same reason (ARCHITECTURE ADR-133). Releases built before ADR-133 (sprint-8-complete and older) report `migrations_behind` on a newer schema: rolling back to one across a migration stalls the rollout with the newer pods still serving, so roll forward instead.
 
 **Verify** (staging drill: needs two Helm revisions; suspend, roll back, smoke, resume):
 

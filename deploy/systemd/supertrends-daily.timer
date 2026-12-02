@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Same schedule as the Kubernetes CronJob: 30 17 * * 1-5 in America/New_York (PRD, FR-905).
+[Unit]
+Description=Super Trends daily run, weekdays 17:30 America/New_York
+
+[Timer]
+OnCalendar=Mon..Fri 17:30 America/New_York
+Persistent=true
+AccuracySec=1min
+Unit=supertrends-daily.service
+
+[Install]
+WantedBy=timers.target

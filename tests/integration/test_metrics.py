@@ -27,6 +27,8 @@ from supertrends.data import db
 from supertrends.data.call_recorder import DbCallRecorder
 from supertrends.data.providers.fixture import FixtureFundamentals, FixtureProvider, FixtureUniverse
 from supertrends.data.providers.recording import CallRecord
+from supertrends.narrative.provider import NarrativeProviderError
+from supertrends.runs.narrator import LlmNarrator
 from supertrends.runs.orchestrator import RunDeps, execute_run
 from supertrends.scoring.config import load_scoring_config
 from supertrends.settings import Settings
@@ -118,10 +120,42 @@ def test_it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_pick
     )
     assert _value(s, "supertrends_narrative_tokens", kind="prompt") == 0  # template: no LLM
     assert _value(s, "supertrends_narrative_tokens", kind="completion") == 0
-    assert _value(s, "supertrends_run_narrative_fallback_ratio") == 1.0
+    # GD-030: the template provider is not a fallback.
+    assert _value(s, "supertrends_run_narrative_fallback_ratio") == 0.0
     assert _value(s, "supertrends_last_published_run_timestamp_seconds") > 0
     assert _value(s, "supertrends_publication_overdue") == 0
     assert _value(s, "supertrends_collector_errors_total") == 0
+
+
+class _FailingLlm:
+    """An LLM provider whose endpoint is down: every attempt errors, so the writer falls back."""
+
+    name = "openai_compatible"
+
+    def generate(self, evidence: Any, *, temperature: float, timeout_s: float) -> Any:
+        raise NarrativeProviderError("error", "endpoint down")
+
+    def status(self) -> Any:  # pragma: no cover - not used by the writer
+        raise NotImplementedError
+
+
+def test_it_ops_narrative_fallback_ratio_counts_real_fallbacks_when_llm_fails(
+    engine: Engine,
+) -> None:
+    """TS-OPS-850 (GD-030): a configured LLM that fails makes every narrative a real fallback."""
+    universe = FixtureUniverse(seed=20261114, end_date=END)
+    deps = RunDeps(
+        market=ShortProvider(universe),
+        fundamentals=FixtureFundamentals(universe),
+        config=load_scoring_config(ROOT / "config" / "scoring.yaml"),
+        symbols=SYMBOLS,
+        narrator=LlmNarrator(_FailingLlm(), timeout_s=1.0),  # type: ignore[arg-type]
+    )
+    out = execute_run(engine, deps, trade_date=END)
+    assert out.status == "published", out.error_detail
+    s = _scrape(engine, AFTER_CLOSE)
+    assert _value(s, "supertrends_run_narrative_fallback_ratio") == 1.0
+    assert _value(s, "supertrends_narrative_total", source="template", result="fallback") > 0
 
 
 def test_it_ops_publication_overdue_and_freshness_when_next_session_has_no_run(

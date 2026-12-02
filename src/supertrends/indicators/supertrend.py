@@ -20,6 +20,7 @@ the note below `__all__`).
 
 import math
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 
@@ -56,11 +57,10 @@ class SupertrendResult:
     atr: FloatArray
 
 
-@dataclass(frozen=True, slots=True)
-class _State:
-    """Recursion state after one bar."""
+class _State(NamedTuple):
+    """Recursion state after one bar (a NamedTuple: immutable and cheap to build per bar)."""
 
-    count: int = 0  # bars seen
+    bars: int = 0  # bars seen
     prev_close: float = _NAN
     tr_sum: float = 0.0  # sum of true ranges while seeding
     atr: float = _NAN
@@ -76,10 +76,10 @@ def _advance(  # noqa: PLR0913, PLR0917
     """Process one bar: true range, Wilder ATR, band ratcheting, direction, line."""
     tr = (
         high - low
-        if s.count == 0
+        if s.bars == 0
         else max(high - low, abs(high - s.prev_close), abs(low - s.prev_close))
     )
-    count = s.count + 1
+    count = s.bars + 1
     if count < atr_length:
         return _State(count, close, s.tr_sum + tr)
     if count == atr_length:
@@ -131,11 +131,12 @@ def supertrend(
         msg = "high, low and close must have the same length"
         raise ValueError(msg)
     n = len(close)
-    out = np.full((5, n), np.nan)
+    rows: list[tuple[float, float, float, float, float]] = []
     state = _State()
-    for t in range(n):
-        state = _advance(state, float(high[t]), float(low[t]), float(close[t]), atr_length, factor)
-        out[:, t] = (state.line, state.direction, state.final_upper, state.final_lower, state.atr)
+    for h, lo, c in zip(high.tolist(), low.tolist(), close.tolist(), strict=True):
+        state = _advance(state, h, lo, c, atr_length, factor)
+        rows.append((state.line, state.direction, state.final_upper, state.final_lower, state.atr))
+    out = np.array(rows, dtype=np.float64).reshape(n, 5).T if n else np.full((5, 0), np.nan)
     return SupertrendResult(
         line=out[0], direction=out[1], final_upper=out[2], final_lower=out[3], atr=out[4]
     )
@@ -210,3 +211,38 @@ def supertrend_weekly_direction(  # noqa: PLR0913, PLR0917
         week_low = min(week_low, float(low[t]))
         out[t] = _advance(state, week_high, week_low, float(close[t]), atr_length, factor).direction
     return out
+
+
+def supertrend_weekly_direction_last(  # noqa: PLR0913, PLR0917
+    dates: DateArray,
+    open_: FloatArray,
+    high: FloatArray,
+    low: FloatArray,
+    close: FloatArray,
+    volume: FloatArray,
+    atr_length: int = 10,
+    factor: float = 3.0,
+) -> float:
+    """The last value of `supertrend_weekly_direction`, in O(weeks) instead of O(days).
+
+    Equal to `supertrend_weekly_direction(...)[-1]` (NaN for no bars). The snapshot reads only
+    the last bar, so it skips the per-day recursion of the series form.
+    """
+    if len(close) == 0:
+        return _NAN
+    weekly = resample_weekly(dates, open_, high, low, close, volume)
+    last_week = int(weekly.week_index[-1])
+    state = _State()
+    for wh, wl, wc in zip(
+        weekly.high[:last_week].tolist(),
+        weekly.low[:last_week].tolist(),
+        weekly.close[:last_week].tolist(),
+        strict=True,
+    ):
+        state = _advance(state, wh, wl, wc, atr_length, factor)
+    week_high, week_low = -np.inf, np.inf
+    start = int(np.searchsorted(weekly.week_index, last_week, side="left"))
+    for h, lo in zip(high[start:].tolist(), low[start:].tolist(), strict=True):
+        week_high = max(week_high, h)
+        week_low = min(week_low, lo)
+    return _advance(state, week_high, week_low, float(close[-1]), atr_length, factor).direction

@@ -43,6 +43,16 @@ def _analysis(symbol: str, *, broken: str = "") -> dict[str, Any]:
         {"id": f"f{i}", "contribution": 0.5, "weight": weight, "quality": "ok", "reasons": []}
         for i in range(12)
     ]
+    # The demo factor cases (S9, GD-025): FXA a divergence, FXB a Fibonacci hold, FXC a breakout.
+    cases = {
+        "FXA": ("divergence", "Regular bullish RSI divergence: price low 9.0 then 8.5"),
+        "FXB": ("fibonacci", "Price is within 0.50 ATR of the 61.80 percent retracement at 9.10 "
+                             "and holding"),
+        "FXC": ("levels", "Close broke above resistance at 10.5 on relative volume 2.1"),
+    }  # fmt: skip
+    if symbol in cases and not (broken == "no_breakout" and symbol == "FXC"):
+        factor_id, reason = cases[symbol]
+        factors[0] = {**factors[0], "id": factor_id, "reasons": [reason]}
     return {
         "ticker": symbol,
         "status": "scored",
@@ -62,7 +72,18 @@ def _analysis(symbol: str, *, broken: str = "") -> dict[str, Any]:
 def _pick(symbol: str, *, broken: str = "") -> dict[str, Any]:
     score = 99.9 if broken == "narrative" else 6.0
     text = f"{symbol} has a composite of {score} with the Supertrend line at 10.0."
-    return {"ticker": symbol, "narrative": {"text": text, "source": "template", "model": None}}
+    llm = symbol == "FXA" or (broken == "no_fallback")
+    narrative = {
+        "text": text,
+        "source": "llm" if llm else "template",
+        "model": "mock" if llm else None,
+    }
+    event = symbol == "FXB" and broken != "no_event"
+    return {"ticker": symbol, "narrative": narrative, "event_risk": event,
+            "days_to_earnings": 2 if event else None}  # fmt: skip
+
+
+REGIMES = {"FXA": "trending", "FXB": "ranging", "FXC": "transitional"}
 
 
 class FakeDemo:
@@ -78,7 +99,12 @@ class FakeDemo:
         authed = request.headers.get("Authorization") == f"Bearer {DEV_API_TOKEN}"
         if path == "/api/v1/recommendations/latest":
             buys = [_pick(t, broken=self.broken) for t in TICKERS]
-            sells = [_pick("FXA" if self.broken == "duplicate" else "FXK"), _pick("FXL")]
+            if self.broken == "picks_short":
+                buys = buys[:2]
+            sells = [
+                _pick("FXA" if self.broken == "duplicate" else "FXK", broken=self.broken),
+                _pick("FXL", broken=self.broken),
+            ]
             return httpx.Response(200, json={"run_id": "R60", "buys": buys, "sells": sells,
                                              "market_regime": "risk_on",
                                              "disclaimer": "Not investment advice."})  # fmt: skip
@@ -110,7 +136,12 @@ class FakeDemo:
             return httpx.Response(200, json={"id": "BT1", "hypothetical": True,
                                              "picks_count": 30})  # fmt: skip
         if path == "/api/v1/rankings":
-            return httpx.Response(200, json={"items": [{"ticker": t} for t in TICKERS]})
+            items = [{"ticker": t, "regime": REGIMES[t], "bars_since_flip": 9} for t in TICKERS]
+            if self.broken == "no_ranging":
+                items[1]["regime"] = "trending"
+            if self.broken != "no_flip":
+                items[1]["bars_since_flip"] = 2
+            return httpx.Response(200, json={"items": items})
         if path.endswith("/analysis"):
             symbol = path.split("/")[-2]
             return httpx.Response(200, json=_analysis(symbol, broken=self.broken))
@@ -186,6 +217,12 @@ def test_demo_verify_rows_up_to_sprint_7_pass_and_later_rows_skip() -> None:
         ("excluded", "Ingest and data quality flags"),
         ("sum", "All 12 factors scored, contributions sum to the composite"),
         ("duplicate", "Top 3 buys and top 2 sells, duplicate guard"),
+        ("picks_short", "Top 3 buys and top 2 sells, duplicate guard"),
+        ("no_breakout", "All 12 factors scored, contributions sum to the composite"),
+        ("no_flip", "Supertrend line, direction, flip age"),
+        ("no_fallback", "Narrative with numeric guard and template fallback"),
+        ("no_ranging", "Dynamic weights and event risk"),
+        ("no_event", "Dynamic weights and event risk"),
         ("st", "Supertrend line, direction, flip age"),
         ("remove", "Watchlist groups and add / remove"),
         ("narrative", "Narrative with numeric guard and template fallback"),

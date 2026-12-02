@@ -41,7 +41,7 @@ def client(watchlist_engine: Engine) -> TestClient:
     with factory() as session:
         assert wl.seed_default_watchlist(session, wl.PermissiveResolver()) is not None
         session.commit()
-    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     app.dependency_overrides[routes.get_symbol_resolver] = Unknown
     return TestClient(app, base_url="http://localhost")
@@ -85,6 +85,7 @@ def test_contract_api_watchlist_unknown_query_parameter_returns_422(client: Test
         ("put", "/api/v1/watchlist/items/NVDA/groups", {"groups": []}),
         ("post", "/api/v1/watchlist/groups", {"slug": "g", "name": "G"}),
         ("delete", "/api/v1/watchlist/groups/semis", None),
+        ("post", "/api/v1/watchlist/seed", None),
     ],
 )
 def test_contract_api_watchlist_write_without_token_returns_401(
@@ -210,12 +211,67 @@ def test_contract_api_watchlist_endpoints_before_seed_return_404_problem(
         with factory() as session:
             yield session
 
-    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     _problem(
         TestClient(app, base_url="http://localhost").get("/api/v1/watchlist"), 404, "not-found"
     )
 
 
+def test_contract_api_watchlist_seed_fills_an_empty_list_and_refuses_a_non_empty_one(
+    client: TestClient,
+) -> None:
+    """TS-WL-650 (GD-023, DESIGN Watchlist empty state "Seed default list")."""
+    _problem(client.post("/api/v1/watchlist/seed", headers=AUTH), 409, "already-exists")
+    seeded = client.get("/api/v1/watchlist").json()
+    assert client.delete("/api/v1/watchlist/groups/semis", headers=AUTH).status_code == 204
+    for item in seeded["items"]:
+        assert (
+            client.delete(f"/api/v1/watchlist/items/{item['symbol']}", headers=AUTH).status_code
+            == 204
+        )
+    assert client.get("/api/v1/watchlist").json()["count"] == 0
+    response = client.post("/api/v1/watchlist/seed", headers=AUTH)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == seeded["count"]
+    assert {g["slug"]: sorted(g["symbols"]) for g in body["groups"]} == {
+        g["slug"]: sorted(g["symbols"]) for g in seeded["groups"]
+    }
+
+
+def test_contract_api_watchlist_seed_creates_the_default_watchlist_when_missing(
+    watchlist_engine: Engine,
+) -> None:
+    factory = sessionmaker(bind=watchlist_engine, expire_on_commit=False)
+
+    def _session() -> Iterator[Session]:
+        with factory() as session:
+            yield session
+
+    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    app.dependency_overrides[routes.get_session] = _session
+    response = TestClient(app, base_url="http://localhost").post(
+        "/api/v1/watchlist/seed", headers=AUTH
+    )
+    assert response.status_code == 200
+    assert response.json()["count"] == 199
+
+
 def test_unit_api_default_symbol_resolver_is_permissive() -> None:
     assert routes.get_symbol_resolver().resolve_symbol("ABC") is not None
+
+
+def test_contract_api_write_endpoints_rate_limited_returns_429_with_retry_after(
+    watchlist_engine: Engine,
+) -> None:
+    """TS-API-025: writes beyond SUPERTRENDS_WRITE_RATE_PER_MIN return 429 and Retry-After."""
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=2))  # type: ignore[arg-type]
+    http = TestClient(app, base_url="http://localhost")
+    for _ in range(2):  # allowed through the limiter (the unseeded watchlist then 404s)
+        assert http.delete("/api/v1/watchlist/items/NVDA", headers=AUTH).status_code != 429
+    limited = http.delete("/api/v1/watchlist/items/NVDA", headers=AUTH)
+    body = _problem(limited, 429, "rate-limited")
+    assert int(limited.headers["retry-after"]) >= 1
+    assert body["status"] == 429
+    assert http.get("/api/v1/watchlist").status_code != 429  # reads are never limited

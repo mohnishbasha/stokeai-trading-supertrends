@@ -30,6 +30,7 @@ from supertrends.data.models import (
     WatchlistGroup,
     WatchlistGroupMember,
     WatchlistItem,
+    WatchlistSeedUnresolved,
 )
 from supertrends.errors import ConfigError, SuperTrendsError
 
@@ -43,6 +44,7 @@ DEFAULT_SEED_PATH = "config/watchlist.seed.yaml"
 # A needs_review note containing one of these is attempted against provider reference data
 # (and falls back to `unresolved`); any other note starts the symbol excluded (PRD FR-008).
 ATTEMPT_MARKERS = ("may be missing", "current symbol", "still listed", "market-regime input")
+INVALID_SYMBOL_FORMAT = "invalid_symbol_format"  # reason code for a seed symbol the CHECK refuses
 INDEX_ONLY_SYMBOLS = ("VIX",)  # stored, ingested if offered, never scored (FR-009)
 
 
@@ -135,6 +137,25 @@ class PermissiveResolver:
         return PermissiveSymbol() if SYMBOL_RE.fullmatch(symbol) else None
 
 
+class NamedPermissiveResolver(PermissiveResolver):
+    """The permissive resolver that takes display names from a reference-data source.
+
+    The demo seed passes the fixture market provider: it is asked only for the name, and the
+    type stays the permissive one so the scoring inputs do not change (S9, GD-024). A separate
+    class keeps `PermissiveResolver` argument-free, so it still works as a FastAPI dependency.
+    """
+
+    def __init__(self, names: SymbolResolver) -> None:
+        self._names = names
+
+    def resolve_symbol(self, symbol: str) -> ResolvedSymbol | None:
+        """Resolve any regex-valid symbol, named when the reference data knows it."""
+        if not SYMBOL_RE.fullmatch(symbol):
+            return None
+        info = self._names.resolve_symbol(symbol)
+        return PermissiveSymbol(name=info.name if info is not None else None)
+
+
 @dataclass(frozen=True)
 class ItemView:
     """One watchlist item as exposed by the API."""
@@ -181,7 +202,9 @@ class SeedResult:
     resolved: list[str] = field(default_factory=list)
     unresolved: dict[str, str] = field(default_factory=dict)
     needs_review: dict[str, str] = field(default_factory=dict)
-    rejected: dict[str, str] = field(default_factory=dict)  # cannot be stored (symbol format)
+    # Subset of `unresolved` that cannot be stored as a ticker (symbol format); kept in
+    # `watchlist_seed_unresolved` with reason `invalid_symbol_format` and the seed note as detail.
+    rejected: dict[str, str] = field(default_factory=dict)
 
 
 class SeedGroup(BaseModel):
@@ -525,7 +548,9 @@ def seed_default_watchlist(
     with one, each is validated and an unresolvable symbol is recorded `unresolved` with a
     reason and excluded, never substituted. `needs_review` symbols start excluded unless
     their note says they should be attempted (PRD FR-008). Symbols that fail the symbol
-    format cannot be stored and are reported in `rejected`.
+    format cannot be stored as tickers: each is recorded `unresolved` with reason
+    `invalid_symbol_format` in `watchlist_seed_unresolved` and listed in `unresolved` and
+    `rejected`; it is excluded and never substituted (GD-005).
     """
     existing = session.scalars(select(Watchlist.id).where(Watchlist.is_default.is_(True))).first()
     if existing is not None:
@@ -542,8 +567,18 @@ def seed_default_watchlist(
     stored: set[str] = set()
     for symbol in document.unique_symbols():
         if not SYMBOL_RE.fullmatch(symbol):
-            result.rejected[symbol] = document.needs_review.get(
-                symbol, "symbol does not match the required format"
+            detail = document.needs_review.get(symbol, "symbol does not match the required format")
+            result.rejected[symbol] = detail
+            result.unresolved[symbol] = INVALID_SYMBOL_FORMAT
+            session.add(
+                WatchlistSeedUnresolved(
+                    watchlist_id=watchlist.id,
+                    symbol=symbol,
+                    resolution="unresolved",
+                    reason=INVALID_SYMBOL_FORMAT,
+                    detail=detail,
+                    created_at=_now(),
+                )
             )
             continue
         _seed_symbol(session, watchlist.id, symbol, document, resolver, result)
@@ -607,6 +642,82 @@ def _seed_symbol(  # noqa: PLR0913, PLR0917 (flat helper)
             watchlist_id=watchlist_id, symbol=symbol, added_at=_now(), source="seed", scored=scored
         )
     )
+
+
+def reseed_empty_watchlist(
+    session: Session,
+    resolver: SymbolResolver | None = None,
+    seed: WatchlistSeed | None = None,
+) -> SeedResult:
+    """Fill an empty default watchlist from the seed ("Seed default list", DESIGN Watchlist E).
+
+    Creates the default watchlist when it does not exist. When it exists with no items, every
+    seed symbol is added again and missing seed groups are created (existing groups are kept and
+    gain their seed members). A watchlist that still holds a ticker is never touched: owner edits
+    are never undone, so that raises AlreadyExistsError (409).
+    """
+    created = seed_default_watchlist(session, resolver, seed)
+    if created is not None:
+        return created
+    watchlist = get_default_watchlist(session)
+    if _item_count(session, watchlist.id) > 0:
+        msg = "the watchlist is not empty; the default list only seeds an empty watchlist"
+        raise AlreadyExistsError(msg)
+    document = seed or load_seed()
+    result = SeedResult()
+    for symbol in document.benchmarks:
+        bench = _upsert_ticker(session, symbol)
+        bench.is_benchmark = True
+        bench.type = "etf"
+    stored: set[str] = set()
+    for symbol in document.unique_symbols():
+        if not SYMBOL_RE.fullmatch(symbol):
+            result.rejected[symbol] = document.needs_review.get(
+                symbol, "symbol does not match the required format"
+            )
+            # Already recorded in watchlist_seed_unresolved by the first seed (GD-005).
+            result.unresolved[symbol] = INVALID_SYMBOL_FORMAT
+            continue
+        _seed_symbol(session, watchlist.id, symbol, document, resolver, result)
+        stored.add(symbol)
+    session.flush()
+    existing = {
+        g.slug: g
+        for g in session.scalars(
+            select(WatchlistGroup).where(WatchlistGroup.watchlist_id == watchlist.id)
+        )
+    }
+    for position, (slug, group) in enumerate(document.groups.items()):
+        row = existing.get(slug)
+        if row is None:
+            row = WatchlistGroup(
+                watchlist_id=watchlist.id, slug=slug, name=group.tradingview_name, position=position
+            )
+            session.add(row)
+            session.flush()
+        for symbol in dict.fromkeys(group.symbols):
+            if symbol in stored:
+                session.add(
+                    WatchlistGroupMember(group_id=row.id, watchlist_id=watchlist.id, symbol=symbol)
+                )
+    result.groups = len(document.groups)
+    result.symbols = len(stored)
+    session.flush()
+    return result
+
+
+def seed_unresolved(session: Session) -> dict[str, str]:
+    """Seed symbols recorded `unresolved` because they cannot be stored as tickers.
+
+    Maps symbol to its reason code (`invalid_symbol_format`).
+    """
+    rows = session.execute(
+        select(WatchlistSeedUnresolved.symbol, WatchlistSeedUnresolved.reason)
+        .join(Watchlist, Watchlist.id == WatchlistSeedUnresolved.watchlist_id)
+        .where(Watchlist.is_default.is_(True))
+        .order_by(WatchlistSeedUnresolved.symbol)
+    )
+    return dict(rows.tuples().all())
 
 
 def seed_if_empty(resolver: SymbolResolver | None = None) -> SeedResult | None:

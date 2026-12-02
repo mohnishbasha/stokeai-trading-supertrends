@@ -103,7 +103,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
-| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/stack/a11y.spec.ts`; component axe checks in vitest | CI `e2e-tests` | under 3 min |
+| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/mocked/a11y.spec.ts` (mocked project, runs in the `e2e-tests` job); component axe checks in vitest | CI `e2e-tests` | under 3 min |
 | Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
 
 ---
@@ -404,6 +404,10 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-WL-015 | `it_watchlist_seed_second_start_does_not_reseed_or_duplicate` | Seeding runs on first start only and is idempotent | FR-0xx | Automated |
 | TS-WL-016 | `unit_watchlist_fixture_seed_lists_the_synthetic_universe` | `config/watchlist.fixture.yaml` holds FXA to FXL with the SPY and QQQ stand-ins, exactly the fixture universe | ADR-075, S3-T12 | Automated |
 | TS-WL-017 | `unit_watchlist_seed_path_follows_the_setting` | `SUPERTRENDS_WATCHLIST_SEED` picks the seed file; unset keeps `config/watchlist.seed.yaml`; a missing file names the path | ADR-075, S3-T12 | Automated |
+| TS-WL-650 | `contract_api_watchlist_seed_fills_an_empty_list_and_refuses_a_non_empty_one`, `contract_api_watchlist_seed_creates_the_default_watchlist_when_missing` | `POST /api/v1/watchlist/seed` (token) fills an empty watchlist from the seed with its groups, creates it when missing, and returns 409 when a ticker remains; UI "Seed default list" in `ui/src/routes/Watchlist.test.tsx` | DESIGN Watchlist, GD-023, S9 | Automated |
+| TS-WL-651 | `unit_watchlist_permissive_resolver_names_from_reference_keeps_permissive_type`, `it_demo_read_store_gives_names_earnings_relative_volume_and_data_quality` | `supertrends demo seed` names the seeded tickers from the fixture reference data (so picks and rankings carry a company name) while the type stays the permissive one, so scoring inputs do not change | ARCHITECTURE Demo mode, GD-024, S9 | Automated |
+| TS-WL-600 | `unit_watchlist_seed_invalid_symbol_format_recorded_unresolved_never_substituted` | A seed symbol failing the symbol CHECK (000660) is recorded `unresolved` with reason `invalid_symbol_format` in `watchlist_seed_unresolved`, excluded, never substituted | FR-0xx, GD-005 | Automated: tests/unit/test_watchlist_service.py, tests/integration/test_watchlist.py |
+| TS-WL-601 | `unit_watchlist_default_symbols_delegates_to_symbols_to_ingest_keeping_index` | `ingest.default_symbols` equals `watchlist.symbols_to_ingest`; VIX is ingested but never scored | FR-009, GD-013 | Automated: tests/unit/test_watchlist_service.py |
 
 ### 10.2 Ingestion and data (TS-ING)
 
@@ -435,7 +439,7 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-024 | `unit_quality_exactly_250_bars_is_scoreable` | Boundary: 250 bars scores | FR-1xx | Automated |
 | TS-ING-025 | `unit_resample_weekly_week_ending_friday_ohlcv_correct` | Weekly bars: open first, high max, low min, close last, volume sum | FR-1xx, FR-2xx | Automated |
 | TS-ING-026 | `unit_resample_weekly_holiday_friday_uses_last_session_of_week` | A holiday Friday closes the week on Thursday | FR-1xx | Automated |
-| TS-ING-027 | `unit_calendar_xnys_session_times_dst_boundaries_correct` | Exchange time handling across DST in America/New_York | FR-1xx | Deferred |
+| TS-ING-027 | `unit_calendar_xnys_session_times_dst_boundaries_correct` | Exchange time handling across DST in America/New_York | FR-1xx | Automated: `tests/unit/test_calendar.py` |
 | TS-ING-028 | `it_ingest_grouped_daily_one_call_per_date_for_whole_watchlist` | Daily updates use the grouped endpoint, per-ticker calls only for backfill | FR-1xx, S1-T04 | Automated |
 | TS-ING-029 | `it_schema_migrations_upgrade_head_and_downgrade_base_succeed` | Alembic up and down on an empty database | A§5, S1-T01 | Automated |
 | TS-ING-030 | `it_schema_recommendations_update_rejected_by_append_only_trigger` | UPDATE on `recommendations` is rejected | A§5, NFR-006 | Automated |
@@ -447,11 +451,12 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-077 | `it_retention_protects_windows_of_recommendations_older_than_ten_sessions` | Evidence windows of old picks stay protected | FR-910, ADR-105 | Automated |
 | TS-ING-078 | `it_runs_published_run_applies_retention_and_a_retention_failure_does_not_fail_it` | Daily run calls retention after publication; failure is counted, run stays published | FR-910, ADR-031 | Automated |
 | TS-ING-079 | `unit_backup_runs_pg_dump_without_password_in_argv` (with `unit_backup_libpq_env_carries_password_not_argv`, `unit_backup_missing_pg_dump_is_a_clear_error`, `unit_backup_failure_removes_file_and_hides_password`, `unit_cli_db_backup_invokes_backup_and_prints_size`, `unit_cli_db_backup_failure_exits_1`, `unit_cli_db_prune_prints_counts_and_honors_dry_run`, `unit_retention_evidence_window_is_the_ten_sessions_ending_at_the_trade_date`) | Backup wrapper: libpq env, no secret in argv or output, 0600, clear errors; prune CLI; window definition | FR-910, FR-911, ADR-105 | Automated |
-| TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Deferred |
-| TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Deferred |
-| TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Deferred |
-| TS-ING-039 | `it_provider_capability_flags_intraday_trades_adjusted_reported_correctly` | Capability flags are exposed and respected | FR-1xx, A§7 | Deferred |
-| TS-ING-040 | `unit_fixtures_validate_script_recorded_responses_match_provider_models` | `scripts/validate-fixtures.sh` fails on a stale recorded response | A§12, Appendix G | Deferred |
+| TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Automated: `tests/unit/test_data_quality.py`; end to end by TS-OPS-019 |
+| TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Automated: `tests/unit/test_data_quality.py`; end to end by TS-OPS-020 |
+| TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Automated: `tests/unit/test_provider_massive_contract.py::TestMassiveFundamentalsContract` (recorded Massive fixtures; earnings calendar is a documented capability gap) |
+| TS-ING-039 | `it_provider_capability_flags_intraday_trades_adjusted_reported_correctly` | Capability flags are exposed and respected | FR-1xx, A§7 | Automated: `tests/integration/test_ingest.py` |
+| TS-ING-040 | `unit_fixtures_validate_script_recorded_responses_match_provider_models` | `scripts/validate-fixtures.sh` fails on a stale recorded response | A§12, Appendix G | Automated: `tests/unit/test_fixtures_validate.py`; `scripts/validate-fixtures.sh` runs `python -m tests.contract.validate_recorded` |
+| TS-ING-700 | `unit_fixtures_validate_emptied_or_reshaped_response_reported` | An emptied recorded response for intraday, splits, dividends, financials or reference data is reported by the validator | A§12, S9-T02 | Automated: `tests/unit/test_fixtures_validate.py` |
 | TS-ING-041 | `contract_provider_fake_passes_shared_contract_suite` | A fake provider (full and reduced capabilities) passes the shared market and fundamentals contract suite in `tests/contract/provider_contract.py` | FR-1xx, A§7, S1-T02 | Automated |
 | TS-ING-042 | `unit_provider_contract_suite_violating_provider_detected_assertion_fails` | The suite fails a provider with unsorted bars, out-of-range bars, or a missing `CapabilityNotSupported` | A§7, S1-T02 | Automated |
 | TS-ING-043 | `unit_provider_registry_mixed_vendors_market_and_fundamentals_selected_independently` | Market and fundamentals providers from different vendors can be combined; a registered name with no implementation fails with a clear `ConfigError` | A§7.4, S1-T02 | Automated |
@@ -462,7 +467,7 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-048 | `it_schema_runs_forward_transition_allowed_and_backward_rejected` | The `runs` trigger allows only section 8 edges; terminal runs are immutable except `superseded_by` once; DELETE rejected; one active run | A§5.1, A§8, S1-T01 | Automated |
 | TS-ING-049 | `it_schema_watchlist_cap_rejects_301st_item_at_commit` | The 300-item cap trigger; a symbol in three groups is stored once | A§5.1, ADR-019, S1-T01 | Automated |
 | TS-ING-050 | `it_schema_models_match_migrated_database` | Model metadata equals the migrated schema (no drift), including the `backtests` schema | A§5.4, S1-T01 | Automated |
-| TS-ING-051 | `it_schema_migrations_at_head_false_when_behind_and_true_after_migrate` | `migrations_at_head` for `/readyz`; `migrate` is idempotent | A§5.4, S1-T01 | Automated |
+| TS-ING-051 | `it_schema_migrations_at_head_false_when_behind_and_true_after_migrate` | `migrations_at_head` is false behind head and true after `migrate`; `migrate` is idempotent (`/readyz` uses `classify_revision`, TS-ING-900) | A§5.4, S1-T01 | Automated |
 | TS-ING-052 | `unit_models_define_every_live_and_backtest_table` | Table set, primary keys, partial unique indexes, ULID checks, named constraints | A§5.1, A§5.2, S1-T01 | Automated |
 | TS-ING-053 | `unit_db_session_scope_rolls_back_on_error` | Engine from settings, URL normalization, session commit and rollback, advisory-locked `migrate` | A§5.4, S1-T01 | Automated |
 | TS-ING-100 | `unit_alternate_capabilities_intraday_on_grouped_and_trades_off` | Capability flags are correct and unsupported methods raise `CapabilityNotSupported` with no request | A§7.2, A§7.7, S1-T05 | Automated |
@@ -492,8 +497,17 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-072 | `it_ingest_all_tickers_failing_raises_provider_unavailable` | Every ticker failing raises `IngestError(provider_unavailable)` | FR-1xx, S1-T06 | Automated |
 | TS-ING-073 | `it_ingest_unresolved_symbol_is_reported_not_stored` | Unknown symbol is reported `unresolved` and writes nothing | FR-1xx, S1-T06 | Automated |
 | TS-ING-074 | `it_ingest_intraday_keeps_regular_session_bars_only` | Stored 5-minute bars are regular session only | FR-1xx, S1-T06 | Automated |
-| TS-ING-075 | `it_ingest_default_symbols_exclude_unresolved_and_crypto_and_add_benchmarks` | Default universe is the resolved equity watchlist plus SPY and QQQ | FR-1xx, S1-T06 | Automated |
+| TS-ING-075 | `it_ingest_default_symbols_keep_index_and_add_benchmarks` | Default universe is `watchlist.symbols_to_ingest`: resolved active non-crypto items (index symbols such as VIX included) plus SPY and QQQ (GD-013, ADR-130) | FR-1xx, S1-T06 | Automated |
 | TS-ING-076 | `it_cli_ingest_fills_database_and_second_run_changes_nothing` | CLI end to end on the fixture provider: fill, idempotent rerun, `--full` | FR-1xx, S1-T06 | Automated |
+| TS-ING-600 | `unit_adapter_runtime_alternate_rate_limit_blocks_call_over_the_rate` | The alternate provider shares the token bucket: the call over the per-minute budget waits | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-601 | `unit_adapter_runtime_alternate_cache_hit_makes_no_second_http_call` | Same endpoint and params are served from the shared cache and recorded as `cache_hit` | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-602 | `unit_adapter_runtime_alternate_records_calls_without_secrets` | Alternate provider calls reach the recorder; no key id or secret in a record or cache key | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-603 | `unit_adapter_runtime_alternate_retry_attempts_each_take_a_token` | A retried call spends a token and a record per attempt | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-604 | `unit_adapter_runtime_base_is_shared_by_both_vendor_adapters` | Massive and the alternate provider both use `AdapterRuntime` | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
+| TS-ING-610 | `it_ingest_fundamentals_kept_when_provider_has_no_earnings_dates` | A fundamentals provider without an earnings feed (Massive) keeps stored quarters and leaves `days_to_earnings` null (ADR-131) | FR-1xx, GD-012 | Automated: tests/integration/test_ingest.py |
+| TS-ING-900 | `unit_db_classify_revision_head_ahead_behind` (with `unit_db_schema_status_reads_the_database_revision`) | Database revision classified against this build: head, ahead (exact id unknown to the bundled graph), behind (none or a known lower revision) | A§5.4, ADR-133 | Automated: tests/unit/test_data_db.py |
+| TS-ING-901 | `unit_db_migrate_to_head_on_schema_ahead_is_a_no_op` | `migrate` to head on a newer schema calls no alembic upgrade, returns the stored revision, logs `schema_ahead` | A§5.4, ADR-133 | Automated: tests/unit/test_data_db.py |
+| TS-ING-902 | `it_api_readyz_schema_ahead_returns_200_and_migrate_is_a_no_op` | Real Postgres: `migrate` leaves an unknown newer revision untouched | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
 
 ### 10.3 Indicators (TS-IND)
 
@@ -739,9 +753,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-SCR-002 | `unit_factor_result_score_minus_101_raises_validation_error` | A factor returning -101 raises | FR-3xx, S3-T01 | Automated |
 | TS-SCR-003 | `unit_factor_registry_every_config_factor_id_registered_and_reverse` | Config ids and registered factors match both ways | FR-3xx, S3-T01 | Automated |
 | TS-SCR-004 | `unit_factor_result_contains_evidence_items_name_value_unit_reason_and_quality` | FactorResult shape | FR-3xx | Automated |
-| TS-SCR-005 | `prop_factors_all_scores_within_minus_100_and_100_for_random_snapshots` | Range property for all 12 factors | FR-3xx | Deferred |
-| TS-SCR-006 | `unit_factor_reasons_one_deterministic_template_per_rule_that_fired` | Reasons come from templates, one per fired rule | FR-5xx | Deferred |
-| TS-SCR-007 | `prop_factors_all_truncation_does_not_change_score_at_t` | Factor-level no-look-ahead (section 6.2) | NFR-007 | Deferred |
+| TS-SCR-005 | `prop_factors_all_scores_within_minus_100_and_100_for_random_snapshots` | Range property for all 12 factors | FR-3xx | Automated: tests/unit/scoring/test_factor_properties.py |
+| TS-SCR-006 | `unit_factor_reasons_one_deterministic_template_per_rule_that_fired` | Reasons come from templates, one per fired rule | FR-5xx | Automated: tests/unit/scoring/test_factor_properties.py |
+| TS-SCR-007 | `prop_factors_all_truncation_does_not_change_score_at_t` | Factor-level no-look-ahead (section 6.2) | NFR-007 | Automated: tests/unit/scoring/test_factor_properties.py |
 | TS-SCR-301 | `unit_config_equals_appendix_e_ignoring_comments_and_the_version_bump` | `config/scoring.yaml` equals BUILD_PROMPT Appendix E line for line (comments ignored, `scoring.version` 2) | spec 1.1.0, S3-T01 | Automated |
 | TS-SCR-302 | `unit_config_scoring_version_is_2_for_spec_1_1_0` | The Ripster weights and block are a scoring change, so `scoring.version` is 2 | Spec Change Protocol, S3-T01 | Automated |
 | TS-SCR-303 | `unit_config_ripster_block_values_match_appendix_e` | The `ripster` block parses into typed values (pairs, points summing to 100, lookback 3, penalty 10, gate) | FR-333, S3-T01 | Automated |
@@ -988,7 +1002,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-SCR-176 | `it_fundamentals_ingest_rows_stored_with_known_at_point_in_time` | `known_at` column | FR-3xx, NFR-007 | Automated |
 | TS-SCR-177 | `it_fundamentals_query_as_of_date_before_known_at_does_not_see_row` | Point in time | FR-3xx, S5-T04 | Automated |
 | TS-SCR-178 | `unit_fundamentals_days_to_earnings_stored_in_trading_days_not_in_score` | Event-risk input, excluded from score | FR-3xx | Automated |
-| TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Deferred |
+| TS-SCR-179 | `unit_fundamentals_refresh_weekly_and_day_after_earnings` | Refresh schedule logic | FR-3xx, FR-1xx | Automated: tests/unit/test_ingest_plan.py, tests/integration/test_ingest.py |
 
 #### 10.4.12 Factor 12: Ripster EMA Clouds
 
@@ -1070,7 +1084,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Automated |
 | TS-REG-031 | `unit_weights_base_ripster_is_10_and_supertrend_is_20` | New base weights: supertrend 20, sma 7, macd 8, divergence 9, mean_reversion 7, fibonacci 5, levels 7, volatility 4, volume_osc 6, flow 9, fundamentals 8, ripster 10 | FR-3xx, A§13, S3-T14 | Automated |
 | TS-REG-032 | `unit_weights_multiplier_ripster_trending_1_20_ranging_0_70_transitional_1_00` | Ripster row of the regime table | FR-3xx, S5-T05 | Automated |
-| TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Deferred |
+| TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Automated: `tests/unit/test_scoring_config.py` |
+| TS-REG-700 | `unit_config_ripster_nested_key_and_twelfth_weight_required` | A missing cloud, a missing points key or a missing `weights.ripster` fails validation naming the key | FR-3xx, S9-T02 | Automated: `tests/unit/test_scoring_config.py` |
 | TS-REG-101 | `unit_weights_adjustments_name_regime_when_it_tilts` | Adjustments list names the regime when multipliers differ from 1.0; empty for transitional or no regime | FR-318, FR-323, S3-T05 | Automated |
 | TS-REG-102 | `unit_regime_classify_null_or_nan_adx_is_transitional` | ADX in warm-up gives no tilt | FR-317, S3-T05 | Automated |
 | TS-REG-103 | `unit_regime_classify_thresholds_read_from_config` | `regime.trending_min` and `regime.ranging_max` drive the boundaries | FR-317, S3-T05 | Automated |
@@ -1229,8 +1244,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-014 | `eval_narrative_live_acceptance_rate_at_least_90pct_on_stoke_model` | Live evaluation against the configured endpoint, results recorded in `docs/NARRATIVE_EVAL.md` | FR-5xx, S5-T03 | Manual: `make narrative-eval` against the Stoke gateway is an owner item (no gateway reachable from the agent). The command itself is tested against a local mock (TS-NAR-206), and local `llama3.2` scored 30/30 (recorded in `docs/NARRATIVE_EVAL.md`) |
 | TS-NAR-015 | `eval_narrative_recorded_responses_30_documents_no_unmatched_number` | Recorded-response test in CI (`test_eval_no_stored_narrative_in_either_set_has_an_unmatched_number`) | FR-5xx, S5-T03 | Automated |
 | TS-NAR-016 | `unit_numeric_guard_number_not_in_evidence_rejects` | Unmatched number rejects | FR-5xx, S5-T02 | Automated |
-| TS-NAR-017 | `unit_numeric_guard_number_matching_within_rounding_accepts` | 212.4 versus 212.40 | FR-5xx | Deferred |
-| TS-NAR-018 | `unit_numeric_guard_percent_and_decimal_formats_extracted` | `3.2%`, `1,234.5`, `-4` | FR-5xx | Deferred |
+| TS-NAR-017 | `unit_numeric_guard_number_matching_within_rounding_accepts` | 212.4 versus 212.40 matches, 212.46 does not; `tests/unit/narrative/test_template_guard.py` (shared with TS-NAR-110) | FR-5xx, S9 | Automated |
+| TS-NAR-018 | `unit_numeric_guard_percent_and_decimal_formats_extracted` | `3.2%`, `1,234.5`, `-4`; `tests/unit/narrative/test_template_guard.py` (shared with TS-NAR-111) | FR-5xx, S9 | Automated |
 | TS-NAR-019 | `unit_numeric_guard_number_words_and_digits_both_checked` | "three bars" matches bars_since_flip 3 | FR-5xx | Automated |
 | TS-NAR-020 | `unit_numeric_guard_price_target_beyond_next_target_rejected` | No targets beyond `next_target` | FR-5xx | Automated |
 | TS-NAR-021 | `unit_banned_phrases_guaranteed_rejected` | Forbidden word | FR-5xx, S5-T02 | Automated |
@@ -1246,11 +1261,11 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-031 | `it_narrative_metrics_count_accepted_rejected_fallback` | `supertrends_narrative_total{source,result}` | FR-5xx, A§11 | Automated |
 | TS-NAR-032 | `it_narrative_failure_never_changes_score_rank_or_selection` | Link to determinism 7.1 item 5 | NFR-002 | Automated |
 | TS-NAR-033 | `unit_narrative_prompt_excludes_provider_supplied_strings_company_names_news` | Prompt injection control | FR-5xx, A§9 | Automated |
-| TS-NAR-034 | `unit_narrative_output_rendered_as_plain_text_html_and_markdown_links_escaped` | Untrusted output | FR-5xx, A§9 | Deferred |
+| TS-NAR-034 | `unit_narrative_output_rendered_as_plain_text_html_and_markdown_links_escaped` | Untrusted output: the validator rejects HTML, Markdown links, URLs and lists (`tests/unit/narrative/test_validate_writer.py`); the UI renders narrative text as text, a script or img tag stays inert (TS-UI-044) | FR-5xx, A§9, S9 | Automated |
 | TS-NAR-035 | `unit_narrative_provider_base_url_only_from_config_not_request_input` | SSRF control | A§9 | Automated |
 | TS-NAR-036 | `it_narrative_mock_endpoint_run_publishes_llm_narratives` | Sprint 5 checklist item | FR-5xx | Automated |
 | TS-NAR-037 | `unit_narrative_prompt_versioned_in_prompts_directory_version_in_record` | Prompt versioning | FR-5xx | Automated |
-| TS-NAR-038 | `unit_narrative_disclaimer_present_in_every_narrative_payload` | Disclaimer attached | FR-5xx, A§9 | Deferred |
+| TS-NAR-038 | `unit_narrative_disclaimer_present_in_every_narrative_payload` | Every API response schema that can carry a narrative requires `disclaimer`, and the live payloads carry the exact string; `tests/unit/api/test_read_api.py` | FR-5xx, A§9, S9 | Automated |
 | TS-NAR-039 | `unit_evidence_build_includes_ripster_block_and_levels_cloud_34_50` | `ripster` block and `levels.cloud_34_50` validate against the committed schema | FR-5xx, S3-T14 | Automated |
 | TS-NAR-101 | `unit_evidence_build_is_json_serializable_pure_and_deterministic` | Plain JSON, no NaN, no argument mutation, same input same bytes | FR-5xx, S3-T08 | Automated |
 | TS-NAR-102 | `unit_evidence_build_flags_event_risk_degraded_and_estimated_flow` | Flags from the card, factor qualities and data quality | FR-5xx, S3-T08 | Automated |
@@ -1283,6 +1298,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-207 | `eval_live_command_without_endpoint_exits_2` | Missing endpoint configuration | FR-515 | Automated |
 | TS-NAR-208 | `eval_set_prompts_fit_the_token_budget` | NFR-012 on the 30 documents | NFR-012, S5-T03 | Automated |
 | TS-NAR-209 | `unit_narrative_template_quotes_confidence_as_the_api_integer` | Template quotes confidence as the API's rounded integer, so the demo numeric check over API values matches | FR-327, FR-5xx, S6 demo | Automated |
+| TS-NAR-650 | `it_demo_llm_mock_gives_llm_narratives_and_one_forced_template_fallback` | Demo latest run against the LLM mock: 4 accepted LLM narratives named `supertrends-llm-mock`, DAB gets HTTP 500 twice and falls back to the template with no model; `tests/integration/test_demo_latest_run.py` | A§10, GD-020, GD-026, S9 | Automated |
+| TS-NAR-651 | `unit_llm_mock_answer_every_evidence_passes_validation_accepted`, `unit_llm_mock_answer_prompt_without_evidence_returns_none`, `unit_llm_mock_server_completion_and_forced_failure_http_500`, `unit_llm_mock_server_readyz_ok_unknown_path_404` | `supertrends llm-mock`: answers built from the rendered evidence pass the whole validation chain; a forced ticker gets 500; readyz and models answer; `tests/unit/narrative/test_mock_server.py` | A§10, GD-020, S9 | Automated |
 
 ### 10.9 Track record (TS-TRK)
 
@@ -1325,7 +1342,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-BKT-007 | `test_unit_backtest_equity_curve_matches_handcomputed_numbers` | Curve definition (hand-computed 110, 121 versus 101) | FR-6xx | Automated |
 | TS-BKT-008 | `test_unit_backtest_write_report_writes_json_and_markdown_to_file_dir_or_default` and `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` | Outputs | FR-6xx | Automated |
 | TS-BKT-009 | `test_unit_backtest_json_report_is_labelled_hypothetical_with_disclaimer`, `test_unit_backtest_markdown_report_has_label_disclaimer_and_stats_table` and `test_it_backtest_read_api_returns_what_the_writer_stored` | Label on every surface (the API routes always return `hypothetical: true`, S6-T02) | FR-6xx | Automated |
-| TS-BKT-010 | `test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes` | Runtime budget: 504 sessions x 20 tickers, 180 s limit, single process (91.6 s measured); asserted in the untraced `integration-tests` job and skipped under coverage tracing | FR-6xx, S6-T03 | Automated |
+| TS-BKT-010 | `test_it_backtest_perf_two_years_twenty_tickers_under_three_minutes` | Runtime budget: 504 sessions x 20 tickers, 180 s limit, single process (91.6 s measured at S6, about 58 s of CPU after the S9-T03 profile, see `docs/PERFORMANCE.md`); asserted in the untraced `integration-tests` job and skipped under coverage tracing | FR-6xx, S6-T03 | Automated |
 | TS-BKT-011 | `test_unit_backtest_cli_from_after_to_is_a_usage_error` | Argument validation (exit 2) | FR-6xx, A§6.2 | Automated |
 | TS-BKT-012 | `test_it_backtest_other_config_records_its_own_hash` | `--config` path | FR-6xx | Automated |
 | TS-BKT-013 | `test_unit_backtest_non_trading_dates_are_skipped_and_empty_ranges_rejected` | Calendar | FR-6xx | Automated |
@@ -1341,6 +1358,10 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-001 | `contract_api_healthz_returns_200_status_ok` | `{"status":"ok"}` | FR-8xx, A§6.1 | Automated |
 | TS-API-002 | `contract_api_readyz_database_down_returns_503` | Readiness | FR-8xx, S1-T08 | Automated |
 | TS-API-003 | `contract_api_readyz_migrations_behind_head_returns_503` | Migration check | FR-8xx | Automated |
+| TS-API-900 | `unit_api_readyz_schema_ahead_returns_200_and_logs_schema_ahead` | Unknown (newer) revision: 200 `{"status": "ready", "migrations": "ahead"}` and a `schema_ahead` warning | A§5.4, A§6.1, ADR-133 | Automated: tests/unit/test_api_observability.py |
+| TS-API-901 | `unit_api_readyz_known_non_head_revision_returns_503_behind` | Known revision below head: 503 `migrations_behind` | A§5.4, ADR-133 | Automated: tests/unit/test_api_observability.py |
+| TS-API-902 | `it_api_readyz_schema_ahead_returns_200_and_migrate_is_a_no_op` | Real Postgres at an unknown revision: `/readyz` 200 with `migrations: ahead` | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
+| TS-API-903 | `it_api_readyz_known_older_revision_returns_503_behind` | Real Postgres at 0001: 503 `migrations_behind` | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -1359,19 +1380,19 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-019 | `contract_api_post_runs_with_token_returns_202_and_run_id` | Accepted | FR-8xx | Automated |
 | TS-API-020 | `contract_api_post_runs_while_running_returns_409_already_running` | Concurrency | FR-8xx, S3-T07 | Automated |
 | TS-API-021 | `contract_api_config_scoring_returns_active_config_and_hash` | Config view | FR-8xx | Automated |
-| TS-API-022 | `contract_api_status_returns_version_commit_and_license_notice` | License notice | FR-8xx, A§9 | Deferred |
+| TS-API-022 | `contract_api_status_returns_version_commit_and_license_notice` | License notice | FR-8xx, A§9 | Automated: tests/unit/api/test_status_api.py |
 | TS-API-023 | `contract_api_errors_use_rfc_9457_problem_json` | Error format | FR-8xx, S1-T08 | Automated |
 | TS-API-024 | `contract_api_openapi_document_matches_committed_docs_openapi_json` | Drift check | FR-8xx, S3-T09 | Automated |
-| TS-API-025 | `contract_api_write_endpoints_rate_limited_returns_429` | Rate limit | FR-8xx, A§9 | Deferred |
+| TS-API-025 | `contract_api_write_endpoints_rate_limited_returns_429` | Rate limit | FR-8xx, A§9 | Automated: tests/unit/test_api_watchlist.py |
 | TS-API-026 | `contract_api_unknown_host_header_rejected` | `SUPERTRENDS_ALLOWED_HOSTS` | FR-8xx, A§9 | Automated |
 | TS-API-027 | `contract_api_json_logs_valid_json_lines_with_request_id` | Log format | A§9, A§11 | Automated |
 | TS-API-028 | `unit_logging_scrubber_secret_values_never_appear_in_log_output` | Log-scrubbing test | NFR-009, S1-T08 | Automated |
-| TS-API-029 | `unit_perf_api_read_endpoints_p95_under_200ms_200_tickers_1_year_runs` | NFR-004 benchmark | NFR-004 | Deferred |
-| TS-API-030 | `contract_api_watchlist_endpoints_cover_every_documented_error` | Per-endpoint errors | FR-8xx, A§6.1 | Deferred |
-| TS-API-031 | `it_api_serves_ui_dist_with_hashed_assets_immutable_index_no_cache` | Cache headers | FR-8xx, S4-T07 | Deferred |
-| TS-API-032 | `it_api_spa_fallback_deep_link_returns_index_html` | Deep links | FR-8xx, S4-T07 | Deferred |
-| TS-API-033 | `contract_api_csp_header_present_no_inline_script_connect_src_self` | CSP | FR-8xx, A§9 | Deferred |
-| TS-API-034 | `contract_api_security_headers_nosniff_referrer_no_referrer_frame_ancestors_none` | Headers | A§9 | Deferred |
+| TS-API-029 | `unit_perf_api_read_endpoints_p95_under_200ms_200_tickers_1_year_runs` | NFR-004 benchmark | NFR-004 | Automated (`tests/integration/test_perf_nfr.py::test_it_perf_api_read_endpoints_p95_under_200ms_200_tickers_1_year_runs`; 200 tickers x 252 runs on Postgres, 11 endpoints, results in `docs/PERFORMANCE.md`) |
+| TS-API-030 | `contract_api_watchlist_endpoints_cover_every_documented_error` | Per-endpoint errors | FR-8xx, A§6.1 | Automated: tests/unit/test_api_watchlist.py |
+| TS-API-031 | `it_api_serves_ui_dist_with_hashed_assets_immutable_index_no_cache` | Cache headers | FR-8xx, S4-T07 | Automated: tests/unit/test_api_ui_serving.py |
+| TS-API-032 | `it_api_spa_fallback_deep_link_returns_index_html` | Deep links | FR-8xx, S4-T07 | Automated: tests/unit/test_api_ui_serving.py |
+| TS-API-033 | `contract_api_csp_header_present_no_inline_script_connect_src_self` | CSP | FR-8xx, A§9 | Automated: tests/unit/test_api_ui_serving.py |
+| TS-API-034 | `contract_api_security_headers_nosniff_referrer_no_referrer_frame_ancestors_none` | Headers | A§9 | Automated: tests/unit/test_api_ui_serving.py |
 | TS-API-035 | `contract_api_every_pick_payload_carries_disclaimer_on_all_endpoints` | Disclaimer on rankings, analysis, latest, by date | A§9 | Automated |
 | TS-API-036 | `contract_api_request_id_echoed_when_safe_else_generated` | `X-Request-ID` accepted if safe, else replaced; always in the response header | A§6.0, S1-T08 | Automated |
 | TS-API-037 | `contract_api_host_allowlist_exempts_healthz_readyz_metrics_only` | 421 problem for foreign Host except the three probe paths | A§9, ADR-024, S1-T08 | Automated |
@@ -1417,6 +1438,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-135 | `contract_api_ticker_bars_returns_every_documented_overlay_key` | Key set of the bars response | FR-804, S4-T04 | Automated |
 | TS-API-136 | `it_rankings_ribbon_is_60_sessions_from_postgres` | `PgStore.ribbons` batch, one bars query | FR-802, S4-T04 | Automated |
 | TS-API-137 | `it_bars_overlays_full_set_over_real_bars_and_range` | All overlay keys over Postgres bars, range filter, weekly | FR-804, S4-T04 | Automated |
+| TS-API-650 | `contract_api_picks_carry_name_event_risk_and_earnings_date` | Picks carry `name`, `event_risk`, `days_to_earnings` and `earnings_date` (null when unknown); rendered by `ui/src/components/PickCard.test.tsx` | FR-801, GD-024, S9 | Automated |
+| TS-API-651 | `contract_api_rankings_items_carry_name_relative_volume_and_data_quality` | Ranking rows carry `name`, `relative_volume` (2 places) and `data_quality`; rendered as the RelV and Data columns in `ui/src/routes/Watchlist.test.tsx` | FR-802, GD-024, S9 | Automated |
 
 ### 10.12 UI (TS-UI)
 
@@ -1456,7 +1479,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-030 | `e2e_us011_run_now_shows_live_progress_by_polling_until_published` | Progress; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | US-011 | Automated |
 | TS-UI-031 | `e2e_us011_run_in_progress_disables_run_now_button` | Concurrency; `ui/src/routes/Runs.test.tsx`, `ui/tests/e2e/mocked/runs-settings.spec.ts`; against `make up`: `ui/tests/e2e/stack/us011-runs.spec.ts` | S4-T06 | Automated |
 | TS-UI-032 | `e2e_us012_date_route_shows_that_days_picks_with_config_that_produced_them` | Date browse; `ui/src/routes/Today.test.tsx`; against `make up`: `ui/tests/e2e/stack/us001-today.spec.ts` | US-012, FR-7xx | Automated |
-| TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings). Ticker loading, no bars, bars error with Retry, excluded and not found are in `ui/src/routes/Ticker.test.tsx`; other screens pending | FR-7xx, S4 checklist | Deferred |
+| TS-UI-033 | `e2e_ui_every_screen_loading_empty_error_stale_states_exist` | State coverage per screen (Today, Ticker, Watchlist, Track Record, Runs, Settings): loading, empty, error with Retry and the `/status`-driven stale banner; `ui/src/routes/states.test.tsx`, with Ticker states in `ui/src/routes/Ticker.test.tsx` and Settings in `ui/src/routes/SettingsScreen.test.tsx` | FR-7xx, S4 checklist, GD-023, S9 | Automated |
 | TS-UI-034 | `e2e_ui_api_500_renders_error_state_with_retry_never_blank` | Error state with title, detail, request ID and a working Retry; render errors hit AppErrorBoundary; `ui/src/routes/routes.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, S4-T02 | Automated |
 | TS-UI-035 | `e2e_ui_disclaimer_visible_on_every_screen_showing_picks` | Disclaimer on Today, the date route, Ticker and Watchlist; against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | A§9, FR-7xx | Automated |
 | TS-UI-036 | `e2e_ui_footer_shows_copyright_noncommercial_notice_and_license_link` | License notice, project statement, license link and version in the footer; `ui/src/components/AppShell.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | A§9 | Automated |
@@ -1465,9 +1488,9 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-039 | `e2e_ui_today_first_meaningful_paint_under_1_5s_against_kind_install` | NFR-003: first pick card or empty-side line visible under 1.5 s from navigation; against `make up`: `ui/tests/e2e/stack/perf.spec.ts`. The same spec runs against kind with `SMOKE_BASE_URL` set to the kind host port | NFR-003, S4 checklist | Automated |
 | TS-UI-040 | `e2e_ui_demo_banner_present_on_every_route_when_demo_mode_absent_otherwise` | Banner on every route only in demo mode (`GET /api/v1/demo` 200), sticky, a "Demo mode" region, not dismissible; no banner and no Demo link when the endpoint is 204 (or 404 from an older server), asked once, so the stack shell spec (TS-UI-036) sees no console error; `ui/src/components/DemoBanner.test.tsx`, `ui/src/routes/Demo.test.tsx`, `ui/tests/e2e/mocked/demo.spec.ts`, `tests/unit/api/test_demo_api.py` | S4-T09 | Automated |
 | TS-UI-041 | `e2e_ui_demo_tour_lists_every_function_in_demo_matrix_with_status` | `/demo`: every matrix function with status as word and shape, a link to its screen, the sprint, the counts; skeleton, error with Retry, not-found outside demo mode; read-only live checks cached 30 s; `ui/src/routes/Demo.test.tsx`, `ui/tests/e2e/mocked/demo.spec.ts`, `tests/unit/api/test_demo_api.py`, `tests/unit/test_demo_matrix.py` | S4-T09 | Automated |
-| TS-UI-042 | `e2e_ui_stale_data_banner_shown_when_latest_run_older_than_last_session` | Stale state | FR-7xx, US-020 | Deferred |
-| TS-UI-043 | `e2e_ui_narrative_source_tag_shows_model_name_or_template` | Tag | FR-7xx, S5-T06 | Deferred |
-| TS-UI-044 | `e2e_ui_narrative_rendered_as_plain_text_script_tag_inert` | XSS | A§9 | Deferred |
+| TS-UI-042 | `e2e_ui_stale_data_banner_shown_when_latest_run_older_than_last_session` | Stale state from `GET /api/v1/status`; `ui/src/routes/states.test.tsx`, `ui/tests/e2e/mocked/today.spec.ts` | FR-7xx, US-020, GD-023, S9 | Automated |
+| TS-UI-043 | `e2e_ui_narrative_source_tag_shows_model_name_or_template` | Tag shows the model name for an LLM narrative and the template label otherwise; `ui/src/routes/states.test.tsx` | FR-7xx, S5-T06, S9 | Automated |
+| TS-UI-044 | `e2e_ui_narrative_rendered_as_plain_text_script_tag_inert` | XSS: `<script>` and `<img onerror>` in a narrative render as literal text on Today and Ticker; `ui/src/routes/states.test.tsx` | A§9, S9 | Automated |
 | TS-UI-045 | `e2e_ui_csp_no_violations_in_console_on_every_route` | CSP console clean: no console error or CSP refusal on each route; against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | A§9, S4-T07 | Automated |
 | TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag: `daily_estimate_flow` maps to "Estimated order flow: daily estimate" with the 0.6 weight tooltip; `ui/src/components/DataQualityTag.test.tsx` | FR-7xx, S4-T01 | Automated |
 | TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html`: one full-page screenshot per screen (7) with relative paths, inline CSS, no external link or script; the screens row fails naming the screen when one fails or none is written; `--no-ui` skips; `tests/unit/test_demo_report.py`, `ui/tests/e2e/demo/screens.spec.ts` (run by `make demo-verify`) | S4-T09 | Automated |
@@ -1490,7 +1513,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-008 | `unit_cli_watchlist_list_add_remove_roundtrip` | Watchlist | FR-8xx | Automated: tests/unit/test_cli_reads.py (remote mode); local mode by the watchlist integration tests |
 | TS-CLI-009 | `unit_cli_run_daily_non_trading_day_exits_0_market_closed` | Calendar | FR-8xx, S3-T10 | Automated |
 | TS-CLI-010 | `unit_cli_run_daily_date_flag_runs_that_date` | `--date` | FR-8xx | Automated: tests/unit/test_cli_run_daily.py |
-| TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Deferred |
+| TS-CLI-011 | `unit_cli_ingest_fixture_provider_fills_database` | `ingest` | FR-8xx | Automated: tests/integration/test_cli_serve.py |
 | TS-CLI-012 | `test_unit_backtest_cli_prints_the_hypothetical_label_and_writes_both_files` | Label, disclaimer and both files | FR-6xx, FR-8xx | Automated |
 | TS-CLI-013 | `unit_cli_track_record_prints_sample_sizes` | Track record | FR-8xx | Automated: tests/unit/test_cli_reads.py |
 | TS-CLI-014 | `unit_cli_status_prints_latest_run_and_freshness` | Status | FR-8xx | Automated: tests/unit/test_cli_reads.py; `/status` by tests/unit/api/test_status_api.py and tests/integration/test_read_api.py |
@@ -1502,7 +1525,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-CLI-020 | `unit_cli_config_show_and_validate_unknown_key_fails_naming_key` | Config commands | FR-8xx, S0-T09 | Automated |
 | TS-CLI-021 | `unit_cli_db_migrate_and_backup_invoke_expected_operations` | DB commands | FR-8xx | Automated: `db migrate` by TS-CLI-024; `db backup` and `db prune` by TS-ING-077 to TS-ING-079 |
 | TS-CLI-022 | `unit_cli_output_never_prints_secrets_token_redacted_in_errors` | Secret hygiene | NFR-009 | Automated: tests/unit/test_cli_reads.py (token absent from output) |
-| TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Deferred |
+| TS-CLI-023 | `it_cli_serve_binds_address_and_healthcheck_passes` | `serve` | FR-8xx | Automated: tests/integration/test_cli_serve.py |
 | TS-CLI-024 | `unit_cli_db_migrate_prints_applied_revision_and_exits_3_when_unreachable` | `supertrends db migrate [--revision]` | A§6.2, S1-T01 | Automated |
 
 ### 10.14 MCP and harnesses (TS-MCP)
@@ -1542,10 +1565,10 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
 | TS-OPS-001 | `it_runs_state_machine_transitions_queued_to_published_in_order` | Each state persisted | FR-9xx, A§8 | Automated |
-| TS-OPS-002 | `unit_runs_state_machine_illegal_transition_raises` | Cannot skip or reverse | FR-9xx, A§8 | Deferred |
+| TS-OPS-002 | `unit_runs_state_machine_illegal_transition_raises` | Cannot skip or reverse | FR-9xx, A§8 | Automated (`tests/unit/runs/test_runs_state.py::test_unit_runs_state_machine_illegal_transition_raises`) |
 | TS-OPS-003 | `it_runs_publish_writes_recommendations_and_published_at_in_single_transaction` | Atomic publication | NFR-006, A§8 | Automated |
 | TS-OPS-004 | `it_runs_publish_midrun_process_kill_previous_run_stays_latest` | Kill during narrating | NFR-006, S3-T07 | Automated |
-| TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Deferred |
+| TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Automated: `tests/integration/test_resilience.py` (publishing backend terminated before commit) |
 | TS-OPS-006 | `it_runs_failed_run_leaves_previous_published_run_as_latest` | Failed state | NFR-006 | Automated |
 | TS-OPS-007 | `it_runs_two_simultaneous_triggers_one_run_one_already_running_response` | Advisory lock | FR-9xx, S3-T07 | Automated |
 | TS-OPS-008 | `it_runs_rerun_same_date_new_row_supersedes_only_on_success_both_stored` | Supersession | FR-9xx, S3-T07 | Automated |
@@ -1553,24 +1576,29 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-010 | `it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons` | Exclusions | FR-9xx, US-020 | Automated |
 | TS-OPS-011 | `it_runs_daily_on_a_holiday_exits_0_and_writes_no_run_row` | Holiday | FR-9xx, S3-T10 | Automated |
 | TS-OPS-012 | `it_runs_daily_twice_from_clean_databases_identical_picks` | Determinism (live path) | NFR-002, S3 checklist | Automated |
-| TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Deferred |
-| TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
-| TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
-| TS-OPS-016 | `it_runs_fault_llm_timeout_publishes_with_template_narratives` | Resilience | S9-T02, US-019 | Deferred |
-| TS-OPS-017 | `it_runs_fault_half_day_session_publishes_correctly` | Resilience | S9-T02 | Deferred |
-| TS-OPS-018 | `it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags` | Resilience | S9-T02 | Deferred |
-| TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Deferred |
-| TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Deferred |
-| TS-OPS-021 | `unit_perf_full_scoring_200_tickers_under_60s_2_cores` | NFR-001 | NFR-001 | Deferred |
+| TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (all-429 through the Massive client: clean failure; 429 on a subset: publish without them) |
+| TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (`pg_terminate_backend` on every backend of the database during scoring, then recovery) |
+| TS-OPS-016 | `it_runs_fault_llm_timeout_publishes_with_template_narratives` | Resilience | S9-T02, US-019 | Automated: `tests/integration/test_resilience.py` (local socket that never answers) |
+| TS-OPS-017 | `it_runs_fault_half_day_session_publishes_correctly` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-018 | `it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (empty and failing intraday endpoint) |
+| TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (scores equal a clean database that only saw the adjusted series) |
+| TS-OPS-021 | `unit_perf_full_scoring_200_tickers_under_60s_2_cores` | NFR-001 | NFR-001 | Automated (`tests/unit/scoring/test_perf_scoring.py`; about 3 s for 200 tickers x 756 bars on one core, results in `docs/PERFORMANCE.md`) |
 | TS-OPS-022 | `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks`, `it_ops_provider_calls_increment_request_and_rate_limited_counters`, `it_ops_publication_overdue_and_freshness_when_next_session_has_no_run`, `it_ops_metrics_endpoint_serves_run_metrics_and_survives_unreachable_database`, `unit_ops_every_spec_metric_is_emitted_by_the_api` | Metric names and values on `/metrics` | A§11, S6-T05 | Automated |
 | TS-OPS-023 | `unit_ops_alert_rules_are_well_formed_and_use_emitted_metrics` (structure, metric names) plus `make obs-check` (`promtool check rules` in `prom/prometheus:v3.16.0`) | Alerts | A§11, S6-T05 | Automated (promtool step runs in CI job `observability`) |
 | TS-OPS-024 | `unit_ops_dashboard_json_valid_schema_and_uses_emitted_metrics`, `unit_ops_dashboard_expressions_have_balanced_brackets` plus `make obs-check` (POST `/api/dashboards/db` into `grafana/grafana:13.3.2`) | Grafana JSON | A§11, S6-T05 | Automated (structure and import; panel rendering against live data is manual on kind or Stoke) |
 | TS-OPS-025 | `unit_ops_promtool_unit_tests_cover_every_alert` plus `promtool test rules deploy/prometheus/supertrends.rules.test.yaml` in `make obs-check`; `it_ops_publication_not_overdue_before_deadline_on_an_empty_database` for the gauge | Alert logic via promtool unit tests | A§11, S6-T05 | Automated |
-| TS-OPS-026 | `it_ops_provider_calls_table_records_status_and_latency_per_call` | Provider health | A§5, A§11 | Deferred |
-| TS-OPS-027 | `it_ops_memory_api_pod_under_512_mib_and_run_job_under_1_5_gib` | NFR-010 | NFR-010 | Skipped: needs cluster metrics under real load; manual: read `container_memory_working_set_bytes` on Stoke staging during a run and record in `docs/PERFORMANCE.md` |
-| TS-OPS-028 | `it_ops_full_daily_run_200_symbols_under_10_minutes_on_stoke` | NFR-001 end to end | NFR-001 | Skipped: requires the Stoke cluster; manual: time a staging run with the 200-symbol seed and record in `docs/PERFORMANCE.md` |
+| TS-OPS-026 | `it_ops_provider_calls_table_records_status_and_latency_per_call` | Provider health | A§5, A§11 | Automated (`tests/integration/test_ingest.py::test_it_provider_calls_recorded_without_api_key_in_path_or_params` records status and duration per call; counters in `test_metrics.py`) |
+| TS-OPS-027 | `it_ops_memory_api_pod_under_512_mib_and_run_job_under_1_5_gib` | NFR-010 | NFR-010 | Automated, local half (`tests/integration/test_perf_nfr.py`: API peak RSS 177 MiB under 512 MiB, run job 404 MiB under 1.5 GiB). Skipped, Stoke half: needs cluster metrics under real load; manual: `make stoke-perf-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url>` and cross-check `container_memory_working_set_bytes` during a run (ADR-119); manual result: pending owner (owner checklist #38) |
+| TS-OPS-028 | `it_ops_full_daily_run_200_symbols_under_10_minutes_on_stoke` | NFR-001 end to end | NFR-001 | Automated, local half (`tests/integration/test_perf_nfr.py::test_it_perf_full_daily_run_200_symbols_under_10_minutes_and_1_5_gib`: 200 symbols published in 119 s wall under heavy load, budget 600 s). Skipped, Stoke half: requires the Stoke cluster; manual: `make stoke-perf-verify` after the 200-symbol load and record the run time in `docs/PERFORMANCE.md` (ADR-119); manual result: pending owner (owner checklist #38) |
 | TS-OPS-029 | `chart_daily_run_cronjob_schedule_timezone_forbid` | CronJob (same test as TS-DEP-102) | FR-9xx, S3-T10 | Automated |
-| TS-OPS-030 | `it_ops_structured_logs_include_request_id_run_id_and_no_secret_values` | Logging | A§11, NFR-009 | Deferred |
+| TS-OPS-030 | `it_ops_structured_logs_include_request_id_run_id_and_no_secret_values` | Logging | A§11, NFR-009 | Automated (`tests/integration/test_run_logs.py` for run_id and no secrets in a run; request_id is TS-API-027, `tests/unit/test_logging_scrubber.py`) |
+| TS-OPS-850 | `it_ops_narrative_fallback_ratio_counts_real_fallbacks_when_llm_fails` plus the 0 ratio assertion in `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks` (template provider reports 0) | Fallback ratio counts only real fallbacks (GD-030) | FR-9xx, S6-T05, S9-T05 | Automated |
+| TS-OPS-851 | `unit_ops_narrative_fallback_has_a_template_only_promtool_case` plus the `promtool test rules` case "template-only install reports a zero fallback ratio" in `make obs-check` | The alert stays quiet when the ratio is 0 | FR-9xx, S9-T05 | Automated |
+| TS-DOC-850 | `unit_docs_runbook_has_a_section_for_every_alert_rule` | Every alert rule has a runbook section whose anchor matches its `runbook_url` | FR-9xx, S9-T05 | Automated |
+| TS-DOC-851 | `unit_docs_runbook_sections_name_an_action` | Every runbook section has Check and Fix | FR-9xx, S9-T05 | Automated |
+| TS-DOC-852 | `ui/src/lib/factorGuide.test.tsx` (every factor id has a link in the pick card factor bar and the ticker factor table, and its `factor-<id>` anchor exists in docs/USER_GUIDE.md) | Every factor links to the user guide | FR-7xx, S9-T05 | Automated |
 | TS-OPS-031 | `chart_observability_resources_are_off_by_default`, `chart_prometheusrule_renders_the_rules_file_when_enabled`, `chart_servicemonitor_selects_the_api_service_metrics_path_when_enabled`, `chart_dashboard_configmap_carries_the_grafana_label_and_valid_json`, `unit_ops_chart_files_match_the_deploy_sources` | PrometheusRule, ServiceMonitor, dashboard ConfigMap behind `metrics.*` flags | A§10.6, A§11, S6-T05 | Automated |
 | TS-OPS-101 | `it_runs_publish_stores_full_evidence_and_template_narrative` | Every stored evidence document validates against the committed schema; each pick has a `template` narrative naming its ticker | FR-901, ADR-069 | Automated |
 | TS-OPS-102 | `it_runs_narrator_failure_falls_back_to_minimal_and_run_publishes` | A narrator that raises does not fail the run; picks keep the minimal evidence and the summary counts errors | ADR-069, A-37 | Automated |
@@ -1585,6 +1613,12 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-139 | `unit_runs_make_run_daily_calls_the_cli_locally_or_in_compose` | `make run-daily` uses `uv run` with a database URL, else the Compose app | FR-905, S3-T10 | Automated |
 | TS-OPS-140 | `unit_runs_make_run_daily_passes_date` | `DATE=` becomes `--date` | FR-905, S3-T10 | Automated |
 | TS-OPS-141 | `unit_cli_healthcheck_heartbeat_fresh_0_stale_3_missing_1` | `supertrends healthcheck --heartbeat FILE [--max-age S]`: fresh exits 0, stale 3, missing 1 | ADR-075, S3-T12 | Automated |
+| TS-OPS-750 | `unit_perf_supertrend_weekly_direction_last_equals_series_last_at_every_cut` | The last-value weekly Supertrend direction equals the last element of the full series at every history cut | NFR-007, S9-T03 | Automated |
+| TS-OPS-751 | `unit_perf_ripster_weekly_direction_last_equals_series_last_at_every_cut` | Same for the Ripster weekly direction | NFR-007, S9-T03 | Automated |
+| TS-OPS-752 | `unit_stoke_perf_verify_refuses_without_context_url_or_in_production` | `scripts/stoke-perf-verify.sh` exits 2 and touches nothing without `KUBE_CONTEXT`, `SMOKE_BASE_URL`, or in the production namespace | NFR-001, NFR-004, NFR-010, ADR-119 | Automated |
+| TS-OPS-753 | `unit_stoke_perf_verify_records_latency_run_and_memory_passes` | Stub `kubectl` and `uv`: latency, run and memory steps run, the context is named on every `kubectl` call, the token never reaches argv, PASS lines are recorded | ADR-119 | Automated |
+| TS-OPS-754 | `unit_stoke_perf_verify_fails_when_a_budget_is_missed` | A slow endpoint, a slow run, a large API pod or a large run pod each gives a FAIL line and exit 1 | ADR-119 | Automated |
+| TS-OPS-755 | `unit_stoke_perf_makefile_target_and_p95_helper` | `make stoke-perf-verify` is wired and the p95 helper uses the nearest-rank definition | ADR-119 | Automated |
 
 ### 10.16 Deployment and packaging (TS-DEP)
 
@@ -1597,7 +1631,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-005 | `it_image_runs_as_non_root_uid_10001_read_only_root_fs` | Container hardening | A§9, S0-T06 | Automated |
 | TS-DEP-006 | `it_image_compose_up_healthz_returns_ok_then_down_cleans_volumes` | Compose loop | A§10, S0-T06 | Automated |
 | TS-DEP-007 | `it_image_builds_for_linux_amd64_and_linux_arm64_in_ci` | NFR-005 | NFR-005, S0-T05 | Automated |
-| TS-DEP-008 | `it_image_arm64_runs_smoke_under_emulation_or_arm_runner` | Prove arm64, do not assume | NFR-005, Impl. Notes 14 | Deferred |
+| TS-DEP-008 | `it_image_arm64_runs_smoke_under_emulation_or_arm_runner` | Prove arm64, do not assume | NFR-005, Impl. Notes 14 | Skipped: CI builds linux/arm64 (TS-DEP-007) but no arm64 runner or emulated run exists in CI; manual: `make kind-up image kind-load helm-install helm-test smoke` on an arm64 host (kind nodes are arm64 there); manual result: passed 2026-12-01 on an Apple M4 arm64 host, smoke 13 passed, helm test Succeeded (ADR-117 run); a CI arm64 runner is pending owner (owner checklist #7) |
 | TS-DEP-009 | `it_image_no_gpu_requested_in_any_chart_profile` | CPU only | NFR-005, A§10 | Automated (`tests/unit/test_chart_full.py::test_chart_no_gpu_in_any_profile`) |
 | TS-DEP-010 | `it_chart_helm_lint_and_template_pass_for_kind_stoke_selfhost_hosted_profiles` | `make helm-lint` | A§10, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_every_profile_lints_and_templates (and `make helm-lint` with kubeconform)`) |
 | TS-DEP-011 | `it_chart_values_schema_rejects_secret_value_in_values` | Negative schema test | A§10, S8-T01 | Automated (`tests/unit/test_chart_full.py::test_chart_values_schema_rejects_secret_value_in_values`) |
@@ -1616,17 +1650,23 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-024 | `tests/unit/test_flux_manifests.py::test_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Validation | A§10, S8-T04 | Automated |
 | TS-DEP-025 | `tests/unit/test_flux_manifests.py::test_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | Digest, remediation | A§10, S8-T04 | Automated |
 | TS-DEP-026 | `it_release_image_scan_trivy_fails_on_seeded_critical_cve_in_test_branch` | Supply chain | A§10, S8-T03 | Automated: `test_seeded_cve_check_runs_image_scan_and_asserts_failure`, `test_seeded_cve_fixture_pins_an_old_base_by_digest`; CI job `seeded-cve-check` runs the real scan (local run 2026-12-01: exit 1, 1 CRITICAL) |
-| TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual after the first `staging` publish and again after v1.0.0: `make image-verify IMAGE_REF=ghcr.io/mohnishbasha/stokeai-supertrends@<digest from the job summary>` and `make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/stokeai-supertrends@<chart digest from the job summary>`; then `docker buildx imagetools inspect ghcr.io/mohnishbasha/stokeai-supertrends@<digest> --format '{{json .SBOM}}'` and `--format '{{json .Provenance}}'` (the command shape is tested by `test_make_image_verify_pins_workflow_identity_and_oidc_issuer`) |
+| TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual after the first `staging` publish and again after v1.0.0: `make image-verify IMAGE_REF=ghcr.io/mohnishbasha/stokeai-supertrends@<digest from the job summary>` and `make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/stokeai-supertrends@<chart digest from the job summary>`; then `docker buildx imagetools inspect ghcr.io/mohnishbasha/stokeai-supertrends@<digest> --format '{{json .SBOM}}'` and `--format '{{json .Provenance}}'` (the command shape is tested by `test_make_image_verify_pins_workflow_identity_and_oidc_issuer`); manual result: pending owner (owner checklist #6) |
 | TS-DEP-028 | `it_release_sbom_and_provenance_attached_to_image_manifest` | SBOM | A§10, S8-T03 | Automated: `test_release_images_builds_both_architectures_with_sbom_and_max_provenance` checks the workflow inputs; the attached manifests are checked by TS-DEP-027 manual step `docker buildx imagetools inspect` |
-| TS-DEP-029 | `it_release_chart_pullable_from_oci_registry_at_version` | OCI chart | A§10, S9-T06 | Skipped: requires the real registry after release; manual: `helm pull oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends --version 1.0.0` |
-| TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: `make stoke-gitops-bundle`, owner opens the GitOps PR, then `make stoke-stage-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url> ROLLBACK=1` (ADR-118, owner checklist item 7); record digest and result in `docs/RETROSPECTIVES.md` |
-| TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published` |
+| TS-DEP-029 | `it_release_chart_pullable_from_oci_registry_at_version` | OCI chart | A§10, S9-T06 | Skipped: requires the real registry after release; manual: `helm pull oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends --version 1.0.0`; manual result: pending owner (owner checklist #8) |
+| TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: `make stoke-gitops-bundle`, owner opens the GitOps PR, then `make stoke-stage-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url> ROLLBACK=1` (ADR-118, owner checklist item 7); record digest and result in `docs/RETROSPECTIVES.md`; manual result: pending owner (owner checklist #7) |
+| TS-DEP-031 | `it_stoke_production_first_scheduled_run_publishes_by_digest` | Production | A§10, S9-T07 | Skipped: production cluster only; manual: section 12 items, confirm the CronJob run reached `published`; manual result: pending owner (owner checklist #8) |
 | TS-DEP-032 | `demo_compose_runs_app_worker_and_a_one_shot_seed_in_demo_mode`, `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data`, `make_demo_builds_starts_and_prints_the_url`, `ci_demo_job_runs_make_demo_then_demo_verify_and_uploads_the_report` | Demo mode: Compose wiring, demo watchlist with one excluded ticker, `make demo` ends with the URL; CI job `demo` runs it live and logs the duration (3-minute budget) | A§10, S3-T13 | Automated |
-| TS-DEP-033 | `demo_verify_rows_up_to_sprint_7_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, rows checked by Sprint 7 PASS (narrative numeric guard and source, weights sum to 100 with regime, market-regime shift and event risk; the broken narrative and weights fakes FAIL only their row), later-sprint rows SKIP, the read-only mode sends only GET requests (the parity row checks the CLI half and leaves `POST /mcp` to `make demo-verify`), exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed | A§10, S3-T13, S4-T09 | Automated |
+| TS-DEP-033 | `demo_verify_rows_up_to_sprint_7_pass_and_later_rows_skip`, `demo_verify_each_broken_function_fails_only_its_row`, `demo_verify_main_exits_nonzero_on_fail_and_writes_the_report`, `every_matrix_function_has_a_screen`, `verify_read_only_mode_never_writes_and_checks_the_watchlist_listing`, `screens_row_is_skip_in_the_api_and_names_playwright`, `run_ui_invokes_the_demo_playwright_config`, `ci_demo_job_installs_the_playwright_browser_before_demo_verify`, `make_demo_verify_and_demo_down` | Demo verify: one PASS, FAIL, or SKIP line per demo-matrix function, rows checked by Sprint 7 PASS (narrative numeric guard and source, weights sum to 100 with regime, market-regime shift and event risk; the broken narrative and weights fakes FAIL only their row), later-sprint rows SKIP, the read-only mode sends only GET requests (the parity row checks the CLI half and leaves `POST /mcp` to `make demo-verify`), exit 1 on any FAIL, `demo-report/index.html` with the banner and the screenshots (S4-T09), token never printed. Since S9 (GD-021, GD-025, GD-026) the picks row needs exactly 3 buys and 2 sells, the factors row a divergence, a Fibonacci hold and a breakout, the Supertrend row a flip within 5 bars, the narrative row at least one LLM and one template narrative, and the weights row all three regimes plus an event-risk pick inside the earnings window; each missing case FAILs only its row | A§10, S3-T13, S4-T09, S9 | Automated |
 | TS-DEP-034 | `unit_demo_mode_cannot_use_a_real_provider`, `unit_demo_seed_requires_demo_mode` | Guard: demo mode with a real provider is a configuration error; the seed refuses to run without `SUPERTRENDS_DEMO=1` | A§10, S3-T13 | Automated |
 | TS-DEP-035 | `unit_demo_seed_replays_the_last_60_sessions_in_order`, `unit_demo_seed_skips_published_dates_and_honours_days`, `unit_demo_seed_failed_run_exits_1`, `demo_verify_replayed_history_needs_60_published_days` | Seed: the last 60 XNYS sessions oldest first with trigger `demo`, resumable, a failed run exits 1; the live replay through the real orchestrator is CI job `demo` (matrix row "Replayed history") | A§10, S3-T13 | Automated |
-| TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction` | Synthetic tickers constructed for it | A§10, S3-T13 | Deferred: the fixture universe gives 1 buy and 2 sells; reshaping it changes the golden hashes (GATE_DEBT GD-021) |
-| TS-DEP-037 | `it_systemd_units_and_install_script_pass_shellcheck_and_unit_verify` | Single host path | A§10 | Deferred |
+| TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction`, `ci_e2e_stack_seeds_the_demo_matrix_watchlist_and_expects_exact_counts` | Demo-only fixture tickers (DBA, DEH, DMF buys; DFJ, DAB sells; outside the golden universe) give exactly 3 buys and 2 sells, DEH inside the earnings window; CI e2e seeds the demo watchlist and `ui/tests/e2e/stack/us001-today.spec.ts` asserts the exact picks; `tests/integration/test_demo_latest_run.py` | A§10, S3-T13, GD-021, GD-025, S9 | Automated |
+| TS-DEP-037 | `unit_systemd_units_and_install_script_pass_shellcheck_and_unit_verify`, `unit_install_script_passes_shellcheck`, `unit_systemd_analyze_verify_passes_on_installed_units` | Single host path | A§10 | Automated (`tests/unit/test_systemd_units.py`; `systemd-analyze verify` runs where available, i.e. the ubuntu CI runner, and is skipped on macOS); manual: a real host install, `sudo scripts/install.sh`, then `systemctl list-timers supertrends-daily.timer` and `curl localhost:8080/readyz`; manual result: pending owner (owner checklist #7 covers the host install) |
+| TS-DEP-960 | `unit_systemd_api_service_runs_serve_as_unprivileged_user_from_env_file` | `supertrends.service` | A§10 | Automated |
+| TS-DEP-961 | `unit_systemd_daily_service_is_oneshot_run_daily` | `supertrends-daily.service` | A§10 | Automated |
+| TS-DEP-962 | `unit_systemd_timer_matches_publication_schedule` | `Mon..Fri 17:30 America/New_York` equals the CronJob `30 17 * * 1-5` | A§10, FR-905 | Automated |
+| TS-DEP-963 | `unit_systemd_services_carry_the_hardening_directives`, `unit_systemd_units_hold_no_secrets_and_have_spdx` | NoNewPrivileges, ProtectSystem=strict and more; no secrets in units | A§10 | Automated |
+| TS-DEP-964 | `unit_install_script_writes_0600_env_file_units_and_is_idempotent` | Re-run keeps the edited env file; ExecStart follows the prefix | A§10 | Automated |
+| TS-DEP-965 | `unit_install_script_uninstall_keeps_env_and_removes_units`, `unit_install_script_without_wheel_fails_clearly` | Uninstall and missing wheel | A§10 | Automated |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
 | TS-DEP-040 | `unit_scripts_stoke_inventory_is_read_only_only_get_commands_issued` | Read-only | S0-T10 | Automated |
@@ -1761,68 +1801,77 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual (passed 2026-12-01 at f268610: setup, image, kind-up, kind-load, helm-install, helm-test 2/2, smoke 13 passed, kind-down) |
 | TS-DEP-224 | `tests/unit/test_release_publishing.py::test_every_workflow_running_helm_lint_installs_kubeconform_first` | Every workflow job that runs `make helm-lint` installs a pinned, checksum-verified kubeconform first (the first staging push failed `release-chart` without it) | ADR-114, S8-T03 | Automated |
 | TS-DEP-225 | `tests/unit/test_release_publishing.py::test_runtime_image_applies_debian_security_updates_before_dropping_root` | The runtime stage runs `apt-get update && apt-get upgrade -y` and clears the lists before `USER`, so fixed Debian CVEs do not fail the pre-push Trivy gate | ADR-113, S8-T03 | Automated |
+| TS-DEP-650 | `it_demo_latest_run_holds_every_matrix_case` | Demo latest run: one ticker per regime, a fresh flip within 5 bars, a divergence, a Fibonacci hold, a breakout and FXZ excluded `no_data`; `make demo-verify` checks the same cases on the API | A§10, GD-021, GD-026, S9 | Automated |
+| TS-DEP-651 | `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data` | Demo-only symbols come from `FixtureUniverse.demo_symbols()`, never from `symbols()`, so the 14 golden symbols and their hashes are untouched; the demo watchlist holds them plus FXZ | A§10, GD-021, S9 | Automated |
+| TS-DEP-652 | `compose_demo_llm_mock_writes_narratives_with_one_forced_fallback` | `docker-compose.demo.yml` runs the `llm-mock` service from the same image (no key, no published port), points app, worker and seed at it, and forces DAB to fail | A§10, GD-020, GD-026, S9 | Automated |
+| TS-DEP-900 | `tests/unit/test_release_publishing.py::test_release_workflows_log_cosign_into_ghcr_before_signing` (with `test_cosign_login_detection_rejects_helm_registry_login`) | Each release job logs into ghcr.io where cosign reads credentials (`docker/login-action` or `cosign`/`docker login`) before `cosign sign`; `helm registry login` alone does not count (the first staging `release-chart` failed `UNAUTHORIZED`) | ADR-113, ADR-114 | Automated |
+| TS-DEP-901 | `tests/unit/test_upgrade_airgap.py::test_upgrade_script_asserts_safe_rollback_when_previous_readiness_is_strict` (with `test_current_readiness_carries_the_marker_the_upgrade_script_detects`) | A previous ref without `schema_ahead` handling plus a migration change: rollback without `--wait`, old pod started and not restarted, its `/readyz` 503 `migrations_behind`, a current pod still Ready, smoke green, schema unchanged; otherwise the full rollback; run on kind by the `kind-upgrade` job | ADR-117, ADR-133 | Automated |
+| TS-DEP-902 | `tests/unit/test_chart_full.py::test_unit_chart_secret_values_are_ignored_by_the_gpu_scan` | The TS-DEP-009 GPU scan blanks Secret `data` and `stringData` values first (a random password once contained "gpu") | NFR-005, A§10 | Automated |
 
 ### 10.17 Security (TS-SEC)
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-SEC-001 | `it_security_no_outbound_connection_except_configured_provider_and_llm_mocks` | App run with egress blocked except mocks; any other connection attempt fails the test | NFR-008, A§9 | Deferred |
-| TS-SEC-002 | `it_security_no_third_party_telemetry_in_ui_bundle_or_api` | Scan built UI for external hosts; CSP `connect-src 'self'` | NFR-008 | Deferred |
-| TS-SEC-003 | `unit_security_api_key_never_in_logs_errors_or_provider_calls` | Key redaction | NFR-009, S1-T04 | Deferred |
+| TS-SEC-001 | `it_security_no_outbound_connection_except_configured_provider_and_llm_mocks` | App run with egress blocked except mocks; any other connection attempt fails the test | NFR-008, A§9 | Automated |
+| TS-SEC-002 | `it_security_no_third_party_telemetry_in_ui_bundle_or_api` | Scan built UI for external hosts; CSP `connect-src 'self'` | NFR-008 | Automated |
+| TS-SEC-003 | `unit_security_api_key_never_in_logs_errors_or_provider_calls` | Key redaction Covered by `unit_provider_massive_key_never_in_logs_even_when_vendor_echoes_url`, `unit_provider_massive_key_never_in_exception_when_vendor_echoes_url`, and `unit_alternate_key_never_leaks_into_repr_status_errors_or_logs`. | NFR-009, S1-T04 | Automated |
 | TS-SEC-004 | `unit_security_structlog_processor_redacts_known_secret_fields` | Redaction processor | NFR-009 | Automated |
-| TS-SEC-005 | `contract_security_no_api_response_contains_secret_value` | Walk all endpoint responses with seeded secrets in the environment | NFR-009 | Deferred |
+| TS-SEC-005 | `contract_security_no_api_response_contains_secret_value` | Walk all endpoint responses with seeded secrets in the environment | NFR-009 | Automated |
 | TS-SEC-006 | `it_security_metrics_output_contains_no_secret_value` | `/metrics` scan | NFR-009 | Automated |
 | TS-SEC-007 | `unit_security_token_compare_uses_constant_time_function` | `hmac.compare_digest` | A§9 | Automated |
-| TS-SEC-008 | `unit_security_input_validation_symbol_regex_dates_pagination_bounds` | Parameter validation | A§9 | Deferred |
-| TS-SEC-009 | `unit_security_llm_and_provider_base_urls_from_config_only` | SSRF | A§9 | Deferred |
-| TS-SEC-010 | `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere` | Single source of truth | A§9 | Deferred |
-| TS-SEC-011 | `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` | Surface matrix test, a surface without it is a p0 bug | A§9, Impl. Notes 20 | Deferred |
-| TS-SEC-012 | `unit_security_no_output_field_for_position_size_options_leverage_or_orders` | Schema scan | A§9 | Deferred |
-| TS-SEC-013 | `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` | Hard boundary | A§9 | Deferred |
-| TS-SEC-014 | `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` | Schema scan | A§9 | Deferred |
-| TS-SEC-015 | `it_security_gitleaks_full_history_scan_reports_no_findings` | CI gate | A§9, S9-T01 | Deferred |
+| TS-SEC-008 | `unit_security_input_validation_symbol_regex_dates_pagination_bounds` | Parameter validation | A§9 | Automated |
+| TS-SEC-009 | `unit_security_llm_and_provider_base_urls_from_config_only` | SSRF | A§9 | Automated |
+| TS-SEC-010 | `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere` | Single source of truth | A§9 | Automated |
+| TS-SEC-011 | `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` | Surface matrix test, a surface without it is a p0 bug | A§9, Impl. Notes 20 | Automated |
+| TS-SEC-012 | `unit_security_no_output_field_for_position_size_options_leverage_or_orders` | Schema scan | A§9 | Automated |
+| TS-SEC-013 | `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` | Hard boundary | A§9 | Automated |
+| TS-SEC-014 | `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` | Schema scan | A§9 | Automated |
+| TS-SEC-015 | `it_security_gitleaks_full_history_scan_reports_no_findings` | CI gate Skips locally when `gitleaks` is not installed; CI runs the full-history scan in `ci / lint-and-typecheck`. | A§9, S9-T01 | Automated |
 | TS-SEC-016 | `it_security_pip_audit_and_npm_audit_no_high_or_critical` | Dependency audit | A§9, S0-T05 | Automated |
 | TS-SEC-017 | `it_security_license_script_fails_on_gpl_agpl_sspl_or_unknown` | Dependency licenses | A§9, S0-T08 | Automated |
 | TS-SEC-018 | `it_security_spdx_header_check_fails_on_source_file_without_header` | SPDX | A§9, S0-T08 | Automated |
-| TS-SEC-019 | `it_security_cla_check_blocks_pr_from_non_owner_without_signed_cla` | CLA | A§9, S0-T08 | Skipped: needs a real fork PR from a second GitHub account; manual: open a PR from a test account with no CLA and confirm the check blocks, then sign and confirm it passes |
-| TS-SEC-020 | `unit_security_docs_and_package_metadata_never_say_open_source` | Wording scan for README, docs, UI, package metadata, topics | A§9 | Deferred |
-| TS-SEC-021 | `unit_security_docs_contain_no_em_dash_or_hype_words` | Style lint for files written by the agent | Impl. Notes 19 | Deferred |
-| TS-SEC-022 | `unit_security_docs_contain_no_certainty_language_about_markets` | Banned phrase list over UI copy and templates | Impl. Notes 19 | Deferred |
-| TS-SEC-023 | `unit_security_recorded_fixtures_contain_no_real_vendor_prices_or_keys` | Fixture scrub check | A§9 | Deferred |
-| TS-SEC-024 | `unit_security_repo_has_no_committed_published_picks_or_run_output` | Scan for run output files | A§9 | Deferred |
-| TS-SEC-025 | `it_security_networkpolicy_default_deny_with_only_documented_allow_rules` | Render check | A§9 | Deferred |
-| TS-SEC-026 | `it_security_networkpolicy_enforced_on_stoke_cni` | Enforcement depends on the CNI | A§9 | Skipped: depends on the cluster CNI, only checkable on Stoke; manual: from a test pod in the namespace attempt a connection that policy should block and confirm failure |
-| TS-SEC-027 | `it_security_host_header_not_in_allowed_hosts_rejected_with_421_or_400` | Allowed hosts | A§9 | Deferred |
-| TS-SEC-028 | `it_security_default_profiles_have_no_public_loadbalancer_service` | Render check | A§9 | Deferred |
-| TS-SEC-029 | `it_security_secrets_only_via_existing_secret_env_not_values_files` | Chart render | NFR-009, A§9 | Deferred |
-| TS-SEC-030 | `it_security_env_example_lists_names_with_empty_values_and_env_files_ignored` | `.env.example` | A§9 | Deferred |
-| TS-SEC-031 | `it_security_base_images_pinned_by_digest_and_actions_pinned_by_sha` | Supply chain | A§9 | Deferred |
-| TS-SEC-032 | `it_security_workflow_permissions_minimal_per_job_fork_prs_no_secrets` | CI hygiene | A§9 | Deferred |
-| TS-SEC-033 | `it_security_write_endpoints_rate_limit_burst_returns_429_then_recovers` | Rate limit | A§9 | Deferred |
-| TS-SEC-034 | `it_security_llm_prompt_and_provider_strings_excluded_from_prompt_no_injection_path` | Duplicate coverage at integration level | A§9 | Deferred |
-| TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Deferred |
-| TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md` |
+| TS-SEC-019 | `it_security_cla_check_blocks_pr_from_non_owner_without_signed_cla` | CLA | A§9, S0-T08 | Skipped: needs a real fork PR from a second GitHub account; manual: open a PR from a test account with no CLA and confirm the check blocks, then sign and confirm it passes; manual result: pending owner (owner checklist #19) |
+| TS-SEC-020 | `unit_security_docs_and_package_metadata_never_say_open_source` | Wording scan for README, docs, UI, package metadata, topics | A§9 | Automated |
+| TS-SEC-021 | `unit_security_docs_contain_no_em_dash_or_hype_words` | Style lint for files written by the agent | Impl. Notes 19 | Automated |
+| TS-SEC-022 | `unit_security_docs_contain_no_certainty_language_about_markets` | Banned phrase list over UI copy and templates | Impl. Notes 19 | Automated |
+| TS-SEC-023 | `unit_security_recorded_fixtures_contain_no_real_vendor_prices_or_keys` | Fixture scrub check | A§9 | Automated |
+| TS-SEC-024 | `unit_security_repo_has_no_committed_published_picks_or_run_output` | Scan for run output files | A§9 | Automated |
+| TS-SEC-025 | `it_security_networkpolicy_default_deny_with_only_documented_allow_rules` | Render check | A§9 | Automated |
+| TS-SEC-026 | `it_security_networkpolicy_enforced_on_stoke_cni` | Enforcement depends on the CNI | A§9 | Skipped: depends on the cluster CNI, only checkable on Stoke; manual: from a test pod in the namespace attempt a connection that policy should block and confirm failure; manual result: pending owner (needs the Stoke cluster, see `docs/SECURITY_REVIEW.md` owner-only items) |
+| TS-SEC-027 | `it_security_host_header_not_in_allowed_hosts_rejected_with_421_or_400` | Allowed hosts Covered by `test_api_host_allowlist_rejects_foreign_host_with_421` in `tests/unit/test_api_observability.py`. | A§9 | Automated |
+| TS-SEC-028 | `it_security_default_profiles_have_no_public_loadbalancer_service` | Render check | A§9 | Automated |
+| TS-SEC-029 | `it_security_secrets_only_via_existing_secret_env_not_values_files` | Chart render | NFR-009, A§9 | Automated |
+| TS-SEC-030 | `it_security_env_example_lists_names_with_empty_values_and_env_files_ignored` | `.env.example` | A§9 | Automated |
+| TS-SEC-031 | `it_security_base_images_pinned_by_digest_and_actions_pinned_by_sha` | Supply chain | A§9 | Automated |
+| TS-SEC-032 | `it_security_workflow_permissions_minimal_per_job_fork_prs_no_secrets` | CI hygiene | A§9 | Automated |
+| TS-SEC-033 | `it_security_write_endpoints_rate_limit_burst_returns_429_then_recovers` | Rate limit Covered by `test_contract_api_write_endpoints_rate_limited_returns_429_with_retry_after` in `tests/unit/test_api_watchlist.py` and the MCP and limiter checks in `tests/unit/test_api_write_rate_limit.py`. | A§9 | Automated |
+| TS-SEC-034 | `it_security_llm_prompt_and_provider_strings_excluded_from_prompt_no_injection_path` | Duplicate coverage at integration level | A§9 | Automated |
+| TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Automated |
+| TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md`; manual result: performed 2026-12-01 by the S9-T01 author, every Security Guidelines subsection has an evidence row in `docs/SECURITY_REVIEW.md` |
 | TS-SEC-037 | `unit_network_outbound_connection_attempt_fails_blocked` | Unit tests run with sockets disabled (`pytest-socket`: `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1`); an outbound connection raises `SocketConnectBlockedError`, loopback still works | A§7, Sprint 1 checklist, S1-T02 | Automated |
 | TS-SEC-038 | `unit_security_headers_on_every_response_including_api_probe_and_error_responses` | CSP (exact string), nosniff, Referrer-Policy, COOP, Permissions-Policy on UI, API, 404, and 421 responses | A§6.1, A§9, S4-T07 | Automated |
 | TS-SEC-039 | `unit_security_csp_forbids_inline_script_and_style_and_external_connect` | The CSP has no `unsafe-inline`, `unsafe-eval`, or wildcard source; `connect-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'` | A§9, S4-T07 | Automated |
 | TS-SEC-040 | `it_security_built_index_html_has_no_inline_script_or_style` | When `ui/dist/index.html` exists (after `npm run build`), it holds no inline `<script>`, `<style>`, `style=`, or `on*=` handler | A§9, S4-T07 | Automated |
+| TS-SEC-800 | `contract_security_no_api_response_contains_secret_value` | Companion checks in `tests/unit/test_security_secrets_walk.py`: `/metrics` after traffic, Settings repr and dump, committed templates hold no seeded secret | NFR-009, S9-T01 | Automated |
+| TS-SEC-801 | `unit_security_write_rate_limiter_allows_burst_then_reports_retry_after` | Per-client token bucket allows the burst, then returns Retry-After seconds, keeps clients separate, and refills with time; unauthorized `/mcp` calls draw from the same bucket | A§9, FR-805, S9-T01 | Automated |
 
 ### 10.18 Accessibility (TS-A11Y)
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | axe run on `/`, `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, `/settings`, `/date/:date` | NFR-011, S4 checklist | Deferred |
-| TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same in light theme | NFR-011 | Deferred |
+| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | Playwright mocked project, `ui/tests/e2e/mocked/a11y.spec.ts`; @axe-core/playwright, wcag2a/2aa/21a/21aa/22aa tags, one test per route, zero serious or critical (real layout, so color-contrast is checked) | NFR-011, S4 checklist | Automated |
+| TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same spec with `supertrends.ui` theme set to light; asserts `data-theme="light"` | NFR-011 | Automated |
 | TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs (WCAG relative luminance in `ui/src/lib/contrast.ts`, pairs from DESIGN 2.1, 2.2 and 2.5, with a negative control); `ui/src/styles/tokens.test.ts`. jsdom does not lay out or paint, so axe in vitest cannot compute contrast; the token pairs are checked here and rendered contrast is left to the Playwright axe runs (TS-A11Y-001, TS-A11Y-002) | NFR-011, S4-T01 | Automated |
-| TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | Grayscale screenshot check | NFR-011 | Deferred |
-| TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Non-color encoding | NFR-011 | Deferred |
-| TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | ARIA | NFR-011 | Deferred |
-| TS-A11Y-007 | `e2e_a11y_keyboard_only_navigation_reaches_every_interactive_element` | Tab order | NFR-011 | Deferred |
-| TS-A11Y-008 | `e2e_a11y_focus_visible_on_all_controls_and_chart_keyboard_reachable` | Focus | NFR-011, S4-T04 | Deferred |
-| TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table alternative | NFR-011, S4-T04 | Deferred |
-| TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | Announcements | NFR-011 | Deferred |
-| TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | `prefers-reduced-motion` | NFR-011 | Deferred |
-| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Zoom | NFR-011 | Deferred |
+| TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | DOM check: buy and sell badges carry different words and different glyph geometry; page stays legible under `filter: grayscale(1)` | NFR-011 | Automated |
+| TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Ribbon `aria-label` names direction and the flip; cell heights differ for up and down | NFR-011 | Automated |
+| TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | Dial `role="img"` label reads score, "out of 100" and the band in words (defect fixed: PickCard passed `strong_buy` raw; now `Strong Buy`); unit `PickCard.test.tsx` | NFR-011 | Automated |
+| TS-A11Y-007 | `e2e_a11y_keyboard_only_navigation_reaches_every_interactive_element` | Tab through six routes; every visible interactive control in `main` takes focus (radio groups and roving-tabindex members count once) | NFR-011 | Automated |
+| TS-A11Y-008 | `e2e_a11y_focus_visible_on_all_controls_and_chart_keyboard_reachable` | Every focused control on Ticker matches `:focus-visible` with a 2px outline or shadow; chart region focus and End key | NFR-011, S4-T04 | Automated |
+| TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table view row count and newest-row values equal the bars payload | NFR-011, S4-T04 | Automated |
+| TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | 500 response shows `role="alert"`; empty picks render a `role="status"` region | NFR-011 | Automated |
+| TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | With `reducedMotion: reduce` no element has a running animation or transition | NFR-011 | Automated |
+| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Root font-size 200%: heading, disclaimer and nav links visible, no horizontal page overflow on six routes (defect fixed: the Ticker factor table did not wrap) | NFR-011 | Automated |
+| TS-A11Y-930 | `e2e_a11y_axe_negative_control_flags_seeded_contrast_and_label_violations` | Seeds a low-contrast paragraph and an unnamed button; the axe helper must report `color-contrast` and `button-name`, proving TS-A11Y-001 and 002 can fail | NFR-011, S9-T04 | Automated |
 | TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR |
 | TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
@@ -1846,8 +1895,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | MCP and harnesses | TS-MCP | 20 |
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
-| Security | TS-SEC | 37 |
-| Accessibility | TS-A11Y | 14 |
+| Security | TS-SEC | 42 |
+| Accessibility | TS-A11Y | 15 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
 

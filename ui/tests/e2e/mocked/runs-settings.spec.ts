@@ -93,6 +93,7 @@ test("TS-UI-033 Runs and Settings show error states with Retry", async ({ page }
   await mockApi(page, {
     "GET /api/v1/runs": { status: 500, body: buildProblem({ detail: "boom" }) },
     "GET /api/v1/config/scoring": { status: 500, body: buildProblem({ detail: "no config" }) },
+    "GET /api/v1/status": { status: 500, body: buildProblem({ detail: "no status" }) },
   });
   await page.goto("/runs");
   await expect(page.getByRole("alert")).toContainText("Could not load run history");
