@@ -159,6 +159,19 @@ class McpHttpEndpoint:
             await response(scope, receive, send)
             return
         if not _authorized(scope, self._settings):
+            limiter = getattr(self._app.state, "write_limiter", None)
+            client = scope.get("client")
+            retry_after = int(limiter.check(client[0] if client else "unknown")) if limiter else 0
+            if retry_after:
+                limited = problem_response(
+                    scope,
+                    429,
+                    "rate-limited",
+                    "Too many write requests. Retry later.",
+                    headers={"Retry-After": str(retry_after)},
+                )
+                await limited(scope, receive, send)
+                return
             response = problem_response(
                 scope,
                 401,
