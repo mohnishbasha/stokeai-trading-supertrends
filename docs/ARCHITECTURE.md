@@ -2211,7 +2211,7 @@ seed:
 
 Additional chart templates: `deployment-worker.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). As built (S8-T01), the llm mock (`llmMock`, `deployment-llm-mock.yaml`, `service-llm-mock.yaml`, `supertrends-llm-mock`) is deferred: ADR-112.
 
-As built in Sprint 8 (S8-T07): `docs/DEPLOYMENT.md` is the operator guide produced from this section. It has eleven parts: local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), with a verification command for every step. Each command in its `bash` blocks is either run by a CI workflow as written (a `make` target a workflow invokes, or the same text in a workflow), annotated `# ci: <path>` with the workflow, test, or script that runs it in CI, or marked `# owner, cluster only`. `tests/unit/test_deployment_doc.py` enforces this, together with the required sections, the ordered kind sequence (`make setup`, `image`, `kind-up`, `kind-load`, `helm-install`, `helm-test`, `smoke`, `kind-down`, matching the `ci / kind-e2e` job), the owner-only marking of every `kubectl`, `helm`, and `flux` command against Stoke, and the absence of digests, addresses, and secret values. `make dev` is still a stub, so the guide uses Compose and the demo for native development. When a command, target, or workflow in this section changes, update the guide in the same pull request.
+As built in Sprint 8 (S8-T07): `docs/DEPLOYMENT.md` is the operator guide produced from this section. It has eleven parts: local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), with a verification command for every step. Each command in its `bash` blocks is either run by a CI workflow as written (a `make` target a workflow invokes, or the same text in a workflow), annotated `# ci: <path>` with the workflow, test, or script that runs it in CI, or marked `# owner, cluster only`. `tests/unit/test_deployment_doc.py` enforces this, together with the required sections, the ordered kind sequence (`make setup`, `image`, `kind-up`, `kind-load`, `helm-install`, `helm-test`, `smoke`, `kind-down`, matching the `ci / kind-e2e` job), the owner-only marking of every `kubectl`, `helm`, and `flux` command against Stoke, and the absence of digests, addresses, and secret values. When a command, target, or workflow in this section changes, update the guide in the same pull request.
 
 ### 10.1 Overview
 This section is mandatory and explicit. `docs/ARCHITECTURE.md` must mirror it, and Sprint 8 produces `docs/DEPLOYMENT.md` from it. The root `Makefile` is the only documented way to build and deploy.
@@ -2223,7 +2223,7 @@ Super Trends is a server product with a web UI, not a desktop app. "Local binary
 
 Create this in Sprint 0 (S0-T03). Targets not yet implementable print a notice and exit 0 until their sprint.
 
-As built Sprint 9: every target in the Makefile is implemented except `make dev`, which still prints "make dev: not available until Sprint 1" and exits 0. Use `make up` or `make demo` for a running stack, or run the commands in section 10.4 by hand. This is a known gap.
+As built Sprint 9 (S9-T05): every target in the Makefile is implemented. `make dev` runs `scripts/dev.sh` (section 10.4) and `make dev-down` removes its Postgres container and volume.
 
 ```makefile
 SHELL := /bin/bash
@@ -2412,14 +2412,14 @@ make check && make test
 **Native run for development**
 
 ```bash
-make dev                         # Postgres and an LLM mock in Compose, API on :8080 with reload, UI on :5173
+make dev                         # Postgres in Compose; LLM mock, API (reload) on :8080 and UI on :5173 on the host
 uv run supertrends ingest              # fixture provider by default
 uv run supertrends run daily
 curl -fsS localhost:8080/api/v1/recommendations/latest | jq '.buys[].ticker, .sells[].ticker'
 uv run supertrends today
 ```
 
-As built Sprint 9: `make dev` is still a notice and does nothing. Start Postgres yourself (or use `make up`) and run the other commands above.
+As built Sprint 9 (S9-T05): `scripts/dev.sh` starts Postgres from `deploy/compose/docker-compose.dev.yml` (bound to 127.0.0.1, port `DEV_PG_PORT`, default 55432), runs `supertrends db migrate`, then starts the LLM mock, the API with `--reload` on 127.0.0.1 (`DEV_API_PORT`, default 8080) and the Vite dev server, which proxies `/api` to `SUPERTRENDS_DEV_API_URL`. Fixture providers are used and no key is needed. Ctrl-C stops the host processes; `make dev-down` removes the database.
 
 **Native install of the release CLI**
 
@@ -2969,7 +2969,7 @@ check "$(awk '/^appVersion:/{print $2}' deploy/helm/stokeai-supertrends/Chart.ya
 echo "All versions consistent: $CANONICAL"
 ```
 
-Runs in CI on every PR to `staging` and `main`. Files that do not exist yet in early sprints are skipped with a guard you add, and the guard is removed in the sprint that creates the file. As built Sprint 9: `scripts/check-versions.sh` still carries the `integrations/pi` and chart guards, which are now always true because both files exist.
+Runs in CI on every PR to `staging` and `main`. Files that do not exist yet in early sprints are skipped with a guard you add, and the guard is removed in the sprint that creates the file. As built Sprint 9: every file exists, so `scripts/check-versions.sh` has no guards left.
 
 ### 10.12 Version bump process
 

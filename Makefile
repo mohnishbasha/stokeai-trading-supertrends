@@ -46,7 +46,7 @@ BUILD_ARGS := --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) --buil
 export IMAGE VERSION DEMO_PORT
 
 .DEFAULT_GOAL := help
-.PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
+.PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
         stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
@@ -92,8 +92,11 @@ coverage: ## Coverage with thresholds
 narrative-eval: ## Live narrative evaluation against SUPERTRENDS_LLM_BASE_URL and SUPERTRENDS_LLM_MODEL
 	uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)
 
-dev: ## Native dev: Postgres in Compose, API and UI on the host with reload
-	@echo "make dev: not available until Sprint 1"
+dev: ## Native dev: Postgres in Compose, LLM mock, API (reload) and UI on the host
+	./scripts/dev.sh
+
+dev-down: ## Stop the make dev Postgres and remove its volume
+	docker compose -f deploy/compose/docker-compose.dev.yml down -v
 
 up: ## Run the built image with Compose
 	docker compose -f deploy/compose/docker-compose.local.yml up -d --wait

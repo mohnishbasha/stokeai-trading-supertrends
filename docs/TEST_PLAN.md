@@ -1801,6 +1801,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual (passed 2026-12-01 at f268610: setup, image, kind-up, kind-load, helm-install, helm-test 2/2, smoke 13 passed, kind-down) |
 | TS-DEP-224 | `tests/unit/test_release_publishing.py::test_every_workflow_running_helm_lint_installs_kubeconform_first` | Every workflow job that runs `make helm-lint` installs a pinned, checksum-verified kubeconform first (the first staging push failed `release-chart` without it) | ADR-114, S8-T03 | Automated |
 | TS-DEP-225 | `tests/unit/test_release_publishing.py::test_runtime_image_applies_debian_security_updates_before_dropping_root` | The runtime stage runs `apt-get update && apt-get upgrade -y` and clears the lists before `USER`, so fixed Debian CVEs do not fail the pre-push Trivy gate | ADR-113, S8-T03 | Automated |
+| TS-DEP-227 | `tests/unit/test_make_dev.py` (5 tests) | `make dev` runs `scripts/dev.sh` (strict, executable, shellcheck clean): Postgres only in `docker-compose.dev.yml`, pinned by digest and bound to 127.0.0.1; migrate before the LLM mock, the API with `--reload` and the UI; Vite proxies to `SUPERTRENDS_DEV_API_URL`; `make dev-down` removes the volume. Manual: `make dev` serves `/readyz` and the UI, Ctrl-C stops it | A§10.4, S9-T05 | Automated |
 | TS-DEP-650 | `it_demo_latest_run_holds_every_matrix_case` | Demo latest run: one ticker per regime, a fresh flip within 5 bars, a divergence, a Fibonacci hold, a breakout and FXZ excluded `no_data`; `make demo-verify` checks the same cases on the API | A§10, GD-021, GD-026, S9 | Automated |
 | TS-DEP-651 | `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data` | Demo-only symbols come from `FixtureUniverse.demo_symbols()`, never from `symbols()`, so the 14 golden symbols and their hashes are untouched; the demo watchlist holds them plus FXZ | A§10, GD-021, S9 | Automated |
 | TS-DEP-652 | `compose_demo_llm_mock_writes_narratives_with_one_forced_fallback` | `docker-compose.demo.yml` runs the `llm-mock` service from the same image (no key, no published port), points app, worker and seed at it, and forces DAB to fail | A§10, GD-020, GD-026, S9 | Automated |
@@ -1894,12 +1895,12 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
-| Deployment and packaging | TS-DEP | 183 |
+| Deployment and packaging | TS-DEP | 184 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
 | Documentation | TS-DOC | 3 |
 
-As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,275 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
+As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
 
 ---
 

@@ -17,13 +17,7 @@ check() {
 }
 CHART_YAML="deploy/helm/stokeai-supertrends/Chart.yaml"
 check "$(jq -r .version ui/package.json)" "ui/package.json"
-# Guard: integrations/pi arrives in Sprint 7. Remove the guard in that sprint.
-if [[ -f integrations/pi/package.json ]]; then
-  check "$(jq -r .version integrations/pi/package.json)" "integrations/pi/package.json"
-fi
-# Guard: the chart arrives in Sprint 3. Remove the guard in that sprint.
-if [[ -f "$CHART_YAML" ]]; then
-  check "$(awk '/^version:/{print $2}' "$CHART_YAML" | tr -d '"')" "Chart.yaml version"
-  check "$(awk '/^appVersion:/{print $2}' "$CHART_YAML" | tr -d '"')" "Chart.yaml appVersion"
-fi
+check "$(jq -r .version integrations/pi/package.json)" "integrations/pi/package.json"
+check "$(awk '/^version:/{print $2}' "$CHART_YAML" | tr -d '"')" "Chart.yaml version"
+check "$(awk '/^appVersion:/{print $2}' "$CHART_YAML" | tr -d '"')" "Chart.yaml appVersion"
 echo "All versions consistent: $CANONICAL"
