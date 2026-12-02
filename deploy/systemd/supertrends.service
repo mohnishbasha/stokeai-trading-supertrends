@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+# Super Trends API and UI for a single host (no Kubernetes). Installed by scripts/install.sh.
+# Secrets live only in /etc/supertrends/supertrends.env (mode 0600), never in this file.
+[Unit]
+Description=Super Trends API and UI
+Documentation=https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/DEPLOYMENT.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=supertrends
+Group=supertrends
+EnvironmentFile=/etc/supertrends/supertrends.env
+ExecStartPre=/opt/supertrends/venv/bin/supertrends db migrate
+ExecStart=/opt/supertrends/venv/bin/supertrends serve
+Restart=on-failure
+RestartSec=5
+WorkingDirectory=/var/lib/supertrends
+StateDirectory=supertrends
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

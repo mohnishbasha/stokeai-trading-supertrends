@@ -103,7 +103,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Narrative eval | pytest, `make narrative-eval` | `tests/narrative_eval/` | CI (recorded), manual (live) | under 30 s recorded |
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
-| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/stack/a11y.spec.ts`; component axe checks in vitest | CI `e2e-tests` | under 3 min |
+| Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/mocked/a11y.spec.ts` (mocked project, runs in the `e2e-tests` job); component axe checks in vitest | CI `e2e-tests` | under 3 min |
 | Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
 
 ---
@@ -1660,7 +1660,13 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-034 | `unit_demo_mode_cannot_use_a_real_provider`, `unit_demo_seed_requires_demo_mode` | Guard: demo mode with a real provider is a configuration error; the seed refuses to run without `SUPERTRENDS_DEMO=1` | A§10, S3-T13 | Automated |
 | TS-DEP-035 | `unit_demo_seed_replays_the_last_60_sessions_in_order`, `unit_demo_seed_skips_published_dates_and_honours_days`, `unit_demo_seed_failed_run_exits_1`, `demo_verify_replayed_history_needs_60_published_days` | Seed: the last 60 XNYS sessions oldest first with trigger `demo`, resumable, a failed run exits 1; the live replay through the real orchestrator is CI job `demo` (matrix row "Replayed history") | A§10, S3-T13 | Automated |
 | TS-DEP-036 | `it_demo_latest_run_has_3_buys_2_sells_by_construction`, `ci_e2e_stack_seeds_the_demo_matrix_watchlist_and_expects_exact_counts` | Demo-only fixture tickers (DBA, DEH, DMF buys; DFJ, DAB sells; outside the golden universe) give exactly 3 buys and 2 sells, DEH inside the earnings window; CI e2e seeds the demo watchlist and `ui/tests/e2e/stack/us001-today.spec.ts` asserts the exact picks; `tests/integration/test_demo_latest_run.py` | A§10, S3-T13, GD-021, GD-025, S9 | Automated |
-| TS-DEP-037 | `it_systemd_units_and_install_script_pass_shellcheck_and_unit_verify` | Single host path | A§10 | Skipped: `deploy/systemd/` and its install script are not in the repo yet (the single-host path today is Compose, `make up`); manual: once the units exist, `shellcheck` the install script and run `systemd-analyze verify deploy/systemd/*.service deploy/systemd/*.timer` on a Linux host; manual result: not run, no units to verify; follow-up recorded in the S9-T03 PR (owner checklist #7 covers the host install) |
+| TS-DEP-037 | `unit_systemd_units_and_install_script_pass_shellcheck_and_unit_verify`, `unit_install_script_passes_shellcheck`, `unit_systemd_analyze_verify_passes_on_installed_units` | Single host path | A§10 | Automated (`tests/unit/test_systemd_units.py`; `systemd-analyze verify` runs where available, i.e. the ubuntu CI runner, and is skipped on macOS); manual: a real host install, `sudo scripts/install.sh`, then `systemctl list-timers supertrends-daily.timer` and `curl localhost:8080/readyz`; manual result: pending owner (owner checklist #7 covers the host install) |
+| TS-DEP-960 | `unit_systemd_api_service_runs_serve_as_unprivileged_user_from_env_file` | `supertrends.service` | A§10 | Automated |
+| TS-DEP-961 | `unit_systemd_daily_service_is_oneshot_run_daily` | `supertrends-daily.service` | A§10 | Automated |
+| TS-DEP-962 | `unit_systemd_timer_matches_publication_schedule` | `Mon..Fri 17:30 America/New_York` equals the CronJob `30 17 * * 1-5` | A§10, FR-905 | Automated |
+| TS-DEP-963 | `unit_systemd_services_carry_the_hardening_directives`, `unit_systemd_units_hold_no_secrets_and_have_spdx` | NoNewPrivileges, ProtectSystem=strict and more; no secrets in units | A§10 | Automated |
+| TS-DEP-964 | `unit_install_script_writes_0600_env_file_units_and_is_idempotent` | Re-run keeps the edited env file; ExecStart follows the prefix | A§10 | Automated |
+| TS-DEP-965 | `unit_install_script_uninstall_keeps_env_and_removes_units`, `unit_install_script_without_wheel_fails_clearly` | Uninstall and missing wheel | A§10 | Automated |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
 | TS-DEP-040 | `unit_scripts_stoke_inventory_is_read_only_only_get_commands_issued` | Read-only | S0-T10 | Automated |
@@ -1853,18 +1859,19 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | axe run on `/`, `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, `/settings`, `/date/:date` | NFR-011, S4 checklist | Deferred |
-| TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same in light theme | NFR-011 | Deferred |
+| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | Playwright mocked project, `ui/tests/e2e/mocked/a11y.spec.ts`; @axe-core/playwright, wcag2a/2aa/21a/21aa/22aa tags, one test per route, zero serious or critical (real layout, so color-contrast is checked) | NFR-011, S4 checklist | Automated |
+| TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same spec with `supertrends.ui` theme set to light; asserts `data-theme="light"` | NFR-011 | Automated |
 | TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs (WCAG relative luminance in `ui/src/lib/contrast.ts`, pairs from DESIGN 2.1, 2.2 and 2.5, with a negative control); `ui/src/styles/tokens.test.ts`. jsdom does not lay out or paint, so axe in vitest cannot compute contrast; the token pairs are checked here and rendered contrast is left to the Playwright axe runs (TS-A11Y-001, TS-A11Y-002) | NFR-011, S4-T01 | Automated |
-| TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | Grayscale screenshot check | NFR-011 | Deferred |
-| TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Non-color encoding | NFR-011 | Deferred |
-| TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | ARIA | NFR-011 | Deferred |
-| TS-A11Y-007 | `e2e_a11y_keyboard_only_navigation_reaches_every_interactive_element` | Tab order | NFR-011 | Deferred |
-| TS-A11Y-008 | `e2e_a11y_focus_visible_on_all_controls_and_chart_keyboard_reachable` | Focus | NFR-011, S4-T04 | Deferred |
-| TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table alternative | NFR-011, S4-T04 | Deferred |
-| TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | Announcements | NFR-011 | Deferred |
-| TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | `prefers-reduced-motion` | NFR-011 | Deferred |
-| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Zoom | NFR-011 | Deferred |
+| TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | DOM check: buy and sell badges carry different words and different glyph geometry; page stays legible under `filter: grayscale(1)` | NFR-011 | Automated |
+| TS-A11Y-005 | `e2e_a11y_trend_ribbon_has_text_alternative_for_direction_changes` | Ribbon `aria-label` names direction and the flip; cell heights differ for up and down | NFR-011 | Automated |
+| TS-A11Y-006 | `e2e_a11y_score_dial_exposes_value_and_band_to_assistive_tech` | Dial `role="img"` label reads score, "out of 100" and the band in words (defect fixed: PickCard passed `strong_buy` raw; now `Strong Buy`); unit `PickCard.test.tsx` | NFR-011 | Automated |
+| TS-A11Y-007 | `e2e_a11y_keyboard_only_navigation_reaches_every_interactive_element` | Tab through six routes; every visible interactive control in `main` takes focus (radio groups and roving-tabindex members count once) | NFR-011 | Automated |
+| TS-A11Y-008 | `e2e_a11y_focus_visible_on_all_controls_and_chart_keyboard_reachable` | Every focused control on Ticker matches `:focus-visible` with a 2px outline or shadow; chart region focus and End key | NFR-011, S4-T04 | Automated |
+| TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table view row count and newest-row values equal the bars payload | NFR-011, S4-T04 | Automated |
+| TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | 500 response shows `role="alert"`; empty picks render a `role="status"` region | NFR-011 | Automated |
+| TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | With `reducedMotion: reduce` no element has a running animation or transition | NFR-011 | Automated |
+| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Root font-size 200%: heading, disclaimer and nav links visible, no horizontal page overflow on six routes | NFR-011 | Automated |
+| TS-A11Y-930 | `e2e_a11y_axe_negative_control_flags_seeded_contrast_and_label_violations` | Seeds a low-contrast paragraph and an unnamed button; the axe helper must report `color-contrast` and `button-name`, proving TS-A11Y-001 and 002 can fail | NFR-011, S9-T04 | Automated |
 | TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR |
 | TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
@@ -1889,7 +1896,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
 | Security | TS-SEC | 42 |
-| Accessibility | TS-A11Y | 14 |
+| Accessibility | TS-A11Y | 15 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
 
