@@ -1183,6 +1183,144 @@
         "title": "HistogramBinOut",
         "type": "object"
       },
+      "HistoryPickOut": {
+        "description": "A day the ticker was a published pick; a horizon not yet measured is null.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "entry_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Price"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrackRecordOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "side",
+          "rank",
+          "recommendation_id",
+          "entry_price",
+          "outcomes"
+        ],
+        "title": "HistoryPickOut",
+        "type": "object"
+      },
+      "HistoryScoreOut": {
+        "description": "One day of a ticker's score; an excluded day has a null score, band and confidence.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "display_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Score"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "run_id",
+          "display_score",
+          "band",
+          "confidence",
+          "regime",
+          "status"
+        ],
+        "title": "HistoryScoreOut",
+        "type": "object"
+      },
       "Invalidation": {
         "description": "The level that invalidates the pick and the rule.",
         "properties": {
@@ -2906,6 +3044,41 @@
         "title": "Thresholds",
         "type": "object"
       },
+      "TickerHistoryResponse": {
+        "description": "`GET /api/v1/tickers/{symbol}/history`: scores and pick appearances, newest first.",
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPickOut"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryScoreOut"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "scores",
+          "picks",
+          "disclaimer"
+        ],
+        "title": "TickerHistoryResponse",
+        "type": "object"
+      },
       "TopFactor": {
         "description": "One of the factors that moved the score most.",
         "properties": {
@@ -4068,6 +4241,96 @@
           }
         },
         "summary": "Bars and overlays of a ticker"
+      }
+    },
+    "/api/v1/tickers/{symbol}/history": {
+      "get": {
+        "description": "Scores and pick appearances in current published runs, most recent first.",
+        "operationId": "ticker_history_api_v1_tickers__symbol__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "description": "First trade date.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First trade date.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last trade date.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last trade date.",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 120,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickerHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Score history and pick appearances of a ticker"
       }
     },
     "/api/v1/track-record": {

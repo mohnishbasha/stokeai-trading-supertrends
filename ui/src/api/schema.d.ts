@@ -271,6 +271,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickers/{symbol}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Score history and pick appearances of a ticker
+         * @description Scores and pick appearances in current published runs, most recent first.
+         */
+        get: operations["ticker_history_api_v1_tickers__symbol__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/track-record": {
         parameters: {
             query?: never;
@@ -960,6 +980,58 @@ export interface components {
             to_pct: number | null;
         };
         /**
+         * HistoryPickOut
+         * @description A day the ticker was a published pick; a horizon not yet measured is null.
+         */
+        HistoryPickOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Entry Price */
+            entry_price: number | null;
+            /** Outcomes */
+            outcomes: {
+                [key: string]: components["schemas"]["TrackRecordOutcome"] | null;
+            };
+            /** Rank */
+            rank: number;
+            /** Recommendation Id */
+            recommendation_id: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+        };
+        /**
+         * HistoryScoreOut
+         * @description One day of a ticker's score; an excluded day has a null score, band and confidence.
+         */
+        HistoryScoreOut: {
+            /** Band */
+            band: string | null;
+            /** Confidence */
+            confidence: number | null;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Display Score */
+            display_score: number | null;
+            /** Regime */
+            regime: string | null;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scored" | "excluded";
+        };
+        /**
          * Invalidation
          * @description The level that invalidates the pick and the rule.
          */
@@ -1586,6 +1658,20 @@ export interface components {
             sell: number | null;
         };
         /**
+         * TickerHistoryResponse
+         * @description `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances, newest first.
+         */
+        TickerHistoryResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            /** Picks */
+            picks: components["schemas"]["HistoryPickOut"][];
+            /** Scores */
+            scores: components["schemas"]["HistoryScoreOut"][];
+            /** Ticker */
+            ticker: string;
+        };
+        /**
          * TopFactor
          * @description One of the factors that moved the score most.
          */
@@ -2196,6 +2282,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BarsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticker_history_api_v1_tickers__symbol__history_get: {
+        parameters: {
+            query?: {
+                /** @description First trade date. */
+                from?: string | null;
+                /** @description Last trade date. */
+                to?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickerHistoryResponse"];
                 };
             };
             /** @description Validation Error */

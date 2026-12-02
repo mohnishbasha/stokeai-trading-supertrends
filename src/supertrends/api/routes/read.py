@@ -454,6 +454,57 @@ def ticker_analysis(
     )
 
 
+HISTORY_LIMIT_MAX = 500
+
+
+@router.get(
+    "/tickers/{symbol}/history",
+    response_model=m.TickerHistoryResponse,
+    summary="Score history and pick appearances of a ticker",
+)
+def ticker_history(
+    symbol: Annotated[str, Path()],
+    store: StoreDep,
+    from_: Annotated[dt.date | None, Query(alias="from", description="First trade date.")] = None,
+    to: Annotated[dt.date | None, Query(description="Last trade date.")] = None,
+    limit: Annotated[int, Query(ge=1, le=HISTORY_LIMIT_MAX)] = 120,
+) -> m.TickerHistoryResponse:
+    """Scores and pick appearances in current published runs, most recent first."""
+    sym = _symbol(symbol)
+    if from_ is not None and to is not None and from_ > to:
+        raise _invalid("query", "from", "`from` must not be after `to`.")
+    if store.ticker(sym) is None:
+        raise ProblemError(404, "ticker-not-found", f"Unknown ticker: {sym}.")
+    history = store.ticker_history(sym, start=from_, end=to, limit=limit)
+    return m.TickerHistoryResponse(
+        ticker=sym,
+        scores=[
+            m.HistoryScoreOut(
+                date=s.trade_date,
+                run_id=s.run_id,
+                display_score=s.display_score,
+                band=s.band,
+                confidence=None if s.confidence is None else _confidence(s.confidence),
+                regime=s.regime,
+                status=s.status,
+            )
+            for s in history.scores
+        ],
+        picks=[
+            m.HistoryPickOut(
+                date=p.trade_date,
+                side=p.side,
+                rank=p.rank,
+                recommendation_id=p.recommendation_id,
+                entry_price=p.entry_price,
+                outcomes=_pick_out(p).outcomes,
+            )
+            for p in history.picks
+        ],
+        disclaimer=DISCLAIMER,
+    )
+
+
 def _bar_time(value: dt.date | dt.datetime) -> str:
     if isinstance(value, dt.datetime):
         return value.astimezone(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")

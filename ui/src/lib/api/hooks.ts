@@ -9,6 +9,7 @@ import type { Schemas } from "./types";
 type Query<P extends keyof paths> = paths[P] extends { get: { parameters: { query?: infer Q } } } ? NonNullable<Q> : never;
 export type RankingsParams = Query<"/api/v1/rankings">;
 export type BarsParams = Query<"/api/v1/tickers/{symbol}/bars">;
+export type HistoryParams = Query<"/api/v1/tickers/{symbol}/history">;
 export type RunsParams = Query<"/api/v1/runs">;
 export type TrackRecordParams = Query<"/api/v1/track-record">;
 
@@ -18,6 +19,7 @@ export const queryKeys = {
   rankings: (params: RankingsParams) => ["rankings", params] as const,
   analysis: (symbol: string, date?: string) => ["ticker", symbol, "analysis", date ?? "latest"] as const,
   bars: (symbol: string, params: BarsParams) => ["ticker", symbol, "bars", params] as const,
+  history: (symbol: string, params: HistoryParams) => ["ticker", symbol, "history", params] as const,
   watchlist: ["watchlist"] as const,
   status: ["status"] as const,
   runs: (params: RunsParams) => ["runs", "list", params] as const,
@@ -73,6 +75,15 @@ export function useTickerBars(symbol: string, params: BarsParams = {}) {
   return useQuery({
     queryKey: queryKeys.bars(symbol, params),
     queryFn: () => unwrap(api.GET("/api/v1/tickers/{symbol}/bars", { params: { path: { symbol }, query: params } })),
+    enabled: symbol !== "",
+    ...keep,
+  });
+}
+
+export function useTickerHistory(symbol: string, params: HistoryParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.history(symbol, params),
+    queryFn: () => unwrap(api.GET("/api/v1/tickers/{symbol}/history", { params: { path: { symbol }, query: params } })),
     enabled: symbol !== "",
     ...keep,
   });

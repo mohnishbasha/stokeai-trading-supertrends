@@ -9,6 +9,7 @@ export type RecommendationsResponse = Schemas["RecommendationsResponse"];
 export type RankingsResponse = Schemas["RankingsResponse"];
 export type RankingItem = Schemas["RankingItem"];
 export type AnalysisResponse = Schemas["AnalysisResponse"];
+export type TickerHistoryResponse = Schemas["TickerHistoryResponse"];
 export type BarsResponse = Schemas["BarsResponse"];
 export type WatchlistResponse = Schemas["WatchlistResponse"];
 export type WatchlistItem = Schemas["ItemResponse"];

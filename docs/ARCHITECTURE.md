@@ -1612,7 +1612,7 @@ Response 200:
   "disclaimer": "..."
 }
 ```
-Only current published runs are included. Errors: 404 `ticker-not-found`, 422.
+Only current published runs are included (superseded reruns never appear). `scores` includes excluded days (`status: "excluded"`, null score, band and confidence). `confidence` is an integer 0 to 100. Each `outcomes` horizon is `null` until measured, then `{"pick_pct", "benchmark_pct", "excess_pct"}` in percent (the same object as `/track-record`). `limit` applies to `scores` and to `picks` separately; `from`/`to` are inclusive trade dates (`from` after `to` is 422). Unknown parameters are 422. Errors: 404 `ticker-not-found`, 422.
 
 #### GET `/api/v1/watchlist`
 Auth: none.

@@ -322,10 +322,20 @@
   font-weight: 600;
 }
 
-/* WCAG 1.4.4: at 200% text the right rail is narrow, so headers and cells wrap instead of
-   pushing the page into horizontal scroll. */
+/* WCAG 1.4.4 and 1.4.10: the factor table scrolls inside its own region when the rail is narrow
+   (200% text, small windows), so the page never scrolls sideways. Words and numbers never break
+   mid-word; only the factor names wrap, at spaces. */
+.factor-table__scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
 .factor-table th,
 .factor-table td {
+  white-space: nowrap;
+}
+
+.factor-table tbody th[scope="row"] {
   white-space: normal;
-  overflow-wrap: anywhere;
+  min-width: 7rem;
 }

@@ -2,6 +2,7 @@
 // Copyright 2026 Serverless Ventures LLC
 import type {
   AnalysisResponse,
+  TickerHistoryResponse,
   ConfigResponse,
   Pick,
   RankingItem,
@@ -96,6 +97,19 @@ export function buildRankings(overrides: Partial<RankingsResponse> = {}): Rankin
     offset: 0,
     items: [buildRankingItem()],
     excluded: [],
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildHistory(overrides: Partial<TickerHistoryResponse> = {}): TickerHistoryResponse {
+  return {
+    ticker: "AAPL",
+    scores: [
+      { date: "2026-11-13", run_id: "run-2", display_score: 78.4, band: "Buy", confidence: 71, regime: "trending", status: "scored" },
+      { date: "2026-11-12", run_id: "run-1", display_score: 66, band: "Buy", confidence: 64, regime: "trending", status: "scored" },
+    ],
+    picks: [{ date: "2026-11-13", side: "buy", rank: 1, recommendation_id: "rec-1", entry_price: null, outcomes: { "1": null, "5": null, "10": null, "20": null } }],
     disclaimer: FIXTURE_DISCLAIMER,
     ...overrides,
   };
