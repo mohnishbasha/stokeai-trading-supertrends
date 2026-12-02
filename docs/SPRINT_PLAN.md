@@ -395,7 +395,7 @@ CRUD for one default watchlist plus named groups. Symbol validation against the 
 - [x] adding ticker 301 returns 422 (#123)
 - [x] the seed loads all 14 groups (#123)
 - [x] a symbol in three groups is stored once with three memberships (#123)
-- [ ] an unresolvable seed symbol is recorded as `unresolved` with a reason and excluded, never substituted. Not met: `000660` fails the `tickers.symbol` CHECK and is reported as "not storable" instead of being stored as `unresolved` (GD-005)
+- [x] an unresolvable seed symbol is recorded as `unresolved` with a reason and excluded, never substituted (met in Sprint 9 by #256: migration 0003 allows `watchlist_seed_unresolved` with reason `invalid_symbol_format`, so `000660` is stored as `unresolved`; GD-005 resolved)
 - [x] write endpoints require the bearer token; read endpoints do not (#123)
 
 ### S1-T08: API skeleton and observability base
@@ -420,7 +420,7 @@ All eight Sprint 1 tasks are merged to `develop` (#117 to #124, plus #127 for CI
 - [x] `supertrends ingest` on the fixture provider fills the database; a second run changes nothing (`develop` f9ffd93 on local Postgres 17, 2026-11-15: `db migrate`, `watchlist seed`, then `ingest --symbols` for the 10 fixture symbols plus SPY and QQQ, run twice. Both runs left the same row counts, 9,072 daily, 28,080 intraday, 128 fundamentals, and 20 earnings, and the same `bars_daily` checksum. Also automated as `it_cli_ingest_fills_database_and_second_run_changes_nothing`)
 - [x] Provider contract tests pass for fixture, Massive, and the alternate provider (#120, #121, #119; green on `develop`)
 - [x] Watchlist API works end to end against Postgres in CI (`integration-tests` job green on `develop` and on the `staging` promotion #129)
-- [ ] No test touches the network (CI runs with outbound network blocked for the test step). Partly met: pytest-socket blocks every non-localhost socket in all test runs (#117), but the CI test step has no OS-level outbound block (GD-003)
+- [x] No test touches the network (CI runs with outbound network blocked for the test step). Met: pytest-socket blocks every non-localhost socket in all test runs (#117), and the CI test step runs with an OS-level outbound block since #149 (GD-003 resolved)
 - [x] `make up && make smoke` pass (3 of 3 on `develop` 0304bd8 and on `staging` a6bc05d, 2026-11-15)
 - [x] Coverage thresholds met; spec docs audited (`staging` a6bc05d: Python 96% line and branch, 3,146 statements, every per-directory threshold met; audit notes in docs/RETROSPECTIVES.md)
 - [x] Retrospective written; tag `sprint-1-complete` pushed (on the `staging` promotion of this checklist)
@@ -963,13 +963,13 @@ A `/demo` route, shown only when `SUPERTRENDS_DEMO=1`, that lists every product 
 Filled in at sprint end on 2026-11-29, on the sprint-end branch `docs/s4-sprint-end`, which merges every Sprint 4 PR. #198 to #207 are merged on `develop` and every Sprint 4 issue is closed. The agent's `gh pr merge` is denied, so #210 (the `e2e-tests` fix), this branch (#208), and the promotion #209 wait on the owner (docs/OWNER_CHECKLIST.md #31, GD-022).
 
 - [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (#206, rerun on the sprint-end branch: 6 PASS, 0 FAIL, 5 SKIP for Sprint 5 to 7 rows; the screens row drives 7 screens with the banner, and `ci / demo` is green)
-- [ ] Every screen in DESIGN.md exists with loading, empty, error, and stale states (loading, empty, and error states exist on Today, Ticker, Watchlist, Runs, and Settings; the stale state, Track Record, and several Watchlist and Ticker pieces wait on API fields: GD-023, GD-024)
+- [x] Every screen in DESIGN.md exists with loading, empty, error, and stale states (met in Sprint 9 by #260: `GET /api/v1/status` drives the stale banner (TS-UI-042), shared Toast and ConfirmDialog, Watchlist seed and group management, and the pick and ranking fields (TS-UI-033); Track Record shipped in S6-T04; GD-023 and GD-024 resolved)
 - [x] e2e suite green in CI (#205: `e2e-tests` runs the mocked suite and the `make up` stories, and is green; 35 of 35 locally)
 - [x] axe reports zero serious or critical issues on every route (#205: `ui/tests/e2e/stack/a11y.spec.ts`, 8 routes in dark and light, 16 of 16 pass)
 - [x] Today screen first meaningful paint under 1.5 seconds against the kind install (measured with Playwright) (#205: `ci / kind-e2e` runs `perf.spec.ts` against the kind host port and passed in 320 ms; 240 ms against Compose)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (`build-image` and `ci / kind-e2e` green on #205; smoke on kind 11 passed, 2 skipped; on Compose with TS-DEP-149, 12 passed, 1 skipped)
 - [x] Spec docs audited (TS-DEP-149 moved from Skipped to Automated; TS-UI rows name their stack specs; no duplicate TS, ADR, or PRD ambiguity IDs; GD-017 and GD-020 updated, GD-022 to GD-025 added)
-- [ ] Retrospective written; tag `sprint-4-complete` pushed (retrospective written; the tag waits for the merges and the promotion to `staging`, GD-022)
+- [x] Retrospective written; tag `sprint-4-complete` pushed (pushed on `staging` 703dc0d on 2026-11-30 after #209; GD-022 resolved)
 
 ---
 
