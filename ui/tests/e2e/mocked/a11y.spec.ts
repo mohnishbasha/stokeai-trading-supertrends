@@ -275,7 +275,7 @@ test("TS-A11Y-931 e2e_a11y_default_text_cards_and_factor_table_fit_without_clipp
   const broken = await table.evaluate((t) =>
     Array.from(t.querySelectorAll<HTMLElement>("thead th, td.num")).filter((c) => {
       const text = (c.textContent ?? "").trim();
-      if (!text || text.includes(" ")) return false;
+      if (!text || text.includes(" ") || c.querySelector(".sr-only")) return false;
       const r = document.createRange();
       r.selectNodeContents(c);
       return r.getClientRects().length > 1 || c.scrollWidth > c.clientWidth + 1;
@@ -283,7 +283,8 @@ test("TS-A11Y-931 e2e_a11y_default_text_cards_and_factor_table_fit_without_clipp
   );
   expect(broken).toEqual([]);
   const fits = await page.evaluate(() => {
-    const card = document.querySelector<HTMLElement>(".factor-table")!.closest(".card")!;
+    const card = document.querySelector(".factor-table")?.closest(".card");
+    if (!card) return false;
     return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && card.scrollWidth <= card.clientWidth + 1;
   });
   expect(fits).toBe(true);

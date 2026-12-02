@@ -68,50 +68,52 @@ export function FactorTable({ analysis }: Props) {
   const factors = analysis.factors;
   return (
     <section aria-label="Factor table" className="card ticker-rail__section">
-      <table className="ticker-table factor-table">
-        <caption>Factors ({factors.length})</caption>
-        <thead>
-          <tr>
-            <th scope="col">Factor</th>
-            <th scope="col" className="num">
-              Score
-            </th>
-            <th scope="col" className="num">
-              Weight
-            </th>
-            <th scope="col" className="num">
-              Contribution
-            </th>
-            <th scope="col">Quality</th>
-            <th scope="col">
-              <span className="sr-only">Reasons</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {factors.map((f) => (
-            <Fragment key={f.id}>
-              <FactorRow factor={f} />
-            </Fragment>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">Composite</th>
-            <td colSpan={2} />
-            <td className="num mono">
-              <Signed value={analysis.composite} />
-            </td>
-            <td colSpan={2} />
-          </tr>
-          <tr>
-            <th scope="row">Display score</th>
-            <td colSpan={2} />
-            <td className="num mono">{formatScore(analysis.display_score)} of 100</td>
-            <td colSpan={2} />
-          </tr>
-        </tfoot>
-      </table>
+      <div className="factor-table__scroll" role="region" aria-label="Factors, scrollable" tabIndex={0}>
+        <table className="ticker-table factor-table">
+          <caption>Factors ({factors.length})</caption>
+          <thead>
+            <tr>
+              <th scope="col">Factor</th>
+              <th scope="col" className="num">
+                Score
+              </th>
+              <th scope="col" className="num">
+                Weight
+              </th>
+              <th scope="col" className="num">
+                Contribution
+              </th>
+              <th scope="col">Quality</th>
+              <th scope="col">
+                <span className="sr-only">Reasons</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {factors.map((f) => (
+              <Fragment key={f.id}>
+                <FactorRow factor={f} />
+              </Fragment>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Composite</th>
+              <td colSpan={2} />
+              <td className="num mono">
+                <Signed value={analysis.composite} />
+              </td>
+              <td colSpan={2} />
+            </tr>
+            <tr>
+              <th scope="row">Display score</th>
+              <td colSpan={2} />
+              <td className="num mono">{formatScore(analysis.display_score)} of 100</td>
+              <td colSpan={2} />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
     </section>
   );
 }
