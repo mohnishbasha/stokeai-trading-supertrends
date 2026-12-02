@@ -734,7 +734,7 @@ Lesson: the release workflows had never run end to end before `staging`. Unit te
 
 ## Sprint 9: Hardening and Release (work done 2026-12-01 to 2026-12-02)
 
-The hardening tasks (S9-T01 to T05) are implemented test-first. Issues #76, #77, #78 and #80 are closed. #79 (full QA pass) closes when #266, #267 and #268 merge. #81 (release v1.0.0) and #82 (production by digest) are owner-only: the release PR to `main` and the production Flux change need the owner (owner items 8 and 45, GD-042). The Final Gate is red only on owner-only items (GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042).
+The hardening tasks (S9-T01 to T05) are implemented test-first. Issues #76 to #80 are closed (#79 after #266, #267 and #268 merged on 2026-12-02). #81 (release v1.0.0) and #82 (production by digest) are owner-only: the release PR to `main` and the production Flux change need the owner (owner items 8 and 45, GD-042). The Final Gate is red only on owner-only items (GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042).
 
 ### What was built
 
@@ -762,7 +762,7 @@ The hardening tasks (S9-T01 to T05) are implemented test-first. Issues #76, #77,
 
 ### Tests added (counts by type)
 
-Counts are on `develop` at add9e8e (the Sprint 9 promotion), before the open PRs #266 to #270. Sprint 8's end is in parentheses.
+Counts are on `develop` at add9e8e (the Sprint 9 promotion), before #266 to #270. Sprint 8's end is in parentheses.
 
 | Type | Count | Notes |
 |---|---|---|
