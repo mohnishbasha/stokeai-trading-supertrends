@@ -176,12 +176,18 @@ def _seed(engine: Engine) -> None:
             conn.execute(sa.text(statement), params)
 
 
+_API_RESULT: dict[str, Any] = {}
+
+
 @pytest.fixture
-def api_probe(engine: Engine) -> dict[str, Any]:
-    _seed(engine)
-    result = _probe("api")
-    print(f"NFR-004/NFR-010 API probe: {json.dumps(result)}")  # noqa: T201
-    return result
+def api_probe(request: pytest.FixtureRequest) -> dict[str, Any]:
+    """Seed and probe once; both API tests read the same measurement (saves a minute of CI)."""
+    if not _API_RESULT:
+        engine = request.getfixturevalue("engine")
+        _seed(engine)
+        _API_RESULT.update(_probe("api"))
+        print(f"NFR-004/NFR-010 API probe: {json.dumps(_API_RESULT)}")  # noqa: T201
+    return dict(_API_RESULT)
 
 
 def test_it_perf_api_read_endpoints_p95_under_200ms_200_tickers_1_year_runs(
