@@ -243,7 +243,10 @@ test("TS-A11Y-012 e2e_a11y_text_resize_200_percent_no_loss_of_content", async ({
     await expect(page.getByRole("region", { name: "Disclaimer" }).first()).toBeVisible();
     // No horizontal page scroll at 1280 CSS px wide (WCAG 1.4.4 and 1.4.10 spirit) and nothing clipped.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(overflow, path).toBeLessThanOrEqual(1);
+    if (overflow > 1) {
+      const wide = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>("body *")).filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 8).map((e) => `${e.tagName.toLowerCase()}.${e.className} ${Math.round(e.getBoundingClientRect().right)} vs ${document.documentElement.clientWidth}`));
+      throw new Error(`${path} overflows by ${overflow}px: ${wide.join("; ")}`);
+    }
     const nav = page.getByRole("navigation", { name: "Primary" }).getByRole("link");
     for (const link of await nav.all()) await expect(link).toBeVisible();
   }
