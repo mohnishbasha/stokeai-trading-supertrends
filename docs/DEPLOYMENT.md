@@ -91,7 +91,7 @@ uv run supertrends today   # ci: tests/unit/test_cli_reads.py
 uv run supertrends healthcheck --url http://127.0.0.1:8080   # ci: tests/unit/test_cli_healthcheck.py
 ```
 
-`healthcheck` exits 0 when the API is ready. `make dev` (API and UI on the host with reload) is still a stub; use Compose or the demo.
+`healthcheck` exits 0 when the API is ready. `make dev` runs Postgres in Compose and the LLM mock, the API (with reload) and the UI on the host; `make dev-down` removes its database.
 
 ### Single host with systemd (no Kubernetes)
 

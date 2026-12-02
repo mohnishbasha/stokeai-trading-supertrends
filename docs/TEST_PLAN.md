@@ -104,7 +104,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
 | Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/mocked/a11y.spec.ts` (mocked project, runs in the `e2e-tests` job); component axe checks in vitest | CI `e2e-tests` | under 3 min |
-| Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
+| Performance | pytest benchmark tests | `tests/unit/scoring/test_perf_scoring.py`, `tests/integration/test_perf_nfr.py`; `ui/tests/e2e/stack/perf.spec.ts` for NFR-003 | CI, 2 cores | under 90 s |
 
 ---
 
@@ -379,7 +379,7 @@ A failed smoke item blocks promotion. The deploy is rolled back (`helm rollback`
 
 ## 10. Test scenarios by feature area
 
-Status values: `Deferred` (test not yet written), `Automated` (test exists and passes in CI), `Skipped: <reason>; manual: <step>` (cannot be automated yet). Every row starts as `Deferred` because no code exists yet. A scenario row is flipped to `Automated` in the PR that adds its test. At S9-T04 no `Deferred` rows may remain.
+Status values: `Deferred` (test not yet written), `Automated` (test exists and passes in CI), `Skipped: <reason>; manual: <step>` (cannot be automated yet). Every row started as `Deferred` before its code existed. A scenario row is flipped to `Automated` in the PR that adds its test. At S9-T04 no `Deferred` rows may remain.
 
 Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, REG regime and weights, CMP composite and confidence, SEL selection, NAR narrative, TRK track record, BKT backtest, API, UI, CLI, MCP, OPS operations, DEP deployment, SEC security, A11Y accessibility.
 
@@ -1809,6 +1809,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-224 | `tests/unit/test_release_publishing.py::test_every_workflow_running_helm_lint_installs_kubeconform_first` | Every workflow job that runs `make helm-lint` installs a pinned, checksum-verified kubeconform first (the first staging push failed `release-chart` without it) | ADR-114, S8-T03 | Automated |
 | TS-DEP-225 | `tests/unit/test_release_publishing.py::test_runtime_image_applies_debian_security_updates_before_dropping_root` | The runtime stage runs `apt-get update && apt-get upgrade -y` and clears the lists before `USER`, so fixed Debian CVEs do not fail the pre-push Trivy gate | ADR-113, S8-T03 | Automated |
 | TS-DEP-226 | `unit_upgrade_script_waits_for_readyz_to_settle_before_each_smoke` | `scripts/upgrade-rollback-test.sh` starts each smoke pass only after `SETTLE_OK` (default 5) consecutive `/readyz` 200 responses within `SETTLE_TIMEOUT` (default 90 s); found when a previous-ReplicaSet pod still in the Service endpoints answered 503 right after `helm upgrade --wait` (kind-upgrade on #267) | A§10, S8-T06 | Automated |
+| TS-DEP-227 | `tests/unit/test_make_dev.py` (5 tests), `tests/unit/test_scripts.py::test_check_versions_fails_when_a_versioned_file_is_missing` | `make dev` runs `scripts/dev.sh` (strict, executable, shellcheck clean): Postgres only in `docker-compose.dev.yml`, pinned by digest and bound to 127.0.0.1; migrate before the LLM mock, the API with `--reload` and the UI; Vite proxies to `SUPERTRENDS_DEV_API_URL`; `make dev-down` removes the volume; `check-versions.sh` has no file guards, so a missing versioned file fails. Manual: `make dev` serves `/readyz` and the UI, Ctrl-C stops it | A§10.4, S9-T05 | Automated |
 | TS-DEP-650 | `it_demo_latest_run_holds_every_matrix_case` | Demo latest run: one ticker per regime, a fresh flip within 5 bars, a divergence, a Fibonacci hold, a breakout and FXZ excluded `no_data`; `make demo-verify` checks the same cases on the API | A§10, GD-021, GD-026, S9 | Automated |
 | TS-DEP-651 | `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data` | Demo-only symbols come from `FixtureUniverse.demo_symbols()`, never from `symbols()`, so the 14 golden symbols and their hashes are untouched; the demo watchlist holds them plus FXZ | A§10, GD-021, S9 | Automated |
 | TS-DEP-652 | `compose_demo_llm_mock_writes_narratives_with_one_forced_fallback` | `docker-compose.demo.yml` runs the `llm-mock` service from the same image (no key, no published port), points app, worker and seed at it, and forces DAB to fail | A§10, GD-020, GD-026, S9 | Automated |
@@ -1888,26 +1889,27 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | Area | Prefix | Scenarios |
 |---|---|---|
-| Watchlist | TS-WL | 15 |
-| Ingestion and data | TS-ING | 44 |
-| Indicators | TS-IND | 110 |
-| Scoring (12 factors plus framework) | TS-SCR | 165 |
-| Regime and weights | TS-REG | 33 |
-| Composite and confidence | TS-CMP | 33 |
-| Selection | TS-SEL | 45 |
-| Justification and narrative | TS-NAR | 57 |
+| Watchlist | TS-WL | 21 |
+| Ingestion and data | TS-ING | 95 |
+| Indicators | TS-IND | 168 |
+| Scoring (12 factors plus framework) | TS-SCR | 238 |
+| Regime and weights | TS-REG | 43 |
+| Composite and confidence | TS-CMP | 48 |
+| Selection | TS-SEL | 70 |
+| Justification and narrative | TS-NAR | 72 |
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
-| API | TS-API | 35 |
+| API | TS-API | 85 |
 | UI | TS-UI | 49 |
-| CLI | TS-CLI | 23 |
-| MCP and harnesses | TS-MCP | 20 |
-| Operations and run state machine | TS-OPS | 30 |
-| Deployment and packaging | TS-DEP | 46 |
+| CLI | TS-CLI | 24 |
+| MCP and harnesses | TS-MCP | 27 |
+| Operations and run state machine | TS-OPS | 52 |
+| Deployment and packaging | TS-DEP | 184 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
+| Documentation | TS-DOC | 3 |
 
-The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
+As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
 
 ---
 
