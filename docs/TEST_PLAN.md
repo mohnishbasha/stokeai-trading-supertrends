@@ -104,7 +104,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
 | Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/mocked/a11y.spec.ts` (mocked project, runs in the `e2e-tests` job); component axe checks in vitest | CI `e2e-tests` | under 3 min |
-| Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
+| Performance | pytest benchmark tests | `tests/unit/scoring/test_perf_scoring.py`, `tests/integration/test_perf_nfr.py`; `ui/tests/e2e/stack/perf.spec.ts` for NFR-003 | CI, 2 cores | under 90 s |
 
 ---
 
@@ -379,7 +379,7 @@ A failed smoke item blocks promotion. The deploy is rolled back (`helm rollback`
 
 ## 10. Test scenarios by feature area
 
-Status values: `Deferred` (test not yet written), `Automated` (test exists and passes in CI), `Skipped: <reason>; manual: <step>` (cannot be automated yet). Every row starts as `Deferred` because no code exists yet. A scenario row is flipped to `Automated` in the PR that adds its test. At S9-T04 no `Deferred` rows may remain.
+Status values: `Deferred` (test not yet written), `Automated` (test exists and passes in CI), `Skipped: <reason>; manual: <step>` (cannot be automated yet). Every row started as `Deferred` before its code existed. A scenario row is flipped to `Automated` in the PR that adds its test. At S9-T04 no `Deferred` rows may remain.
 
 Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, REG regime and weights, CMP composite and confidence, SEL selection, NAR narrative, TRK track record, BKT backtest, API, UI, CLI, MCP, OPS operations, DEP deployment, SEC security, A11Y accessibility.
 
@@ -1879,26 +1879,27 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | Area | Prefix | Scenarios |
 |---|---|---|
-| Watchlist | TS-WL | 15 |
-| Ingestion and data | TS-ING | 44 |
-| Indicators | TS-IND | 110 |
-| Scoring (12 factors plus framework) | TS-SCR | 165 |
-| Regime and weights | TS-REG | 33 |
-| Composite and confidence | TS-CMP | 33 |
-| Selection | TS-SEL | 45 |
-| Justification and narrative | TS-NAR | 57 |
+| Watchlist | TS-WL | 21 |
+| Ingestion and data | TS-ING | 95 |
+| Indicators | TS-IND | 168 |
+| Scoring (12 factors plus framework) | TS-SCR | 238 |
+| Regime and weights | TS-REG | 43 |
+| Composite and confidence | TS-CMP | 48 |
+| Selection | TS-SEL | 70 |
+| Justification and narrative | TS-NAR | 72 |
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
-| API | TS-API | 35 |
+| API | TS-API | 85 |
 | UI | TS-UI | 49 |
-| CLI | TS-CLI | 23 |
-| MCP and harnesses | TS-MCP | 20 |
-| Operations and run state machine | TS-OPS | 30 |
-| Deployment and packaging | TS-DEP | 46 |
+| CLI | TS-CLI | 24 |
+| MCP and harnesses | TS-MCP | 27 |
+| Operations and run state machine | TS-OPS | 52 |
+| Deployment and packaging | TS-DEP | 183 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
+| Documentation | TS-DOC | 3 |
 
-The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
+As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,275 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
 
 ---
 

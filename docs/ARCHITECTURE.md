@@ -2223,6 +2223,8 @@ Super Trends is a server product with a web UI, not a desktop app. "Local binary
 
 Create this in Sprint 0 (S0-T03). Targets not yet implementable print a notice and exit 0 until their sprint.
 
+As built Sprint 9: every target in the Makefile is implemented except `make dev`, which still prints "make dev: not available until Sprint 1" and exits 0. Use `make up` or `make demo` for a running stack, or run the commands in section 10.4 by hand. This is a known gap.
+
 ```makefile
 SHELL := /bin/bash
 GH_OWNER ?= mohnishbasha
@@ -2416,6 +2418,8 @@ uv run supertrends run daily
 curl -fsS localhost:8080/api/v1/recommendations/latest | jq '.buys[].ticker, .sells[].ticker'
 uv run supertrends today
 ```
+
+As built Sprint 9: `make dev` is still a notice and does nothing. Start Postgres yourself (or use `make up`) and run the other commands above.
 
 **Native install of the release CLI**
 
@@ -2965,7 +2969,7 @@ check "$(awk '/^appVersion:/{print $2}' deploy/helm/stokeai-supertrends/Chart.ya
 echo "All versions consistent: $CANONICAL"
 ```
 
-Runs in CI on every PR to `staging` and `main`. Files that do not exist yet in early sprints are skipped with a guard you add, and the guard is removed in the sprint that creates the file.
+Runs in CI on every PR to `staging` and `main`. Files that do not exist yet in early sprints are skipped with a guard you add, and the guard is removed in the sprint that creates the file. As built Sprint 9: `scripts/check-versions.sh` still carries the `integrations/pi` and chart guards, which are now always true because both files exist.
 
 ### 10.12 Version bump process
 
