@@ -1218,9 +1218,9 @@ Retention job: intraday bars older than 90 days are deleted; daily bars, recomme
 Typer CLI in the same package. Commands: `supertrends today [--json]`, `supertrends analyze TICKER [--date] [--json]`, `supertrends rank [--date] [--top N]`, `supertrends watchlist list|add|remove`, `supertrends run daily [--date]`, `supertrends ingest`, `supertrends backtest`, `supertrends track-record`, `supertrends status`, `supertrends serve`, `supertrends mcp`, `supertrends healthcheck`, `supertrends db migrate|backup`, `supertrends config show|validate`. Remote mode with `--api-url` and `SUPERTRENDS_API_TOKEN`; local mode talks to the database directly.
 
 **Acceptance criteria:**
-- [ ] every command has `--help` text and a test
-- [ ] `--json` output validates against the API schemas
-- [ ] exit codes: 0 ok, 1 error, 2 usage, 3 not ready
+- [x] every command has `--help` text and a test (Sprint 9 audit: `tests/unit/test_cli_reads.py::test_unit_cli_every_command_has_help_text`, #233)
+- [x] `--json` output validates against the API schemas (Sprint 9 audit: `test_unit_cli_today_json_validates_against_api_schema` and the analyze and config-show schema tests in `tests/unit/test_cli_reads.py`)
+- [x] exit codes: 0 ok, 1 error, 2 usage, 3 not ready (Sprint 9 audit: `test_unit_cli_exit_code_mapping` and the exit 1, 2 and 3 tests in `tests/unit/test_cli_reads.py`)
 
 ### S7-T02: MCP server
 
@@ -1242,9 +1242,9 @@ MCP server using the official Python SDK, exposed two ways: stdio (`supertrends 
 Every tool result that contains a pick includes the disclaimer. Tool descriptions tell the calling agent that results are informational and that Super Trends places no trades.
 
 **Acceptance criteria:**
-- [ ] an MCP client integration test lists the tools and calls each
-- [ ] schemas are strict (no additional properties)
-- [ ] unauthenticated HTTP calls to write tools return an error
+- [x] an MCP client integration test lists the tools and calls each (Sprint 9 audit: `tests/unit/test_mcp.py`: in-process, stdio and HTTP clients list the seven tools, plus a call test per tool, #235)
+- [x] schemas are strict (no additional properties) (Sprint 9 audit: `test_contract_mcp_tool_schemas_strict_no_additional_properties`)
+- [x] unauthenticated HTTP calls to write tools return an error (Sprint 9 audit: `test_unit_mcp_watchlist_without_token_returns_error`; unauthenticated `POST /mcp` returns 401)
 
 ### S7-T03: Pi extension
 
@@ -1257,9 +1257,9 @@ Every tool result that contains a pick includes the disclaimer. Tool description
 `integrations/pi/` package `@stokeai-supertrends/pi-extension` built on `pi-agent-core` with TypeBox tool schemas mirroring the MCP tools, slash commands `/supertrends today`, `/supertrends analyze <ticker>`, `/supertrends rank`, and streaming progress for `supertrends_run` through `onUpdate`. It calls the HTTP API. Verify the current `pi-agent-core` package name and API at implementation time.
 
 **Acceptance criteria:**
-- [ ] unit tests with a mocked API
-- [ ] README with install and config
-- [ ] coverage at or above 70 percent
+- [x] unit tests with a mocked API (Sprint 9 audit: `integrations/pi/tests/*.test.ts` with a mocked fetch, run by `make test`, #236)
+- [x] README with install and config (Sprint 9 audit: `integrations/pi/README.md` sections Install and Configure)
+- [x] coverage at or above 70 percent (Sprint 9 audit: `.coverage-thresholds.toml` sets `integrations/pi/src` to 70, enforced by `scripts/check_coverage.py` in `make coverage` and `ci / coverage`)
 
 ### S7-T04: Goose and OpenCode integration
 
@@ -1272,7 +1272,7 @@ Every tool result that contains a pick includes the disclaimer. Tool description
 `integrations/goose/toolkit.yaml` pointing at the MCP server (stdio and HTTP variants). `integrations/opencode/README.md` with the config snippet. `integrations/claude-code/README.md` with the `.mcp.json` snippet.
 
 **Acceptance criteria:**
-- [ ] each config is validated by a script that starts the stdio server and lists tools using that config's command line
+- [x] each config is validated by a script that starts the stdio server and lists tools using that config's command line (Sprint 9 audit: `make harness-validate`; `tests/unit/test_harness_configs.py`, #237)
 
 ### S7-T05: Harness smoke tests
 
@@ -1285,7 +1285,7 @@ Every tool result that contains a pick includes the disclaimer. Tool description
 CI job `harness-smoke-tests` on `staging` and release tags: start the API with the fixture provider, run an MCP client through all read tools, and assert shape.
 
 **Acceptance criteria:**
-- [ ] job green on `staging`
+- [x] job green on `staging` (Sprint 9 audit: `harness-smoke` green on `staging` c1f0adc (46680471522), 0dbae19 (46736061223), 00079ee (46742494738))
 
 ### S7-T06: Agent skill for operating Super Trends
 
@@ -1298,7 +1298,7 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 `.agent/skills/daily-brief/` skill: how an agent should fetch today's picks, summarize them faithfully, and what it must not do (no trade execution, no position sizing, always carry the disclaimer).
 
 **Acceptance criteria:**
-- [ ] skill listed in `SKILLS.md`
+- [x] skill listed in `SKILLS.md` (Sprint 9 audit: `SKILLS.md` lists `daily-brief`, #239)
 - [ ] `run.sh` prints today's picks from a running instance
 
 ### Sprint 7 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
@@ -1330,8 +1330,8 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 Everything in Build and Deployment, Path 4: all templates, `values.schema.json`, the four profiles, probes, graceful shutdown, PodDisruptionBudget, NetworkPolicy, security contexts, HPA for the API, ServiceMonitor, PrometheusRule, dashboard ConfigMap, Helm tests.
 
 **Acceptance criteria:**
-- [ ] `helm lint` and `helm template` pass for every profile
-- [ ] schema negative tests fail as expected (a secret value in values, an invalid cron, weights that do not sum to 100 in an override)
+- [x] `helm lint` and `helm template` pass for every profile (Sprint 9 audit: `make helm-lint` in `ci`, every profile; `tests/unit/test_chart_full.py`, #245)
+- [x] schema negative tests fail as expected (a secret value in values, an invalid cron, weights that do not sum to 100 in an override) (Sprint 9 audit: `test_chart_values_schema_rejects_secret_value_in_values`, `..._invalid_cron_expression`, `..._weights_not_summing_to_100_in_override`)
 
 ### S8-T02: Stoke inventory and profile
 
@@ -1344,9 +1344,9 @@ Everything in Build and Deployment, Path 4: all templates, `values.schema.json`,
 Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_INVENTORY.md`, finalize the Stoke profile. The public `values-stoke.yaml` carries only generic, non-identifying settings (architecture selector, resources, feature toggles) and documented placeholders. Cluster-specific values (LLM gateway URL and model name, hostnames, storage class, ServiceMonitor labels, secret mechanism) go into a values patch that lives only in the owner's Stoke GitOps repository; write it to `private/stoke-values.yaml` for the owner to copy. Anything classified INSTALL needs an ADR explaining why it cannot be avoided; the default answer is to reuse what Stoke already runs.
 
 **Acceptance criteria:**
-- [ ] `private/stoke-values.yaml` resolves every placeholder, or each unresolved one has an owner checklist entry
-- [ ] nothing under `private/` is tracked by git
-- [ ] `helm template` with the Stoke profile renders only ARM64-compatible images and requests no GPU
+- [x] `private/stoke-values.yaml` resolves every placeholder, or each unresolved one has an owner checklist entry (Sprint 9 audit: unresolved `REPLACE_*` placeholders are each named in docs/OWNER_CHECKLIST.md #38 with the `--strict` bundle command, #246)
+- [x] nothing under `private/` is tracked by git (Sprint 9 audit: `private/` in `.gitignore`, `git ls-files private` empty, `test_repo_private_directory_and_logs_are_git_ignored_and_untracked`)
+- [x] `helm template` with the Stoke profile renders only ARM64-compatible images and requests no GPU (Sprint 9 audit: `tests/unit/test_chart_stoke.py::test_chart_stoke_profile_renders_only_arm64_compatible_images_no_gpu`)
 
 ### S8-T03: OCI image and chart publishing
 
@@ -1359,9 +1359,9 @@ Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_
 `release-images.yml` and `release-chart.yml`: multi-arch build, push to GHCR, cosign keyless signing, SBOM and provenance attestations, Trivy scan failing on high or critical, `helm package` and `helm push` to `oci://ghcr.io/mohnishbasha/charts`, chart signed with cosign. `sha-` tags on every merge to `staging`.
 
 **Acceptance criteria:**
-- [ ] a merge to `staging` produces a signed `sha-` image and chart
-- [ ] `cosign verify` with the documented command succeeds
-- [ ] a seeded critical CVE fails the scan in a test branch
+- [x] a merge to `staging` produces a signed `sha-` image and chart (Sprint 9 audit: staging push 0c2c922, the #265 merge, ran `release-images` (46819971668) and `release-chart` (46819971664) green; `make image-verify` verified `ghcr.io/mohnishbasha/stokeai-supertrends@sha256:5224693b…` (multi-arch manifest list, amd64 and arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…` with `SIGNER_WORKFLOW=release-chart.yml`, 2026-12-02)
+- [x] `cosign verify` with the documented command succeeds (Sprint 9 audit: staging push 0c2c922, the #265 merge, ran `release-images` (46819971668) and `release-chart` (46819971664) green; `make image-verify` verified `ghcr.io/mohnishbasha/stokeai-supertrends@sha256:5224693b…` (multi-arch manifest list, amd64 and arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…` with `SIGNER_WORKFLOW=release-chart.yml`, 2026-12-02)
+- [x] a seeded critical CVE fails the scan in a test branch (Sprint 9 audit: `seeded-cve-check.yml` requires `make image-scan` to fail on `tests/fixtures/seeded-cve/`; green on `develop` (46818455485))
 
 ### S8-T04: Flux manifests
 
@@ -1374,9 +1374,9 @@ Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_
 `deploy/flux/` with base and overlays for `supertrends-stage` and `supertrends` namespaces: Namespace, OCIRepository (chart, with cosign verification), HelmRelease (values from the Stoke profile, image by digest, install and upgrade remediation with automatic rollback, Helm tests enabled), and a Kustomization. Secrets follow the mechanism found in the inventory (SOPS or External Secrets); no secret values in git.
 
 **Acceptance criteria:**
-- [ ] `kustomize build` succeeds for both overlays
-- [ ] `flux build` (or `kubeconform` with Flux CRD schemas) validates them in CI
-- [ ] the manifests are ready to be copied or referenced by the Stoke GitOps repository
+- [x] `kustomize build` succeeds for both overlays (Sprint 9 audit: `tests/unit/test_flux_manifests.py::test_flux_kustomize_build_succeeds_for_stage_and_prod_overlays`, #243)
+- [x] `flux build` (or `kubeconform` with Flux CRD schemas) validates them in CI (Sprint 9 audit: `flux-validate.yml` runs `kubeconform -strict` with the Flux CRD schemas; green on `staging` 0dbae19 (46736061197))
+- [x] the manifests are ready to be copied or referenced by the Stoke GitOps repository (Sprint 9 audit: `make stoke-gitops-bundle` (#248); `test_flux_manifests.py` checks cosign verification, digest pinning, rollback and no secret values)
 
 ### S8-T05: Staging deploy on Stoke
 
@@ -1389,11 +1389,11 @@ Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_
 Open a PR to the Stoke GitOps repository adding the `supertrends-stage` overlay (owner merges it), or, if the owner provided direct access, apply it. After reconciliation: `helm test`, `make smoke SMOKE_BASE_URL=...`, trigger a run on the fixture provider, then on the real provider once the owner has created the API key secret.
 
 **Acceptance criteria:**
-- [ ] staging namespace healthy on Stoke
-- [ ] smoke suite passes against it
-- [ ] a real-provider run publishes picks
-- [ ] rollback tested once (`flux suspend`, `helm rollback`, resume) and recorded
-- [ ] If cluster access is not available, everything up to the PR is complete and the remaining steps are in the owner checklist with exact commands
+- [ ] staging namespace healthy on Stoke (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [ ] smoke suite passes against it (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [ ] a real-provider run publishes picks (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [ ] rollback tested once (`flux suspend`, `helm rollback`, resume) and recorded (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [x] If cluster access is not available, everything up to the PR is complete and the remaining steps are in the owner checklist with exact commands (Sprint 9 audit: docs/OWNER_CHECKLIST.md #7 (steps 1 to 7 with exact commands) and #38; tooling in #248)
 
 ### S8-T06: Upgrade, rollback, and air-gap tests
 
@@ -1406,8 +1406,8 @@ Open a PR to the Stoke GitOps repository adding the `supertrends-stage` overlay 
 CI job on kind: install the previous chart version, upgrade to the current one with a database migration, run smoke, roll back, run smoke. Document the air-gapped install for the self-host profile (mirror images and chart with `oras` or `skopeo`, set `global.imageRegistry`).
 
 **Acceptance criteria:**
-- [ ] upgrade and rollback job green
-- [ ] the air-gap procedure is exercised once on kind with a local registry
+- [x] upgrade and rollback job green (Sprint 9 audit: `kind-upgrade` job `upgrade-rollback` green on `staging` 0dbae19 (46736061385) and 00079ee (46742494326); safe-rollback path for strict previous images in #263 (ADR-133))
+- [x] the air-gap procedure is exercised once on kind with a local registry (Sprint 9 audit: `kind-upgrade` job `airgap` (`scripts/airgap-install-test.sh`) green on the same runs, #247)
 
 ### S8-T07: docs/DEPLOYMENT.md
 
@@ -1420,14 +1420,14 @@ CI job on kind: install the previous chart version, upgrade to the current one w
 Local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), and the verification command for every step.
 
 **Acceptance criteria:**
-- [ ] a second agent session following only DEPLOYMENT.md brings up kind from a clean clone
-- [ ] every command in the doc is exercised by CI or marked "owner, cluster only"
+- [x] a second agent session following only DEPLOYMENT.md brings up kind from a clean clone (Sprint 9 audit: TS-DEP-223 manual, passed 2026-12-01 at f268610 (kind-up, helm-test 2/2, smoke 13 passed, kind-down))
+- [x] every command in the doc is exercised by CI or marked "owner, cluster only" (Sprint 9 audit: `tests/unit/test_deployment_doc.py::test_cluster_commands_against_stoke_are_marked_owner_only` (TS-DEP-220), #249)
 
 ### Sprint 8 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
 - [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (2026-12-01, sprint-end branch: 0 failed, 11 rows PASS, 7 screens with the UI. Sprint 8 added no product function, so the matrix has no new row; the deployment paths are checked by `ci / kind-e2e`, `kind-upgrade` and `flux-validate` instead)
 - [x] Chart complete; lint, template, and schema tests pass for all four profiles (`make helm-lint`: kind, stoke, selfhost and hosted rendered and validated with kubeconform, plus the schema negatives for a literal secret, an invalid cron and an unknown key; #245, #246)
-- [ ] Signed multi-arch image and OCI chart published from `staging`; `cosign verify` succeeds (the workflows are merged, #244, and run on the first push to `staging`, which is the Sprint 8 promotion; GD-038)
+- [x] Signed multi-arch image and OCI chart published from `staging`; `cosign verify` succeeds (Sprint 9 audit: staging push 0c2c922, the #265 merge, ran `release-images` (46819971668) and `release-chart` (46819971664) green; `make image-verify` verified `ghcr.io/mohnishbasha/stokeai-supertrends@sha256:5224693b…` (multi-arch manifest list, amd64 and arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…` with `SIGNER_WORKFLOW=release-chart.yml`, 2026-12-02)
 - [x] Flux overlays validate in CI (`flux-validate.yml`, `make flux-validate`: kustomize build of the base and the stage and prod overlays, `kubeconform -strict`; #243)
 - [x] Staging on Stoke healthy and smoke-tested, or blocked only on recorded owner actions (blocked on owner checklist items 4, 5, 7 and 38; the bundle and verification tooling are built and tested, #248; GD-037)
 - [x] Upgrade and rollback test green (`kind-upgrade` workflow: sprint-7-complete to this commit on kind, migrate hook, smoke, `helm rollback`, smoke; green on #247 and #248)
