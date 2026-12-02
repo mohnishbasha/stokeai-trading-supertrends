@@ -2418,7 +2418,7 @@ supertrends serve --bind 127.0.0.1:8080 &
 supertrends healthcheck --url http://127.0.0.1:8080     # exit 0 when ready
 ```
 
-Provide `deploy/systemd/supertrends.service` and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units.
+Provided: `deploy/systemd/supertrends.service` `deploy/systemd/supertrends-daily.service` (oneshot, `supertrends run daily`), and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units. The units are hardened (`NoNewPrivileges`, `ProtectSystem=strict`, empty capability set, and more), hold no secrets (they read `/etc/supertrends/supertrends.env`), and the API unit runs `db migrate` before `serve`. The install script is idempotent, never overwrites the env file, and has `--uninstall`. Tests: `tests/unit/test_systemd_units.py` (TS-DEP-037).
 
 **Compose run from the built image**
 
@@ -3265,7 +3265,7 @@ stokeai-trading-supertrends/
     helm/stokeai-supertrends/
     flux/      base/  overlays/stage/  overlays/prod/  components/external-secrets/
     kind/      cluster.yaml
-    systemd/   supertrends.service  supertrends-daily.timer
+    systemd/   supertrends.service  supertrends-daily.service  supertrends-daily.timer
     dashboards/ supertrends.json
   scripts/
     check-prereqs.sh  check-versions.sh  version-sync.sh  extract-changelog.sh

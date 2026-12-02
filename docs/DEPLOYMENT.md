@@ -93,6 +93,18 @@ uv run supertrends healthcheck --url http://127.0.0.1:8080   # ci: tests/unit/te
 
 `healthcheck` exits 0 when the API is ready. `make dev` (API and UI on the host with reload) is still a stub; use Compose or the demo.
 
+### Single host with systemd (no Kubernetes)
+
+```bash
+make build-release   # ci: tests/unit/test_systemd_units.py
+sudo scripts/install.sh                 # ci: tests/unit/test_systemd_units.py
+sudoedit /etc/supertrends/supertrends.env   # owner, cluster only
+sudo systemctl restart supertrends   # owner, cluster only
+systemctl list-timers supertrends-daily.timer   # owner, cluster only
+```
+
+The API runs as `supertrends.service` (it applies migrations first). `supertrends-daily.timer` starts `supertrends-daily.service` at `Mon..Fri 17:30 America/New_York`, the same schedule as the CronJob. Re-running `install.sh` upgrades the wheel and units and keeps the env file. `sudo scripts/install.sh --uninstall` removes the units and `/opt/supertrends` and keeps `/etc/supertrends` and the database. Needs Python 3.12 and a reachable Postgres. A real-host install is an owner step.
+
 ## 3. Images
 
 ```bash
