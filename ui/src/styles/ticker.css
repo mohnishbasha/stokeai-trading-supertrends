@@ -321,3 +321,11 @@
 .ticker-table tr[data-changed="true"] td {
   font-weight: 600;
 }
+
+/* WCAG 1.4.4: at 200% text the right rail is narrow, so headers and cells wrap instead of
+   pushing the page into horizontal scroll. */
+.factor-table th,
+.factor-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
