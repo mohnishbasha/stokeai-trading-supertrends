@@ -77,7 +77,7 @@ def client(engine: Engine, session: Session) -> TestClient:
 
     assert wl.seed_default_watchlist(session, Provider()) is not None
     session.commit()
-    app = create_app(settings=Settings(api_token=TOKEN))  # type: ignore[arg-type]
+    app = create_app(settings=Settings(api_token=TOKEN, write_rate_per_min=100_000))  # type: ignore[arg-type]
     app.dependency_overrides[routes.get_session] = _session
     app.dependency_overrides[routes.get_symbol_resolver] = Provider
     return TestClient(app, base_url="http://localhost")
@@ -91,7 +91,7 @@ def test_it_watchlist_seed_unresolvable_symbol_marked_unresolved_with_reason(
     result = wl.seed_default_watchlist(session, Provider())
     assert result is not None
     session.commit()
-    assert set(result.unresolved) == {"SQ", "XIACF"}
+    assert set(result.unresolved) == {"SQ", "XIACF", "000660"}
     sq = session.get(Ticker, "SQ")
     assert sq is not None
     assert sq.resolution == "unresolved"
@@ -100,6 +100,8 @@ def test_it_watchlist_seed_unresolvable_symbol_marked_unresolved_with_reason(
     assert "SQ" not in wl.symbols_to_ingest(session)
     assert session.get(Ticker, "000660") is None  # fails the tickers symbol CHECK; reported
     assert set(result.rejected) == {"000660"}
+    assert result.unresolved["000660"] == "invalid_symbol_format"
+    assert wl.seed_unresolved(session) == {"000660": "invalid_symbol_format"}  # TS-WL-600
 
 
 def test_it_watchlist_seed_second_start_does_not_reseed_or_duplicate(session: Session) -> None:

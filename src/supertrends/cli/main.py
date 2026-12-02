@@ -373,8 +373,8 @@ def watchlist_seed() -> None:
         return
     typer.echo(
         f"seeded {result.groups} groups and {result.symbols} symbols "
-        f"({len(result.unresolved)} unresolved, {len(result.needs_review)} needs review, "
-        f"{len(result.rejected)} not storable)"
+        f"({len(result.unresolved)} unresolved of which {len(result.rejected)} have an invalid "
+        f"symbol format, {len(result.needs_review)} needs review)"
     )
 
 

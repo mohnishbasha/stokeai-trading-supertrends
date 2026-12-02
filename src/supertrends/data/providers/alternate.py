@@ -21,9 +21,11 @@ Implements `MarketDataProvider` over the Alpaca historical market data REST API
 Retry: 429, 5xx, and transport errors are retried with exponential backoff and full jitter (base
 1 s, cap 30 s, 5 attempts, `Retry-After` honored) through an injectable `sleep`.
 
-Consolidation note: the retry loop here is self-contained because no shared HTTP helper exists
-yet. When the Massive adapter (S1-T04) lands, fold both into one shared helper that also adds the
-token-bucket rate limit, per-run response cache, and `provider_calls` recording of section 7.3.
+Rate limit, cache, recording (section 7.3, GD-008): the adapter shares `AdapterRuntime` with the
+Massive client, so every attempt takes a token from a `SUPERTRENDS_PROVIDER_RATE_PER_MIN` bucket,
+successful responses are cached by (path, non-secret params), and every call, cache hits
+included, is reported to a `CallRecorder` (`provider_calls` in production). Credentials travel in
+headers only and are never part of a cache key or a recorded row.
 """
 
 import math
@@ -38,6 +40,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from supertrends.data.providers.adapter_base import AdapterRuntime, cache_key
 from supertrends.data.providers.base import (
     Bar,
     CorporateAction,
@@ -46,6 +49,7 @@ from supertrends.data.providers.base import (
     SymbolInfo,
     validate_bar,
 )
+from supertrends.data.providers.recording import CallRecorder, database_call_recorder
 from supertrends.errors import (
     CapabilityNotSupported,
     ConfigError,
@@ -64,6 +68,7 @@ _PAGE_LIMIT = 10_000
 _ACTIONS_LIMIT = 1_000
 _MAX_PAGES = 200
 _MAX_ATTEMPTS = 5
+_DEFAULT_RATE_PER_MIN = 200  # Alpaca free plan; settings override it in `from_settings`
 _BACKOFF_BASE = 1.0
 _BACKOFF_CAP = 30.0
 _SESSION_OPEN = dtime(9, 30)
@@ -97,7 +102,7 @@ def _num(row: Json, key: str) -> float:
     return float(value)
 
 
-class AlternateProvider:
+class AlternateProvider(AdapterRuntime):
     """Alpaca Market Data adapter. Build with `from_settings`."""
 
     name = "alternate"
@@ -113,7 +118,17 @@ class AlternateProvider:
         jitter: Callable[[], float] = random.random,
         today: Callable[[], date] | None = None,
         max_attempts: int = _MAX_ATTEMPTS,
+        rate_per_min: int = _DEFAULT_RATE_PER_MIN,
+        recorder: CallRecorder | None = None,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._init_runtime(
+            self.name,
+            rate_per_min=rate_per_min,
+            recorder=recorder,
+            monotonic=monotonic,
+            sleep=sleep,
+        )
         self._today = today or (lambda: datetime.now(NY).date())
         self._key_id, self._secret = self._split_key(api_key)
         self._base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
@@ -142,6 +157,8 @@ class AlternateProvider:
         return cls(
             settings.alternate_api_key.get_secret_value(),
             settings.alternate_base_url or None,
+            rate_per_min=settings.provider_rate_per_min,
+            recorder=database_call_recorder(),
         )
 
     def __repr__(self) -> str:
@@ -180,13 +197,37 @@ class AlternateProvider:
         except ValueError:
             return None
 
-    def _get(self, path: str, params: Mapping[str, str | int]) -> Json | None:
-        """GET with auth headers and retry. Returns None on 404, else the JSON object."""
+    def _get(
+        self, path: str, params: Mapping[str, str | int], *, use_cache: bool = True
+    ) -> Json | None:
+        """GET with auth headers, rate limit, cache, recording and retry.
+
+        Returns None on 404, else the JSON object. `use_cache=False` (health probes) skips the
+        cache read but still rate limits and records.
+        """
         self._require_key()
+        shown = {k: str(v) for k, v in params.items()}
+        key = cache_key(path, shown)
+        if use_cache:
+            hit = self.cache_get(key)
+            if hit is not None:
+                self.record_call(path, shown, 200, 0.0, cache_hit=True)
+                return hit
+        body = self._request(path, params, shown)
+        if body is not None:
+            self.cache_put(key, dict(body))
+        return body
+
+    def _request(
+        self, path: str, params: Mapping[str, str | int], shown: Mapping[str, str]
+    ) -> Json | None:
         headers = {"APCA-API-KEY-ID": self._key_id, "APCA-API-SECRET-KEY": self._secret}
         last_retry_after: float | None = None
         rate_limited = False
         for attempt in range(self._max_attempts):
+            self.acquire_token()
+            started = self._runtime_monotonic()
+            status: int | None = None
             try:
                 response = self._client.get(path, params=dict(params), headers=headers)
             except httpx.HTTPError as exc:
@@ -194,6 +235,10 @@ class AlternateProvider:
                 failure = type(exc).__name__
             else:
                 status = response.status_code
+            self.record_call(
+                path, shown, status, (self._runtime_monotonic() - started) * 1000.0, cache_hit=False
+            )
+            if status is not None:
                 if status == 404:
                     return None
                 if status in (401, 403):
@@ -228,8 +273,15 @@ class AlternateProvider:
 
     # ------------------------------------------------------------------ bars
 
-    def _fetch_bars(
-        self, symbol: str, timeframe: str, start: date, end: date, *, adjusted: bool
+    def _fetch_bars(  # noqa: PLR0913 (query options)
+        self,
+        symbol: str,
+        timeframe: str,
+        start: date,
+        end: date,
+        *,
+        adjusted: bool,
+        use_cache: bool = True,
     ) -> list[Json]:
         params: dict[str, str | int] = {
             "symbols": symbol,
@@ -244,7 +296,7 @@ class AlternateProvider:
             params["adjustment"] = "all"
         rows: list[Json] = []
         for _ in range(_MAX_PAGES):
-            payload = self._get(_BARS_PATH, params)
+            payload = self._get(_BARS_PATH, params, use_cache=use_cache)
             if payload is None:
                 return rows
             by_symbol = payload.get("bars")
@@ -413,7 +465,9 @@ class AlternateProvider:
             return ProviderStatus(self.name, "unconfigured", "no API key configured")
         today = self._today()
         try:
-            self._fetch_bars("SPY", "1Day", today - timedelta(days=7), today, adjusted=False)
+            self._fetch_bars(
+                "SPY", "1Day", today - timedelta(days=7), today, adjusted=False, use_cache=False
+            )
         except ProviderUnconfigured:
             return ProviderStatus(self.name, "unconfigured", "vendor rejected the API key")
         except ProviderRateLimited:

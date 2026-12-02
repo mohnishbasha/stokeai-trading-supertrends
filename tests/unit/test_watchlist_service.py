@@ -133,7 +133,7 @@ def test_unit_watchlist_seed_unresolvable_symbol_marked_unresolved_never_substit
 ) -> None:
     universe = Universe(unknown={"SQ", "XIACF", "SPLG"})
     result = _seeded(watchlist_session, universe)
-    assert set(result.unresolved) == {"SQ", "XIACF", "SPLG"}
+    assert set(result.unresolved) == {"SQ", "XIACF", "SPLG", "000660"}
     view = {i.symbol: i for i in wl.read_watchlist(watchlist_session).items}
     assert view["SQ"].resolution == "unresolved"
     assert view["SQ"].resolution_reason
@@ -162,7 +162,7 @@ def test_unit_watchlist_seed_without_resolver_stores_symbols_unvalidated(
 ) -> None:
     result = wl.seed_default_watchlist(watchlist_session)
     assert result is not None
-    assert not result.unresolved
+    assert set(result.unresolved) == {"000660"}  # only the symbol-format reject
     assert "SQ" in result.resolved
 
 
@@ -286,3 +286,29 @@ def test_unit_watchlist_benchmarks_spy_qqq_ingested_even_if_removed(
     assert {"SPY", "QQQ"} <= set(ingest)
     assert ingest == sorted(set(ingest))
     assert watchlist_session.get(Ticker, "SPY") is not None  # row kept for bars and FKs
+
+
+def test_unit_watchlist_seed_invalid_symbol_format_recorded_unresolved_never_substituted(
+    watchlist_session: Session,
+) -> None:
+    """TS-WL-600 (GD-005): 000660 fails the symbol CHECK; it is recorded, excluded, not replaced."""
+    result = _seeded(watchlist_session)
+    assert set(result.rejected) == {"000660"}
+    assert result.unresolved["000660"] == wl.INVALID_SYMBOL_FORMAT == "invalid_symbol_format"
+    assert wl.seed_unresolved(watchlist_session) == {"000660": "invalid_symbol_format"}
+    assert watchlist_session.get(Ticker, "000660") is None
+    assert "000660" not in wl.symbols_to_ingest(watchlist_session)
+    assert "000660" not in {i.symbol for i in wl.read_watchlist(watchlist_session).items}
+    assert wl.read_watchlist(watchlist_session).count == 199  # nothing took its place
+
+
+def test_unit_watchlist_default_symbols_delegates_to_symbols_to_ingest_keeping_index(
+    watchlist_session: Session,
+) -> None:
+    """TS-WL-601 (GD-013): one ingest rule; VIX is ingested (never scored), crypto is not."""
+    from supertrends.data.ingest import default_symbols  # noqa: PLC0415
+
+    _seeded(watchlist_session)
+    assert default_symbols(watchlist_session) == wl.symbols_to_ingest(watchlist_session)
+    assert "VIX" in default_symbols(watchlist_session)
+    assert {"SPY", "QQQ"} <= set(default_symbols(watchlist_session))
