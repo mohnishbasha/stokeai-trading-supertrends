@@ -61,3 +61,18 @@ describe("nextSort", () => {
     expect(nextSort({ key: "score", dir: "asc" }, "score")).toEqual({ key: "score", dir: "desc" });
   });
 });
+
+describe("relvol sort and URL parsing", () => {
+  it("sorts relative volume descending first, with missing values last", () => {
+    const rows = [row("A", 1, 1, { relative_volume: 0.8 }), row("B", 1, 2, { relative_volume: null }), row("C", 1, 3, { relative_volume: 2.1 })];
+    expect(tickers(sortRankings(rows, nextSort({ key: "rank", dir: "asc" }, "relvol")))).toEqual(["C", "A", "B"]);
+  });
+
+  it("parseSort falls back to the default for unknown values", async () => {
+    const { parseSort, DEFAULT_SORT } = await import("./sort");
+    expect(parseSort(null, null)).toEqual(DEFAULT_SORT);
+    expect(parseSort("bogus", "desc")).toEqual(DEFAULT_SORT);
+    expect(parseSort("score", "asc")).toEqual({ key: "score", dir: "asc" });
+    expect(parseSort("score", null)).toEqual({ key: "score", dir: "desc" });
+  });
+});

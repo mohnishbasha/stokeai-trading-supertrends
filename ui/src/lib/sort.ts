@@ -2,14 +2,14 @@
 // Copyright 2026 Serverless Ventures LLC
 import type { RankingItem } from "./api/types";
 
-export type SortKey = "rank" | "ticker" | "score" | "band" | "confidence" | "direction" | "regime";
+export type SortKey = "rank" | "ticker" | "score" | "band" | "confidence" | "direction" | "regime" | "relvol";
 export type SortDir = "asc" | "desc";
 export type Sort = { key: SortKey; dir: SortDir };
 
 const BAND_ORDER = ["Strong Sell", "Sell", "Neutral, leaning down", "Neutral, leaning up", "Buy", "Strong Buy"];
 
 /** Columns that read best strongest first on the first click. */
-const DESC_FIRST: ReadonlySet<SortKey> = new Set(["score", "band", "confidence", "direction"]);
+const DESC_FIRST: ReadonlySet<SortKey> = new Set(["score", "band", "confidence", "direction", "relvol"]);
 
 type Value = number | string | null;
 
@@ -31,6 +31,8 @@ function valueOf(row: RankingItem, key: SortKey): Value {
       return row.st_dir_d;
     case "regime":
       return row.regime;
+    case "relvol":
+      return row.relative_volume ?? null;
   }
 }
 
@@ -60,4 +62,13 @@ export function sortRankings(rows: readonly RankingItem[], { key, dir }: Sort): 
 export function nextSort(current: Sort, key: SortKey): Sort {
   if (current.key === key) return { key, dir: current.dir === "asc" ? "desc" : "asc" };
   return { key, dir: DESC_FIRST.has(key) ? "desc" : "asc" };
+}
+
+const SORT_KEYS: ReadonlySet<string> = new Set(["rank", "ticker", "score", "band", "confidence", "direction", "regime", "relvol"]);
+export const DEFAULT_SORT: Sort = { key: "rank", dir: "asc" };
+
+/** Read a sort from the URL query (`sort`, `dir`); anything unknown falls back to the default. */
+export function parseSort(sort: string | null, dir: string | null): Sort {
+  if (sort === null || !SORT_KEYS.has(sort)) return DEFAULT_SORT;
+  return { key: sort as SortKey, dir: dir === "desc" ? "desc" : dir === "asc" ? "asc" : nextSort({ key: "rank", dir: "asc" }, sort as SortKey).dir };
 }

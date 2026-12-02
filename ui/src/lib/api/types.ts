@@ -26,3 +26,4 @@ export type TrackRecordDistribution = Schemas["Distribution"];
 export type BacktestListResponse = Schemas["BacktestListResponse"];
 export type BacktestListItem = Schemas["BacktestListItem"];
 export type BacktestDetailResponse = Schemas["BacktestDetailResponse"];
+export type StatusResponse = Schemas["StatusResponse"];

@@ -99,7 +99,10 @@ def test_compose_worker_heartbeat_healthcheck_and_fixture_watchlist() -> None:
     assert Path(test[4]).parent.as_posix() in services["worker"]["tmpfs"]  # writable tmpfs
     for name in ("app", "worker"):
         env = services[name]["environment"]
-        assert env["SUPERTRENDS_WATCHLIST_SEED"] == "config/watchlist.fixture.yaml"
+        assert (
+            env["SUPERTRENDS_WATCHLIST_SEED"]
+            == "${SUPERTRENDS_WATCHLIST_SEED:-config/watchlist.fixture.yaml}"
+        )
 
 
 def test_chart_kind_profile_seeds_the_fixture_watchlist_only() -> None:
@@ -114,3 +117,13 @@ def test_chart_kind_profile_seeds_the_fixture_watchlist_only() -> None:
     kind, default = render("kind"), render(None)
     assert seed_env(kind, "worker") == "config/watchlist.fixture.yaml"
     assert seed_env(default, "worker") is None
+
+
+def test_ci_e2e_stack_seeds_the_demo_matrix_watchlist_and_expects_exact_counts() -> None:
+    """TS-DEP-036 (GD-025): the CI stack seeds config/watchlist.demo.yaml through the Compose
+    override, so `us001-today.spec.ts` asserts exactly 3 buys and 2 sells."""
+    job = ci_jobs()["e2e-tests"]
+    up = job["steps"][step_index(job, "make up")]["run"]
+    assert "SUPERTRENDS_WATCHLIST_SEED=config/watchlist.demo.yaml make up" in up
+    e2e = job["steps"][step_index(job, "Playwright stories")]["run"]
+    assert "E2E_EXPECT_DEMO_CASES=1" in e2e

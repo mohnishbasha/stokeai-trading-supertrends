@@ -87,12 +87,18 @@ class NarrativeOut(_Out):
 
 
 class Pick(_Out):
-    """A published pick (FR-801)."""
+    """A published pick (FR-801).
+
+    `name` is the company or fund name, `event_risk` is true when earnings fall inside the
+    event window, `days_to_earnings` is the trading-day distance the run scored with and
+    `earnings_date` the next known earnings date on or after the trade date (GD-024).
+    """
 
     recommendation_id: str
     side: Literal["buy", "sell"]
     rank: int
     ticker: str
+    name: str | None = None
     display_score: float
     band: str
     confidence: int
@@ -108,6 +114,9 @@ class Pick(_Out):
     narrative: NarrativeOut | None = None
     entry_price: float | None = None
     entry_date: dt.date | None = None
+    event_risk: bool = False
+    days_to_earnings: int | None = None
+    earnings_date: dt.date | None = None
 
 
 class AlsoQualified(_Out):
@@ -173,7 +182,11 @@ class RecommendationsResponse(_Out):
 
 
 class RankingItem(_Out):
-    """One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty."""
+    """One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.
+
+    `relative_volume` is the session volume over its 20-day average and `data_quality` the
+    ticker's bar quality in the run (`ok`, `degraded`, ...); `name` is the company or fund name.
+    """
 
     rank: int
     ticker: str
@@ -190,6 +203,9 @@ class RankingItem(_Out):
     groups: list[str]
     picked: Literal["buy", "sell", "also_qualified"] | None
     ribbon: str
+    name: str | None = None
+    relative_volume: float | None = None
+    data_quality: str | None = None
 
 
 class RankingsResponse(_Out):

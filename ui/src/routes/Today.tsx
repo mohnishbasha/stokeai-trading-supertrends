@@ -15,7 +15,7 @@ import { PickCard } from "../components/PickCard";
 import { Skeleton } from "../components/Skeleton";
 import { StaleBanner } from "../components/StaleBanner";
 import { errorView, isNotFound } from "../lib/api/client";
-import { useLatestRecommendations, useRankings, useRecommendations, useRuns, useWatchlist } from "../lib/api/hooks";
+import { useLatestRecommendations, useRankings, useRecommendations, useStatus, useWatchlist } from "../lib/api/hooks";
 import type { Pick, RecommendationsResponse } from "../lib/api/types";
 import { formatScore, pluralize } from "../lib/format";
 import { isIsoDate } from "../lib/dates";
@@ -166,7 +166,7 @@ function GroupView({ slug, name, date, onClose }: { slug: string; name: string; 
 type ViewProps = { query: UseQueryResult<RecommendationsResponse>; historical: boolean };
 
 function TodayView({ query, historical }: ViewProps) {
-  const runs = useRuns();
+  const status = useStatus();
   const data = query.data;
   const watchlist = useWatchlist();
   const [group, setGroup] = useState<string | null>(null);
@@ -174,7 +174,7 @@ function TodayView({ query, historical }: ViewProps) {
   const names = new Map((watchlist.data?.items ?? []).flatMap((i) => (i.name === null ? [] : [[i.symbol, i.name] as const])));
   const groupsOf = (ticker: string) => groups.filter((g) => g.symbols.includes(ticker)).map((g) => g.name);
   const selected = groups.find((g) => g.slug === group);
-  const staleness = deriveStaleness({ showing: data?.date ?? null, runs: runs.data?.items, failed: runs.isError });
+  const staleness = deriveStaleness({ showing: data?.date ?? null, status: status.data, failed: status.isError });
   let body;
   if (query.isPending) {
     body = <Skeleton shape="block" height="12rem" label="Loading today's picks" />;

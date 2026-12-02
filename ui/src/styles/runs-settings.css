@@ -108,3 +108,15 @@
     min-height: 44px;
   }
 }
+
+.providers__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.providers__stale {
+  color: var(--warn);
+}

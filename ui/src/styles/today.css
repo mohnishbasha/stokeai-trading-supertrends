@@ -196,3 +196,9 @@
 .nearest-miss p {
   margin: 0 0 var(--s-1);
 }
+
+.pick-card__earnings {
+  margin: 0;
+  color: var(--text-1);
+  font-size: var(--fs-13);
+}

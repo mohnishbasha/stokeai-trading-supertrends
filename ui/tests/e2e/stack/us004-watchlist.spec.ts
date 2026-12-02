@@ -51,7 +51,9 @@ test("e2e_us004_watchlist_add_remove_group_ticker_roundtrip", async ({ page }) =
     .poll(async () => (await api<{ groups: { slug: string; symbols: string[] }[] }>("/api/v1/watchlist")).body.groups.find((g) => g.slug === GROUP.slug)?.symbols)
     .toEqual([SYMBOL]);
 
+  // Removing asks first (ConfirmDialog, DESIGN C-46; S9 GD-023).
   await row.getByRole("button", { name: `Remove ${SYMBOL}` }).click();
+  await page.getByRole("dialog", { name: `Remove ${SYMBOL}?` }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect(row).toHaveCount(0);
   const after = await api<{ items: { symbol: string }[] }>("/api/v1/watchlist");
   expect(after.body.items.map((i) => i.symbol)).not.toContain(SYMBOL);

@@ -19,6 +19,7 @@ export const queryKeys = {
   analysis: (symbol: string, date?: string) => ["ticker", symbol, "analysis", date ?? "latest"] as const,
   bars: (symbol: string, params: BarsParams) => ["ticker", symbol, "bars", params] as const,
   watchlist: ["watchlist"] as const,
+  status: ["status"] as const,
   runs: (params: RunsParams) => ["runs", "list", params] as const,
   run: (id: string) => ["runs", "detail", id] as const,
   config: ["config", "scoring"] as const,
@@ -79,6 +80,10 @@ export function useTickerBars(symbol: string, params: BarsParams = {}) {
 
 export function useWatchlist() {
   return useQuery({ queryKey: queryKeys.watchlist, queryFn: () => unwrap(api.GET("/api/v1/watchlist")), ...keep });
+}
+
+export function useStatus() {
+  return useQuery({ queryKey: queryKeys.status, queryFn: () => unwrap(api.GET("/api/v1/status")), ...keep });
 }
 
 export function useRuns(params: RunsParams = {}) {
@@ -144,6 +149,10 @@ export function useDeleteWatchlistGroup() {
   return useWatchlistMutation((slug: string) =>
     unwrap(api.DELETE("/api/v1/watchlist/groups/{slug}", { params: { path: { slug } } })),
   );
+}
+
+export function useSeedWatchlist() {
+  return useWatchlistMutation<undefined, Schemas["WatchlistResponse"]>(() => unwrap(api.POST("/api/v1/watchlist/seed")));
 }
 
 export function useAddWatchlistItem() {
