@@ -1434,8 +1434,13 @@ Shared JSON objects (used below):
   "narrative": {"text": "...", "source": "llm", "model": "..."},
   "ribbon": "UUUUDDDUUU",
   "recommendation_id": "01JCX...",
-  "entry_price": null
+  "entry_price": null,
+  "name": "Oracle Corporation", "event_risk": true, "days_to_earnings": 2, "earnings_date": "2026-11-17"
 }
+
+// Pick: `name` is the company or fund name, `event_risk` mirrors the event_risk flag,
+// `days_to_earnings` the trading-day distance the run scored with, `earnings_date` the next
+// stored earnings date on or after the trade date; each null when unknown (S9, GD-024).
 
 // AlsoQualified
 {"ticker": "VOO", "side": "buy", "display_score": 77.9, "confidence": 70, "duplicates": "SPY", "correlation": 0.99}
@@ -1501,13 +1506,14 @@ Response 200:
     {"rank": 1, "ticker": "ORCL", "display_score": 78.4, "band": "Buy", "confidence": 71,
      "composite": 56.8, "regime": "trending", "st_dir_d": 1, "st_dir_w": 1, "bars_since_flip": 3,
      "candidate": "buy", "picked": "buy", "flags": [], "groups": ["ai-infra"],
-     "ribbon": "UUUUDDDUUU"}
+     "ribbon": "UUUUDDDUUU", "name": "Oracle Corporation", "relative_volume": 1.23,
+     "data_quality": "ok"}
   ],
   "excluded": [{"ticker": "ABC", "reason": "stale"}],
   "disclaimer": "..."
 }
 ```
-`picked` is `buy`, `sell`, `also_qualified`, or null. `ribbon` is the last 60 daily Supertrend directions (`U` or `D`, oldest first, empty without stored bars), computed at read time from one batched bars query for the page (ADR-076); the example is truncated. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
+`picked` is `buy`, `sell`, `also_qualified`, or null. `name`, `relative_volume` (session volume over its 20-day average, 2 places) and `data_quality` are null when unknown (S9, GD-024). `ribbon` is the last 60 daily Supertrend directions (`U` or `D`, oldest first, empty without stored bars), computed at read time from one batched bars query for the page (ADR-076); the example is truncated. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
 
 #### GET `/api/v1/tickers/{symbol}/analysis?date=`
 Auth: none. `date` optional (default latest published run date).
@@ -1625,6 +1631,9 @@ Auth: token. Body `{"slug": "ai-infra", "name": "AI Infra", "position": 0}`. Res
 
 #### DELETE `/api/v1/watchlist/groups/{slug}` (ADR-025)
 Auth: token. Deletes the group and memberships, never the items. Response 204. Errors: 401, 404, 429.
+
+#### POST `/api/v1/watchlist/seed` (S9, GD-023)
+Auth: token. No body. Fills an empty default watchlist from the configured seed (`SUPERTRENDS_WATCHLIST_SEED`), creating missing seed groups, or creates the default watchlist when none exists. Response 200 watchlist object (as `GET /api/v1/watchlist`). Errors: 401, 409 `already-exists` (a ticker remains; owner edits are never undone), 422 (query parameter), 429.
 
 #### GET `/api/v1/runs?limit=&before=`
 Auth: none. `limit` 1..200 default 30; `before` optional run ID cursor.
@@ -2409,7 +2418,7 @@ supertrends serve --bind 127.0.0.1:8080 &
 supertrends healthcheck --url http://127.0.0.1:8080     # exit 0 when ready
 ```
 
-Provide `deploy/systemd/supertrends.service` and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units.
+Provided: `deploy/systemd/supertrends.service` `deploy/systemd/supertrends-daily.service` (oneshot, `supertrends run daily`), and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units. The units are hardened (`NoNewPrivileges`, `ProtectSystem=strict`, empty capability set, and more), hold no secrets (they read `/etc/supertrends/supertrends.env`), and the API unit runs `db migrate` before `serve`. The install script is idempotent, never overwrites the env file, and has `--uninstall`. Tests: `tests/unit/test_systemd_units.py` (TS-DEP-037).
 
 **Compose run from the built image**
 
@@ -2461,6 +2470,8 @@ As built in Sprint 5 (sprint end): the narrative and dynamic-weights rows have c
 As built in Sprint 6 (S6-T03): the "Track record and backtest" row has a check (`check_track_record`). It requires `GET /api/v1/track-record` to return overall statistics with `n` above 0 for some horizon (the outcome refresh after each published replay day filled them), a sample size on every row and the disclaimer, and `GET /api/v1/backtests` to list a completed run with `hypothetical: true` whose detail is also hypothetical. `supertrends demo seed` therefore ends with a backtest over the last 10 replayed sessions (skipped when a completed backtest exists, so a restarted seed adds none; a failed backtest exits 1).
 
 As built in Sprint 7: the "CLI and MCP parity with the API" row has a check (`check_parity`). It runs the CLI's own request path (`supertrends.cli.client.call`, which `supertrends today --json` prints in remote mode) and requires the body to equal `GET /api/v1/recommendations/latest`; then it posts stateless JSON-RPC to `POST /mcp` with the token: `tools/list` must list 7 tools, and the `structuredContent` of `supertrends_recommend` and of `supertrends_analyze` for the first checked ticker must equal the REST bodies. Only read-only tools are called. The `mutate=False` mode of `GET /api/v1/demo` holds no token, and `/mcp` needs one, so the tour runs the CLI half only and says so in the row detail; `make demo-verify` runs both halves.
+
+As built in Sprint 9 (GATE_DEBT GD-020, GD-021, GD-025, GD-026): the latest demo run holds every matrix case by construction. `FixtureUniverse.demo_symbols()` adds five demo-only profiles outside `symbols()`, so the 14 golden symbols and their hashes are untouched: DBA, DEH (earnings 2 sessions out, so `event_risk`) and DMF (a range that breaks out on the last session) are the 3 buys, the ETFs DFJ and DAB are the 2 sells. They sit in the `demo-cases` group of `config/watchlist.demo.yaml`. The fixture values depend only on the seed and the session index counted back from the end date, so the latest run is the same for any end date. With the 12 fixture tickers the run also shows the three regimes, a fresh flip, a regular divergence, a Fibonacci hold and FXZ excluded. `docker-compose.demo.yml` runs `llm-mock` (`supertrends llm-mock`, `supertrends.narrative.mock_server`, same image, no key, no published port): an OpenAI-compatible endpoint whose 3-sentence answer uses only numbers from the rendered evidence, so it passes the validation chain. `SUPERTRENDS_LLM_MOCK_FAIL=DAB` makes DAB fall back to the template with no model named. The checks now require each case: exactly 3 buys and 2 sells, the three factor cases, a flip within 5 bars, at least one LLM and one template narrative, all three regimes and an event-risk pick inside the window (TS-DEP-033, TS-DEP-036, TS-DEP-650, TS-NAR-650). The CI e2e stack seeds the same watchlist (`SUPERTRENDS_WATCHLIST_SEED` overrides `docker-compose.local.yml`), so the US-001 stack story asserts the exact picks. `POST /api/v1/watchlist/seed` (token) fills an empty watchlist from the seed for the UI "Seed default list"; it returns 409 when a ticker remains.
 
 `docker-compose.local.yml`: the app image (read-only root filesystem, non-root, health check using `supertrends healthcheck`), Postgres with a named volume and health check, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest and one run), and an LLM mock. `docker-compose.prod.yml`: pinned image digests, resource limits, no published database port, an internal network, and secrets from an env file outside the repository.
 
@@ -3254,7 +3265,7 @@ stokeai-trading-supertrends/
     helm/stokeai-supertrends/
     flux/      base/  overlays/stage/  overlays/prod/  components/external-secrets/
     kind/      cluster.yaml
-    systemd/   supertrends.service  supertrends-daily.timer
+    systemd/   supertrends.service  supertrends-daily.service  supertrends-daily.timer
     dashboards/ supertrends.json
   scripts/
     check-prereqs.sh  check-versions.sh  version-sync.sh  extract-changelog.sh

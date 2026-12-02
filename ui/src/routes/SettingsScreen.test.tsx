@@ -3,7 +3,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
 import { TOKEN_STORAGE_KEY, useUiStore } from "../store/ui";
-import { buildConfig } from "../test/fixtures";
+import { buildConfig, buildStatus } from "../test/fixtures";
 import { mockApi, problemResponse, renderApp } from "../test/render";
 
 const document_ = {
@@ -83,11 +83,28 @@ describe("Settings config states (TS-UI-033)", () => {
 });
 
 describe("Settings providers and language model", () => {
-  it("shows the unavailable copy because the API has no status source yet", async () => {
+  it("shows provider, language model and freshness rows from GET /api/v1/status", async () => {
+    mockApi({
+      "GET /api/v1/config/scoring": buildConfig(),
+      "GET /api/v1/status": buildStatus({
+        last_completed_session: "2026-11-13",
+        data_freshness: { latest_bar_date: "2026-11-12", seconds_since_session_close: 10, stale_tickers: 1 },
+        llm: { provider: "x", model: "model-a", status: "degraded", template_fallback_last_run: 0.62 },
+      }),
+    });
+    renderApp("/settings");
+    const region = await screen.findByRole("region", { name: "Providers and language model" });
+    expect(await within(region).findByText(/Market data/)).toBeInTheDocument();
+    expect(region).toHaveTextContent("62 percent of narratives used template text in the latest run");
+    expect(region).toHaveTextContent("Latest bar 2026-11-12. The latest completed session is 2026-11-13.");
+  });
+
+  it("shows the unavailable copy with Retry when the status service fails", async () => {
     mockApi({ "GET /api/v1/config/scoring": buildConfig() });
     renderApp("/settings");
     const region = await screen.findByRole("region", { name: "Providers and language model" });
-    expect(region).toHaveTextContent("Status unavailable. The status service did not answer.");
+    expect(await within(region).findByText("Status unavailable. The status service did not answer.")).toBeInTheDocument();
+    expect(within(region).getByRole("button", { name: "Retry" })).toBeInTheDocument();
   });
 });
 

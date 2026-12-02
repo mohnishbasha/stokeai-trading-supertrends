@@ -40,11 +40,11 @@ test("TS-UI-020 the ranking table sorts stably and shows a ribbon per row", asyn
   await expect(table.getByRole("link", { name: "NVDA" })).toHaveAttribute("href", "/ticker/NVDA");
   await expect(table.locator(".ribbon__track")).toHaveCount(3);
   await page.getByRole("button", { name: /^Score/ }).click();
-  expect(await order(page)).toEqual(["NVDA", "ORCL", "MSFT"]);
+  await expect.poll(() => order(page)).toEqual(["NVDA", "ORCL", "MSFT"]);
   await page.getByRole("button", { name: /^Score/ }).click();
-  expect(await order(page)).toEqual(["ORCL", "MSFT", "NVDA"]);
+  await expect.poll(() => order(page)).toEqual(["ORCL", "MSFT", "NVDA"]);
   await page.getByRole("button", { name: /^Score/ }).click();
-  expect(await order(page)).toEqual(["NVDA", "ORCL", "MSFT"]);
+  await expect.poll(() => order(page)).toEqual(["NVDA", "ORCL", "MSFT"]);
 });
 
 test("TS-UI-021 excluded tickers are listed with their reason", async ({ page }) => {
@@ -102,6 +102,7 @@ test("TS-UI-014 add, group and remove a ticker round trip", async ({ page }) => 
   await row.getByRole("checkbox", { name: "Fab 7" }).click();
   await expect.poll(() => grouped).toEqual([{ groups: ["semis", "fab-7"] }]);
   await row.getByRole("button", { name: "Remove ORCL" }).click();
+  await page.getByRole("dialog", { name: "Remove ORCL?" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect.poll(() => deleted).toEqual(["ORCL"]);
 });
 

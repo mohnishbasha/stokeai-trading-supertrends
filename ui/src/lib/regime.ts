@@ -26,6 +26,13 @@ export function earningsCountdownText(days: number | null | undefined): string |
   return `Earnings in ${pluralize(days, "trading day")}`;
 }
 
+/** "Earnings 2026-12-03 (2 sessions)"; null when the pick carries no earnings date. */
+export function earningsDateText(date: string | null | undefined, days: number | null | undefined): string | null {
+  if (date === null || date === undefined || date === "") return null;
+  if (days === null || days === undefined) return `Earnings ${date}`;
+  return `Earnings ${date} (${days === 0 ? "today" : pluralize(days, "session")})`;
+}
+
 export type WeightRow = { id: string; base: number; adjusted: number; changed: boolean };
 
 /** Before and after weights of every factor that carries both; `changed` marks a real shift. */
