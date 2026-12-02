@@ -395,7 +395,7 @@ CRUD for one default watchlist plus named groups. Symbol validation against the 
 - [x] adding ticker 301 returns 422 (#123)
 - [x] the seed loads all 14 groups (#123)
 - [x] a symbol in three groups is stored once with three memberships (#123)
-- [ ] an unresolvable seed symbol is recorded as `unresolved` with a reason and excluded, never substituted. Not met: `000660` fails the `tickers.symbol` CHECK and is reported as "not storable" instead of being stored as `unresolved` (GD-005)
+- [x] an unresolvable seed symbol is recorded as `unresolved` with a reason and excluded, never substituted (met in Sprint 9 by #256: migration 0003 allows `watchlist_seed_unresolved` with reason `invalid_symbol_format`, so `000660` is stored as `unresolved`; GD-005 resolved)
 - [x] write endpoints require the bearer token; read endpoints do not (#123)
 
 ### S1-T08: API skeleton and observability base
@@ -420,7 +420,7 @@ All eight Sprint 1 tasks are merged to `develop` (#117 to #124, plus #127 for CI
 - [x] `supertrends ingest` on the fixture provider fills the database; a second run changes nothing (`develop` f9ffd93 on local Postgres 17, 2026-11-15: `db migrate`, `watchlist seed`, then `ingest --symbols` for the 10 fixture symbols plus SPY and QQQ, run twice. Both runs left the same row counts, 9,072 daily, 28,080 intraday, 128 fundamentals, and 20 earnings, and the same `bars_daily` checksum. Also automated as `it_cli_ingest_fills_database_and_second_run_changes_nothing`)
 - [x] Provider contract tests pass for fixture, Massive, and the alternate provider (#120, #121, #119; green on `develop`)
 - [x] Watchlist API works end to end against Postgres in CI (`integration-tests` job green on `develop` and on the `staging` promotion #129)
-- [ ] No test touches the network (CI runs with outbound network blocked for the test step). Partly met: pytest-socket blocks every non-localhost socket in all test runs (#117), but the CI test step has no OS-level outbound block (GD-003)
+- [x] No test touches the network (CI runs with outbound network blocked for the test step). Met: pytest-socket blocks every non-localhost socket in all test runs (#117), and the CI test step runs with an OS-level outbound block since #149 (GD-003 resolved)
 - [x] `make up && make smoke` pass (3 of 3 on `develop` 0304bd8 and on `staging` a6bc05d, 2026-11-15)
 - [x] Coverage thresholds met; spec docs audited (`staging` a6bc05d: Python 96% line and branch, 3,146 statements, every per-directory threshold met; audit notes in docs/RETROSPECTIVES.md)
 - [x] Retrospective written; tag `sprint-1-complete` pushed (on the `staging` promotion of this checklist)
@@ -963,13 +963,13 @@ A `/demo` route, shown only when `SUPERTRENDS_DEMO=1`, that lists every product 
 Filled in at sprint end on 2026-11-29, on the sprint-end branch `docs/s4-sprint-end`, which merges every Sprint 4 PR. #198 to #207 are merged on `develop` and every Sprint 4 issue is closed. The agent's `gh pr merge` is denied, so #210 (the `e2e-tests` fix), this branch (#208), and the promotion #209 wait on the owner (docs/OWNER_CHECKLIST.md #31, GD-022).
 
 - [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (#206, rerun on the sprint-end branch: 6 PASS, 0 FAIL, 5 SKIP for Sprint 5 to 7 rows; the screens row drives 7 screens with the banner, and `ci / demo` is green)
-- [ ] Every screen in DESIGN.md exists with loading, empty, error, and stale states (loading, empty, and error states exist on Today, Ticker, Watchlist, Runs, and Settings; the stale state, Track Record, and several Watchlist and Ticker pieces wait on API fields: GD-023, GD-024)
+- [x] Every screen in DESIGN.md exists with loading, empty, error, and stale states (met in Sprint 9 by #260: `GET /api/v1/status` drives the stale banner (TS-UI-042), shared Toast and ConfirmDialog, Watchlist seed and group management, and the pick and ranking fields (TS-UI-033); Track Record shipped in S6-T04; GD-023 and GD-024 resolved)
 - [x] e2e suite green in CI (#205: `e2e-tests` runs the mocked suite and the `make up` stories, and is green; 35 of 35 locally)
 - [x] axe reports zero serious or critical issues on every route (#205: `ui/tests/e2e/stack/a11y.spec.ts`, 8 routes in dark and light, 16 of 16 pass)
 - [x] Today screen first meaningful paint under 1.5 seconds against the kind install (measured with Playwright) (#205: `ci / kind-e2e` runs `perf.spec.ts` against the kind host port and passed in 320 ms; 240 ms against Compose)
 - [x] Image builds, chart installs on kind, smoke suite passes against it (`build-image` and `ci / kind-e2e` green on #205; smoke on kind 11 passed, 2 skipped; on Compose with TS-DEP-149, 12 passed, 1 skipped)
 - [x] Spec docs audited (TS-DEP-149 moved from Skipped to Automated; TS-UI rows name their stack specs; no duplicate TS, ADR, or PRD ambiguity IDs; GD-017 and GD-020 updated, GD-022 to GD-025 added)
-- [ ] Retrospective written; tag `sprint-4-complete` pushed (retrospective written; the tag waits for the merges and the promotion to `staging`, GD-022)
+- [x] Retrospective written; tag `sprint-4-complete` pushed (pushed on `staging` 703dc0d on 2026-11-30 after #209; GD-022 resolved)
 
 ---
 
@@ -1218,9 +1218,9 @@ Retention job: intraday bars older than 90 days are deleted; daily bars, recomme
 Typer CLI in the same package. Commands: `supertrends today [--json]`, `supertrends analyze TICKER [--date] [--json]`, `supertrends rank [--date] [--top N]`, `supertrends watchlist list|add|remove`, `supertrends run daily [--date]`, `supertrends ingest`, `supertrends backtest`, `supertrends track-record`, `supertrends status`, `supertrends serve`, `supertrends mcp`, `supertrends healthcheck`, `supertrends db migrate|backup`, `supertrends config show|validate`. Remote mode with `--api-url` and `SUPERTRENDS_API_TOKEN`; local mode talks to the database directly.
 
 **Acceptance criteria:**
-- [ ] every command has `--help` text and a test
-- [ ] `--json` output validates against the API schemas
-- [ ] exit codes: 0 ok, 1 error, 2 usage, 3 not ready
+- [x] every command has `--help` text and a test (Sprint 9 audit: `tests/unit/test_cli_reads.py::test_unit_cli_every_command_has_help_text`, #233)
+- [x] `--json` output validates against the API schemas (Sprint 9 audit: `test_unit_cli_today_json_validates_against_api_schema` and the analyze and config-show schema tests in `tests/unit/test_cli_reads.py`)
+- [x] exit codes: 0 ok, 1 error, 2 usage, 3 not ready (Sprint 9 audit: `test_unit_cli_exit_code_mapping` and the exit 1, 2 and 3 tests in `tests/unit/test_cli_reads.py`)
 
 ### S7-T02: MCP server
 
@@ -1242,9 +1242,9 @@ MCP server using the official Python SDK, exposed two ways: stdio (`supertrends 
 Every tool result that contains a pick includes the disclaimer. Tool descriptions tell the calling agent that results are informational and that Super Trends places no trades.
 
 **Acceptance criteria:**
-- [ ] an MCP client integration test lists the tools and calls each
-- [ ] schemas are strict (no additional properties)
-- [ ] unauthenticated HTTP calls to write tools return an error
+- [x] an MCP client integration test lists the tools and calls each (Sprint 9 audit: `tests/unit/test_mcp.py`: in-process, stdio and HTTP clients list the seven tools, plus a call test per tool, #235)
+- [x] schemas are strict (no additional properties) (Sprint 9 audit: `test_contract_mcp_tool_schemas_strict_no_additional_properties`)
+- [x] unauthenticated HTTP calls to write tools return an error (Sprint 9 audit: `test_unit_mcp_watchlist_without_token_returns_error`; unauthenticated `POST /mcp` returns 401)
 
 ### S7-T03: Pi extension
 
@@ -1257,9 +1257,9 @@ Every tool result that contains a pick includes the disclaimer. Tool description
 `integrations/pi/` package `@stokeai-supertrends/pi-extension` built on `pi-agent-core` with TypeBox tool schemas mirroring the MCP tools, slash commands `/supertrends today`, `/supertrends analyze <ticker>`, `/supertrends rank`, and streaming progress for `supertrends_run` through `onUpdate`. It calls the HTTP API. Verify the current `pi-agent-core` package name and API at implementation time.
 
 **Acceptance criteria:**
-- [ ] unit tests with a mocked API
-- [ ] README with install and config
-- [ ] coverage at or above 70 percent
+- [x] unit tests with a mocked API (Sprint 9 audit: `integrations/pi/tests/*.test.ts` with a mocked fetch, run by `make test`, #236)
+- [x] README with install and config (Sprint 9 audit: `integrations/pi/README.md` sections Install and Configure)
+- [x] coverage at or above 70 percent (Sprint 9 audit: `.coverage-thresholds.toml` sets `integrations/pi/src` to 70, enforced by `scripts/check_coverage.py` in `make coverage` and `ci / coverage`)
 
 ### S7-T04: Goose and OpenCode integration
 
@@ -1272,7 +1272,7 @@ Every tool result that contains a pick includes the disclaimer. Tool description
 `integrations/goose/toolkit.yaml` pointing at the MCP server (stdio and HTTP variants). `integrations/opencode/README.md` with the config snippet. `integrations/claude-code/README.md` with the `.mcp.json` snippet.
 
 **Acceptance criteria:**
-- [ ] each config is validated by a script that starts the stdio server and lists tools using that config's command line
+- [x] each config is validated by a script that starts the stdio server and lists tools using that config's command line (Sprint 9 audit: `make harness-validate`; `tests/unit/test_harness_configs.py`, #237)
 
 ### S7-T05: Harness smoke tests
 
@@ -1285,7 +1285,7 @@ Every tool result that contains a pick includes the disclaimer. Tool description
 CI job `harness-smoke-tests` on `staging` and release tags: start the API with the fixture provider, run an MCP client through all read tools, and assert shape.
 
 **Acceptance criteria:**
-- [ ] job green on `staging`
+- [x] job green on `staging` (Sprint 9 audit: `harness-smoke` green on `staging` c1f0adc (46680471522), 0dbae19 (46736061223), 00079ee (46742494738))
 
 ### S7-T06: Agent skill for operating Super Trends
 
@@ -1298,8 +1298,8 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 `.agent/skills/daily-brief/` skill: how an agent should fetch today's picks, summarize them faithfully, and what it must not do (no trade execution, no position sizing, always carry the disclaimer).
 
 **Acceptance criteria:**
-- [ ] skill listed in `SKILLS.md`
-- [ ] `run.sh` prints today's picks from a running instance
+- [x] skill listed in `SKILLS.md` (Sprint 9 audit: `SKILLS.md` lists `daily-brief`, #239)
+- [x] `run.sh` prints today's picks from a running instance (Sprint 9 audit, 2026-12-02: `SUPERTRENDS_API_URL=http://localhost:18090 .agent/skills/daily-brief/run.sh` against `make up` of the signed staging image `sha-0c2c922` printed the 2026-12-01 picks, the nearest misses and the disclaimer, exit 0)
 
 ### Sprint 7 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
@@ -1330,8 +1330,8 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 Everything in Build and Deployment, Path 4: all templates, `values.schema.json`, the four profiles, probes, graceful shutdown, PodDisruptionBudget, NetworkPolicy, security contexts, HPA for the API, ServiceMonitor, PrometheusRule, dashboard ConfigMap, Helm tests.
 
 **Acceptance criteria:**
-- [ ] `helm lint` and `helm template` pass for every profile
-- [ ] schema negative tests fail as expected (a secret value in values, an invalid cron, weights that do not sum to 100 in an override)
+- [x] `helm lint` and `helm template` pass for every profile (Sprint 9 audit: `make helm-lint` in `ci`, every profile; `tests/unit/test_chart_full.py`, #245)
+- [x] schema negative tests fail as expected (a secret value in values, an invalid cron, weights that do not sum to 100 in an override) (Sprint 9 audit: `test_chart_values_schema_rejects_secret_value_in_values`, `..._invalid_cron_expression`, `..._weights_not_summing_to_100_in_override`)
 
 ### S8-T02: Stoke inventory and profile
 
@@ -1344,9 +1344,9 @@ Everything in Build and Deployment, Path 4: all templates, `values.schema.json`,
 Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_INVENTORY.md`, finalize the Stoke profile. The public `values-stoke.yaml` carries only generic, non-identifying settings (architecture selector, resources, feature toggles) and documented placeholders. Cluster-specific values (LLM gateway URL and model name, hostnames, storage class, ServiceMonitor labels, secret mechanism) go into a values patch that lives only in the owner's Stoke GitOps repository; write it to `private/stoke-values.yaml` for the owner to copy. Anything classified INSTALL needs an ADR explaining why it cannot be avoided; the default answer is to reuse what Stoke already runs.
 
 **Acceptance criteria:**
-- [ ] `private/stoke-values.yaml` resolves every placeholder, or each unresolved one has an owner checklist entry
-- [ ] nothing under `private/` is tracked by git
-- [ ] `helm template` with the Stoke profile renders only ARM64-compatible images and requests no GPU
+- [x] `private/stoke-values.yaml` resolves every placeholder, or each unresolved one has an owner checklist entry (Sprint 9 audit: unresolved `REPLACE_*` placeholders are each named in docs/OWNER_CHECKLIST.md #38 with the `--strict` bundle command, #246)
+- [x] nothing under `private/` is tracked by git (Sprint 9 audit: `private/` in `.gitignore`, `git ls-files private` empty, `test_repo_private_directory_and_logs_are_git_ignored_and_untracked`)
+- [x] `helm template` with the Stoke profile renders only ARM64-compatible images and requests no GPU (Sprint 9 audit: `tests/unit/test_chart_stoke.py::test_chart_stoke_profile_renders_only_arm64_compatible_images_no_gpu`)
 
 ### S8-T03: OCI image and chart publishing
 
@@ -1359,9 +1359,9 @@ Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_
 `release-images.yml` and `release-chart.yml`: multi-arch build, push to GHCR, cosign keyless signing, SBOM and provenance attestations, Trivy scan failing on high or critical, `helm package` and `helm push` to `oci://ghcr.io/mohnishbasha/charts`, chart signed with cosign. `sha-` tags on every merge to `staging`.
 
 **Acceptance criteria:**
-- [ ] a merge to `staging` produces a signed `sha-` image and chart
-- [ ] `cosign verify` with the documented command succeeds
-- [ ] a seeded critical CVE fails the scan in a test branch
+- [x] a merge to `staging` produces a signed `sha-` image and chart (Sprint 9 audit: staging push 0c2c922, the #265 merge, ran `release-images` (46819971668) and `release-chart` (46819971664) green; `make image-verify` verified `ghcr.io/mohnishbasha/stokeai-supertrends@sha256:5224693b…` (multi-arch manifest list, amd64 and arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…` with `SIGNER_WORKFLOW=release-chart.yml`, 2026-12-02)
+- [x] `cosign verify` with the documented command succeeds (Sprint 9 audit: staging push 0c2c922, the #265 merge, ran `release-images` (46819971668) and `release-chart` (46819971664) green; `make image-verify` verified `ghcr.io/mohnishbasha/stokeai-supertrends@sha256:5224693b…` (multi-arch manifest list, amd64 and arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…` with `SIGNER_WORKFLOW=release-chart.yml`, 2026-12-02)
+- [x] a seeded critical CVE fails the scan in a test branch (Sprint 9 audit: `seeded-cve-check.yml` requires `make image-scan` to fail on `tests/fixtures/seeded-cve/`; green on `develop` (46818455485))
 
 ### S8-T04: Flux manifests
 
@@ -1374,9 +1374,9 @@ Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_
 `deploy/flux/` with base and overlays for `supertrends-stage` and `supertrends` namespaces: Namespace, OCIRepository (chart, with cosign verification), HelmRelease (values from the Stoke profile, image by digest, install and upgrade remediation with automatic rollback, Helm tests enabled), and a Kustomization. Secrets follow the mechanism found in the inventory (SOPS or External Secrets); no secret values in git.
 
 **Acceptance criteria:**
-- [ ] `kustomize build` succeeds for both overlays
-- [ ] `flux build` (or `kubeconform` with Flux CRD schemas) validates them in CI
-- [ ] the manifests are ready to be copied or referenced by the Stoke GitOps repository
+- [x] `kustomize build` succeeds for both overlays (Sprint 9 audit: `tests/unit/test_flux_manifests.py::test_flux_kustomize_build_succeeds_for_stage_and_prod_overlays`, #243)
+- [x] `flux build` (or `kubeconform` with Flux CRD schemas) validates them in CI (Sprint 9 audit: `flux-validate.yml` runs `kubeconform -strict` with the Flux CRD schemas; green on `staging` 0dbae19 (46736061197))
+- [x] the manifests are ready to be copied or referenced by the Stoke GitOps repository (Sprint 9 audit: `make stoke-gitops-bundle` (#248); `test_flux_manifests.py` checks cosign verification, digest pinning, rollback and no secret values)
 
 ### S8-T05: Staging deploy on Stoke
 
@@ -1389,11 +1389,11 @@ Run (or ask the owner to run) `scripts/stoke-inventory.sh`. From `private/STOKE_
 Open a PR to the Stoke GitOps repository adding the `supertrends-stage` overlay (owner merges it), or, if the owner provided direct access, apply it. After reconciliation: `helm test`, `make smoke SMOKE_BASE_URL=...`, trigger a run on the fixture provider, then on the real provider once the owner has created the API key secret.
 
 **Acceptance criteria:**
-- [ ] staging namespace healthy on Stoke
-- [ ] smoke suite passes against it
-- [ ] a real-provider run publishes picks
-- [ ] rollback tested once (`flux suspend`, `helm rollback`, resume) and recorded
-- [ ] If cluster access is not available, everything up to the PR is complete and the remaining steps are in the owner checklist with exact commands
+- [ ] staging namespace healthy on Stoke (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [ ] smoke suite passes against it (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [ ] a real-provider run publishes picks (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [ ] rollback tested once (`flux suspend`, `helm rollback`, resume) and recorded (not met: owner-only Stoke cluster access, docs/OWNER_CHECKLIST.md #4, #5, #7, #38; GD-037)
+- [x] If cluster access is not available, everything up to the PR is complete and the remaining steps are in the owner checklist with exact commands (Sprint 9 audit: docs/OWNER_CHECKLIST.md #7 (steps 1 to 7 with exact commands) and #38; tooling in #248)
 
 ### S8-T06: Upgrade, rollback, and air-gap tests
 
@@ -1406,8 +1406,8 @@ Open a PR to the Stoke GitOps repository adding the `supertrends-stage` overlay 
 CI job on kind: install the previous chart version, upgrade to the current one with a database migration, run smoke, roll back, run smoke. Document the air-gapped install for the self-host profile (mirror images and chart with `oras` or `skopeo`, set `global.imageRegistry`).
 
 **Acceptance criteria:**
-- [ ] upgrade and rollback job green
-- [ ] the air-gap procedure is exercised once on kind with a local registry
+- [x] upgrade and rollback job green (Sprint 9 audit: `kind-upgrade` job `upgrade-rollback` green on `staging` 0dbae19 (46736061385) and 00079ee (46742494326); safe-rollback path for strict previous images in #263 (ADR-133))
+- [x] the air-gap procedure is exercised once on kind with a local registry (Sprint 9 audit: `kind-upgrade` job `airgap` (`scripts/airgap-install-test.sh`) green on the same runs, #247)
 
 ### S8-T07: docs/DEPLOYMENT.md
 
@@ -1420,14 +1420,14 @@ CI job on kind: install the previous chart version, upgrade to the current one w
 Local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), and the verification command for every step.
 
 **Acceptance criteria:**
-- [ ] a second agent session following only DEPLOYMENT.md brings up kind from a clean clone
-- [ ] every command in the doc is exercised by CI or marked "owner, cluster only"
+- [x] a second agent session following only DEPLOYMENT.md brings up kind from a clean clone (Sprint 9 audit: TS-DEP-223 manual, passed 2026-12-01 at f268610 (kind-up, helm-test 2/2, smoke 13 passed, kind-down))
+- [x] every command in the doc is exercised by CI or marked "owner, cluster only" (Sprint 9 audit: `tests/unit/test_deployment_doc.py::test_cluster_commands_against_stoke_are_marked_owner_only` (TS-DEP-220), #249)
 
 ### Sprint 8 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
 - [x] `make demo && make demo-verify` passes and the demo matrix covers the functions added this sprint (2026-12-01, sprint-end branch: 0 failed, 11 rows PASS, 7 screens with the UI. Sprint 8 added no product function, so the matrix has no new row; the deployment paths are checked by `ci / kind-e2e`, `kind-upgrade` and `flux-validate` instead)
 - [x] Chart complete; lint, template, and schema tests pass for all four profiles (`make helm-lint`: kind, stoke, selfhost and hosted rendered and validated with kubeconform, plus the schema negatives for a literal secret, an invalid cron and an unknown key; #245, #246)
-- [ ] Signed multi-arch image and OCI chart published from `staging`; `cosign verify` succeeds (the workflows are merged, #244, and run on the first push to `staging`, which is the Sprint 8 promotion; GD-038)
+- [x] Signed multi-arch image and OCI chart published from `staging`; `cosign verify` succeeds (Sprint 9 audit: staging push 0c2c922, the #265 merge, ran `release-images` (46819971668) and `release-chart` (46819971664) green; `make image-verify` verified `ghcr.io/mohnishbasha/stokeai-supertrends@sha256:5224693b…` (multi-arch manifest list, amd64 and arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…` with `SIGNER_WORKFLOW=release-chart.yml`, 2026-12-02)
 - [x] Flux overlays validate in CI (`flux-validate.yml`, `make flux-validate`: kustomize build of the base and the stage and prod overlays, `kubeconform -strict`; #243)
 - [x] Staging on Stoke healthy and smoke-tested, or blocked only on recorded owner actions (blocked on owner checklist items 4, 5, 7 and 38; the bundle and verification tooling are built and tested, #248; GD-037)
 - [x] Upgrade and rollback test green (`kind-upgrade` workflow: sprint-7-complete to this commit on kind, migrate hook, smoke, `helm rollback`, smoke; green on #247 and #248)
@@ -1453,8 +1453,8 @@ Note: where the source lists dependencies as "all prior", they are expressed bel
 Walk the Security Guidelines section line by line and record evidence for each item in `docs/SECURITY_REVIEW.md`. Run `pip-audit`, `npm audit`, Trivy (image and chart config), `gitleaks` over the full history, and a check that no response, log, or metric contains a secret. (Dependencies: all prior.)
 
 **Acceptance criteria:**
-- [ ] zero high or critical findings open
-- [ ] any accepted medium has a written rationale
+- [ ] zero high or critical findings open (not met: 0 fixable high or critical (the release gate fails on any, `release-images` green on 0c2c922), but 96 unfixed Debian 12 base-image findings are open; accepting that reading or switching the base image is the owner's call, docs/OWNER_CHECKLIST.md #41; GD-041)
+- [x] any accepted medium has a written rationale (`docs/SECURITY_REVIEW.md` section 3 gives the rationale for KSV-0125, the one accepted medium; #257)
 
 ### S9-T02: Resilience tests
 
@@ -1467,8 +1467,8 @@ Walk the Security Guidelines section line by line and record evidence for each i
 Fault injection in integration tests: provider 429 storm, provider outage mid-run, database restart mid-run, LLM timeout, half-day session, missing intraday data, a ticker delisted mid-history, a split on run day.
 
 **Acceptance criteria:**
-- [ ] each scenario ends in either a correct published run or a clean failed run with the previous result still latest
-- [ ] none ends in a partial publication
+- [x] each scenario ends in either a correct published run or a clean failed run with the previous result still latest (TS-OPS-005 and TS-OPS-013 to TS-OPS-020 in `tests/integration/test_resilience.py`, #258, green in `ci / integration`)
+- [x] none ends in a partial publication (TS-OPS-005 terminates the publishing backend before commit and asserts no rows from the failed run; #258)
 
 ### S9-T03: Performance pass
 
@@ -1481,7 +1481,7 @@ Fault injection in integration tests: provider 429 storm, provider outage mid-ru
 Measure NFR-001, 003, 004, 010 on the Stoke staging namespace and in CI. Fix regressions. Record results in `docs/PERFORMANCE.md`.
 
 **Acceptance criteria:**
-- [ ] all four NFRs met or an ADR explains the gap and the plan
+- [x] all four NFRs met or an ADR explains the gap and the plan (`docs/PERFORMANCE.md`: NFR-001, 003, 004 and 010 met in CI and locally; ADR-119 records the Stoke half as owner-blocked with the plan, `make stoke-perf-verify`, owner checklist #42; #259)
 
 ### S9-T04: Full QA pass
 
@@ -1494,8 +1494,8 @@ Measure NFR-001, 003, 004, 010 on the Stoke staging namespace and in CI. Fix reg
 Run every scenario in TEST_PLAN.md. Run the manual smoke checklist on staging. Confirm the TradingView parity test is passing (not skipped); if the owner files are still missing, this is a release blocker recorded in the owner checklist. (Dependencies: all prior.)
 
 **Acceptance criteria:**
-- [ ] no Deferred scenarios remain
-- [ ] Skipped ones each have a reason and a manual result
+- [x] no Deferred scenarios remain (`grep -c '| Deferred' docs/TEST_PLAN.md` is 0 outside the legend, 2026-12-02)
+- [ ] Skipped ones each have a reason and a manual result (not met: every Skipped row has a reason; manual results are recorded for TS-DEP-008, TS-DEP-027 (staging), TS-UI-049, TS-SEC-036 and TS-A11Y-013 (accessibility tree), but TS-IND-021/022/141/142 need the owner's TradingView exports (GD-016, GD-018), TS-DEP-029/031 need v1.0.0 and production, TS-DEP-030 and TS-SEC-026 need Stoke (GD-037), and TS-SEC-019 needs a second GitHub account (GD-001))
 
 ### S9-T05: Documentation pass
 
@@ -1508,8 +1508,8 @@ Run every scenario in TEST_PLAN.md. Run the manual smoke checklist on staging. C
 README from the template, `docs/USER_GUIDE.md` (how to read a card, what each factor means, what confidence and invalidation mean, how to tune `config/scoring.yaml`, how to read the track record), `docs/RUNBOOK.md` (alerts and what to do), CHANGELOG for 1.0.0. (Dependencies: all prior.)
 
 **Acceptance criteria:**
-- [ ] every factor in the UI links to its section in the user guide
-- [ ] the runbook covers every alert rule
+- [x] every factor in the UI links to its section in the user guide (TS-DOC-852 `ui/src/lib/factorGuide.test.tsx`; #255)
+- [x] the runbook covers every alert rule (TS-DOC-850 `unit_docs_runbook_has_a_section_for_every_alert_rule`; #255)
 
 ### S9-T06: Release
 
@@ -1522,8 +1522,8 @@ README from the template, `docs/USER_GUIDE.md` (how to read a card, what each fa
 Follow the Release Checklist in Versioning: bump `VERSION` to `1.0.0`, PR `staging` to `main` (owner approval), annotated tag `v1.0.0`, release workflow publishes signed multi-arch images and the chart, GitHub Release body from `scripts/extract-changelog.sh`.
 
 **Acceptance criteria:**
-- [ ] `ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0` exists for both architectures and verifies with cosign
-- [ ] the chart `1.0.0` is pullable from the OCI registry
+- [ ] `ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0` exists for both architectures and verifies with cosign (not met: needs the owner's `staging` to `main` approval and merge, then the `v1.0.0` tag (owner checklist #8); GD-042)
+- [ ] the chart `1.0.0` is pullable from the OCI registry (not met: needs the owner's `staging` to `main` approval and merge, then the `v1.0.0` tag (owner checklist #8); GD-042)
 
 ### S9-T07: Production deploy by digest
 
@@ -1536,19 +1536,19 @@ Follow the Release Checklist in Versioning: bump `VERSION` to `1.0.0`, PR `stagi
 Update the `supertrends` overlay to chart `1.0.0` and the image digest from the release, through the Stoke GitOps repository. After reconciliation: Helm tests, smoke suite, first production run, dashboard and alerts confirmed.
 
 **Acceptance criteria:**
-- [ ] production namespace healthy
-- [ ] the first scheduled run publishes
-- [ ] post-release actions from Versioning completed
+- [ ] production namespace healthy (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
+- [ ] the first scheduled run publishes (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
+- [ ] post-release actions from Versioning completed (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
 
 ## Final Gate (the only hard gate)
 
-- [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty
-- [ ] `make demo && make demo-verify` passes with every function PASS
-- [ ] Security review complete with zero high or critical findings
-- [ ] Resilience scenarios pass
-- [ ] NFRs measured and met
-- [ ] TradingView parity test passing
-- [ ] v1.0.0 tagged, signed, published; chart published
-- [ ] Production on Stoke running by digest; first scheduled run published
-- [ ] All five spec docs final and consistent with the code
-- [ ] Retrospective written; tag `sprint-9-complete` pushed
+- [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty (not met: all agent-verifiable boxes are ticked; GD-001, GD-016, GD-018, GD-028, GD-037, GD-041 and GD-042 stay open on owner-only actions, docs/OWNER_CHECKLIST.md)
+- [x] `make demo && make demo-verify` passes with every function PASS (2026-12-02 on `develop` with the S9 changes (#256 to #264): 0 failed, 11 functions PASS, 7 screens; `demo-report/index.html`)
+- [ ] Security review complete with zero high or critical findings (not met: review complete (#257), 0 fixable high or critical; 96 unfixed base-image findings await the owner's decision, owner checklist #41; GD-041)
+- [x] Resilience scenarios pass (TS-OPS-005, TS-OPS-013 to TS-OPS-020, #258, green in `ci / integration`)
+- [ ] NFRs measured and met (not met: met in CI and locally (`docs/PERFORMANCE.md`, #259); the Stoke staging half needs the cluster, ADR-119, owner checklist #42; GD-037)
+- [ ] TradingView parity test passing (not met: the owner's TradingView exports are missing, so TS-IND-021/022/141/142 skip; owner checklist #3; GD-016, GD-018)
+- [ ] v1.0.0 tagged, signed, published; chart published (not met: needs the owner to approve and merge `staging` to `main` before the tag, owner checklist #8; GD-042)
+- [ ] Production on Stoke running by digest; first scheduled run published (not met: needs v1.0.0 and the Stoke GitOps repository and cluster, owner checklist #45; GD-042)
+- [x] All five spec docs final and consistent with the code (audited 2026-12-02 in #269: TEST_PLAN counts recounted, as-built notes corrected, `make dev` built so ARCHITECTURE 10.4 holds, the 10.11 version-check guards removed; PRD and DESIGN need no change)
+- [ ] Retrospective written; tag `sprint-9-complete` pushed (retrospective written in docs/RETROSPECTIVES.md; the tag goes on the `staging` merge commit after the closeout promotion)

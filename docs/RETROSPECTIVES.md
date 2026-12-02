@@ -731,3 +731,76 @@ The first `staging` push was also the first real run of the release workflows. B
 #252 fixes both and adds TS-DEP-224 and 225. A local build and Trivy scan of the fixed image pass. The owner merged #252 into `develop`. The signed publish and `cosign verify` wait for the next promotion (GD-038, owner item 40).
 
 Lesson: the release workflows had never run end to end before `staging`. Unit tests checked their structure, not their runtime dependencies. The "What to change" item for a `workflow_dispatch` dry run would have caught both failures before the promotion.
+
+## Sprint 9: Hardening and Release (work done 2026-12-01 to 2026-12-02)
+
+The hardening tasks (S9-T01 to T05) are implemented test-first. Issues #76 to #80 are closed (#79 after #266, #267 and #268 merged on 2026-12-02). #81 (release v1.0.0) and #82 (production by digest) are owner-only: the release PR to `main` and the production Flux change need the owner (owner items 8 and 45, GD-042). The Final Gate is red only on owner-only items (GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042).
+
+### What was built
+
+| Task | Issue | PR | Summary |
+|---|---|---|---|
+| S9-T01 | [#76](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/76) | #257 | Security review and a rate limit on write routes |
+| S9-T02 | [#77](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/77) | #258 | Resilience fault injection and the deferred ingest scenarios |
+| S9-T03 | [#78](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/78) | #259 | Performance pass: measured NFR-001, 003, 004 and 010 and cut backtest and track-record cost (ADR-119) |
+| S9-T04 | [#79](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/79) | #262, #264, #266, #267, #268 | Full QA pass: automated the deferred TS-A11Y scenarios (axe on every route in both themes), fixed the reflow and card-overflow defects, ticker score history (API and UI), and the upgrade smoke waits for `/readyz` to settle |
+| S9-T05 | [#80](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/80) | #255, #269 | README, user guide, runbook and factor links (#255). The spec-doc audit, and `make dev` implemented as the last stub target (#269) |
+| S9-T06 | [#81](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/81) | (owner) | Release v1.0.0: blocked on owner item 8 (GD-042) |
+| S9-T07 | [#82](https://github.com/mohnishbasha/stokeai-trading-supertrends/issues/82) | (owner) | Production deploy by digest: blocked on owner item 45 (GD-042) |
+| Gate debt | | #256, #260, #261 | Data gate debt (#256). Demo matrix by construction with the LLM mock, API fields and UI states (#260: GD-020, 021, 025, 026). systemd units and install script for the single-host path (#261) |
+| Release gates | | #263 | cosign login for the chart. `/readyz` forward compatible with a newer schema (ADR-133), so a rollback keeps serving |
+| Promotion | | #265 | develop to staging. Signed images and chart published and verified (GD-038 resolved) |
+
+### Spec sections updated
+
+- `docs/ARCHITECTURE.md`: ADR-119 and ADR-133. As-built notes for the release gates, `make dev` (10.4) and the version check (10.11).
+- `docs/TEST_PLAN.md`: scenario counts recounted from the ID column. New rows TS-A11Y-931, TS-API-910 to 915, TS-UI-910 and TS-DEP-226 to 227. Manual results recorded for TS-DEP-027, TS-UI-049 and TS-A11Y-013.
+- `docs/DEPLOYMENT.md`: `make dev` replaces the old stub note.
+- `docs/PRD.md`: A-44 note. `docs/DESIGN.md`: no change; the UI fixes restore the documented layout.
+- `docs/GATE_DEBT.md`: GD-038 resolved. GD-041 (base-image CVEs) and GD-042 (release and production) added.
+- `docs/OWNER_CHECKLIST.md`: item 40 done. Items 8 and 45 rewritten with exact release and production steps.
+
+### Tests added (counts by type)
+
+Counts are on `develop` at add9e8e (the Sprint 9 promotion), before #266 to #270. Sprint 8's end is in parentheses.
+
+| Type | Count | Notes |
+|---|---|---|
+| Python unit | 2,224 (+154 from 2,070) | Security and rate limit, resilience fault injection, perf budgets, the demo matrix, systemd units, the release gates and forward-compatible readiness |
+| Golden | 9 (+0) | Unchanged |
+| Narrative eval | 9 (+0) | Unchanged |
+| Integration | 138 (+26 from 112) | Resilience against Postgres, NFR perf, the demo latest run, data gate debt |
+| Smoke | 13 (+0) | 12 passed, 1 skipped on the staging image `sha256:5224693b…` |
+| UI unit (Vitest) | 644 (+46 from 598) | Demo states, API fields, score dial labels |
+| UI e2e (Playwright, mocked) | a11y suite | axe on every route in both themes, plus keyboard, focus, reduced motion, 200% text, grayscale and live regions |
+| Pi extension (Vitest) | 51 (+0) | Unchanged |
+
+`make coverage` with Postgres: 2,363 Python tests passed and 13 skipped. The 4 `test_demo_latest_run.py` setups hit an `OperationalError` while another session shared the same integration database; rerun alone, all 4 passed. Then 644 UI and 51 Pi tests passed and every coverage threshold was met.
+
+### Coverage delta
+
+- **Python, with Postgres:** 96% of statements and branches, unchanged in percentage. 11,731 statements (+411), 319 missed (+6).
+- **UI:** 95.65% of statements (from 96.23%), 90.26% of branches (from 91.1%), 96.21% of functions and 97.02% of lines (from 97.65%). New demo and state code is covered a little less densely than before. Thresholds still pass.
+- **Pi extension:** unchanged at 95.68% of statements, 84.28% of branches and 97.56% of lines.
+- Every threshold in `.coverage-thresholds.toml` passes.
+
+### What worked
+
+- Watching the staging promotion end to end (publish, `cosign verify`, attestations, a smoke on the pulled digest) closed GD-038 with evidence, not just green workflow runs.
+- Reviewing the UI screenshots by eye at 200% text and in a narrow viewport found two layout defects that axe could not see (the card escaping its grid track, and mid-word breaks in the factor table).
+- The kind-upgrade job caught a real interaction: the first new migration since `sprint-8-complete` puts the old pods' readiness at 503 (as ADR-133 predicts), and the smoke raced their termination.
+- Auditing every earlier checklist box against evidence, rather than trusting earlier ticks, kept the Final Gate status honest.
+
+### What did not work
+
+- The final sprint holds owner-only tasks (release, production) that the agent cannot finish. The goal of "Final Gate fully green" cannot be met without the owner, and that was known from Sprint 8.
+- The base image carries unfixed HIGH and CRITICAL Debian CVEs. A switch to another base changes the Python runtime, so it is an owner decision (GD-041), not a fix.
+- Several fixes needed follow-up PRs after merge (#264 after #262, #266 after #264), because the first pass checked axe results and not the rendered layout.
+- `make dev` stayed a stub from Sprint 0 to Sprint 9 with a known-gap note, instead of being built when the native loop was first described.
+
+### What to change
+
+- Plan owner-only release steps as owner checklist items from the first sprint, with dates, so the final gate does not wait on them at the end.
+- Add a visual check (screenshot diff or a bounding-box assertion) to the a11y suite for every reflow scenario, not only axe.
+- Make upgrade-test smokes wait for a settled endpoint by default. Rolling updates always have a window where old pods still receive traffic.
+- Do not leave stub targets with "known gap" notes; build them or remove them from the spec in the sprint they were planned.
