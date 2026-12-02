@@ -30,6 +30,7 @@ from supertrends.data.models import (
     WatchlistGroup,
     WatchlistGroupMember,
     WatchlistItem,
+    WatchlistSeedUnresolved,
 )
 from supertrends.errors import ConfigError, SuperTrendsError
 
@@ -43,6 +44,7 @@ DEFAULT_SEED_PATH = "config/watchlist.seed.yaml"
 # A needs_review note containing one of these is attempted against provider reference data
 # (and falls back to `unresolved`); any other note starts the symbol excluded (PRD FR-008).
 ATTEMPT_MARKERS = ("may be missing", "current symbol", "still listed", "market-regime input")
+INVALID_SYMBOL_FORMAT = "invalid_symbol_format"  # reason code for a seed symbol the CHECK refuses
 INDEX_ONLY_SYMBOLS = ("VIX",)  # stored, ingested if offered, never scored (FR-009)
 
 
@@ -200,7 +202,9 @@ class SeedResult:
     resolved: list[str] = field(default_factory=list)
     unresolved: dict[str, str] = field(default_factory=dict)
     needs_review: dict[str, str] = field(default_factory=dict)
-    rejected: dict[str, str] = field(default_factory=dict)  # cannot be stored (symbol format)
+    # Subset of `unresolved` that cannot be stored as a ticker (symbol format); kept in
+    # `watchlist_seed_unresolved` with reason `invalid_symbol_format` and the seed note as detail.
+    rejected: dict[str, str] = field(default_factory=dict)
 
 
 class SeedGroup(BaseModel):
@@ -544,7 +548,9 @@ def seed_default_watchlist(
     with one, each is validated and an unresolvable symbol is recorded `unresolved` with a
     reason and excluded, never substituted. `needs_review` symbols start excluded unless
     their note says they should be attempted (PRD FR-008). Symbols that fail the symbol
-    format cannot be stored and are reported in `rejected`.
+    format cannot be stored as tickers: each is recorded `unresolved` with reason
+    `invalid_symbol_format` in `watchlist_seed_unresolved` and listed in `unresolved` and
+    `rejected`; it is excluded and never substituted (GD-005).
     """
     existing = session.scalars(select(Watchlist.id).where(Watchlist.is_default.is_(True))).first()
     if existing is not None:
@@ -561,8 +567,18 @@ def seed_default_watchlist(
     stored: set[str] = set()
     for symbol in document.unique_symbols():
         if not SYMBOL_RE.fullmatch(symbol):
-            result.rejected[symbol] = document.needs_review.get(
-                symbol, "symbol does not match the required format"
+            detail = document.needs_review.get(symbol, "symbol does not match the required format")
+            result.rejected[symbol] = detail
+            result.unresolved[symbol] = INVALID_SYMBOL_FORMAT
+            session.add(
+                WatchlistSeedUnresolved(
+                    watchlist_id=watchlist.id,
+                    symbol=symbol,
+                    resolution="unresolved",
+                    reason=INVALID_SYMBOL_FORMAT,
+                    detail=detail,
+                    created_at=_now(),
+                )
             )
             continue
         _seed_symbol(session, watchlist.id, symbol, document, resolver, result)
@@ -659,6 +675,8 @@ def reseed_empty_watchlist(
             result.rejected[symbol] = document.needs_review.get(
                 symbol, "symbol does not match the required format"
             )
+            # Already recorded in watchlist_seed_unresolved by the first seed (GD-005).
+            result.unresolved[symbol] = INVALID_SYMBOL_FORMAT
             continue
         _seed_symbol(session, watchlist.id, symbol, document, resolver, result)
         stored.add(symbol)
@@ -686,6 +704,20 @@ def reseed_empty_watchlist(
     result.symbols = len(stored)
     session.flush()
     return result
+
+
+def seed_unresolved(session: Session) -> dict[str, str]:
+    """Seed symbols recorded `unresolved` because they cannot be stored as tickers.
+
+    Maps symbol to its reason code (`invalid_symbol_format`).
+    """
+    rows = session.execute(
+        select(WatchlistSeedUnresolved.symbol, WatchlistSeedUnresolved.reason)
+        .join(Watchlist, Watchlist.id == WatchlistSeedUnresolved.watchlist_id)
+        .where(Watchlist.is_default.is_(True))
+        .order_by(WatchlistSeedUnresolved.symbol)
+    )
+    return dict(rows.tuples().all())
 
 
 def seed_if_empty(resolver: SymbolResolver | None = None) -> SeedResult | None:

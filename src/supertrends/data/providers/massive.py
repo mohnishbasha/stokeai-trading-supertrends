@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import structlog
 
+from supertrends.data.providers.adapter_base import AdapterRuntime, cache_key
 from supertrends.data.providers.base import (
     Bar,
     CorporateAction,
@@ -37,13 +38,7 @@ from supertrends.data.providers.base import (
     SymbolInfo,
     validate_bar,
 )
-from supertrends.data.providers.ratelimit import TokenBucket
-from supertrends.data.providers.recording import (
-    CallRecord,
-    CallRecorder,
-    InMemoryCallRecorder,
-    database_call_recorder,
-)
+from supertrends.data.providers.recording import CallRecorder, database_call_recorder
 from supertrends.errors import (
     CapabilityNotSupported,
     ConfigError,
@@ -84,7 +79,7 @@ def _scrub(text: str, key: str) -> str:
     return text.replace(key, "***") if key else text
 
 
-class MassiveClient:
+class MassiveClient(AdapterRuntime):
     """Rate-limited, retrying, caching, recording HTTP client for the Massive REST API."""
 
     def __init__(  # noqa: PLR0913
@@ -106,13 +101,12 @@ class MassiveClient:
         self._base = f"https://{parts.netloc}"
         self._host = parts.hostname
         self._key = api_key
-        self.recorder: CallRecorder = recorder if recorder is not None else InMemoryCallRecorder()
-        self.bucket = TokenBucket(rate_per_min, monotonic=monotonic, sleep=sleep)
+        self._init_runtime(
+            NAME, rate_per_min=rate_per_min, recorder=recorder, monotonic=monotonic, sleep=sleep
+        )
         self._monotonic = monotonic
         self._sleep = sleep
         self._rng = rng
-        self._cache: dict[tuple[str, tuple[tuple[str, str], ...]], dict[str, Any]] = {}
-        self._lock = threading.Lock()
         self._health: ProviderHealth = "ok" if api_key else "unconfigured"
         self._detail: str | None = None if api_key else "SUPERTRENDS_MASSIVE_API_KEY is not set"
         headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
@@ -127,10 +121,6 @@ class MassiveClient:
     def status(self) -> ProviderStatus:
         """Health from the last call; never touches the network."""
         return ProviderStatus(NAME, self._health, self._detail)
-
-    def clear_cache(self) -> None:
-        with self._lock:
-            self._cache.clear()
 
     def get_pages(
         self,
@@ -175,29 +165,15 @@ class MassiveClient:
     def _cached_request(
         self, endpoint: str, recorded: dict[str, str], url: str, query: dict[str, str]
     ) -> dict[str, Any] | None:
-        cache_key = (endpoint, tuple(sorted(recorded.items())))
-        with self._lock:
-            hit = self._cache.get(cache_key)
+        key = cache_key(endpoint, recorded)
+        hit = self.cache_get(key)
         if hit is not None:
-            self._record(endpoint, recorded, 200, 0.0, cache_hit=True)
+            self.record_call(endpoint, recorded, 200, 0.0, cache_hit=True)
             return hit
         body = self._request_with_retry(endpoint, recorded, url, query)
         if body is not None:
-            with self._lock:
-                self._cache[cache_key] = body
+            self.cache_put(key, body)
         return body
-
-    def _record(
-        self,
-        endpoint: str,
-        params: dict[str, str],
-        status: int | None,
-        duration_ms: float,
-        *,
-        cache_hit: bool,
-    ) -> None:
-        row = CallRecord(NAME, endpoint, dict(params), status, duration_ms, cache_hit)
-        self.recorder.record(row)
 
     def _request_with_retry(
         self, endpoint: str, recorded: dict[str, str], url: str, query: dict[str, str]
@@ -205,7 +181,7 @@ class MassiveClient:
         last_status: int | None = None
         retry_after: float | None = None
         for attempt in range(1, MAX_ATTEMPTS + 1):
-            self.bucket.acquire()
+            self.acquire_token()
             started = self._monotonic()
             response: httpx.Response | None = None
             error_kind: str | None = None
@@ -216,7 +192,7 @@ class MassiveClient:
                 error_kind = type(exc).__name__
             duration_ms = (self._monotonic() - started) * 1000.0
             status = response.status_code if response is not None else None
-            self._record(endpoint, recorded, status, duration_ms, cache_hit=False)
+            self.record_call(endpoint, recorded, status, duration_ms, cache_hit=False)
             _log.info(
                 "provider_call",
                 provider=NAME,

@@ -2,7 +2,7 @@
 // Copyright 2026 Serverless Ventures LLC
 import { Fragment, useId, useState } from "react";
 import type { AnalysisResponse } from "../../lib/api/types";
-import { factorLabel } from "../../lib/factors";
+import { factorGuideUrl, factorLabel } from "../../lib/factors";
 import { formatScore, formatSigned, spokenSigned } from "../../lib/format";
 
 type Factor = AnalysisResponse["factors"][number];
@@ -25,7 +25,12 @@ function FactorRow({ factor }: { factor: Factor }) {
   return (
     <>
       <tr className={`factor-row factor-row--${factor.quality}`}>
-        <th scope="row">{label}</th>
+        <th scope="row">
+          {label}{" "}
+          <a className="factor__help" href={factorGuideUrl(factor.id)} target="_blank" rel="noopener noreferrer" aria-label={`What ${label} means (user guide)`}>
+            ?
+          </a>
+        </th>
         <td className="num mono">{factor.score === null ? "Not available" : formatScore(factor.score)}</td>
         <td className="num mono">{formatScore(factor.weight)}</td>
         <td className="num mono">
