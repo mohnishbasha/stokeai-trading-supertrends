@@ -25,8 +25,8 @@ npm --prefix integrations/pi run build
 pi install ./integrations/pi
 ```
 
-Requires Node 22.12 or newer. The Pi packages (`@mariozechner/pi-agent-core`,
-`@mariozechner/pi-coding-agent`) and `typebox` are provided by Pi itself and are peer dependencies.
+Requires Node 22.12 or newer. The Pi packages (`@earendil-works/pi-agent-core`,
+`@earendil-works/pi-coding-agent`) and `typebox` are provided by Pi itself and are peer dependencies.
 
 ## Configure
 

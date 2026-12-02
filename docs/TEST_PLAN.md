@@ -439,7 +439,7 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-024 | `unit_quality_exactly_250_bars_is_scoreable` | Boundary: 250 bars scores | FR-1xx | Automated |
 | TS-ING-025 | `unit_resample_weekly_week_ending_friday_ohlcv_correct` | Weekly bars: open first, high max, low min, close last, volume sum | FR-1xx, FR-2xx | Automated |
 | TS-ING-026 | `unit_resample_weekly_holiday_friday_uses_last_session_of_week` | A holiday Friday closes the week on Thursday | FR-1xx | Automated |
-| TS-ING-027 | `unit_calendar_xnys_session_times_dst_boundaries_correct` | Exchange time handling across DST in America/New_York | FR-1xx | Deferred |
+| TS-ING-027 | `unit_calendar_xnys_session_times_dst_boundaries_correct` | Exchange time handling across DST in America/New_York | FR-1xx | Automated: `tests/unit/test_calendar.py` |
 | TS-ING-028 | `it_ingest_grouped_daily_one_call_per_date_for_whole_watchlist` | Daily updates use the grouped endpoint, per-ticker calls only for backfill | FR-1xx, S1-T04 | Automated |
 | TS-ING-029 | `it_schema_migrations_upgrade_head_and_downgrade_base_succeed` | Alembic up and down on an empty database | A§5, S1-T01 | Automated |
 | TS-ING-030 | `it_schema_recommendations_update_rejected_by_append_only_trigger` | UPDATE on `recommendations` is rejected | A§5, NFR-006 | Automated |
@@ -451,11 +451,12 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-077 | `it_retention_protects_windows_of_recommendations_older_than_ten_sessions` | Evidence windows of old picks stay protected | FR-910, ADR-105 | Automated |
 | TS-ING-078 | `it_runs_published_run_applies_retention_and_a_retention_failure_does_not_fail_it` | Daily run calls retention after publication; failure is counted, run stays published | FR-910, ADR-031 | Automated |
 | TS-ING-079 | `unit_backup_runs_pg_dump_without_password_in_argv` (with `unit_backup_libpq_env_carries_password_not_argv`, `unit_backup_missing_pg_dump_is_a_clear_error`, `unit_backup_failure_removes_file_and_hides_password`, `unit_cli_db_backup_invokes_backup_and_prints_size`, `unit_cli_db_backup_failure_exits_1`, `unit_cli_db_prune_prints_counts_and_honors_dry_run`, `unit_retention_evidence_window_is_the_ten_sessions_ending_at_the_trade_date`) | Backup wrapper: libpq env, no secret in argv or output, 0600, clear errors; prune CLI; window definition | FR-910, FR-911, ADR-105 | Automated |
-| TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Deferred |
-| TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Deferred |
-| TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Deferred |
-| TS-ING-039 | `it_provider_capability_flags_intraday_trades_adjusted_reported_correctly` | Capability flags are exposed and respected | FR-1xx, A§7 | Deferred |
-| TS-ING-040 | `unit_fixtures_validate_script_recorded_responses_match_provider_models` | `scripts/validate-fixtures.sh` fails on a stale recorded response | A§12, Appendix G | Deferred |
+| TS-ING-036 | `unit_ingest_delisted_ticker_mid_history_marked_stale_not_scored` | A ticker whose bars stop is excluded and flagged | FR-1xx, S9-T02 | Automated: `tests/unit/test_data_quality.py`; end to end by TS-OPS-019 |
+| TS-ING-037 | `unit_ingest_adjusted_prices_used_for_returns_across_split` | Adjusted series gives continuous returns across a split | FR-1xx | Automated: `tests/unit/test_data_quality.py`; end to end by TS-OPS-020 |
+| TS-ING-038 | `contract_provider_fundamentals_recorded_passes_shared_contract_suite` | `FundamentalsProvider` contract on recorded fixtures | FR-1xx, A§7 | Automated: `tests/unit/test_provider_massive_contract.py::TestMassiveFundamentalsContract` (recorded Massive fixtures; earnings calendar is a documented capability gap) |
+| TS-ING-039 | `it_provider_capability_flags_intraday_trades_adjusted_reported_correctly` | Capability flags are exposed and respected | FR-1xx, A§7 | Automated: `tests/integration/test_ingest.py` |
+| TS-ING-040 | `unit_fixtures_validate_script_recorded_responses_match_provider_models` | `scripts/validate-fixtures.sh` fails on a stale recorded response | A§12, Appendix G | Automated: `tests/unit/test_fixtures_validate.py`; `scripts/validate-fixtures.sh` runs `python -m tests.contract.validate_recorded` |
+| TS-ING-700 | `unit_fixtures_validate_emptied_or_reshaped_response_reported` | An emptied recorded response for intraday, splits, dividends, financials or reference data is reported by the validator | A§12, S9-T02 | Automated: `tests/unit/test_fixtures_validate.py` |
 | TS-ING-041 | `contract_provider_fake_passes_shared_contract_suite` | A fake provider (full and reduced capabilities) passes the shared market and fundamentals contract suite in `tests/contract/provider_contract.py` | FR-1xx, A§7, S1-T02 | Automated |
 | TS-ING-042 | `unit_provider_contract_suite_violating_provider_detected_assertion_fails` | The suite fails a provider with unsorted bars, out-of-range bars, or a missing `CapabilityNotSupported` | A§7, S1-T02 | Automated |
 | TS-ING-043 | `unit_provider_registry_mixed_vendors_market_and_fundamentals_selected_independently` | Market and fundamentals providers from different vendors can be combined; a registered name with no implementation fails with a clear `ConfigError` | A§7.4, S1-T02 | Automated |
@@ -1080,7 +1081,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-REG-030 | `it_regime_benchmarks_spy_qqq_used_even_when_not_on_watchlist` | Market regime source | FR-3xx, FR-0xx | Automated |
 | TS-REG-031 | `unit_weights_base_ripster_is_10_and_supertrend_is_20` | New base weights: supertrend 20, sma 7, macd 8, divergence 9, mean_reversion 7, fibonacci 5, levels 7, volatility 4, volume_osc 6, flow 9, fundamentals 8, ripster 10 | FR-3xx, A§13, S3-T14 | Automated |
 | TS-REG-032 | `unit_weights_multiplier_ripster_trending_1_20_ranging_0_70_transitional_1_00` | Ripster row of the regime table | FR-3xx, S5-T05 | Automated |
-| TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Deferred |
+| TS-REG-033 | `unit_config_ripster_block_missing_key_fails_validation_naming_key` | `ripster` block keys validated by the schema (twelve weights) | FR-3xx, S0-T09 | Automated: `tests/unit/test_scoring_config.py` |
+| TS-REG-700 | `unit_config_ripster_nested_key_and_twelfth_weight_required` | A missing cloud, a missing points key or a missing `weights.ripster` fails validation naming the key | FR-3xx, S9-T02 | Automated: `tests/unit/test_scoring_config.py` |
 | TS-REG-101 | `unit_weights_adjustments_name_regime_when_it_tilts` | Adjustments list names the regime when multipliers differ from 1.0; empty for transitional or no regime | FR-318, FR-323, S3-T05 | Automated |
 | TS-REG-102 | `unit_regime_classify_null_or_nan_adx_is_transitional` | ADX in warm-up gives no tilt | FR-317, S3-T05 | Automated |
 | TS-REG-103 | `unit_regime_classify_thresholds_read_from_config` | `regime.trending_min` and `regime.ranging_max` drive the boundaries | FR-317, S3-T05 | Automated |
@@ -1559,7 +1561,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-002 | `unit_runs_state_machine_illegal_transition_raises` | Cannot skip or reverse | FR-9xx, A§8 | Deferred |
 | TS-OPS-003 | `it_runs_publish_writes_recommendations_and_published_at_in_single_transaction` | Atomic publication | NFR-006, A§8 | Automated |
 | TS-OPS-004 | `it_runs_publish_midrun_process_kill_previous_run_stays_latest` | Kill during narrating | NFR-006, S3-T07 | Automated |
-| TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Deferred |
+| TS-OPS-005 | `it_runs_publish_failure_during_commit_rolls_back_all_rows` | No partial publication | NFR-006, S9-T02 | Automated: `tests/integration/test_resilience.py` (publishing backend terminated before commit) |
 | TS-OPS-006 | `it_runs_failed_run_leaves_previous_published_run_as_latest` | Failed state | NFR-006 | Automated |
 | TS-OPS-007 | `it_runs_two_simultaneous_triggers_one_run_one_already_running_response` | Advisory lock | FR-9xx, S3-T07 | Automated |
 | TS-OPS-008 | `it_runs_rerun_same_date_new_row_supersedes_only_on_success_both_stored` | Supersession | FR-9xx, S3-T07 | Automated |
@@ -1567,14 +1569,14 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-OPS-010 | `it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_reasons` | Exclusions | FR-9xx, US-020 | Automated |
 | TS-OPS-011 | `it_runs_daily_on_a_holiday_exits_0_and_writes_no_run_row` | Holiday | FR-9xx, S3-T10 | Automated |
 | TS-OPS-012 | `it_runs_daily_twice_from_clean_databases_identical_picks` | Determinism (live path) | NFR-002, S3 checklist | Automated |
-| TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Deferred |
-| TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
-| TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Deferred |
-| TS-OPS-016 | `it_runs_fault_llm_timeout_publishes_with_template_narratives` | Resilience | S9-T02, US-019 | Deferred |
-| TS-OPS-017 | `it_runs_fault_half_day_session_publishes_correctly` | Resilience | S9-T02 | Deferred |
-| TS-OPS-018 | `it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags` | Resilience | S9-T02 | Deferred |
-| TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Deferred |
-| TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Deferred |
+| TS-OPS-013 | `it_runs_fault_provider_429_storm_ends_in_correct_publish_or_clean_failure` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (all-429 through the Massive client: clean failure; 429 on a subset: publish without them) |
+| TS-OPS-014 | `it_runs_fault_provider_outage_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-015 | `it_runs_fault_database_restart_midrun_clean_failure_previous_latest` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (`pg_terminate_backend` on every backend of the database during scoring, then recovery) |
+| TS-OPS-016 | `it_runs_fault_llm_timeout_publishes_with_template_narratives` | Resilience | S9-T02, US-019 | Automated: `tests/integration/test_resilience.py` (local socket that never answers) |
+| TS-OPS-017 | `it_runs_fault_half_day_session_publishes_correctly` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-018 | `it_runs_fault_missing_intraday_data_uses_daily_estimate_and_flags` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (empty and failing intraday endpoint) |
+| TS-OPS-019 | `it_runs_fault_ticker_delisted_mid_history_excluded_run_publishes` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` |
+| TS-OPS-020 | `it_runs_fault_split_on_run_day_refetches_and_scores_adjusted` | Resilience | S9-T02 | Automated: `tests/integration/test_resilience.py` (scores equal a clean database that only saw the adjusted series) |
 | TS-OPS-021 | `unit_perf_full_scoring_200_tickers_under_60s_2_cores` | NFR-001 | NFR-001 | Deferred |
 | TS-OPS-022 | `it_ops_metrics_emitted_run_duration_state_total_excluded_freshness_picks`, `it_ops_provider_calls_increment_request_and_rate_limited_counters`, `it_ops_publication_overdue_and_freshness_when_next_session_has_no_run`, `it_ops_metrics_endpoint_serves_run_metrics_and_survives_unreachable_database`, `unit_ops_every_spec_metric_is_emitted_by_the_api` | Metric names and values on `/metrics` | A§11, S6-T05 | Automated |
 | TS-OPS-023 | `unit_ops_alert_rules_are_well_formed_and_use_emitted_metrics` (structure, metric names) plus `make obs-check` (`promtool check rules` in `prom/prometheus:v3.16.0`) | Alerts | A§11, S6-T05 | Automated (promtool step runs in CI job `observability`) |
@@ -1788,46 +1790,48 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-SEC-001 | `it_security_no_outbound_connection_except_configured_provider_and_llm_mocks` | App run with egress blocked except mocks; any other connection attempt fails the test | NFR-008, A§9 | Deferred |
-| TS-SEC-002 | `it_security_no_third_party_telemetry_in_ui_bundle_or_api` | Scan built UI for external hosts; CSP `connect-src 'self'` | NFR-008 | Deferred |
-| TS-SEC-003 | `unit_security_api_key_never_in_logs_errors_or_provider_calls` | Key redaction | NFR-009, S1-T04 | Deferred |
+| TS-SEC-001 | `it_security_no_outbound_connection_except_configured_provider_and_llm_mocks` | App run with egress blocked except mocks; any other connection attempt fails the test | NFR-008, A§9 | Automated |
+| TS-SEC-002 | `it_security_no_third_party_telemetry_in_ui_bundle_or_api` | Scan built UI for external hosts; CSP `connect-src 'self'` | NFR-008 | Automated |
+| TS-SEC-003 | `unit_security_api_key_never_in_logs_errors_or_provider_calls` | Key redaction Covered by `unit_provider_massive_key_never_in_logs_even_when_vendor_echoes_url`, `unit_provider_massive_key_never_in_exception_when_vendor_echoes_url`, and `unit_alternate_key_never_leaks_into_repr_status_errors_or_logs`. | NFR-009, S1-T04 | Automated |
 | TS-SEC-004 | `unit_security_structlog_processor_redacts_known_secret_fields` | Redaction processor | NFR-009 | Automated |
-| TS-SEC-005 | `contract_security_no_api_response_contains_secret_value` | Walk all endpoint responses with seeded secrets in the environment | NFR-009 | Deferred |
+| TS-SEC-005 | `contract_security_no_api_response_contains_secret_value` | Walk all endpoint responses with seeded secrets in the environment | NFR-009 | Automated |
 | TS-SEC-006 | `it_security_metrics_output_contains_no_secret_value` | `/metrics` scan | NFR-009 | Automated |
 | TS-SEC-007 | `unit_security_token_compare_uses_constant_time_function` | `hmac.compare_digest` | A§9 | Automated |
-| TS-SEC-008 | `unit_security_input_validation_symbol_regex_dates_pagination_bounds` | Parameter validation | A§9 | Deferred |
-| TS-SEC-009 | `unit_security_llm_and_provider_base_urls_from_config_only` | SSRF | A§9 | Deferred |
-| TS-SEC-010 | `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere` | Single source of truth | A§9 | Deferred |
-| TS-SEC-011 | `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` | Surface matrix test, a surface without it is a p0 bug | A§9, Impl. Notes 20 | Deferred |
-| TS-SEC-012 | `unit_security_no_output_field_for_position_size_options_leverage_or_orders` | Schema scan | A§9 | Deferred |
-| TS-SEC-013 | `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` | Hard boundary | A§9 | Deferred |
-| TS-SEC-014 | `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` | Schema scan | A§9 | Deferred |
-| TS-SEC-015 | `it_security_gitleaks_full_history_scan_reports_no_findings` | CI gate | A§9, S9-T01 | Deferred |
+| TS-SEC-008 | `unit_security_input_validation_symbol_regex_dates_pagination_bounds` | Parameter validation | A§9 | Automated |
+| TS-SEC-009 | `unit_security_llm_and_provider_base_urls_from_config_only` | SSRF | A§9 | Automated |
+| TS-SEC-010 | `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere` | Single source of truth | A§9 | Automated |
+| TS-SEC-011 | `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` | Surface matrix test, a surface without it is a p0 bug | A§9, Impl. Notes 20 | Automated |
+| TS-SEC-012 | `unit_security_no_output_field_for_position_size_options_leverage_or_orders` | Schema scan | A§9 | Automated |
+| TS-SEC-013 | `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` | Hard boundary | A§9 | Automated |
+| TS-SEC-014 | `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` | Schema scan | A§9 | Automated |
+| TS-SEC-015 | `it_security_gitleaks_full_history_scan_reports_no_findings` | CI gate Skips locally when `gitleaks` is not installed; CI runs the full-history scan in `ci / lint-and-typecheck`. | A§9, S9-T01 | Automated |
 | TS-SEC-016 | `it_security_pip_audit_and_npm_audit_no_high_or_critical` | Dependency audit | A§9, S0-T05 | Automated |
 | TS-SEC-017 | `it_security_license_script_fails_on_gpl_agpl_sspl_or_unknown` | Dependency licenses | A§9, S0-T08 | Automated |
 | TS-SEC-018 | `it_security_spdx_header_check_fails_on_source_file_without_header` | SPDX | A§9, S0-T08 | Automated |
-| TS-SEC-019 | `it_security_cla_check_blocks_pr_from_non_owner_without_signed_cla` | CLA | A§9, S0-T08 | Skipped: needs a real fork PR from a second GitHub account; manual: open a PR from a test account with no CLA and confirm the check blocks, then sign and confirm it passes |
-| TS-SEC-020 | `unit_security_docs_and_package_metadata_never_say_open_source` | Wording scan for README, docs, UI, package metadata, topics | A§9 | Deferred |
-| TS-SEC-021 | `unit_security_docs_contain_no_em_dash_or_hype_words` | Style lint for files written by the agent | Impl. Notes 19 | Deferred |
-| TS-SEC-022 | `unit_security_docs_contain_no_certainty_language_about_markets` | Banned phrase list over UI copy and templates | Impl. Notes 19 | Deferred |
-| TS-SEC-023 | `unit_security_recorded_fixtures_contain_no_real_vendor_prices_or_keys` | Fixture scrub check | A§9 | Deferred |
-| TS-SEC-024 | `unit_security_repo_has_no_committed_published_picks_or_run_output` | Scan for run output files | A§9 | Deferred |
-| TS-SEC-025 | `it_security_networkpolicy_default_deny_with_only_documented_allow_rules` | Render check | A§9 | Deferred |
-| TS-SEC-026 | `it_security_networkpolicy_enforced_on_stoke_cni` | Enforcement depends on the CNI | A§9 | Skipped: depends on the cluster CNI, only checkable on Stoke; manual: from a test pod in the namespace attempt a connection that policy should block and confirm failure |
-| TS-SEC-027 | `it_security_host_header_not_in_allowed_hosts_rejected_with_421_or_400` | Allowed hosts | A§9 | Deferred |
-| TS-SEC-028 | `it_security_default_profiles_have_no_public_loadbalancer_service` | Render check | A§9 | Deferred |
-| TS-SEC-029 | `it_security_secrets_only_via_existing_secret_env_not_values_files` | Chart render | NFR-009, A§9 | Deferred |
-| TS-SEC-030 | `it_security_env_example_lists_names_with_empty_values_and_env_files_ignored` | `.env.example` | A§9 | Deferred |
-| TS-SEC-031 | `it_security_base_images_pinned_by_digest_and_actions_pinned_by_sha` | Supply chain | A§9 | Deferred |
-| TS-SEC-032 | `it_security_workflow_permissions_minimal_per_job_fork_prs_no_secrets` | CI hygiene | A§9 | Deferred |
-| TS-SEC-033 | `it_security_write_endpoints_rate_limit_burst_returns_429_then_recovers` | Rate limit | A§9 | Deferred |
-| TS-SEC-034 | `it_security_llm_prompt_and_provider_strings_excluded_from_prompt_no_injection_path` | Duplicate coverage at integration level | A§9 | Deferred |
-| TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Deferred |
-| TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md` |
+| TS-SEC-019 | `it_security_cla_check_blocks_pr_from_non_owner_without_signed_cla` | CLA | A§9, S0-T08 | Skipped: needs a real fork PR from a second GitHub account; manual: open a PR from a test account with no CLA and confirm the check blocks, then sign and confirm it passes; manual result: pending owner (owner checklist #19) |
+| TS-SEC-020 | `unit_security_docs_and_package_metadata_never_say_open_source` | Wording scan for README, docs, UI, package metadata, topics | A§9 | Automated |
+| TS-SEC-021 | `unit_security_docs_contain_no_em_dash_or_hype_words` | Style lint for files written by the agent | Impl. Notes 19 | Automated |
+| TS-SEC-022 | `unit_security_docs_contain_no_certainty_language_about_markets` | Banned phrase list over UI copy and templates | Impl. Notes 19 | Automated |
+| TS-SEC-023 | `unit_security_recorded_fixtures_contain_no_real_vendor_prices_or_keys` | Fixture scrub check | A§9 | Automated |
+| TS-SEC-024 | `unit_security_repo_has_no_committed_published_picks_or_run_output` | Scan for run output files | A§9 | Automated |
+| TS-SEC-025 | `it_security_networkpolicy_default_deny_with_only_documented_allow_rules` | Render check | A§9 | Automated |
+| TS-SEC-026 | `it_security_networkpolicy_enforced_on_stoke_cni` | Enforcement depends on the CNI | A§9 | Skipped: depends on the cluster CNI, only checkable on Stoke; manual: from a test pod in the namespace attempt a connection that policy should block and confirm failure; manual result: pending owner (needs the Stoke cluster, see `docs/SECURITY_REVIEW.md` owner-only items) |
+| TS-SEC-027 | `it_security_host_header_not_in_allowed_hosts_rejected_with_421_or_400` | Allowed hosts Covered by `test_api_host_allowlist_rejects_foreign_host_with_421` in `tests/unit/test_api_observability.py`. | A§9 | Automated |
+| TS-SEC-028 | `it_security_default_profiles_have_no_public_loadbalancer_service` | Render check | A§9 | Automated |
+| TS-SEC-029 | `it_security_secrets_only_via_existing_secret_env_not_values_files` | Chart render | NFR-009, A§9 | Automated |
+| TS-SEC-030 | `it_security_env_example_lists_names_with_empty_values_and_env_files_ignored` | `.env.example` | A§9 | Automated |
+| TS-SEC-031 | `it_security_base_images_pinned_by_digest_and_actions_pinned_by_sha` | Supply chain | A§9 | Automated |
+| TS-SEC-032 | `it_security_workflow_permissions_minimal_per_job_fork_prs_no_secrets` | CI hygiene | A§9 | Automated |
+| TS-SEC-033 | `it_security_write_endpoints_rate_limit_burst_returns_429_then_recovers` | Rate limit Covered by `test_contract_api_write_endpoints_rate_limited_returns_429_with_retry_after` in `tests/unit/test_api_watchlist.py` and the MCP and limiter checks in `tests/unit/test_api_write_rate_limit.py`. | A§9 | Automated |
+| TS-SEC-034 | `it_security_llm_prompt_and_provider_strings_excluded_from_prompt_no_injection_path` | Duplicate coverage at integration level | A§9 | Automated |
+| TS-SEC-035 | `unit_security_license_notice_shown_in_footer_version_output_and_status_endpoint` | Required notice | A§9 | Automated |
+| TS-SEC-036 | `it_security_review_document_records_evidence_for_every_guideline_item` | `docs/SECURITY_REVIEW.md` completeness check | A§9, S9-T01 | Skipped: requires human judgment on evidence quality; manual: reviewer walks Security Guidelines line by line against `docs/SECURITY_REVIEW.md`; manual result: performed 2026-12-01 by the S9-T01 author, every Security Guidelines subsection has an evidence row in `docs/SECURITY_REVIEW.md` |
 | TS-SEC-037 | `unit_network_outbound_connection_attempt_fails_blocked` | Unit tests run with sockets disabled (`pytest-socket`: `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1`); an outbound connection raises `SocketConnectBlockedError`, loopback still works | A§7, Sprint 1 checklist, S1-T02 | Automated |
 | TS-SEC-038 | `unit_security_headers_on_every_response_including_api_probe_and_error_responses` | CSP (exact string), nosniff, Referrer-Policy, COOP, Permissions-Policy on UI, API, 404, and 421 responses | A§6.1, A§9, S4-T07 | Automated |
 | TS-SEC-039 | `unit_security_csp_forbids_inline_script_and_style_and_external_connect` | The CSP has no `unsafe-inline`, `unsafe-eval`, or wildcard source; `connect-src 'self'`; `object-src 'none'`; `frame-ancestors 'none'` | A§9, S4-T07 | Automated |
 | TS-SEC-040 | `it_security_built_index_html_has_no_inline_script_or_style` | When `ui/dist/index.html` exists (after `npm run build`), it holds no inline `<script>`, `<style>`, `style=`, or `on*=` handler | A§9, S4-T07 | Automated |
+| TS-SEC-800 | `contract_security_no_api_response_contains_secret_value` | Companion checks in `tests/unit/test_security_secrets_walk.py`: `/metrics` after traffic, Settings repr and dump, committed templates hold no seeded secret | NFR-009, S9-T01 | Automated |
+| TS-SEC-801 | `unit_security_write_rate_limiter_allows_burst_then_reports_retry_after` | Per-client token bucket allows the burst, then returns Retry-After seconds, keeps clients separate, and refills with time; unauthorized `/mcp` calls draw from the same bucket | A§9, FR-805, S9-T01 | Automated |
 
 ### 10.18 Accessibility (TS-A11Y)
 
@@ -1868,7 +1872,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | MCP and harnesses | TS-MCP | 20 |
 | Operations and run state machine | TS-OPS | 30 |
 | Deployment and packaging | TS-DEP | 46 |
-| Security | TS-SEC | 37 |
+| Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 14 |
 
 The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
