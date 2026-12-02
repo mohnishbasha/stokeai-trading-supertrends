@@ -24,6 +24,7 @@ from supertrends.data.models import (
     BarDaily,
     BarIntraday,
     ConfigVersion,
+    EarningsCalendar,
     FactorScore,
     IndicatorSnapshot,
     ProviderCall,
@@ -92,12 +93,18 @@ class PickExtras:
     """Per-ticker values the pick cards need that the evidence document does not carry.
 
     `expected_move` is the daily ATR (price units), `ribbon` the last 60 daily Supertrend
-    directions, `scores` the (display score, confidence) of the also-qualified tickers.
+    directions, `scores` the (display score, confidence) of the also-qualified tickers, `names`
+    the company or fund names, `days_to_earnings` the trading days to the next earnings date the
+    run scored with (fundamentals factor context) and `earnings_date` the next stored earnings
+    date on or after the trade date (GD-024).
     """
 
     expected_move: Mapping[str, float | None]
     ribbon: Mapping[str, str]
     scores: Mapping[str, tuple[float, float]]
+    names: Mapping[str, str] = field(default_factory=dict)
+    days_to_earnings: Mapping[str, int] = field(default_factory=dict)
+    earnings_date: Mapping[str, date] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -117,6 +124,9 @@ class RankingRow:
     candidate: str | None
     flags: list[str]
     groups: list[str]
+    name: str | None = None
+    rel_volume: float | None = None
+    data_quality: str | None = None
 
 
 @dataclass(frozen=True)
@@ -355,9 +365,38 @@ class PgStore:
                 ):
                     if row.display_score is not None and row.confidence is not None:
                         scores[row.symbol] = (float(row.display_score), float(row.confidence))
+            names = {
+                sym: name
+                for sym, name in session.execute(
+                    sa.select(Ticker.symbol, Ticker.name).where(Ticker.symbol.in_(list(picked)))
+                )
+                if name
+            }
+            days: dict[str, int] = {}
+            for sym, evidence in session.execute(
+                sa.select(FactorScore.symbol, FactorScore.evidence).where(
+                    FactorScore.run_id == run_id,
+                    FactorScore.factor_id == "fundamentals",
+                    FactorScore.symbol.in_(list(picked)),
+                )
+            ):
+                value = ((evidence or {}).get("context") or {}).get("days_to_earnings")
+                if isinstance(value, int) and not isinstance(value, bool):
+                    days[sym] = value
+            earnings: dict[str, date] = {}
             if trade_date is not None:
                 ribbons = self._ribbons(session, picked, trade_date)
-        return PickExtras(moves, ribbons, scores)
+                earnings = dict(
+                    session.execute(
+                        sa.select(EarningsCalendar.symbol, sa.func.min(EarningsCalendar.date))
+                        .where(
+                            EarningsCalendar.symbol.in_(list(picked)),
+                            EarningsCalendar.date >= trade_date,
+                        )
+                        .group_by(EarningsCalendar.symbol)
+                    ).all()
+                )
+        return PickExtras(moves, ribbons, scores, names, days, earnings)
 
     def ribbons(self, symbols: Sequence[str], trade_date: date) -> dict[str, str]:
         """Ribbon per symbol with stored bars on or before `trade_date`, from one bars query."""
@@ -428,6 +467,13 @@ class PgStore:
                 .order_by(WatchlistGroup.position, WatchlistGroup.slug)
             ):
                 slugs.setdefault(symbol, []).append(slug)
+            names = dict(
+                session.execute(
+                    sa.select(Ticker.symbol, Ticker.name).where(
+                        Ticker.symbol.in_([r.symbol for r in rows])
+                    )
+                ).all()
+            )
         return RankingPage(
             int(total or 0),
             [
@@ -445,6 +491,9 @@ class PgStore:
                     candidate=r.candidate,
                     flags=[str(f) for f in r.flags],
                     groups=slugs.get(r.symbol, []),
+                    name=names.get(r.symbol),
+                    rel_volume=r.rel_volume,
+                    data_quality=r.data_quality,
                 )
                 for r in rows
             ],

@@ -10,6 +10,7 @@ import type {
   RunDetail,
   RunListItem,
   RunListResponse,
+  StatusResponse,
   WatchlistItem,
   WatchlistResponse,
   BacktestDetailResponse,
@@ -41,6 +42,7 @@ export function buildPick(overrides: Partial<Pick> = {}): Pick {
     top_factors: [{ id: "trend", contribution: 12.5 }],
     ribbon: "UUUUUUDDUUUU",
     flags: [],
+    event_risk: false,
     ...overrides,
   };
 }
@@ -174,6 +176,28 @@ export function buildRun(overrides: Partial<RunListItem> = {}): RunListItem {
     error_code: null,
     picks: { buy: 2, sell: 1 },
     duration_seconds: 240,
+    ...overrides,
+  };
+}
+
+export function buildStatus(overrides: Partial<StatusResponse> = {}): StatusResponse {
+  return {
+    version: "0.1.0",
+    commit: "abc1234",
+    env: "test",
+    demo: false,
+    license: { notice: "Noncommercial use only.", source_url: "https://example.invalid/license", spdx: "PolyForm-Noncommercial-1.0.0" },
+    scoring: { version: 3, hash: "sha256:abc1234" },
+    last_completed_session: FIXTURE_DATE,
+    next_scheduled_run: "2026-11-16T22:30:00Z",
+    active_run: null,
+    latest_run: { id: "run-1", state: "published", trade_date: FIXTURE_DATE, published_at: "2026-11-13T22:34:00Z" },
+    data_freshness: { latest_bar_date: FIXTURE_DATE, seconds_since_session_close: 3600, stale_tickers: 0 },
+    providers: {
+      market: { name: "fixture", status: "ok" },
+      fundamentals: { name: "fixture", status: "ok" },
+    },
+    llm: { provider: "none", model: null, status: "unconfigured" },
     ...overrides,
   };
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import type { Page, Route } from "@playwright/test";
-import { buildProblem, buildRecommendations, buildRunList } from "../../../src/test/fixtures";
+import { buildProblem, buildRecommendations, buildRunList, buildStatus } from "../../../src/test/fixtures";
 
 export type Reply = { status?: number; body: unknown; contentType?: string };
 export type Routes = Record<string, Reply | ((route: Route) => Reply)>;
@@ -9,6 +9,7 @@ export type Routes = Record<string, Reply | ((route: Route) => Reply)>;
 const defaults: Routes = {
   "GET /api/v1/recommendations/latest": { body: buildRecommendations() },
   "GET /api/v1/runs": { body: buildRunList() },
+  "GET /api/v1/status": { body: buildStatus() },
   "GET /api/v1/demo": { status: 204, body: null }, // demo mode off
 };
 

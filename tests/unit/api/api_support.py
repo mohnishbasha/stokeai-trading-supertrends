@@ -190,6 +190,8 @@ class FakeStore:
     runs: dict[str, RunView] = field(default_factory=dict)
     published: dict[date, RunView] = field(default_factory=dict)
     picks_by_run: dict[str, list[RecommendationView]] = field(default_factory=dict)
+    names: dict[str, str] = field(default_factory=lambda: {"ORCL": "Oracle Corporation"})
+    earnings: dict[str, tuple[int, date]] = field(default_factory=dict)
     superseded: dict[date, list[SupersededRun]] = field(default_factory=dict)
     tickers: dict[str, TickerInfo] = field(default_factory=dict)
     analysis_by_key: dict[tuple[str, str], AnalysisRows] = field(default_factory=dict)
@@ -228,6 +230,9 @@ class FakeStore:
             expected_move=dict.fromkeys(picked, 4.1),
             ribbon=dict.fromkeys(picked, "UUUUDDDUUU"),
             scores=dict.fromkeys(others, (77.9, 70.0)),
+            names={sym: self.names[sym] for sym in picked if sym in self.names},
+            days_to_earnings={s: self.earnings[s][0] for s in picked if s in self.earnings},
+            earnings_date={s: self.earnings[s][1] for s in picked if s in self.earnings},
         )
 
     def ribbons(self, symbols: Sequence[str], trade_date: date) -> dict[str, str]:
@@ -351,7 +356,24 @@ def make_store() -> FakeStore:
         RUN_ID: RankingPage(
             3,
             [
-                RankingRow(1, "ORCL", 78.4, "Buy", 71.0, 56.8, "trending", 1, 1, 3, "buy", [], []),
+                RankingRow(
+                    1,
+                    "ORCL",
+                    78.4,
+                    "Buy",
+                    71.0,
+                    56.8,
+                    "trending",
+                    1,
+                    1,
+                    3,
+                    "buy",
+                    [],
+                    [],
+                    name="Oracle Corporation",
+                    rel_volume=1.2345,
+                    data_quality="ok",
+                ),
                 RankingRow(2, "VOO", 77.9, "Buy", 70.0, 55.0, "trending", 1, 1, 9, "buy", [], []),
                 RankingRow(3, "NVDA", 50.0, "Neutral", 40.0, 0.0, "ranging", 1, 1, 9, None, [], []),
             ],

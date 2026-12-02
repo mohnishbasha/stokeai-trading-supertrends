@@ -8,6 +8,7 @@ import { APP_VERSION, LICENSE_URL, PRODUCT_NAME } from "../lib/appInfo";
 import { nextTheme, prefersLightScheme, resolveTheme, themeToggleLabel } from "../lib/theme";
 import { useUiStore } from "../store/ui";
 import { DemoBanner } from "./DemoBanner";
+import { Toasts } from "./Toast";
 import { Glyph } from "./Glyph";
 
 const NAV_ITEMS: ReadonlyArray<{ to: string; label: string }> = [
@@ -83,6 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main id="main" className="shell__main">
         {children}
       </main>
+      <Toasts />
       <footer className="shell__footer">
         <p>{LICENSE_NOTICE}</p>
         <p>{PROJECT_STATEMENT}</p>

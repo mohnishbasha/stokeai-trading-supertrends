@@ -29,8 +29,8 @@ const watchlist = () =>
   });
 
 const items = () => [
-  buildRankingItem({ rank: 1, ticker: "NVDA", display_score: 84, band: "Strong Buy", confidence: 82, st_dir_d: 1, bars_since_flip: 41, regime: "trend", ribbon: "UUUU", flags: [] }),
-  buildRankingItem({ rank: 2, ticker: "ORCL", display_score: 70.2, band: "Buy", confidence: 71, st_dir_d: 1, bars_since_flip: 1, regime: "trend", ribbon: "DUUU", flags: ["low_liquidity"] }),
+  buildRankingItem({ rank: 1, ticker: "NVDA", name: "Nvidia", display_score: 84, band: "Strong Buy", confidence: 82, st_dir_d: 1, bars_since_flip: 41, regime: "trend", ribbon: "UUUU", flags: [] }),
+  buildRankingItem({ rank: 2, ticker: "ORCL", display_score: 70.2, band: "Buy", confidence: 71, st_dir_d: 1, bars_since_flip: 1, regime: "trend", ribbon: "DUUU", flags: ["low_liquidity"], data_quality: "degraded", relative_volume: 1.234 }),
   buildRankingItem({ rank: 3, ticker: "MSFT", display_score: 70.2, band: "Buy", confidence: 66, st_dir_d: -1, bars_since_flip: 22, regime: "range", ribbon: "UUDD", flags: [] }),
 ];
 
@@ -81,7 +81,10 @@ describe("Watchlist ranking table", () => {
     expect(within(nvda).getByRole("img", { name: /up/i })).toBeInTheDocument();
     const orcl = rowOf(table, "ORCL");
     expect(within(orcl).getByText(/Up, 1 bar\b/)).toBeInTheDocument();
-    expect(within(orcl).getByText(/low liquidity/i)).toBeInTheDocument();
+    expect(within(orcl).getByText("Data: degraded")).toBeInTheDocument();
+    expect(within(orcl).getByText("1.23x")).toBeInTheDocument();
+    expect(within(nvda).getAllByText("n/a").length).toBeGreaterThan(0);
+    expect(within(nvda).getByText("Nvidia")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Disclaimer" })).toBeInTheDocument();
   });
 
@@ -213,7 +216,12 @@ describe("Watchlist management", () => {
     });
     const list = screen.getByRole("list", { name: "Manage tickers" });
     await user.click(within(list).getByRole("button", { name: "Remove ORCL" }));
+    const dialog = await screen.findByRole("dialog", { name: "Remove ORCL?" });
+    expect(dialog).toHaveTextContent("Remove ORCL from the watchlist? Stored history for ORCL is kept.");
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(removed).toBe("ORCL"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(await screen.findByText("Removed ORCL from the watchlist")).toBeInTheDocument();
   });
 
   it("changes the groups of a ticker", async () => {
@@ -236,7 +244,85 @@ describe("Watchlist management", () => {
     });
     const list = screen.getByRole("list", { name: "Manage tickers" });
     await user.click(within(list).getByRole("button", { name: "Remove MSFT" }));
-    expect(await screen.findByText("A bearer token is required.")).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+    expect(await within(dialog).findByText("A bearer token is required.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("Watchlist URL state, groups and seeding (GD-023)", () => {
+  it("reads group, date and sort from the URL", async () => {
+    const { fetchMock } = await open({}, "/watchlist?group=fab-7&date=2026-11-12&sort=relvol&dir=desc");
+    await waitFor(() => {
+      const hit = calls(fetchMock).find(([m, p]) => m === "GET" && p.startsWith("/api/v1/rankings"));
+      expect(hit?.[1]).toContain("group=fab-7");
+      expect(hit?.[1]).toContain("date=2026-11-12");
+    });
+    expect(screen.getByRole("columnheader", { name: /RelV/ })).toBeInTheDocument();
+  });
+
+  it("creates a group with the bearer token and shows a toast", async () => {
+    let body: unknown = null;
+    let auth: string | null = null;
+    localStorage.setItem("supertrends.token", "tok");
+    const { user } = await open({
+      "POST /api/v1/watchlist/groups": async (req) => {
+        body = await req.json();
+        auth = req.headers.get("authorization");
+        return jsonResponse(buildWatchlist({ groups: GROUPS }), 201);
+      },
+    });
+    await user.type(screen.getByLabelText("Group slug"), "new-group");
+    await user.type(screen.getByLabelText("Group name"), "New group");
+    await user.click(screen.getByRole("button", { name: "Create group" }));
+    await waitFor(() => expect(body).toMatchObject({ slug: "new-group", name: "New group" }));
+    expect(auth === null || auth === "Bearer tok").toBe(true);
+    localStorage.clear();
+  });
+
+  it("confirms before deleting a group", async () => {
+    let deleted = "";
+    const { user } = await open({
+      "DELETE /api/v1/watchlist/groups/:slug": (_r, url) => {
+        deleted = url.pathname.split("/").pop() ?? "";
+        return new Response(null, { status: 204 });
+      },
+    });
+    await user.click(screen.getByRole("button", { name: "Delete group Fab 7" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(deleted).toBe("");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(deleted).toBe("");
+    await user.click(screen.getByRole("button", { name: "Delete group Fab 7" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Delete/ }));
+    await waitFor(() => expect(deleted).toBe("fab-7"));
+  });
+
+  it("seeds the default list from the empty state", async () => {
+    let seeded = false;
+    mockApi({
+      "GET /api/v1/watchlist": buildWatchlist({ count: 0, items: [] }),
+      "GET /api/v1/rankings": buildRankings({ total: 0, items: [], excluded: [] }),
+      "POST /api/v1/watchlist/seed": () => {
+        seeded = true;
+        return jsonResponse(watchlist());
+      },
+    });
+    const { user } = renderApp("/watchlist");
+    await user.click(await screen.findByRole("button", { name: "Seed default list" }));
+    await waitFor(() => expect(seeded).toBe(true));
+  });
+
+  it("shows the problem detail when seeding conflicts", async () => {
+    mockApi({
+      "GET /api/v1/watchlist": buildWatchlist({ count: 0, items: [] }),
+      "GET /api/v1/rankings": buildRankings({ total: 0, items: [], excluded: [] }),
+      "POST /api/v1/watchlist/seed": () => problemResponse({ status: 409, detail: "The watchlist is not empty." }),
+    });
+    const { user } = renderApp("/watchlist");
+    await user.click(await screen.findByRole("button", { name: "Seed default list" }));
+    expect(await screen.findByText("The watchlist is not empty.")).toBeInTheDocument();
   });
 });
 

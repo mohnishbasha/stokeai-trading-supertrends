@@ -5,7 +5,8 @@
 # API key, network access, or cluster. The seed one-shot replays the last 60 trading days
 # through the real run orchestrator (`supertrends demo seed`); the app starts after it, so the
 # latest run is populated when `make demo` prints the URL. SUPERTRENDS_DEMO=1 refuses any
-# provider but the fixture one. The LLM mock joins with the narrative layer (Sprint 5).
+# provider but the fixture one. Narratives come from the local LLM mock (`supertrends llm-mock`),
+# which forces an HTTP 500 for one pick so the latest run also shows a template fallback.
 name: supertrends-demo
 
 x-app: &app
@@ -24,6 +25,9 @@ x-demo-env: &demo-env
   SUPERTRENDS_MARKET_PROVIDER: fixture
   SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
   SUPERTRENDS_WATCHLIST_SEED: config/watchlist.demo.yaml
+  SUPERTRENDS_NARRATIVE_PROVIDER: openai_compatible
+  SUPERTRENDS_LLM_BASE_URL: http://llm-mock:8089/v1
+  SUPERTRENDS_LLM_MODEL: supertrends-llm-mock
 
 services:
   app:
@@ -66,7 +70,21 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      llm-mock:
+        condition: service_healthy
     restart: "no"
+
+  llm-mock:  # OpenAI-compatible mock, no network calls; DAB gets HTTP 500 (template fallback)
+    <<: *app
+    command: ["llm-mock", "--bind", "0.0.0.0:8089"]
+    environment:
+      SUPERTRENDS_LLM_MOCK_FAIL: DAB
+    healthcheck:
+      test: ["CMD", "supertrends", "healthcheck", "--url", "http://127.0.0.1:8089"]
+      interval: 5s
+      timeout: 3s
+      start_period: 5s
+      retries: 10
 
   migrate:
     <<: *app

@@ -17,7 +17,7 @@ import { FactorTable } from "../components/ticker/FactorTable";
 import { PriceChart, type Timeframe } from "../components/ticker/PriceChart";
 import { FundamentalsSummary, RegimePanel, ScoreHistory } from "../components/ticker/RailPanels";
 import { errorView } from "../lib/api/client";
-import { useRecommendations, useRuns, useTickerAnalysis, useTickerBars } from "../lib/api/hooks";
+import { useRecommendations, useStatus, useTickerAnalysis, useTickerBars } from "../lib/api/hooks";
 import type { AnalysisResponse, BarsResponse, Pick } from "../lib/api/types";
 import { isIsoDate } from "../lib/dates";
 import { humanize } from "../lib/factors";
@@ -119,8 +119,8 @@ function TickerView({ symbol }: { symbol: string }) {
   const recs = useRecommendations(picked === null || analysis === undefined ? "" : analysis.date);
   const pick = picked === null ? undefined : [...(recs.data?.buys ?? []), ...(recs.data?.sells ?? [])].find((p) => p.recommendation_id === picked.recommendation_id);
   const invalidation = typeof pick?.invalidation.level === "number" ? pick.invalidation.level : null;
-  const runs = useRuns();
-  const staleness = deriveStaleness({ showing: analysis?.date ?? null, runs: runs.data?.items, failed: runs.isError });
+  const status = useStatus();
+  const staleness = deriveStaleness({ showing: analysis?.date ?? null, status: status.data, failed: status.isError });
 
   let head;
   let rail = null;

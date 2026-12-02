@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { expect, test } from "@playwright/test";
-import { buildProblem, buildRecommendations, FIXTURE_DISCLAIMER } from "../../../src/test/fixtures";
+import { buildProblem, buildRecommendations, buildStatus, FIXTURE_DISCLAIMER } from "../../../src/test/fixtures";
 import { mockApi } from "./api";
 
 test("Today shows the picks, the disclaimer and the footer notice (TS-UI-036)", async ({ page }) => {
@@ -41,4 +41,13 @@ test("unknown routes render Page not found with a link to Today", async ({ page 
   await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Go to Today" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+});
+
+test("TS-UI-042 the stale banner shows when the latest run is older than the last session", async ({ page }) => {
+  await mockApi(page, {
+    "GET /api/v1/recommendations/latest": { body: buildRecommendations({ date: "2026-11-12" }) },
+    "GET /api/v1/status": { body: buildStatus({ last_completed_session: "2026-11-13" }) },
+  });
+  await page.goto("/");
+  await expect(page.getByText("These results are not from the latest session.")).toBeVisible();
 });
