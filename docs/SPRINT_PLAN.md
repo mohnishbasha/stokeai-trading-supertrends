@@ -1299,7 +1299,7 @@ CI job `harness-smoke-tests` on `staging` and release tags: start the API with t
 
 **Acceptance criteria:**
 - [x] skill listed in `SKILLS.md` (Sprint 9 audit: `SKILLS.md` lists `daily-brief`, #239)
-- [ ] `run.sh` prints today's picks from a running instance
+- [x] `run.sh` prints today's picks from a running instance (Sprint 9 audit, 2026-12-02: `SUPERTRENDS_API_URL=http://localhost:18090 .agent/skills/daily-brief/run.sh` against `make up` of the signed staging image `sha-0c2c922` printed the 2026-12-01 picks, the nearest misses and the disclaimer, exit 0)
 
 ### Sprint 7 checklist (non-blocking; unmet items go to docs/GATE_DEBT.md)
 
@@ -1453,8 +1453,8 @@ Note: where the source lists dependencies as "all prior", they are expressed bel
 Walk the Security Guidelines section line by line and record evidence for each item in `docs/SECURITY_REVIEW.md`. Run `pip-audit`, `npm audit`, Trivy (image and chart config), `gitleaks` over the full history, and a check that no response, log, or metric contains a secret. (Dependencies: all prior.)
 
 **Acceptance criteria:**
-- [ ] zero high or critical findings open
-- [ ] any accepted medium has a written rationale
+- [ ] zero high or critical findings open (not met: 0 fixable high or critical (the release gate fails on any, `release-images` green on 0c2c922), but 96 unfixed Debian 12 base-image findings are open; accepting that reading or switching the base image is the owner's call, docs/OWNER_CHECKLIST.md #41; GD-041)
+- [x] any accepted medium has a written rationale (`docs/SECURITY_REVIEW.md` section 3 gives the rationale for KSV-0125, the one accepted medium; #257)
 
 ### S9-T02: Resilience tests
 
@@ -1467,8 +1467,8 @@ Walk the Security Guidelines section line by line and record evidence for each i
 Fault injection in integration tests: provider 429 storm, provider outage mid-run, database restart mid-run, LLM timeout, half-day session, missing intraday data, a ticker delisted mid-history, a split on run day.
 
 **Acceptance criteria:**
-- [ ] each scenario ends in either a correct published run or a clean failed run with the previous result still latest
-- [ ] none ends in a partial publication
+- [x] each scenario ends in either a correct published run or a clean failed run with the previous result still latest (TS-OPS-005 and TS-OPS-013 to TS-OPS-020 in `tests/integration/test_resilience.py`, #258, green in `ci / integration`)
+- [x] none ends in a partial publication (TS-OPS-005 terminates the publishing backend before commit and asserts no rows from the failed run; #258)
 
 ### S9-T03: Performance pass
 
@@ -1481,7 +1481,7 @@ Fault injection in integration tests: provider 429 storm, provider outage mid-ru
 Measure NFR-001, 003, 004, 010 on the Stoke staging namespace and in CI. Fix regressions. Record results in `docs/PERFORMANCE.md`.
 
 **Acceptance criteria:**
-- [ ] all four NFRs met or an ADR explains the gap and the plan
+- [x] all four NFRs met or an ADR explains the gap and the plan (`docs/PERFORMANCE.md`: NFR-001, 003, 004 and 010 met in CI and locally; ADR-119 records the Stoke half as owner-blocked with the plan, `make stoke-perf-verify`, owner checklist #42; #259)
 
 ### S9-T04: Full QA pass
 
@@ -1494,8 +1494,8 @@ Measure NFR-001, 003, 004, 010 on the Stoke staging namespace and in CI. Fix reg
 Run every scenario in TEST_PLAN.md. Run the manual smoke checklist on staging. Confirm the TradingView parity test is passing (not skipped); if the owner files are still missing, this is a release blocker recorded in the owner checklist. (Dependencies: all prior.)
 
 **Acceptance criteria:**
-- [ ] no Deferred scenarios remain
-- [ ] Skipped ones each have a reason and a manual result
+- [x] no Deferred scenarios remain (`grep -c '| Deferred' docs/TEST_PLAN.md` is 0 outside the legend, 2026-12-02)
+- [ ] Skipped ones each have a reason and a manual result (not met: every Skipped row has a reason; manual results are recorded for TS-DEP-008, TS-DEP-027 (staging), TS-UI-049, TS-SEC-036 and TS-A11Y-013 (accessibility tree), but TS-IND-021/022/141/142 need the owner's TradingView exports (GD-016, GD-018), TS-DEP-029/031 need v1.0.0 and production, TS-DEP-030 and TS-SEC-026 need Stoke (GD-037), and TS-SEC-019 needs a second GitHub account (GD-001))
 
 ### S9-T05: Documentation pass
 
@@ -1508,8 +1508,8 @@ Run every scenario in TEST_PLAN.md. Run the manual smoke checklist on staging. C
 README from the template, `docs/USER_GUIDE.md` (how to read a card, what each factor means, what confidence and invalidation mean, how to tune `config/scoring.yaml`, how to read the track record), `docs/RUNBOOK.md` (alerts and what to do), CHANGELOG for 1.0.0. (Dependencies: all prior.)
 
 **Acceptance criteria:**
-- [ ] every factor in the UI links to its section in the user guide
-- [ ] the runbook covers every alert rule
+- [x] every factor in the UI links to its section in the user guide (TS-DOC-852 `ui/src/lib/factorGuide.test.tsx`; #255)
+- [x] the runbook covers every alert rule (TS-DOC-850 `unit_docs_runbook_has_a_section_for_every_alert_rule`; #255)
 
 ### S9-T06: Release
 
@@ -1522,8 +1522,8 @@ README from the template, `docs/USER_GUIDE.md` (how to read a card, what each fa
 Follow the Release Checklist in Versioning: bump `VERSION` to `1.0.0`, PR `staging` to `main` (owner approval), annotated tag `v1.0.0`, release workflow publishes signed multi-arch images and the chart, GitHub Release body from `scripts/extract-changelog.sh`.
 
 **Acceptance criteria:**
-- [ ] `ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0` exists for both architectures and verifies with cosign
-- [ ] the chart `1.0.0` is pullable from the OCI registry
+- [ ] `ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0` exists for both architectures and verifies with cosign (not met: needs the owner's `staging` to `main` approval and merge, then the `v1.0.0` tag (owner checklist #8); GD-042)
+- [ ] the chart `1.0.0` is pullable from the OCI registry (not met: needs the owner's `staging` to `main` approval and merge, then the `v1.0.0` tag (owner checklist #8); GD-042)
 
 ### S9-T07: Production deploy by digest
 
@@ -1536,19 +1536,19 @@ Follow the Release Checklist in Versioning: bump `VERSION` to `1.0.0`, PR `stagi
 Update the `supertrends` overlay to chart `1.0.0` and the image digest from the release, through the Stoke GitOps repository. After reconciliation: Helm tests, smoke suite, first production run, dashboard and alerts confirmed.
 
 **Acceptance criteria:**
-- [ ] production namespace healthy
-- [ ] the first scheduled run publishes
-- [ ] post-release actions from Versioning completed
+- [ ] production namespace healthy (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
+- [ ] the first scheduled run publishes (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
+- [ ] post-release actions from Versioning completed (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
 
 ## Final Gate (the only hard gate)
 
-- [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty
-- [ ] `make demo && make demo-verify` passes with every function PASS
-- [ ] Security review complete with zero high or critical findings
-- [ ] Resilience scenarios pass
-- [ ] NFRs measured and met
-- [ ] TradingView parity test passing
-- [ ] v1.0.0 tagged, signed, published; chart published
-- [ ] Production on Stoke running by digest; first scheduled run published
+- [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty (not met: all agent-verifiable boxes are ticked; GD-001, GD-016, GD-018, GD-028, GD-037, GD-041 and GD-042 stay open on owner-only actions, docs/OWNER_CHECKLIST.md)
+- [x] `make demo && make demo-verify` passes with every function PASS (2026-12-02 on `develop` with the S9 changes (#256 to #264): 0 failed, 11 functions PASS, 7 screens; `demo-report/index.html`)
+- [ ] Security review complete with zero high or critical findings (not met: review complete (#257), 0 fixable high or critical; 96 unfixed base-image findings await the owner's decision, owner checklist #41; GD-041)
+- [x] Resilience scenarios pass (TS-OPS-005, TS-OPS-013 to TS-OPS-020, #258, green in `ci / integration`)
+- [ ] NFRs measured and met (not met: met in CI and locally (`docs/PERFORMANCE.md`, #259); the Stoke staging half needs the cluster, ADR-119, owner checklist #42; GD-037)
+- [ ] TradingView parity test passing (not met: the owner's TradingView exports are missing, so TS-IND-021/022/141/142 skip; owner checklist #3; GD-016, GD-018)
+- [ ] v1.0.0 tagged, signed, published; chart published (not met: needs the owner to approve and merge `staging` to `main` before the tag, owner checklist #8; GD-042)
+- [ ] Production on Stoke running by digest; first scheduled run published (not met: needs v1.0.0 and the Stoke GitOps repository and cluster, owner checklist #45; GD-042)
 - [ ] All five spec docs final and consistent with the code
 - [ ] Retrospective written; tag `sprint-9-complete` pushed
