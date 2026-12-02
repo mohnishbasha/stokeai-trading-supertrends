@@ -37,6 +37,8 @@ REVIEWED_DEV_EXCEPTIONS = {
     "graceful-fs": "BlueOak-1.0.0",
     "minipass": "BlueOak-1.0.0",
     "path-scurry": "BlueOak-1.0.0",
+    # Public-domain dedication (Unlicense); reached only via the Pi dev tree (S9-T01).
+    "fast-sha256": "Unlicense",
     # PSF license under its SPDX id; js-yaml pulls it in for openapi-typescript.
     "argparse": "Python-2.0",
 }
