@@ -98,11 +98,24 @@ def macd_weekly(
     done_fast, done_slow = ema(wclose, fast), ema(wclose, slow)
     done_line = done_fast - done_slow
     done_sig = ema(done_line, signal)
-    for t, w in enumerate(weekly.week_index.tolist()):
+    wk = weekly.week_index
+    # Fast path (vectorised, same float operations as `_asof_ema`): every week after the first
+    # whose previous completed EMA values are defined. The seed weeks fall back to the scalar form.
+    prev = np.maximum(wk - 1, 0)
+    fast_ok = (wk >= 1) & ~np.isnan(done_fast[prev]) & ~np.isnan(done_slow[prev])
+    ln_fast = done_fast[prev] + 2.0 / (fast + 1) * (close - done_fast[prev])
+    ln_slow = done_slow[prev] + 2.0 / (slow + 1) * (close - done_slow[prev])
+    line[fast_ok] = (ln_fast - ln_slow)[fast_ok]
+    sig_ok = fast_ok & ~np.isnan(done_sig[prev])
+    sig[sig_ok] = (done_sig[prev] + 2.0 / (signal + 1) * (line - done_sig[prev]))[sig_ok]
+    for t in np.flatnonzero(~fast_ok).tolist():
+        w = int(wk[t])
         x = float(close[t])
-        ln = _asof_ema(done_fast, wclose, w, x, fast) - _asof_ema(done_slow, wclose, w, x, slow)
-        line[t] = ln
-        sig[t] = _asof_ema(done_sig, done_line, w, ln, signal)
+        line[t] = _asof_ema(done_fast, wclose, w, x, fast) - _asof_ema(
+            done_slow, wclose, w, x, slow
+        )
+    for t in np.flatnonzero(~sig_ok).tolist():
+        sig[t] = _asof_ema(done_sig, done_line, int(wk[t]), float(line[t]), signal)
     return Macd(line, sig, line - sig)
 
 

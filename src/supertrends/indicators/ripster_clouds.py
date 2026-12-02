@@ -242,3 +242,37 @@ def ripster_weekly_direction(  # noqa: PLR0913, PLR0917
         if not (math.isnan(s) or math.isnan(lg)):
             out[t] = 1.0 if s > lg else -1.0
     return out
+
+
+def ripster_weekly_direction_last(  # noqa: PLR0913, PLR0917
+    dates: DateArray,
+    open_: FloatArray,
+    high: FloatArray,
+    low: FloatArray,
+    close: FloatArray,
+    volume: FloatArray,
+    short: int = 34,
+    long: int = 50,
+) -> float:
+    """The last value of `ripster_weekly_direction`, in O(weeks) instead of O(days)."""
+    if len(close) == 0:
+        return math.nan
+    weekly = resample_weekly(dates, open_, high, low, close, volume)
+    last_week = int(weekly.week_index[-1])
+    es, el = _WeeklyEma(short), _WeeklyEma(long)
+    for wh, wl in zip(
+        weekly.high[:last_week].tolist(), weekly.low[:last_week].tolist(), strict=True
+    ):
+        hl2 = (wh + wl) / 2.0
+        es.commit(hl2)
+        el.commit(hl2)
+    week_high, week_low = -np.inf, np.inf
+    start = int(np.searchsorted(weekly.week_index, last_week, side="left"))
+    for h, lo in zip(high[start:].tolist(), low[start:].tolist(), strict=True):
+        week_high = max(week_high, h)
+        week_low = min(week_low, lo)
+    x = (week_high + week_low) / 2.0
+    s, lg = es.peek(x), el.peek(x)
+    if math.isnan(s) or math.isnan(lg):
+        return math.nan
+    return 1.0 if s > lg else -1.0

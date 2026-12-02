@@ -40,12 +40,12 @@ from supertrends.indicators.meanrev import bollinger, pct_b, zscore
 from supertrends.indicators.momentum import hist_run, macd, macd_signal_cross, macd_weekly
 from supertrends.indicators.primitives import atr, obv, resample_weekly, rsi, sma
 from supertrends.indicators.registry import Bundle, canonical, round_significant
-from supertrends.indicators.ripster_clouds import ripster_clouds, ripster_weekly_direction
+from supertrends.indicators.ripster_clouds import ripster_clouds, ripster_weekly_direction_last
 from supertrends.indicators.supertrend import (
     bars_since_flip,
     distance_atr,
     supertrend,
-    supertrend_weekly_direction,
+    supertrend_weekly_direction_last,
 )
 from supertrends.indicators.trend import adx, cross_events, last_cross, sma_slope
 from supertrends.indicators.volatility import (
@@ -246,17 +246,15 @@ def _weekly(b: Bundle, cfg: ScoringConfig) -> dict[str, Any]:
         "rsi": _last(rsi(weekly.close, cfg.mean_reversion.rsi_length)),
         "atr": _last(atr(weekly.high, weekly.low, weekly.close, cfg.volatility.atr_length)),
         "supertrend": {"line": _last(st.line), "direction": _last(st.direction)},
-        "supertrend_direction": _last(
-            supertrend_weekly_direction(
-                b.dates,
-                b.open,
-                b.high,
-                b.low,
-                b.close,
-                b.volume,
-                cfg.supertrend.atr_length,
-                cfg.supertrend.factor,
-            )
+        "supertrend_direction": supertrend_weekly_direction_last(
+            b.dates,
+            b.open,
+            b.high,
+            b.low,
+            b.close,
+            b.volume,
+            cfg.supertrend.atr_length,
+            cfg.supertrend.factor,
         ),
         "macd": {"line": _last(mw.line), "signal": _last(mw.signal), "hist": _last(mw.hist)},
     }
@@ -282,7 +280,7 @@ def _ripster(b: Bundle, cfg: ScoringConfig) -> dict[str, Any]:
     }
     c2, c3 = res.clouds[1], res.clouds[2]
     short, long = rc.clouds.c3
-    weekly_dir = ripster_weekly_direction(
+    weekly_dir = ripster_weekly_direction_last(
         b.dates, b.open, b.high, b.low, b.close, b.volume, short, long
     )
     return {
@@ -294,7 +292,7 @@ def _ripster(b: Bundle, cfg: ScoringConfig) -> dict[str, Any]:
         "c3_dir": _last(c3.direction),
         "c3_top": _last(c3.top),
         "c3_bot": _last(c3.bot),
-        "dir_w": _last(weekly_dir),
+        "dir_w": weekly_dir,
         "clouds": clouds,
     }
 
