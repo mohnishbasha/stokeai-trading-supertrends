@@ -77,7 +77,7 @@ def test_unit_demo_seed_replays_the_last_60_sessions_in_order(
     expected = calendar.sessions_between(date(2026, 1, 1), END)[-60:]
     assert seen["runs"] == expected
     assert set(seen["triggers"]) == {"demo"}
-    assert seen["seeded"] == ["PermissiveResolver"]  # the watchlist exists before the first run
+    assert seen["seeded"] == ["NamedPermissiveResolver"]  # watchlist seeded before run 1
     assert seen["backtests"] == [expected]  # the short hypothetical run follows the replay
     assert "Backtest (hypothetical)" in result.output
     assert result.output.splitlines()[-1] == f"demo seeded: 60 runs published, latest {END}"

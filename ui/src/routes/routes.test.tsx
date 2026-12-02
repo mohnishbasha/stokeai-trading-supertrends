@@ -7,8 +7,8 @@ import {
   buildAnalysis,
   buildConfig,
   buildRecommendations,
-  buildRun,
   buildRunList,
+  buildStatus,
   buildTrackRecord,
   buildWatchlist,
   FIXTURE_DISCLAIMER,
@@ -76,7 +76,7 @@ describe("Today (/ and /date/:yyyy-mm-dd)", () => {
   it("shows the stale banner when a later session was published", async () => {
     mockApi({
       "GET /api/v1/recommendations/latest": buildRecommendations({ date: "2026-11-12" }),
-      "GET /api/v1/runs": buildRunList([buildRun({ trade_date: "2026-11-13" })]),
+      "GET /api/v1/status": buildStatus({ last_completed_session: "2026-11-13" }),
     });
     renderApp("/");
     expect(await screen.findByText("These results are not from the latest session.")).toBeInTheDocument();
@@ -85,7 +85,7 @@ describe("Today (/ and /date/:yyyy-mm-dd)", () => {
   it("shows the stale banner when the latest run failed", async () => {
     mockApi({
       "GET /api/v1/recommendations/latest": buildRecommendations(),
-      "GET /api/v1/runs": buildRunList([buildRun({ id: "run-2", trade_date: "2026-11-16", state: "failed" }), buildRun()]),
+      "GET /api/v1/status": buildStatus({ latest_run: { id: "run-2", trade_date: "2026-11-16", state: "failed" } }),
     });
     renderApp("/");
     expect(await screen.findByText("The latest run failed.")).toBeInTheDocument();

@@ -2,28 +2,38 @@
 // Copyright 2026 Serverless Ventures LLC
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { BandBadge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { Disclaimer } from "../components/Disclaimer";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { Glyph } from "../components/Glyph";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { DataQualityTag } from "../components/DataQualityTag";
 import { Skeleton } from "../components/Skeleton";
+import { StaleBanner } from "../components/StaleBanner";
 import { TrendRibbon } from "../components/TrendRibbon";
 import { errorView } from "../lib/api/client";
 import {
+  useAddWatchlistGroup,
   useAddWatchlistItem,
+  useDeleteWatchlistGroup,
   useDeleteWatchlistItem,
   useRankings,
+  useSeedWatchlist,
   useSetItemGroups,
+  useStatus,
   useWatchlist,
   type RankingsParams,
 } from "../lib/api/hooks";
 import type { GroupResponse, RankingItem, RankingsResponse, WatchlistResponse } from "../lib/api/types";
 import { isIsoDate } from "../lib/dates";
 import { formatInteger, formatScore, pluralize } from "../lib/format";
-import { nextSort, sortRankings, type Sort, type SortKey } from "../lib/sort";
+import { deriveStaleness } from "../lib/staleness";
+import { DEFAULT_SORT, nextSort, parseSort, sortRankings, type Sort, type SortKey } from "../lib/sort";
+import { toast } from "../store/toast";
+import type { BarsLevel } from "../lib/quality";
 import { Page } from "./page";
 import "../styles/watchlist.css";
 
@@ -35,8 +45,27 @@ function humanize(slug: string): string {
   return slug.replace(/[_-]+/g, " ").trim();
 }
 
+/** DESIGN 9.3 write errors: the API detail as plain text, else the copy for 401 and 429. */
 function problemText(error: unknown, fallback: string): string {
-  return errorView(error).detail ?? fallback;
+  const { detail, status } = errorView(error);
+  if (detail !== null) return detail;
+  if (status === 401) return "The token was not accepted. Open Settings to enter a valid token.";
+  if (status === 429) return "Too many changes in a short time. Wait a moment and try again.";
+  return fallback;
+}
+
+const BARS_LEVELS: ReadonlySet<string> = new Set(["ok", "degraded", "stale", "insufficient_history"]);
+
+function formatRelVol(value: number | null | undefined): string {
+  return value === null || value === undefined ? "n/a" : `${value.toFixed(2)}x`;
+}
+
+/** Fold one key into the URL query, dropping it when it is empty or the default. */
+function withParam(params: URLSearchParams, key: string, value: string | null): URLSearchParams {
+  const next = new URLSearchParams(params);
+  if (value === null || value === "") next.delete(key);
+  else next.set(key, value);
+  return next;
 }
 
 export function Watchlist() {
@@ -61,24 +90,32 @@ export function Watchlist() {
 }
 
 function WatchlistView({ watchlist }: { watchlist: WatchlistResponse }) {
-  const [group, setGroup] = useState("");
-  const [dateInput, setDateInput] = useState<string | null>(null);
+  // Group, date and sort live in the URL so a view can be shared and reloaded.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const group = searchParams.get("group") ?? "";
+  const dateParam = searchParams.get("date");
+  const dateInput = dateParam !== null && isIsoDate(dateParam) ? dateParam : null;
   const [limit, setLimit] = useState(PAGE_SIZE);
+  // A date being typed stays in the field until it is a complete date; then it moves to the URL.
+  const [draft, setDraft] = useState<string | null>(null);
   const params: RankingsParams = { limit };
   if (group !== "") params.group = group;
-  if (dateInput !== null && isIsoDate(dateInput)) params.date = dateInput;
+  if (dateInput !== null) params.date = dateInput;
   const rankings = useRankings(params);
   const date = dateInput ?? rankings.data?.date ?? "";
+  const status = useStatus();
+  const staleness = deriveStaleness({ showing: rankings.data?.date ?? null, status: status.data, failed: status.isError });
 
   return (
     <>
+      <StaleBanner staleness={staleness} />
       <div className="wl__toolbar">
         <label className="wl__field">
           <span>Group</span>
           <select
             value={group}
             onChange={(event) => {
-              setGroup(event.target.value);
+              setSearchParams(withParam(searchParams, "group", event.target.value), { replace: true });
               setLimit(PAGE_SIZE);
             }}
           >
@@ -92,18 +129,35 @@ function WatchlistView({ watchlist }: { watchlist: WatchlistResponse }) {
         </label>
         <label className="wl__field">
           <span>Date</span>
-          <input type="date" value={date} onChange={(event) => setDateInput(event.target.value)} />
+          <input
+            type="date"
+            value={draft ?? date}
+            onChange={(event) => {
+              const next = event.target.value;
+              if (isIsoDate(next) || next === "") {
+                setSearchParams(withParam(searchParams, "date", next), { replace: true });
+                setDraft(next === "" ? "" : null);
+              } else setDraft(next);
+            }}
+          />
         </label>
         <p className="mono wl__count">
           {formatInteger(watchlist.count)} of {formatInteger(watchlist.max)} tickers
         </p>
       </div>
       <AddForm groups={watchlist.groups} />
+      <ManageGroups groups={watchlist.groups} />
       {watchlist.items.length === 0 ? (
-        <EmptyState title="Your watchlist is empty" body="Add a ticker to start scoring it in the daily run." />
+        <SeedEmpty />
       ) : (
         <>
           <Ranking
+            group={group}
+            sort={parseSort(searchParams.get("sort"), searchParams.get("dir"))}
+            onSort={(next) => {
+              const params = withParam(searchParams, "sort", next.key === DEFAULT_SORT.key && next.dir === DEFAULT_SORT.dir ? null : next.key);
+              setSearchParams(withParam(params, "dir", params.has("sort") ? next.dir : null), { replace: true });
+            }}
             query={rankings}
             canLoadMore={limit < MAX_LIMIT}
             onLoadMore={() => setLimit((n) => Math.min(MAX_LIMIT, n + PAGE_SIZE))}
@@ -134,7 +188,10 @@ function AddForm({ groups }: { groups: GroupResponse[] }) {
     add.mutate(
       { symbol: clean, groups: groupSlug === "" ? [] : [groupSlug] },
       {
-        onSuccess: () => setSymbol(""),
+        onSuccess: () => {
+          setSymbol("");
+          toast(`Added ${clean} to the watchlist`);
+        },
         onError: (error) => setMessage(problemText(error, "Could not add the ticker.")),
       },
     );
@@ -180,6 +237,132 @@ function AddForm({ groups }: { groups: GroupResponse[] }) {
   );
 }
 
+function SeedEmpty() {
+  const seed = useSeedWatchlist();
+  return (
+    <>
+      <EmptyState
+        title="Your watchlist is empty"
+        body="Add a ticker above, or seed the list from the default set."
+        action={{
+          label: "Seed default list",
+          onClick: () => seed.mutate(undefined, { onSuccess: () => toast("Seeded the default watchlist") }),
+        }}
+      />
+      <p className="wl__hint">Seeding needs the API token (Settings).</p>
+      {seed.error === null ? null : (
+        <p role="alert" className="wl__error">
+          {problemText(seed.error, "Could not seed the default list.")}
+        </p>
+      )}
+    </>
+  );
+}
+
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+
+function ManageGroups({ groups }: { groups: GroupResponse[] }) {
+  const [slug, setSlug] = useState("");
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<GroupResponse | null>(null);
+  const messageId = useId();
+  const create = useAddWatchlistGroup();
+  const del = useDeleteWatchlistGroup();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const cleanSlug = slug.trim().toLowerCase();
+    const cleanName = name.trim();
+    if (!SLUG_PATTERN.test(cleanSlug)) {
+      setMessage("Enter a slug of lowercase letters, digits and hyphens.");
+      return;
+    }
+    if (cleanName === "") {
+      setMessage("Enter a group name.");
+      return;
+    }
+    setMessage(null);
+    create.mutate(
+      { slug: cleanSlug, name: cleanName, position: groups.length + 1 },
+      {
+        onSuccess: () => {
+          setSlug("");
+          setName("");
+          toast(`Created the group ${cleanName}`);
+        },
+        onError: (error) => setMessage(problemText(error, "Could not create the group.")),
+      },
+    );
+  };
+
+  return (
+    <section aria-label="Manage groups" className="wl__groups-admin">
+      <form className="wl__add" onSubmit={submit} noValidate>
+        <label className="wl__field">
+          <span>Group slug</span>
+          <input
+            type="text"
+            value={slug}
+            autoComplete="off"
+            spellCheck={false}
+            aria-invalid={message === null ? undefined : true}
+            aria-describedby={message === null ? undefined : messageId}
+            onChange={(event) => {
+              setSlug(event.target.value);
+              setMessage(null);
+            }}
+          />
+        </label>
+        <label className="wl__field">
+          <span>Group name</span>
+          <input type="text" value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
+        </label>
+        <Button label="Create group" type="submit" variant="secondary" loading={create.isPending} loadingLabel="Creating" />
+        {message === null ? null : (
+          <p id={messageId} role="alert" className="wl__error">
+            {message}
+          </p>
+        )}
+      </form>
+      {groups.length === 0 ? null : (
+        <ul aria-label="Groups" className="wl__list">
+          {groups.map((g) => (
+            <li key={g.slug}>
+              <span>{g.name}</span> <span className="wl__name mono">{g.slug}</span>
+              <button type="button" className="btn btn--quiet" aria-label={`Delete group ${g.name}`} onClick={() => setDeleting(g)}>
+                Delete group
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {deleting === null ? null : (
+        <ConfirmDialog
+          title={`Delete the group ${deleting.name}?`}
+          body="Tickers in the group stay on the watchlist; only the group is removed."
+          confirmLabel="Delete group"
+          destructive
+          pending={del.isPending}
+          error={del.error === null ? null : problemText(del.error, "Could not delete the group.")}
+          onCancel={() => {
+            del.reset();
+            setDeleting(null);
+          }}
+          onConfirm={() =>
+            del.mutate(deleting.slug, {
+              onSuccess: () => {
+                toast(`Deleted the group ${deleting.name}`);
+                setDeleting(null);
+              },
+            })
+          }
+        />
+      )}
+    </section>
+  );
+}
+
 const COLUMNS: Array<{ key: SortKey; label: string; srLabel?: string }> = [
   { key: "rank", label: "#", srLabel: "rank" },
   { key: "ticker", label: "Ticker" },
@@ -188,18 +371,24 @@ const COLUMNS: Array<{ key: SortKey; label: string; srLabel?: string }> = [
   { key: "confidence", label: "Conf" },
   { key: "direction", label: "Supertrend" },
   { key: "regime", label: "Regime" },
+  { key: "relvol", label: "RelV" },
 ];
 
 function Ranking({
   query,
+  group,
+  sort,
+  onSort,
   canLoadMore,
   onLoadMore,
 }: {
+  group: string;
+  sort: Sort;
+  onSort: (sort: Sort) => void;
   query: ReturnType<typeof useRankings>;
   canLoadMore: boolean;
   onLoadMore: () => void;
 }) {
-  const [sort, setSort] = useState<Sort>({ key: "rank", dir: "asc" });
   const data = query.data;
   if (query.isPending) return <Skeleton shape="table-row" label="Loading the ranking" />;
   if (query.isError) {
@@ -214,6 +403,7 @@ function Ranking({
   }
   if (data === undefined) return null;
   if (data.items.length === 0) {
+    if (group !== "") return <EmptyState title="No tickers in this group" body="Move a ticker into the group, or choose another group." />;
     return <EmptyState title="No ranked tickers" body={`No ranked tickers for ${data.date}.`} />;
   }
   const rows = sortRankings(data.items, sort);
@@ -230,7 +420,7 @@ function Ranking({
                   scope="col"
                   aria-sort={sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
                 >
-                  <button type="button" className="wl__sort" onClick={() => setSort((s) => nextSort(s, c.key))}>
+                  <button type="button" className="wl__sort" onClick={() => onSort(nextSort(sort, c.key))}>
                     {c.label}
                     {c.srLabel === undefined ? null : <span className="sr-only"> {c.srLabel}</span>}
                     <span aria-hidden="true" className="wl__sort-mark">
@@ -270,6 +460,7 @@ function RankingRow({ row }: { row: RankingItem }) {
         <Link to={`/ticker/${row.ticker}`} className="mono wl__ticker">
           {row.ticker}
         </Link>
+        {row.name === null || row.name === undefined || row.name === "" ? null : <span className="wl__name"> {row.name}</span>}
         {row.picked === null ? null : <span className="wl__pick"> {humanize(row.picked)}</span>}
       </td>
       <td className="mono">{formatScore(row.display_score)}</td>
@@ -282,18 +473,15 @@ function RankingRow({ row }: { row: RankingItem }) {
         <span>{age === null ? direction : `${direction}, ${pluralize(age, "bar")}`}</span>
       </td>
       <td>{humanize(row.regime)}</td>
+      <td className="mono">{formatRelVol(row.relative_volume)}</td>
       <td className="wl__ribbon">
         <TrendRibbon ribbon={row.ribbon} barsSinceFlip={row.bars_since_flip} />
       </td>
       <td>
-        {row.flags.length === 0 ? (
-          <span>
-            <Glyph shape="circle" /> ok
-          </span>
+        {row.data_quality !== null && row.data_quality !== undefined && BARS_LEVELS.has(row.data_quality) ? (
+          <DataQualityTag kind="bars" level={row.data_quality as BarsLevel} />
         ) : (
-          <span>
-            <Glyph shape="triangle" /> {row.flags.map(humanize).join(", ")}
-          </span>
+          <span>{row.data_quality === null || row.data_quality === undefined ? "n/a" : humanize(row.data_quality)}</span>
         )}
       </td>
     </tr>
@@ -316,11 +504,11 @@ function Excluded({ rankings }: { rankings: RankingsResponse | undefined }) {
             <Link to={`/ticker/${e.ticker}`} className="mono">
               {e.ticker}
             </Link>
-            : <span>{humanize(e.reason)}</span> <RemoveButton symbol={e.ticker} onRemove={remove.mutate} />
+            : <span>{humanize(e.reason)}</span> <RemoveButton symbol={e.ticker} onRemove={remove.request} />
           </li>
         ))}
       </ul>
-      {remove.error === null ? null : <p role="alert" className="wl__error">{problemText(remove.error, "Could not remove the ticker.")}</p>}
+      {remove.dialog}
     </section>
   );
 }
@@ -333,29 +521,51 @@ function RemoveButton({ symbol, onRemove }: { symbol: string; onRemove: (symbol:
   );
 }
 
-/** Remove a ticker and refresh both the watchlist and the ranking. */
+/** Remove a ticker (after a ConfirmDialog) and refresh both the watchlist and the ranking. */
 function useRemove() {
   const qc = useQueryClient();
   const del = useDeleteWatchlistItem();
-  return {
-    error: del.error,
-    pending: del.isPending,
-    mutate: (symbol: string) =>
-      del.mutate(symbol, { onSuccess: () => void qc.invalidateQueries({ queryKey: ["rankings"] }) }),
+  const [symbol, setSymbol] = useState<string | null>(null);
+  const close = () => {
+    del.reset();
+    setSymbol(null);
   };
+  const dialog =
+    symbol === null ? null : (
+      <ConfirmDialog
+        title={`Remove ${symbol}?`}
+        body={`Remove ${symbol} from the watchlist? Stored history for ${symbol} is kept.`}
+        confirmLabel="Remove"
+        destructive
+        pending={del.isPending}
+        error={del.error === null ? null : problemText(del.error, "Could not remove the ticker.")}
+        onCancel={close}
+        onConfirm={() =>
+          del.mutate(symbol, {
+            onSuccess: () => {
+              void qc.invalidateQueries({ queryKey: ["rankings"] });
+              toast(`Removed ${symbol} from the watchlist`);
+              setSymbol(null);
+            },
+          })
+        }
+      />
+    );
+  return { request: setSymbol, dialog };
 }
 
 function ManageList({ watchlist }: { watchlist: WatchlistResponse }) {
   const remove = useRemove();
   const setGroups = useSetItemGroups();
   const headingId = useId();
-  const failure = remove.error ?? setGroups.error;
+  const failure = setGroups.error;
   return (
     <section aria-labelledby={headingId} className="wl__manage">
       <h2 id={headingId} className="wl__h2">
         Manage tickers
       </h2>
       {failure === null ? null : <p role="alert" className="wl__error">{problemText(failure, "Could not save the change.")}</p>}
+      {remove.dialog}
       <ul aria-label="Manage tickers" className="wl__list">
         {watchlist.items.map((item) => (
           <li key={item.symbol}>
@@ -372,10 +582,13 @@ function ManageList({ watchlist }: { watchlist: WatchlistResponse }) {
                       type="checkbox"
                       checked={checked}
                       onChange={() =>
-                        setGroups.mutate({
-                          symbol: item.symbol,
-                          groups: checked ? item.groups.filter((s) => s !== g.slug) : [...item.groups, g.slug],
-                        })
+                        setGroups.mutate(
+                          {
+                            symbol: item.symbol,
+                            groups: checked ? item.groups.filter((s) => s !== g.slug) : [...item.groups, g.slug],
+                          },
+                          { onSuccess: () => toast(`Updated the groups of ${item.symbol}`) },
+                        )
                       }
                     />{" "}
                     {g.name}
@@ -383,7 +596,7 @@ function ManageList({ watchlist }: { watchlist: WatchlistResponse }) {
                 );
               })}
             </span>
-            <RemoveButton symbol={item.symbol} onRemove={remove.mutate} />
+            <RemoveButton symbol={item.symbol} onRemove={remove.request} />
           </li>
         ))}
       </ul>

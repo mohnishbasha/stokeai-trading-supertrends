@@ -11,6 +11,7 @@ round trip. Used by `scripts/demo_verify.py` (`make demo-verify`) and the API.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -33,6 +34,16 @@ REGIMES = {"trending", "ranging", "transitional"}
 MARKET_REGIMES = {"risk_on", "neutral", "risk_off"}
 MARKET_ADJUSTMENT = {"risk_on": "risk-on market", "risk_off": "risk-off market"}
 WEIGHT_TOTAL = 100.0
+# Mirrors config/scoring.yaml `supertrend.fresh_flip_bars` and `fundamentals.earnings_window_days`.
+FRESH_FLIP_BARS = 5
+EARNINGS_WINDOW_DAYS = 5
+# The factor cases the demo universe holds by construction (ARCHITECTURE section 10, Demo mode):
+# (case, factor id, pattern one of its stated reasons must match).
+FACTOR_CASES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    ("divergence", "divergence", re.compile(r"\bdivergence:", re.IGNORECASE)),
+    ("Fibonacci hold", "fibonacci", re.compile(r"\bretracement at .* and holding\b")),
+    ("breakout", "levels", re.compile(r"^Close broke (?:above resistance|below support)\b")),
+)
 
 INGEST = "Ingest and data quality flags"
 FACTORS = "All 12 factors scored, contributions sum to the composite"
@@ -128,6 +139,12 @@ class Demo:
         return unique
 
 
+def _ranked(demo: Demo) -> list[dict[str, Any]]:
+    """Every ranked (scored) ticker of the latest run, best first."""
+    items: list[dict[str, Any]] = demo.get("/api/v1/rankings", limit=PAGE)["items"]
+    return items
+
+
 def _require(condition: bool, reason: str) -> None:
     if not condition:
         raise CheckFailedError(reason)
@@ -162,7 +179,24 @@ def check_factors(demo: Demo) -> str:
             f"{symbol}: contributions sum to {total:.6f}, composite is {body['composite']}",
         )
         checked.append(f"{symbol} {len(factors)} factors")
-    return ", ".join(checked)
+    return ", ".join(checked) + "; " + _factor_cases(demo)
+
+
+def _factor_cases(demo: Demo) -> str:
+    """Each case in FACTOR_CASES is stated by some scored ticker of the latest run."""
+    found: dict[str, str] = {}
+    for item in _ranked(demo):
+        if len(found) == len(FACTOR_CASES):
+            break
+        symbol = item["ticker"]
+        factors = demo.get(f"/api/v1/tickers/{symbol}/analysis")["factors"]
+        reasons = {f["id"]: f.get("reasons") or [] for f in factors}
+        for case, factor_id, pattern in FACTOR_CASES:
+            if case not in found and any(pattern.search(r) for r in reasons.get(factor_id, [])):
+                found[case] = symbol
+    missing = [case for case, _, _ in FACTOR_CASES if case not in found]
+    _require(not missing, f"no scored ticker shows: {', '.join(missing)}")
+    return ", ".join(f"{case} {found[case]}" for case, _, _ in FACTOR_CASES)
 
 
 def check_picks(demo: Demo) -> str:
@@ -170,9 +204,8 @@ def check_picks(demo: Demo) -> str:
     buys = [p["ticker"] for p in latest["buys"]]
     sells = [p["ticker"] for p in latest["sells"]]
     _require(bool(latest.get("disclaimer")), "the latest recommendations have no disclaimer")
-    _require(len(buys) <= MAX_BUYS, f"{len(buys)} buys")
-    _require(len(sells) <= MAX_SELLS, f"{len(sells)} sells")
-    _require(bool(buys or sells), "the latest run has no pick")
+    _require(len(buys) == MAX_BUYS, f"{len(buys)} buys, the demo run needs exactly {MAX_BUYS}")
+    _require(len(sells) == MAX_SELLS, f"{len(sells)} sells, the demo run needs exactly {MAX_SELLS}")
     both = sorted(set(buys) & set(sells))
     _require(not both, f"both a buy and a sell: {', '.join(both)}")
     _require(len(set(buys)) == len(buys) and len(set(sells)) == len(sells), "a repeated pick")
@@ -190,7 +223,13 @@ def check_supertrend(demo: Demo) -> str:
         _require(bool(overlay), f"{symbol} bars have no Supertrend overlay")
         _require(overlay[-1]["dir"] in (1, -1), f"{symbol} overlay direction {overlay[-1]['dir']}")
         checked.append(f"{symbol} dir {st['dir_d']:+d}, {st['bars_since_flip']} bars since flip")
-    return ", ".join(checked)
+    fresh = [
+        r["ticker"]
+        for r in _ranked(demo)
+        if isinstance(r.get("bars_since_flip"), int) and r["bars_since_flip"] <= FRESH_FLIP_BARS
+    ]
+    _require(bool(fresh), f"no ticker flipped within {FRESH_FLIP_BARS} bars")
+    return ", ".join(checked) + f"; fresh flip: {', '.join(fresh)}"
 
 
 def _listed(demo: Demo) -> list[str]:
@@ -244,8 +283,10 @@ def _without_narrative(body: dict[str, Any]) -> dict[str, Any]:
 def check_narrative(demo: Demo) -> str:
     """Every pick has a narrative from a known source whose numbers all occur in the evidence.
 
-    The evidence pool is the pick and its analysis without the narrative itself: the same
-    values the evidence document holds (ADR-091). A template narrative names no model.
+    The demo needs at least one LLM-mock narrative and one template fallback (the mock forces an
+    HTTP 500 for one pick, so that fallback names no model). The evidence pool is the pick and its
+    analysis without the narrative itself: the same values the evidence document holds (ADR-091).
+    A template narrative names no model.
     """
     latest = demo.latest()
     picks = [*latest["buys"], *latest["sells"]]
@@ -264,6 +305,8 @@ def check_narrative(demo: Demo) -> str:
         guard = check_numbers(text, pool)
         _require(guard.ok, f"{symbol} narrative has unmatched numbers {list(guard.unmatched)}")
         sources[source] = sources.get(source, 0) + 1
+    _require(sources.get("llm", 0) > 0, "no pick has an LLM (mock) narrative")
+    _require(sources.get("template", 0) > 0, "no pick shows the template fallback")
     counts = ", ".join(f"{n} {s}" for s, n in sorted(sources.items()))
     return f"{len(picks)} picks ({counts}), every number matched"
 
@@ -324,7 +367,30 @@ def check_weights(demo: Demo) -> str:
             f"{symbol} has event risk without days to earnings",
         )
         checked.append(f"{symbol} {regime}, weights 100")
-    return f"market {market}; " + ", ".join(checked)
+    return f"market {market}; " + ", ".join(checked) + "; " + _regime_and_event_cases(demo)
+
+
+def _regime_and_event_cases(demo: Demo) -> str:
+    """One scored ticker per regime, and a pick inside the earnings window flagged event_risk."""
+    by_regime: dict[str, str] = {}
+    for item in _ranked(demo):
+        by_regime.setdefault(str(item.get("regime")), item["ticker"])
+    missing = sorted(REGIMES - set(by_regime))
+    _require(not missing, f"no scored ticker in regime {', '.join(missing)}")
+    latest = demo.latest()
+    events = [
+        p
+        for p in [*latest["buys"], *latest["sells"]]
+        if p.get("event_risk") is True
+        and isinstance(p.get("days_to_earnings"), int)
+        and p["days_to_earnings"] <= EARNINGS_WINDOW_DAYS
+    ]
+    _require(bool(events), "no pick inside the earnings window flagged event_risk")
+    regimes = ", ".join(f"{r} {by_regime[r]}" for r in sorted(REGIMES))
+    event = events[0]
+    return (
+        f"{regimes}; event_risk pick {event['ticker']} ({event['days_to_earnings']}d to earnings)"
+    )
 
 
 MCP_TOOLS = 7
