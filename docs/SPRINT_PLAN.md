@@ -1551,4 +1551,4 @@ Update the `supertrends` overlay to chart `1.0.0` and the image digest from the 
 - [ ] v1.0.0 tagged, signed, published; chart published (not met: needs the owner to approve and merge `staging` to `main` before the tag, owner checklist #8; GD-042)
 - [ ] Production on Stoke running by digest; first scheduled run published (not met: needs v1.0.0 and the Stoke GitOps repository and cluster, owner checklist #45; GD-042)
 - [x] All five spec docs final and consistent with the code (audited 2026-12-02 in #269: TEST_PLAN counts recounted, as-built notes corrected, `make dev` built so ARCHITECTURE 10.4 holds, the 10.11 version-check guards removed; PRD and DESIGN need no change)
-- [ ] Retrospective written; tag `sprint-9-complete` pushed (retrospective written in docs/RETROSPECTIVES.md; the tag goes on the `staging` merge commit after the closeout promotion)
+- [x] Retrospective written; tag `sprint-9-complete` pushed (retrospective in docs/RETROSPECTIVES.md; `sprint-9-complete` pushed on `staging` ac85d4b, the #271 merge commit, after Compose smoke 12 passed and 1 skipped and every staging workflow passed)

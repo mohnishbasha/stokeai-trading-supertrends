@@ -804,3 +804,14 @@ Counts are on `develop` at add9e8e (the Sprint 9 promotion), before #266 to #270
 - Add a visual check (screenshot diff or a bounding-box assertion) to the a11y suite for every reflow scenario, not only axe.
 - Make upgrade-test smokes wait for a settled endpoint by default. Rolling updates always have a window where old pods still receive traffic.
 - Do not leave stub targets with "known gap" notes; build them or remove them from the spec in the sprint they were planned.
+
+### Closeout (2026-12-02)
+
+The owner merged #266 to #270 into `develop` and #271 into `staging` with merge commits (ac85d4b). Issues #76 to #80 are closed. On `staging` ac85d4b:
+- Compose smoke on the locally built image passed: 12 passed, 1 skipped (no published run before `test_run.py`). `/healthz` reports commit ac85d4b.
+- `ci`, `kind-upgrade`, `harness-smoke`, `release-images` and `release-chart` all passed (runs 46830277745, 46830277867, 46830277848, 46830280712, 46830277981).
+
+`sprint-9-complete` is pushed on ac85d4b.
+
+The Final Gate is still red on owner-only items: GD-001, GD-016, GD-018, GD-028, GD-037, GD-041 and GD-042. #81 (release v1.0.0) and #82 (production by digest) stay open on owner items 8 and 45. The release PR must not merge before `sprint-9-complete`, which is now in place.
+
