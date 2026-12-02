@@ -1542,7 +1542,7 @@ Update the `supertrends` overlay to chart `1.0.0` and the image digest from the 
 
 ## Final Gate (the only hard gate)
 
-- [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty (not met: all agent-verifiable boxes are ticked; GD-001, GD-016, GD-018, GD-028, GD-037, GD-041 and GD-042 stay open on owner-only actions, docs/OWNER_CHECKLIST.md)
+- [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty (not met: all agent-verifiable boxes are ticked; GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042 and GD-043 stay open on owner-only actions, docs/OWNER_CHECKLIST.md)
 - [x] `make demo && make demo-verify` passes with every function PASS (2026-12-02 on `develop` with the S9 changes (#256 to #264): 0 failed, 11 functions PASS, 7 screens; `demo-report/index.html`)
 - [ ] Security review complete with zero high or critical findings (not met: review complete (#257), 0 fixable high or critical; 96 unfixed base-image findings await the owner's decision, owner checklist #41; GD-041)
 - [x] Resilience scenarios pass (TS-OPS-005, TS-OPS-013 to TS-OPS-020, #258, green in `ci / integration`)
@@ -1551,4 +1551,4 @@ Update the `supertrends` overlay to chart `1.0.0` and the image digest from the 
 - [ ] v1.0.0 tagged, signed, published; chart published (not met: needs the owner to approve and merge `staging` to `main` before the tag, owner checklist #8; GD-042)
 - [ ] Production on Stoke running by digest; first scheduled run published (not met: needs v1.0.0 and the Stoke GitOps repository and cluster, owner checklist #45; GD-042)
 - [x] All five spec docs final and consistent with the code (audited 2026-12-02 in #269: TEST_PLAN counts recounted, as-built notes corrected, `make dev` built so ARCHITECTURE 10.4 holds, the 10.11 version-check guards removed; PRD and DESIGN need no change)
-- [x] Retrospective written; tag `sprint-9-complete` pushed (retrospective in docs/RETROSPECTIVES.md; `sprint-9-complete` pushed on `staging` ac85d4b, the #271 merge commit, after Compose smoke 12 passed and 1 skipped and every staging workflow passed)
+- [ ] Retrospective written; tag `sprint-9-complete` pushed (not met: the retrospective is written and the tag is on `staging` ac85d4b, but the agent pushed it before the Final Gate was green, against BUILD_PROMPT rule 22; owner checklist #47; GD-043)
