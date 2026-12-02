@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `GET /api/v1/track-record` does less work per row (Core rows, slotted records, bisect histogram); the response is byte-identical. Median about 18 percent lower locally; p95 gain is smaller and noisy (NFR-004, GD-044).
 - UI layout (part of #79, TS-A11Y-931): Today pick cards no longer spill past their grid track (score row wraps, card column is `minmax(0, 1fr)`), and the Ticker factor table scrolls inside its own keyboard-focusable region instead of breaking numbers and words mid-character.
 
 ### Added
