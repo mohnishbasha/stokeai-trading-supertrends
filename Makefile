@@ -49,7 +49,7 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
-        stoke-gitops-bundle stoke-stage-verify
+        stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -256,6 +256,10 @@ stoke-gitops-bundle: ## Stage overlay for the Stoke GitOps repo: CHART_VERSION=<
 stoke-stage-verify: ## Owner, cluster only: health, helm test, smoke, run, [ROLLBACK=1] on Stoke staging (KUBE_CONTEXT, STAGE_URL)
 	KUBE_CONTEXT="$(KUBE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
 	  RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) scripts/stoke-stage-verify.sh
+
+stoke-perf-verify: ## Owner, cluster only: NFR-001/004/010 on Stoke staging (KUBE_CONTEXT, STAGE_URL); ADR-119
+	KUBE_CONTEXT="$(KUBE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
+	  scripts/stoke-perf-verify.sh
 
 kind-down: ## Delete the kind cluster
 	kind delete cluster --name $(KIND_CLUSTER)
