@@ -218,11 +218,37 @@ def test_chart_global_image_registry_prefixes_every_image(profile: str | None) -
     assert all(i.startswith("registry.internal:5000/mirror/") for i in imgs), imgs
 
 
+def _without_secret_values(doc: dict[str, Any]) -> dict[str, Any]:
+    """The document with the values of a Secret's `data` and `stringData` blanked (keys kept)."""
+    if doc.get("kind") != "Secret":
+        return doc
+    out = dict(doc)
+    for field in ("data", "stringData"):
+        if isinstance(out.get(field), dict):
+            out[field] = dict.fromkeys(out[field], "")
+    return out
+
+
+def test_unit_chart_secret_values_are_ignored_by_the_gpu_scan() -> None:
+    """TS-DEP-902: a generated value that happens to contain "gpu" cannot fail TS-DEP-009."""
+    secret = {"kind": "Secret", "data": {"password": "eGPUz"}, "stringData": {"p": "agpu"}}
+    cleaned = _without_secret_values(secret)
+    assert "gpu" not in json.dumps(cleaned).lower()
+    assert set(cleaned["data"]) == {"password"}
+    other = {"kind": "Deployment", "spec": {"x": "gpu"}}
+    assert _without_secret_values(other) is other
+
+
 # TS-DEP-009
 @pytest.mark.parametrize("profile", [None, *PROFILES])
 def test_chart_no_gpu_in_any_profile(profile: str | None) -> None:
-    """TS-DEP-009: no profile asks for a GPU resource, node label, or runtime class."""
-    text = json.dumps(render(profile)).lower()
+    """TS-DEP-009: no profile asks for a GPU resource, node label, or runtime class.
+
+    TS-DEP-902: Secret values are dropped first. The chart generates random passwords, and one
+    once contained "gpu" by chance, so the check must not depend on them.
+    """
+    docs = [_without_secret_values(d) for d in render(profile)]
+    text = json.dumps(docs).lower()
     for word in ("nvidia", "gpu", "amd.com", "runtimeclass"):
         assert word not in text, word
     raw = (CHART / f"values-{profile}.yaml").read_text().lower() if profile else ""
