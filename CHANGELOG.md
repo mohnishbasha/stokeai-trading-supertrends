@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- UI layout (part of #79, TS-A11Y-931): Today pick cards no longer spill past their grid track (score row wraps, card column is `minmax(0, 1fr)`), and the Ticker factor table scrolls inside its own keyboard-focusable region instead of breaking numbers and words mid-character.
+
 ### Added
 
 - Accessibility pass (S9-T04, part of #79): `ui/tests/e2e/mocked/a11y.spec.ts` runs axe (`@axe-core/playwright`, MPL-2.0) on every route in both themes plus keyboard, focus, reduced-motion, 200% text, grayscale, live-region and chart-table checks, resolving the deferred `TS-A11Y-*` scenarios. Fixed: the score dial on pick cards read the raw band id (`strong_buy`) to screen readers (now `Strong Buy`), and the Ticker factor table forced horizontal page scroll at 200% text (cells now wrap).

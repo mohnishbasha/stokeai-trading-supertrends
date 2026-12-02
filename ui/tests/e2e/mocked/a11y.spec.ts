@@ -252,6 +252,44 @@ test("TS-A11Y-012 e2e_a11y_text_resize_200_percent_no_loss_of_content", async ({
   }
 });
 
+test("TS-A11Y-931 e2e_a11y_default_text_cards_and_factor_table_fit_without_clipping_or_mid_word_breaks", async ({ page }) => {
+  await mockApi(page, routes);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Today: nothing inside a pick card reaches past the card's own edge (no clipped narrative, meter, or ribbon).
+  await settle(page, "/");
+  const spill = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>(".pick-card")).flatMap((card) => {
+      const edge = card.getBoundingClientRect().right;
+      return Array.from(card.querySelectorAll<HTMLElement>("*"))
+        .filter((e) => e.getBoundingClientRect().right > edge + 1)
+        .slice(0, 3)
+        .map((e) => `${e.tagName.toLowerCase()}.${String(e.className)} ${Math.round(e.getBoundingClientRect().right)} > ${Math.round(edge)}`);
+    }),
+  );
+  expect(spill).toEqual([]);
+  // Ticker: numbers and header words in the factor table never break mid-word, and the table stays inside its card
+  // (it may scroll inside its own region, which WCAG 1.4.10 allows for data tables).
+  await settle(page, "/ticker/AAPL");
+  const table = page.locator(".factor-table");
+  await expect(table).toBeVisible();
+  const broken = await table.evaluate((t) =>
+    Array.from(t.querySelectorAll<HTMLElement>("thead th, td.num")).filter((c) => {
+      const text = (c.textContent ?? "").trim();
+      if (!text || text.includes(" ") || c.querySelector(".sr-only")) return false;
+      const r = document.createRange();
+      r.selectNodeContents(c);
+      return r.getClientRects().length > 1 || c.scrollWidth > c.clientWidth + 1;
+    }).map((c) => (c.textContent ?? "").trim()),
+  );
+  expect(broken).toEqual([]);
+  const fits = await page.evaluate(() => {
+    const card = document.querySelector(".factor-table")?.closest(".card");
+    if (!card) return false;
+    return document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1 && card.scrollWidth <= card.clientWidth + 1;
+  });
+  expect(fits).toBe(true);
+});
+
 test("TS-A11Y-930 e2e_a11y_axe_negative_control_flags_seeded_contrast_and_label_violations", async ({ page }) => {
   await mockApi(page, routes);
   await settle(page, "/");
