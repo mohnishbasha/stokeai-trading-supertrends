@@ -138,3 +138,19 @@ def test_current_readiness_carries_the_marker_the_upgrade_script_detects() -> No
     """TS-DEP-901: later runs use this tree as PREV_REF; the marker keeps the full rollback path."""
     app = (REPO / "src" / "supertrends" / "api" / "app.py").read_text()
     assert "schema_ahead" in app
+
+
+def test_upgrade_script_waits_for_readyz_to_settle_before_each_smoke() -> None:
+    """TS-DEP-226: after `helm upgrade --wait` a pod of the previous ReplicaSet can stay in the
+    Service endpoints for a probe period and answer `/readyz` with 503 (strict readiness on the
+    migrated schema). Smoke must start only after several consecutive 200 responses."""
+    text = UPGRADE.read_text()
+    body = text[text.index("smoke() {") : text.index("\n}\n", text.index("smoke() {"))]
+    assert "settle_readyz" in body, "smoke() must call settle_readyz before pytest"
+    assert body.index("settle_readyz") < body.index("pytest")
+    helper = text[text.index("settle_readyz() {") :]
+    helper = helper[: helper.index("\n}\n")]
+    assert "/readyz" in helper
+    assert re.search(r"SETTLE_OK:-\d+", helper), "consecutive successes are configurable"
+    assert re.search(r"SETTLE_TIMEOUT:-\d+", helper), "the wait is bounded"
+    assert "exit 1" in helper or "return 1" in helper, "a stack that never settles fails"
