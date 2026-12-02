@@ -21,12 +21,14 @@ from supertrends.runs.reads import (
     BarsData,
     ConfigVersionRow,
     FactorRow,
+    HistoryScore,
     PickExtras,
     RankingPage,
     RankingRow,
     ScoreRow,
     StatusFacts,
     SupersededRun,
+    TickerHistory,
     TickerInfo,
 )
 from supertrends.runs.service import (
@@ -201,6 +203,7 @@ class FakeStore:
     config_versions: dict[str, ConfigVersionRow] = field(default_factory=dict)
     trigger_result: TriggerResult | None = None
     track_picks: list[PickRecord] = field(default_factory=list)
+    history_scores: list[HistoryScore] = field(default_factory=list)
     backtests: dict[str, BacktestDetail] = field(default_factory=dict)
     status: StatusFacts | None = None
     calls: list[tuple[Any, ...]] = field(default_factory=list)
@@ -303,6 +306,18 @@ class FakeStore:
             and (band is None or p.band == band)
             and (config is None or p.config_hash == config)
         ]
+
+    def ticker_history(
+        self, symbol: str, *, start: date | None, end: date | None, limit: int
+    ) -> TickerHistory:
+        self.calls.append(("ticker_history", symbol, start, end, limit))
+
+        def inside(day: date) -> bool:
+            return (start is None or day >= start) and (end is None or day <= end)
+
+        scores = [s for s in self.history_scores if inside(s.trade_date)]
+        picks = [p for p in self.track_picks if p.symbol == symbol and inside(p.trade_date)]
+        return TickerHistory(scores[:limit], picks[:limit])
 
     def backtest_list(self, limit: int) -> list[BacktestSummary]:
         return [b.summary for b in self.backtests.values()][:limit]

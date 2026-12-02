@@ -833,7 +833,7 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 **Data sources.**
 - `GET /api/v1/tickers/{symbol}/analysis?date=`: factor table, evidence, levels, regime, narrative.
 - `GET /api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`: bars and every overlay series of section 6.1 (ARCHITECTURE 6.1, ADR-076); the `ribbon` string comes from the analysis payload.
-- `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time. Not served yet; until it is, the Score history section reads "Score history for ORCL is not available yet."
+- `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time (newest first, current published runs only). The Score history section is a captioned table (Date, Score, Band, Pick); an excluded day reads "Not scored" and "Excluded", a pick day reads "Pick: buy, rank 1" and other days "Not picked". Loading is a table-row Skeleton, an empty history reads "No score history for ORCL yet.", and a failed request shows the ErrorState with Retry. The section appears once the analysis has loaded.
 - `GET /api/v1/recommendations?date=`: only when the analysis says the ticker was picked; supplies the invalidation level and rule and "day N on the list", which the analysis payload does not carry.
 - `GET /api/v1/watchlist`: group membership.
 

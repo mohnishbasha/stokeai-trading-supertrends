@@ -104,7 +104,7 @@ The base is wide on purpose: the product's risk sits in pure computation. Roughl
 | Regression | pytest, vitest | `tests/regression/` | every CI run | grows over time |
 | Coverage | pytest-cov, vitest coverage, `scripts/check_coverage.py` | n/a | `make coverage` | n/a |
 | Accessibility | axe via Playwright (axe-core injected, every route, dark and light, zero serious or critical) | `ui/tests/e2e/mocked/a11y.spec.ts` (mocked project, runs in the `e2e-tests` job); component axe checks in vitest | CI `e2e-tests` | under 3 min |
-| Performance | pytest benchmark test | `tests/unit/test_perf_budget.py` | CI, 2 cores | under 90 s |
+| Performance | pytest benchmark tests | `tests/unit/scoring/test_perf_scoring.py`, `tests/integration/test_perf_nfr.py`; `ui/tests/e2e/stack/perf.spec.ts` for NFR-003 | CI, 2 cores | under 90 s |
 
 ---
 
@@ -379,7 +379,7 @@ A failed smoke item blocks promotion. The deploy is rolled back (`helm rollback`
 
 ## 10. Test scenarios by feature area
 
-Status values: `Deferred` (test not yet written), `Automated` (test exists and passes in CI), `Skipped: <reason>; manual: <step>` (cannot be automated yet). Every row starts as `Deferred` because no code exists yet. A scenario row is flipped to `Automated` in the PR that adds its test. At S9-T04 no `Deferred` rows may remain.
+Status values: `Deferred` (test not yet written), `Automated` (test exists and passes in CI), `Skipped: <reason>; manual: <step>` (cannot be automated yet). Every row started as `Deferred` before its code existed. A scenario row is flipped to `Automated` in the PR that adds its test. At S9-T04 no `Deferred` rows may remain.
 
 Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, REG regime and weights, CMP composite and confidence, SEL selection, NAR narrative, TRK track record, BKT backtest, API, UI, CLI, MCP, OPS operations, DEP deployment, SEC security, A11Y accessibility.
 
@@ -1362,6 +1362,13 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-901 | `unit_api_readyz_known_non_head_revision_returns_503_behind` | Known revision below head: 503 `migrations_behind` | A§5.4, ADR-133 | Automated: tests/unit/test_api_observability.py |
 | TS-API-902 | `it_api_readyz_schema_ahead_returns_200_and_migrate_is_a_no_op` | Real Postgres at an unknown revision: `/readyz` 200 with `migrations: ahead` | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
 | TS-API-903 | `it_api_readyz_known_older_revision_returns_503_behind` | Real Postgres at 0001: 503 `migrations_behind` | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
+| TS-API-910 | `contract_api_ticker_history_returns_scores_picks_and_disclaimer` | `/tickers/{symbol}/history` returns `ticker`, `scores`, `picks` (with the four outcome horizons) and the exact disclaimer; lower-case symbol is normalised | FR-804, FR-803, A§6.1 | Automated: tests/unit/api/test_ticker_history_api.py |
+| TS-API-911 | `contract_api_ticker_history_orders_newest_first_and_honours_limit_from_to` | Most recent first; `limit` 1..500 default 120; `from`/`to` bound the dates (inclusive) | FR-804, A§6.1 | Automated: tests/unit/api/test_ticker_history_api.py |
+| TS-API-912 | `contract_api_ticker_history_unknown_ticker_returns_404_ticker_not_found` | Unknown symbol: 404 `ticker-not-found` problem JSON | FR-804, A§6.1 | Automated: tests/unit/api/test_ticker_history_api.py |
+| TS-API-913 | `contract_api_ticker_history_bad_limit_from_after_to_or_unknown_query_returns_422` | `limit` 0 or 501, `from` after `to`, bad symbol, unknown parameter: 422 | FR-804, A§6.1 | Automated: tests/unit/api/test_ticker_history_api.py |
+| TS-API-914 | `contract_api_ticker_history_openapi_snapshot_lists_the_route` | The committed OpenAPI document contains the history route (snapshot regenerated) | FR-804, A§6.1 | Automated: tests/unit/api/test_ticker_history_api.py |
+| TS-API-915 | `it_api_ticker_history_excludes_superseded_runs_and_reports_outcomes` | Real Postgres: only current published runs; a superseded run's score and pick never appear; known outcomes are returned and pending ones are null | FR-804, A§6.1 | Automated: tests/integration/test_ticker_history_api.py |
+| TS-UI-910 | `unit_ui_ticker_score_history_renders_table_loading_empty_error_states` | Score history section: captioned table (Date, Score, Band, Pick) with a text pick label, Skeleton while loading, empty text, ErrorState with retry, disclaimer kept | FR-804, D§9.2 | Automated: ui/src/components/ticker/ScoreHistory.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -1495,7 +1502,7 @@ Component tests use vitest and Testing Library; flows use Playwright against `ma
 | TS-UI-046 | `unit_ui_estimated_order_flow_quality_tag_shown_for_daily_estimate` | Data quality tag: `daily_estimate_flow` maps to "Estimated order flow: daily estimate" with the 0.6 weight tooltip; `ui/src/components/DataQualityTag.test.tsx` | FR-7xx, S4-T01 | Automated |
 | TS-UI-047 | `e2e_ui_visual_report_one_screenshot_per_screen_opens_offline` | `demo-report/index.html`: one full-page screenshot per screen (7) with relative paths, inline CSS, no external link or script; the screens row fails naming the screen when one fails or none is written; `--no-ui` skips; `tests/unit/test_demo_report.py`, `ui/tests/e2e/demo/screens.spec.ts` (run by `make demo-verify`) | S4-T09 | Automated |
 | TS-UI-048 | `e2e_ui_color_scheme_dark_default_light_available_and_persisted` | Theme toggle dark, light, system on `data-theme`, persisted; `ui/src/components/AppShell.test.tsx` and against `make up`: `ui/tests/e2e/stack/shell.spec.ts` | FR-7xx, DESIGN | Automated |
-| TS-UI-049 | `e2e_ui_visual_regression_today_and_ticker_light_and_dark_baseline` | Screenshot comparison | FR-7xx | Skipped: pixel baselines are brittle across OS and font rendering; manual: review `demo-report/` screenshots in section 12 and attach to the release PR |
+| TS-UI-049 | `e2e_ui_visual_regression_today_and_ticker_light_and_dark_baseline` | Screenshot comparison | FR-7xx | Skipped: pixel baselines are brittle across OS and font rendering; manual: review `demo-report/` screenshots in section 12 and attach to the release PR; manual result: reviewed 2026-12-02 (demo stack, all screens, 1280 px): two layout defects found and fixed in #266 (pick card content overflowed the card; factor table split numbers mid-word), now guarded by TS-A11Y-931; attach the screenshots to the v1.0.0 release PR |
 
 ### 10.13 CLI (TS-CLI)
 
@@ -1650,7 +1657,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-024 | `tests/unit/test_flux_manifests.py::test_flux_manifests_validate_with_kubeconform_and_flux_crd_schemas` | Validation | A§10, S8-T04 | Automated |
 | TS-DEP-025 | `tests/unit/test_flux_manifests.py::test_flux_helmrelease_image_by_digest_and_rollback_remediation_enabled` | Digest, remediation | A§10, S8-T04 | Automated |
 | TS-DEP-026 | `it_release_image_scan_trivy_fails_on_seeded_critical_cve_in_test_branch` | Supply chain | A§10, S8-T03 | Automated: `test_seeded_cve_check_runs_image_scan_and_asserts_failure`, `test_seeded_cve_fixture_pins_an_old_base_by_digest`; CI job `seeded-cve-check` runs the real scan (local run 2026-12-01: exit 1, 1 CRITICAL) |
-| TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual after the first `staging` publish and again after v1.0.0: `make image-verify IMAGE_REF=ghcr.io/mohnishbasha/stokeai-supertrends@<digest from the job summary>` and `make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/stokeai-supertrends@<chart digest from the job summary>`; then `docker buildx imagetools inspect ghcr.io/mohnishbasha/stokeai-supertrends@<digest> --format '{{json .SBOM}}'` and `--format '{{json .Provenance}}'` (the command shape is tested by `test_make_image_verify_pins_workflow_identity_and_oidc_issuer`); manual result: pending owner (owner checklist #6) |
+| TS-DEP-027 | `it_release_cosign_verify_succeeds_for_image_and_chart` | Signatures | A§10, S8-T03 | Skipped: needs a published signed artifact in GHCR, which cannot exist inside a PR build; manual after the first `staging` publish and again after v1.0.0: `make image-verify IMAGE_REF=ghcr.io/mohnishbasha/stokeai-supertrends@<digest from the job summary>` and `make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/stokeai-supertrends@<chart digest from the job summary>`; then `docker buildx imagetools inspect ghcr.io/mohnishbasha/stokeai-supertrends@<digest> --format '{{json .SBOM}}'` and `--format '{{json .Provenance}}'` (the command shape is tested by `test_make_image_verify_pins_workflow_identity_and_oidc_issuer`); manual result: passed 2026-12-02 on the first successful `staging` publish (0c2c922, #265): `make image-verify` verified the image index `@sha256:5224693b…` (linux/amd64 and linux/arm64) and the chart `0.1.0-sha-0c2c922` `@sha256:7b5f57ce…`; `imagetools inspect` shows an SPDX SBOM (syft) and SLSA provenance for both platforms. Repeat for v1.0.0 after the owner merges `staging` to `main` (owner checklist #8) |
 | TS-DEP-028 | `it_release_sbom_and_provenance_attached_to_image_manifest` | SBOM | A§10, S8-T03 | Automated: `test_release_images_builds_both_architectures_with_sbom_and_max_provenance` checks the workflow inputs; the attached manifests are checked by TS-DEP-027 manual step `docker buildx imagetools inspect` |
 | TS-DEP-029 | `it_release_chart_pullable_from_oci_registry_at_version` | OCI chart | A§10, S9-T06 | Skipped: requires the real registry after release; manual: `helm pull oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends --version 1.0.0`; manual result: pending owner (owner checklist #8) |
 | TS-DEP-030 | `it_stoke_staging_helm_test_and_smoke_pass_and_rollback_verified_once` | Stoke staging | A§10, S8-T05 | Skipped: needs Stoke cluster access and owner-held secrets; manual: `make stoke-gitops-bundle`, owner opens the GitOps PR, then `make stoke-stage-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url> ROLLBACK=1` (ADR-118, owner checklist item 7); record digest and result in `docs/RETROSPECTIVES.md`; manual result: pending owner (owner checklist #7) |
@@ -1801,6 +1808,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual (passed 2026-12-01 at f268610: setup, image, kind-up, kind-load, helm-install, helm-test 2/2, smoke 13 passed, kind-down) |
 | TS-DEP-224 | `tests/unit/test_release_publishing.py::test_every_workflow_running_helm_lint_installs_kubeconform_first` | Every workflow job that runs `make helm-lint` installs a pinned, checksum-verified kubeconform first (the first staging push failed `release-chart` without it) | ADR-114, S8-T03 | Automated |
 | TS-DEP-225 | `tests/unit/test_release_publishing.py::test_runtime_image_applies_debian_security_updates_before_dropping_root` | The runtime stage runs `apt-get update && apt-get upgrade -y` and clears the lists before `USER`, so fixed Debian CVEs do not fail the pre-push Trivy gate | ADR-113, S8-T03 | Automated |
+| TS-DEP-226 | `unit_upgrade_script_waits_for_readyz_to_settle_before_each_smoke` | `scripts/upgrade-rollback-test.sh` starts each smoke pass only after `SETTLE_OK` (default 5) consecutive `/readyz` 200 responses within `SETTLE_TIMEOUT` (default 90 s); found when a previous-ReplicaSet pod still in the Service endpoints answered 503 right after `helm upgrade --wait` (kind-upgrade on #267) | A§10, S8-T06 | Automated |
+| TS-DEP-227 | `tests/unit/test_make_dev.py` (5 tests), `tests/unit/test_scripts.py::test_check_versions_fails_when_a_versioned_file_is_missing` | `make dev` runs `scripts/dev.sh` (strict, executable, shellcheck clean): Postgres only in `docker-compose.dev.yml`, pinned by digest and bound to 127.0.0.1; migrate before the LLM mock, the API with `--reload` and the UI; Vite proxies to `SUPERTRENDS_DEV_API_URL`; `make dev-down` removes the volume; `check-versions.sh` has no file guards, so a missing versioned file fails. Manual: `make dev` serves `/readyz` and the UI, Ctrl-C stops it | A§10.4, S9-T05 | Automated |
 | TS-DEP-650 | `it_demo_latest_run_holds_every_matrix_case` | Demo latest run: one ticker per regime, a fresh flip within 5 bars, a divergence, a Fibonacci hold, a breakout and FXZ excluded `no_data`; `make demo-verify` checks the same cases on the API | A§10, GD-021, GD-026, S9 | Automated |
 | TS-DEP-651 | `demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data` | Demo-only symbols come from `FixtureUniverse.demo_symbols()`, never from `symbols()`, so the 14 golden symbols and their hashes are untouched; the demo watchlist holds them plus FXZ | A§10, GD-021, S9 | Automated |
 | TS-DEP-652 | `compose_demo_llm_mock_writes_narratives_with_one_forced_fallback` | `docker-compose.demo.yml` runs the `llm-mock` service from the same image (no key, no published port), points app, worker and seed at it, and forces DAB to fail | A§10, GD-020, GD-026, S9 | Automated |
@@ -1870,35 +1879,37 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-A11Y-009 | `e2e_a11y_chart_has_data_table_alternative_with_same_values` | Table view row count and newest-row values equal the bars payload | NFR-011, S4-T04 | Automated |
 | TS-A11Y-010 | `e2e_a11y_error_and_empty_states_announced_via_live_region_or_role_alert` | 500 response shows `role="alert"`; empty picks render a `role="status"` region | NFR-011 | Automated |
 | TS-A11Y-011 | `e2e_a11y_reduced_motion_preference_disables_animations` | With `reducedMotion: reduce` no element has a running animation or transition | NFR-011 | Automated |
-| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Root font-size 200%: heading, disclaimer and nav links visible, no horizontal page overflow on six routes (defect fixed: the Ticker factor table did not wrap) | NFR-011 | Automated |
+| TS-A11Y-012 | `e2e_a11y_text_resize_200_percent_no_loss_of_content` | Root font-size 200%: heading, disclaimer and nav links visible, no horizontal page overflow on six routes (defect fixed: the Ticker factor table did not wrap; it now scrolls inside its own labelled region and numbers never break mid-word) | NFR-011 | Automated |
+| TS-A11Y-931 | `e2e_a11y_cards_and_factor_table_fit_at_default_text_size` | At default text size and 1280px: no descendant of a Today pick card extends past the card's right edge, factor-table header and numeric cells do not wrap mid-word, and neither the page nor the factors card scrolls sideways (defects found in the S9 screenshot review: card score row overflowed the grid track; `overflow-wrap: anywhere` split `85.0` and `Reasons`) | NFR-011, S9-T04 | Automated |
 | TS-A11Y-930 | `e2e_a11y_axe_negative_control_flags_seeded_contrast_and_label_violations` | Seeds a low-contrast paragraph and an unnamed button; the axe helper must report `color-contrast` and `button-name`, proving TS-A11Y-001 and 002 can fail | NFR-011, S9-T04 | Automated |
-| TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR |
+| TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR; manual result: 2026-12-02 the agent checked the Chromium accessibility tree that screen readers read (headings, landmarks, names of the dial, factor links and the scrollable factor region) on Today and Ticker; the human listening pass is pending owner (owner checklist #44) |
 | TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
 ### 10.19 Scenario count summary
 
 | Area | Prefix | Scenarios |
 |---|---|---|
-| Watchlist | TS-WL | 15 |
-| Ingestion and data | TS-ING | 44 |
-| Indicators | TS-IND | 110 |
-| Scoring (12 factors plus framework) | TS-SCR | 165 |
-| Regime and weights | TS-REG | 33 |
-| Composite and confidence | TS-CMP | 33 |
-| Selection | TS-SEL | 45 |
-| Justification and narrative | TS-NAR | 57 |
+| Watchlist | TS-WL | 21 |
+| Ingestion and data | TS-ING | 95 |
+| Indicators | TS-IND | 168 |
+| Scoring (12 factors plus framework) | TS-SCR | 238 |
+| Regime and weights | TS-REG | 43 |
+| Composite and confidence | TS-CMP | 48 |
+| Selection | TS-SEL | 70 |
+| Justification and narrative | TS-NAR | 72 |
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
-| API | TS-API | 35 |
+| API | TS-API | 85 |
 | UI | TS-UI | 49 |
-| CLI | TS-CLI | 23 |
-| MCP and harnesses | TS-MCP | 20 |
-| Operations and run state machine | TS-OPS | 30 |
-| Deployment and packaging | TS-DEP | 46 |
+| CLI | TS-CLI | 24 |
+| MCP and harnesses | TS-MCP | 27 |
+| Operations and run state machine | TS-OPS | 52 |
+| Deployment and packaging | TS-DEP | 184 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
+| Documentation | TS-DOC | 3 |
 
-The counts are maintained by `scripts/count-scenarios.sh`, which parses this file and fails CI if the number of rows, the status vocabulary, or the id sequence is inconsistent with the table above, or if any `Automated` row has no matching test function.
+As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
 
 ---
 

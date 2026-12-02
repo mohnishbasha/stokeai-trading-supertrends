@@ -11,7 +11,8 @@ export default defineConfig({
   plugins: [react()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: { outDir: "dist", sourcemap: false },
-  server: { port: 5173, proxy: { "/api": "http://127.0.0.1:8080" } },
+  // `make dev` sets SUPERTRENDS_DEV_API_URL when the API runs on another port (scripts/dev.sh).
+  server: { port: 5173, proxy: { "/api": process.env.SUPERTRENDS_DEV_API_URL ?? "http://127.0.0.1:8080" } },
   test: {
     environment: "jsdom",
     globals: true,

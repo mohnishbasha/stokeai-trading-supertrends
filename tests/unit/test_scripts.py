@@ -30,6 +30,11 @@ def _copy_version_files(tmp_path: Path) -> Path:
     shutil.copy(SCRIPTS / "check-versions.sh", tmp_path / "scripts")
     shutil.copy(REPO / "VERSION", tmp_path)
     shutil.copy(REPO / "ui" / "package.json", tmp_path / "ui")
+    (tmp_path / "integrations" / "pi").mkdir(parents=True)
+    shutil.copy(REPO / "integrations" / "pi" / "package.json", tmp_path / "integrations" / "pi")
+    chart = tmp_path / "deploy" / "helm" / "stokeai-supertrends"
+    chart.mkdir(parents=True)
+    shutil.copy(REPO / "deploy" / "helm" / "stokeai-supertrends" / "Chart.yaml", chart)
     return tmp_path
 
 
@@ -61,14 +66,22 @@ def test_check_versions_rejects_non_semver(tmp_path: Path) -> None:
     assert "not semver" in result.stdout
 
 
-def test_check_versions_checks_chart_once_it_exists(tmp_path: Path) -> None:
+def test_check_versions_fails_naming_chart_app_version_on_mismatch(tmp_path: Path) -> None:
     root = _copy_version_files(tmp_path)
     chart = root / "deploy" / "helm" / "stokeai-supertrends"
-    chart.mkdir(parents=True)
     (chart / "Chart.yaml").write_text('version: 0.1.0\nappVersion: "0.0.9"\n')
     result = _run([str(root / "scripts" / "check-versions.sh")], root)
     assert result.returncode == 1
     assert "Chart.yaml appVersion" in result.stdout
+
+
+def test_check_versions_fails_when_a_versioned_file_is_missing(tmp_path: Path) -> None:
+    """TS-DEP-227: no file guards are left, so a missing versioned file fails the check."""
+    root = _copy_version_files(tmp_path)
+    (root / "integrations" / "pi" / "package.json").unlink()
+    result = _run([str(root / "scripts" / "check-versions.sh")], root)
+    assert result.returncode != 0
+    assert "integrations/pi/package.json" in result.stdout + result.stderr
 
 
 def test_version_sync_writes_checked_files(tmp_path: Path) -> None:

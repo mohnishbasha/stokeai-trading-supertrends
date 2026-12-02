@@ -56,12 +56,14 @@ __all__ = [
     "BarsData",
     "ConfigVersionRow",
     "FactorRow",
+    "HistoryScore",
     "PgStore",
     "PickExtras",
     "RankingPage",
     "RankingRow",
     "ScoreRow",
     "SupersededRun",
+    "TickerHistory",
     "TickerInfo",
 ]
 
@@ -78,6 +80,27 @@ class ConfigVersionRow:
     version: int
     document: dict[str, Any]
     first_seen_at: datetime
+
+
+@dataclass(frozen=True)
+class HistoryScore:
+    """One day of a ticker's stored score in a current published run (FR-804)."""
+
+    trade_date: date
+    run_id: str
+    status: str
+    display_score: float | None
+    band: str | None
+    confidence: float | None
+    regime: str | None
+
+
+@dataclass(frozen=True)
+class TickerHistory:
+    """A ticker's scores and pick appearances, newest first."""
+
+    scores: list[HistoryScore]
+    picks: list[PickRecord]
 
 
 @dataclass(frozen=True)
@@ -327,6 +350,53 @@ class PgStore:
         return track_queries.track_record_picks(
             self._engine, start=start, end=end, side=side, band=band, config=config
         )
+
+    def ticker_history(
+        self, symbol: str, *, start: date | None, end: date | None, limit: int
+    ) -> TickerHistory:
+        """Scores and pick appearances of `symbol` in current published runs, newest first.
+
+        A run is current when it is published and not superseded (the read rule of
+        `runs.service`); `limit` applies to the scores and to the picks separately.
+        """
+        conditions: list[Any] = [Run.published_at.is_not(None), Run.superseded_by.is_(None)]
+        conditions.append(TickerScore.symbol == symbol)
+        if start is not None:
+            conditions.append(Run.trade_date >= start)
+        if end is not None:
+            conditions.append(Run.trade_date <= end)
+        query = (
+            sa.select(
+                Run.trade_date,
+                Run.id,
+                TickerScore.status,
+                TickerScore.display_score,
+                TickerScore.band,
+                TickerScore.confidence,
+                TickerScore.regime,
+            )
+            .join(Run, Run.id == TickerScore.run_id)
+            .where(*conditions)
+            .order_by(Run.trade_date.desc(), Run.published_at.desc())
+            .limit(limit)
+        )
+        with session_scope(self._engine) as session:
+            scores = [
+                HistoryScore(
+                    r.trade_date,
+                    r.id,
+                    r.status,
+                    None if r.display_score is None else float(r.display_score),
+                    r.band,
+                    r.confidence,
+                    r.regime,
+                )
+                for r in session.execute(query)
+            ]
+        picks = track_queries.track_record_picks(
+            self._engine, start=start, end=end, side=None, band=None, config=None, symbol=symbol
+        )
+        return TickerHistory(scores, picks[:limit])
 
     def backtest_list(self, limit: int) -> list[track_queries.BacktestSummary]:
         """Hypothetical backtest runs, newest first."""

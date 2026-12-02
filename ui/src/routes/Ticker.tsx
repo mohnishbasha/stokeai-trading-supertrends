@@ -15,7 +15,8 @@ import { StaleBanner } from "../components/StaleBanner";
 import { TrendRibbon } from "../components/TrendRibbon";
 import { FactorTable } from "../components/ticker/FactorTable";
 import { PriceChart, type Timeframe } from "../components/ticker/PriceChart";
-import { FundamentalsSummary, RegimePanel, ScoreHistory } from "../components/ticker/RailPanels";
+import { FundamentalsSummary, RegimePanel } from "../components/ticker/RailPanels";
+import { ScoreHistory } from "../components/ticker/ScoreHistory";
 import { errorView } from "../lib/api/client";
 import { useRecommendations, useStatus, useTickerAnalysis, useTickerBars } from "../lib/api/hooks";
 import type { AnalysisResponse, BarsResponse, Pick } from "../lib/api/types";
@@ -173,7 +174,7 @@ function TickerView({ symbol }: { symbol: string }) {
         </div>
         {rail}
       </div>
-      <ScoreHistory symbol={symbol} />
+      {query.isSuccess ? <ScoreHistory symbol={symbol} /> : null}
       <Disclaimer payloadDisclaimer={analysis?.disclaimer} />
     </Page>
   );
