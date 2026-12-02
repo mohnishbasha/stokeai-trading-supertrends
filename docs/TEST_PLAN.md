@@ -465,7 +465,7 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-048 | `it_schema_runs_forward_transition_allowed_and_backward_rejected` | The `runs` trigger allows only section 8 edges; terminal runs are immutable except `superseded_by` once; DELETE rejected; one active run | A§5.1, A§8, S1-T01 | Automated |
 | TS-ING-049 | `it_schema_watchlist_cap_rejects_301st_item_at_commit` | The 300-item cap trigger; a symbol in three groups is stored once | A§5.1, ADR-019, S1-T01 | Automated |
 | TS-ING-050 | `it_schema_models_match_migrated_database` | Model metadata equals the migrated schema (no drift), including the `backtests` schema | A§5.4, S1-T01 | Automated |
-| TS-ING-051 | `it_schema_migrations_at_head_false_when_behind_and_true_after_migrate` | `migrations_at_head` for `/readyz`; `migrate` is idempotent | A§5.4, S1-T01 | Automated |
+| TS-ING-051 | `it_schema_migrations_at_head_false_when_behind_and_true_after_migrate` | `migrations_at_head` is false behind head and true after `migrate`; `migrate` is idempotent (`/readyz` uses `classify_revision`, TS-ING-900) | A§5.4, S1-T01 | Automated |
 | TS-ING-052 | `unit_models_define_every_live_and_backtest_table` | Table set, primary keys, partial unique indexes, ULID checks, named constraints | A§5.1, A§5.2, S1-T01 | Automated |
 | TS-ING-053 | `unit_db_session_scope_rolls_back_on_error` | Engine from settings, URL normalization, session commit and rollback, advisory-locked `migrate` | A§5.4, S1-T01 | Automated |
 | TS-ING-100 | `unit_alternate_capabilities_intraday_on_grouped_and_trades_off` | Capability flags are correct and unsupported methods raise `CapabilityNotSupported` with no request | A§7.2, A§7.7, S1-T05 | Automated |
@@ -503,6 +503,9 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-603 | `unit_adapter_runtime_alternate_retry_attempts_each_take_a_token` | A retried call spends a token and a record per attempt | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
 | TS-ING-604 | `unit_adapter_runtime_base_is_shared_by_both_vendor_adapters` | Massive and the alternate provider both use `AdapterRuntime` | FR-1xx, GD-008 | Automated: tests/unit/test_adapter_runtime.py |
 | TS-ING-610 | `it_ingest_fundamentals_kept_when_provider_has_no_earnings_dates` | A fundamentals provider without an earnings feed (Massive) keeps stored quarters and leaves `days_to_earnings` null (ADR-131) | FR-1xx, GD-012 | Automated: tests/integration/test_ingest.py |
+| TS-ING-900 | `unit_db_classify_revision_head_ahead_behind` (with `unit_db_schema_status_reads_the_database_revision`) | Database revision classified against this build: head, ahead (exact id unknown to the bundled graph), behind (none or a known lower revision) | A§5.4, ADR-133 | Automated: tests/unit/test_data_db.py |
+| TS-ING-901 | `unit_db_migrate_to_head_on_schema_ahead_is_a_no_op` | `migrate` to head on a newer schema calls no alembic upgrade, returns the stored revision, logs `schema_ahead` | A§5.4, ADR-133 | Automated: tests/unit/test_data_db.py |
+| TS-ING-902 | `it_api_readyz_schema_ahead_returns_200_and_migrate_is_a_no_op` | Real Postgres: `migrate` leaves an unknown newer revision untouched | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
 
 ### 10.3 Indicators (TS-IND)
 
@@ -1351,6 +1354,10 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-001 | `contract_api_healthz_returns_200_status_ok` | `{"status":"ok"}` | FR-8xx, A§6.1 | Automated |
 | TS-API-002 | `contract_api_readyz_database_down_returns_503` | Readiness | FR-8xx, S1-T08 | Automated |
 | TS-API-003 | `contract_api_readyz_migrations_behind_head_returns_503` | Migration check | FR-8xx | Automated |
+| TS-API-900 | `unit_api_readyz_schema_ahead_returns_200_and_logs_schema_ahead` | Unknown (newer) revision: 200 `{"status": "ready", "migrations": "ahead"}` and a `schema_ahead` warning | A§5.4, A§6.1, ADR-133 | Automated: tests/unit/test_api_observability.py |
+| TS-API-901 | `unit_api_readyz_known_non_head_revision_returns_503_behind` | Known revision below head: 503 `migrations_behind` | A§5.4, ADR-133 | Automated: tests/unit/test_api_observability.py |
+| TS-API-902 | `it_api_readyz_schema_ahead_returns_200_and_migrate_is_a_no_op` | Real Postgres at an unknown revision: `/readyz` 200 with `migrations: ahead` | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
+| TS-API-903 | `it_api_readyz_known_older_revision_returns_503_behind` | Real Postgres at 0001: 503 `migrations_behind` | A§5.4, ADR-133 | Automated: tests/integration/test_api_readyz.py |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -1782,6 +1789,9 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-223 | manual: a second agent session follows only `docs/DEPLOYMENT.md` section 5 from a clean clone | kind comes up, `make helm-test` and `make smoke` pass, `make kind-down` cleans up | A§10, S8-T07 | Manual (passed 2026-12-01 at f268610: setup, image, kind-up, kind-load, helm-install, helm-test 2/2, smoke 13 passed, kind-down) |
 | TS-DEP-224 | `tests/unit/test_release_publishing.py::test_every_workflow_running_helm_lint_installs_kubeconform_first` | Every workflow job that runs `make helm-lint` installs a pinned, checksum-verified kubeconform first (the first staging push failed `release-chart` without it) | ADR-114, S8-T03 | Automated |
 | TS-DEP-225 | `tests/unit/test_release_publishing.py::test_runtime_image_applies_debian_security_updates_before_dropping_root` | The runtime stage runs `apt-get update && apt-get upgrade -y` and clears the lists before `USER`, so fixed Debian CVEs do not fail the pre-push Trivy gate | ADR-113, S8-T03 | Automated |
+| TS-DEP-900 | `tests/unit/test_release_publishing.py::test_release_workflows_log_cosign_into_ghcr_before_signing` (with `test_cosign_login_detection_rejects_helm_registry_login`) | Each release job logs into ghcr.io where cosign reads credentials (`docker/login-action` or `cosign`/`docker login`) before `cosign sign`; `helm registry login` alone does not count (the first staging `release-chart` failed `UNAUTHORIZED`) | ADR-113, ADR-114 | Automated |
+| TS-DEP-901 | `tests/unit/test_upgrade_airgap.py::test_upgrade_script_asserts_safe_rollback_when_previous_readiness_is_strict` (with `test_current_readiness_carries_the_marker_the_upgrade_script_detects`) | A previous ref without `schema_ahead` handling plus a migration change: rollback without `--wait`, old pod started and not restarted, its `/readyz` 503 `migrations_behind`, a current pod still Ready, smoke green, schema unchanged; otherwise the full rollback; run on kind by the `kind-upgrade` job | ADR-117, ADR-133 | Automated |
+| TS-DEP-902 | `tests/unit/test_chart_full.py::test_unit_chart_secret_values_are_ignored_by_the_gpu_scan` | The TS-DEP-009 GPU scan blanks Secret `data` and `stringData` values first (a random password once contained "gpu") | NFR-005, A§10 | Automated |
 
 ### 10.17 Security (TS-SEC)
 

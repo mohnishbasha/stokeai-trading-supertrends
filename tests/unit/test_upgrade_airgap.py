@@ -107,3 +107,34 @@ def test_kind_upgrade_workflow_triggers_history_pins_and_timeouts() -> None:
     assert "make helm-upgrade-test" in runs
     assert "make airgap-test" in "\n".join(str(s.get("run", "")) for s in jobs["airgap"]["steps"])
     assert re.search(r"[0-9a-f]{64}", WORKFLOW.read_text()), "oras is checksum verified"
+
+
+def test_upgrade_script_asserts_safe_rollback_when_previous_readiness_is_strict() -> None:
+    """TS-DEP-901 (ADR-133). A previous ref without `schema_ahead` handling cannot become Ready on
+    a newer schema; the script then asserts the safe outcome instead of waiting for readiness."""
+    text = UPGRADE.read_text()
+    detect = text.index("grep -qs 'schema_ahead' \"${WORK}/prev/src/supertrends/api/app.py\"")
+    branch = text.index('if [ "${strict_prev}" = "1" ] && [ "${prev_head}" != "${new_head}" ]')
+    strict = text[branch : text.index("\nelse\n", branch)]
+    full = text[text.index("\nelse\n", branch) : text.index("\nfi\n", branch)]
+    assert detect < branch
+    assert "ADR-133" in strict
+    rollback = next(line for line in strict.splitlines() if 'hm rollback "${RELEASE}"' in line)
+    assert "--wait" not in rollback, "the old pods are expected never to become Ready"
+    for needle in (
+        '"503 "*migrations_behind*',  # the old pod's own /readyz
+        '$3 == "true"',  # startup probe on /healthz passed
+        "$5 == 0",  # no liveness restart
+        'img="${IMAGE}:${VERSION}" \'$2 == img && $4 == "true"',  # current pods still Ready
+        '[ "${rolled_head}" = "${new_head}" ]',  # schema unchanged
+        'smoke "rolled back',
+    ):
+        assert needle in strict, needle
+    assert "--wait --timeout 5m" in full
+    assert 'smoke "rolled back (old code, new schema)"' in full
+
+
+def test_current_readiness_carries_the_marker_the_upgrade_script_detects() -> None:
+    """TS-DEP-901: later runs use this tree as PREV_REF; the marker keeps the full rollback path."""
+    app = (REPO / "src" / "supertrends" / "api" / "app.py").read_text()
+    assert "schema_ahead" in app

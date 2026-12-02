@@ -4,7 +4,8 @@
 
 The engine is built from `Settings.database_url` (SUPERTRENDS_DATABASE_URL); credentials are
 never hard-coded. Migrations run under a transaction-scoped advisory lock so concurrent
-migration Jobs serialize, and `migrations_at_head` backs the `/readyz` check.
+migration Jobs serialize, and `schema_status` backs the `/readyz` check (ADR-133: a schema
+ahead of this build, left by a newer release before a rollback, is still ready).
 """
 
 from __future__ import annotations
@@ -13,7 +14,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+import structlog
 from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
@@ -26,6 +29,7 @@ from supertrends.errors import ConfigError
 from supertrends.settings import Settings, load_settings
 
 MIGRATE_LOCK_KEY = "supertrends.migrate"
+log = structlog.get_logger("supertrends.db")
 _DRIVER_ALIASES = ("postgresql", "postgres")
 
 
@@ -106,19 +110,56 @@ def database_revision(engine: Engine) -> str | None:
         return MigrationContext.configure(connection).get_current_revision()
 
 
+SchemaStatus = Literal["head", "ahead", "behind"]
+
+
+def revision_known(revision: str) -> bool:
+    """True when `revision` is exactly a revision id in the migration graph of this build."""
+    script = ScriptDirectory.from_config(alembic_config())
+    return any(rev.revision == revision for rev in script.walk_revisions())
+
+
+def classify_revision(current: str | None) -> SchemaStatus:
+    """Compare a database revision with this build (ADR-133).
+
+    `head`: equal to the bundled head. `ahead`: a revision this build does not know, so a newer
+    release migrated past it (expand and contract keeps that schema usable, section 5.4).
+    `behind`: never migrated, or a known revision below head.
+    """
+    if current is None:
+        return "behind"
+    if current == head_revision():
+        return "head"
+    return "behind" if revision_known(current) else "ahead"
+
+
+def schema_status(engine: Engine) -> SchemaStatus:
+    """`classify_revision` for the database behind `engine` (raises when unreachable)."""
+    return classify_revision(database_revision(engine))
+
+
 def migrations_at_head(engine: Engine) -> bool:
     """True when the database revision equals the head revision bundled in the image."""
     return database_revision(engine) == head_revision()
 
 
 def migrate(engine: Engine, revision: str = "head") -> str | None:
-    """Upgrade the database to `revision` under an advisory lock; return the resulting revision."""
+    """Upgrade the database to `revision` under an advisory lock; return the resulting revision.
+
+    Upgrading to `head` when the schema is ahead of this build (a newer release migrated it, then
+    the chart went back to this version) changes nothing and logs `schema_ahead` (ADR-133);
+    alembic would otherwise fail on the unknown revision and block the deploy.
+    """
     config = alembic_config()
     with engine.begin() as connection:
         if connection.dialect.name == "postgresql":
             connection.execute(
                 text("SELECT pg_advisory_xact_lock(hashtext(:key))"), {"key": MIGRATE_LOCK_KEY}
             )
+        current = MigrationContext.configure(connection).get_current_revision()
+        if revision == "head" and classify_revision(current) == "ahead":
+            log.warning("schema_ahead", revision=current, head=head_revision())
+            return current
         config.attributes["connection"] = connection
         command.upgrade(config, revision)
     return database_revision(engine)
