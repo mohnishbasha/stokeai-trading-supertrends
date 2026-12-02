@@ -32,6 +32,7 @@ __all__ = [
     "RunTriggerRequest",
     "RunTriggerResponse",
     "StatusResponse",
+    "TickerHistoryResponse",
     "TrackRecordResponse",
 ]
 
@@ -675,3 +676,35 @@ class StatusResponse(_Out):
     llm: LlmHealth
     scoring: ScoringRef
     next_scheduled_run: dt.datetime
+
+
+class HistoryScoreOut(_Out):
+    """One day of a ticker's score; an excluded day has a null score, band and confidence."""
+
+    date: dt.date
+    run_id: str
+    display_score: float | None
+    band: str | None
+    confidence: int | None
+    regime: str | None
+    status: Literal["scored", "excluded"]
+
+
+class HistoryPickOut(_Out):
+    """A day the ticker was a published pick; a horizon not yet measured is null."""
+
+    date: dt.date
+    side: Literal["buy", "sell"]
+    rank: int
+    recommendation_id: str
+    entry_price: float | None
+    outcomes: dict[str, TrackRecordOutcome | None]
+
+
+class TickerHistoryResponse(_Out):
+    """`GET /api/v1/tickers/{symbol}/history`: scores and pick appearances, newest first."""
+
+    ticker: str
+    scores: list[HistoryScoreOut]
+    picks: list[HistoryPickOut]
+    disclaimer: str

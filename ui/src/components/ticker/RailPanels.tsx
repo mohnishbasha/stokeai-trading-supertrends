@@ -112,13 +112,3 @@ export function FundamentalsSummary({ analysis }: Props) {
     </section>
   );
 }
-
-/** GET /tickers/{symbol}/history is specified (ARCHITECTURE 6.1) but not served yet. */
-export function ScoreHistory({ symbol }: { symbol: string }) {
-  return (
-    <section aria-label="Score history" className="card ticker-rail__section">
-      <h2>Score history</h2>
-      <p>Score history for {symbol} is not available yet. The API does not serve the history endpoint in this release.</p>
-    </section>
-  );
-}

@@ -77,6 +77,7 @@ def track_record_picks(  # noqa: PLR0913 (keyword-only filters)
     side: str | None,
     band: str | None,
     config: str | None,
+    symbol: str | None = None,
 ) -> list[PickRecord]:
     """Every pick of a currently published run that matches the filters, newest first.
 
@@ -94,6 +95,8 @@ def track_record_picks(  # noqa: PLR0913 (keyword-only filters)
         conditions.append(rec.band == band)
     if config is not None:
         conditions.append(Run.config_hash == config)
+    if symbol is not None:
+        conditions.append(rec.symbol == symbol)
     # Columns only: the evidence document is large and the statistics never read it.
     picks = (
         sa.select(

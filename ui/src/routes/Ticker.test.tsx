@@ -8,7 +8,7 @@ import type { OverlayId } from "../lib/chart/overlays";
 import { UI_STORAGE_KEY, useUiStore } from "../store/ui";
 import { seriousViolations, THEMES } from "../test/axe";
 import { buildBarsResponse, buildEmptyBarsResponse, must } from "../test/barsFixtures";
-import { buildAnalysis, buildPick, buildRecommendations, buildRunList, FIXTURE_DISCLAIMER } from "../test/fixtures";
+import { buildAnalysis, buildHistory, buildPick, buildRecommendations, buildRunList, FIXTURE_DISCLAIMER } from "../test/fixtures";
 import { calls, jsonResponse, mockApi, problemResponse, renderApp, type Handler } from "../test/render";
 
 /** The canvas chart is replaced by a recorder: jsdom cannot draw (see lib/chart/engine.test.ts). */
@@ -66,6 +66,7 @@ function setup(route = "/ticker/AAPL", overrides: Routes = {}) {
   const fetchMock = mockApi({
     "GET /api/v1/tickers/:symbol/analysis": analysis(),
     "GET /api/v1/tickers/:symbol/bars": bars,
+    "GET /api/v1/tickers/:symbol/history": buildHistory(),
     "GET /api/v1/runs": runs,
     ...overrides,
   });
@@ -362,10 +363,11 @@ describe("right rail", () => {
     expect(within(summary).queryByText(/Event risk/)).toBeNull();
   });
 
-  it("states that score history is not served by the API yet", async () => {
-    setup();
+  it("shows the score history table fed by the history endpoint", async () => {
+    const { fetchMock } = setup();
     const h = await screen.findByRole("region", { name: "Score history" });
-    expect(h).toHaveTextContent("Score history for AAPL is not available yet.");
+    expect(await within(h).findByRole("table", { name: /Score history for AAPL/ })).toBeInTheDocument();
+    expect(calls(fetchMock).map(([, p]) => p)).toContain("/api/v1/tickers/AAPL/history");
   });
 });
 
