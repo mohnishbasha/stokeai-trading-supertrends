@@ -1479,7 +1479,7 @@
         "type": "object"
       },
       "Pick": {
-        "description": "A published pick (FR-801).",
+        "description": "A published pick (FR-801).\n\n`name` is the company or fund name, `event_risk` is true when earnings fall inside the\nevent window, `days_to_earnings` is the trading-day distance the run scored with and\n`earnings_date` the next known earnings date on or after the trade date (GD-024).",
         "properties": {
           "band": {
             "title": "Band",
@@ -1500,9 +1500,32 @@
             ],
             "title": "Days On List"
           },
+          "days_to_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Earnings"
+          },
           "display_score": {
             "title": "Display Score",
             "type": "number"
+          },
+          "earnings_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earnings Date"
           },
           "entry_date": {
             "anyOf": [
@@ -1526,6 +1549,11 @@
               }
             ],
             "title": "Entry Price"
+          },
+          "event_risk": {
+            "default": false,
+            "title": "Event Risk",
+            "type": "boolean"
           },
           "expected_1d_move": {
             "anyOf": [
@@ -1559,6 +1587,17 @@
               }
             ],
             "title": "Levels"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "narrative": {
             "anyOf": [
@@ -1730,7 +1769,7 @@
         "type": "object"
       },
       "RankingItem": {
-        "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.",
+        "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.\n\n`relative_volume` is the session volume over its 20-day average and `data_quality` the\nticker's bar quality in the run (`ok`, `degraded`, ...); `name` is the company or fund name.",
         "properties": {
           "band": {
             "title": "Band",
@@ -1766,6 +1805,17 @@
             "title": "Confidence",
             "type": "integer"
           },
+          "data_quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Quality"
+          },
           "display_score": {
             "title": "Display Score",
             "type": "number"
@@ -1783,6 +1833,17 @@
             },
             "title": "Groups",
             "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
           },
           "picked": {
             "anyOf": [
@@ -1807,6 +1868,17 @@
           "regime": {
             "title": "Regime",
             "type": "string"
+          },
+          "relative_volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Volume"
           },
           "ribbon": {
             "title": "Ribbon",
@@ -4462,6 +4534,56 @@
           }
         },
         "summary": "Put Item Groups",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/seed": {
+      "post": {
+        "description": "Seed an empty watchlist from the default list; 409 when it still holds a ticker.",
+        "operationId": "seed_watchlist_api_v1_watchlist_seed_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seed Watchlist",
         "tags": [
           "watchlist"
         ]

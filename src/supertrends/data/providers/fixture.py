@@ -67,7 +67,7 @@ _FUNDAMENTAL_KEYS = (
     "shares",
 )
 
-_Kind = Literal["trend", "range", "reverse", "mixed", "etf"]
+_Kind = Literal["trend", "range", "reverse", "mixed", "etf", "scripted"]
 
 
 @dataclass(frozen=True)
@@ -84,7 +84,13 @@ class _Profile:
     rho: float = 0.0
     split_index: int | None = None  # session index from the oldest bar
     earnings_offset: int | None = None  # sessions after the end date of the next report
+    # `scripted` only: (sessions before the end date, daily drift, reversion speed); each entry
+    # applies from that session to the end date, later entries override earlier ones.
+    script: tuple[tuple[int, float, float], ...] = ()
 
+
+_MIXED_REGIMES = ((0.0012, 0.0), (-0.0012, 0.0), (0.0, 0.04))  # (daily drift, reversion speed)
+_RANGE_KAPPA = 0.03
 
 _PROFILES: tuple[_Profile, ...] = (
     _Profile("FXA", "Fixture Trend Corp", "stock", "trend", 40.0, 0.008, 0.0018, 2.0e6),
@@ -108,10 +114,30 @@ _PROFILES: tuple[_Profile, ...] = (
         "QQQ", "Fixture Nasdaq 100 Stand-in", "etf", "etf", 380.0, 0.009, 0.0006, 2.0e7, "SPY", 0.85
     ),
 )
-_BY_SYMBOL = {p.symbol: p for p in _PROFILES}
-
-_MIXED_REGIMES = ((0.0012, 0.0), (-0.0012, 0.0), (0.0, 0.04))  # (daily drift, reversion speed)
-_RANGE_KAPPA = 0.03
+# Demo-only symbols (S9, GD-021/GD-025/GD-026): resolved by `profile()` but not listed in
+# `symbols()`, so the golden universe and its determinism hash stay untouched. Each one is shaped
+# so the latest demo run holds a fixed case by construction: three buys (one inside the earnings
+# window), two sells, and a volume breakout. Independent noise keeps the picks uncorrelated.
+_DEMO_PROFILES: tuple[_Profile, ...] = (
+    _Profile("DBA", "Demo Uptrend Corp", "stock", "trend", 45.0, 0.007, 0.0025, 2.0e6),
+    _Profile(
+        "DEH", "Demo Earnings Co", "stock", "trend", 70.0, 0.007, 0.0025, 1.8e6, earnings_offset=2
+    ),
+    _Profile("DFJ", "Demo Decline ETF", "etf", "trend", 130.0, 0.007, -0.0015, 5.0e6),
+    _Profile("DAB", "Demo Weak Sector ETF", "etf", "trend", 130.0, 0.007, -0.0015, 5.0e6),
+    _Profile(
+        "DMF",
+        "Demo Breakout Inc",
+        "stock",
+        "scripted",
+        60.0,
+        0.009,
+        0.0,
+        1.7e6,
+        script=((DAILY_SESSIONS, 0.0, _RANGE_KAPPA), (0, 0.035, 0.0)),
+    ),
+)
+_BY_SYMBOL = {p.symbol: p for p in (*_PROFILES, *_DEMO_PROFILES)}
 
 
 def _permissive_profile(symbol: str) -> _Profile:
@@ -137,6 +163,12 @@ def _regimes(seed: int, regime_key: str, prof: _Profile) -> list[tuple[float, fl
         return [(prof.mu, 0.0)] * n
     if prof.kind == "range":
         return [(0.0, _RANGE_KAPPA)] * n
+    if prof.kind == "scripted":
+        scripted = [(prof.mu, 0.0)] * n
+        for back, mu, kappa in prof.script:
+            start = max(0, n - 1 - back)
+            scripted[start:] = [(mu, kappa)] * (n - start)
+        return scripted
     if prof.kind == "reverse":
         half = n // 2
         return [(prof.mu, 0.0)] * half + [(-prof.mu, 0.0)] * (n - half)
@@ -193,6 +225,11 @@ class FixtureUniverse:
     def symbols() -> list[str]:
         """The fixed universe, in order."""
         return [p.symbol for p in _PROFILES]
+
+    @staticmethod
+    def demo_symbols() -> list[str]:
+        """Demo-only symbols outside the golden universe (config/watchlist.demo.yaml)."""
+        return [p.symbol for p in _DEMO_PROFILES]
 
     def profile(self, symbol: str) -> _Profile | None:
         """Profile of a universe symbol, a hashed profile when permissive, else None."""

@@ -414,6 +414,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/watchlist/seed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seed Watchlist
+         * @description Seed an empty watchlist from the default list; 409 when it still holds a ticker.
+         */
+        post: operations["seed_watchlist_api_v1_watchlist_seed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -1066,6 +1086,10 @@ export interface components {
         /**
          * Pick
          * @description A published pick (FR-801).
+         *
+         *     `name` is the company or fund name, `event_risk` is true when earnings fall inside the
+         *     event window, `days_to_earnings` is the trading-day distance the run scored with and
+         *     `earnings_date` the next known earnings date on or after the trade date (GD-024).
          */
         Pick: {
             /** Band */
@@ -1074,12 +1098,21 @@ export interface components {
             confidence: number;
             /** Days On List */
             days_on_list?: number | null;
+            /** Days To Earnings */
+            days_to_earnings?: number | null;
             /** Display Score */
             display_score: number;
+            /** Earnings Date */
+            earnings_date?: string | null;
             /** Entry Date */
             entry_date?: string | null;
             /** Entry Price */
             entry_price?: number | null;
+            /**
+             * Event Risk
+             * @default false
+             */
+            event_risk: boolean;
             /** Expected 1D Move */
             expected_1d_move?: number | null;
             /** Flags */
@@ -1089,6 +1122,8 @@ export interface components {
             levels?: {
                 [key: string]: unknown;
             } | null;
+            /** Name */
+            name?: string | null;
             narrative?: components["schemas"]["NarrativeOut"] | null;
             /** Rank */
             rank: number;
@@ -1154,6 +1189,9 @@ export interface components {
         /**
          * RankingItem
          * @description One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.
+         *
+         *     `relative_volume` is the session volume over its 20-day average and `data_quality` the
+         *     ticker's bar quality in the run (`ok`, `degraded`, ...); `name` is the company or fund name.
          */
         RankingItem: {
             /** Band */
@@ -1166,18 +1204,24 @@ export interface components {
             composite: number;
             /** Confidence */
             confidence: number;
+            /** Data Quality */
+            data_quality?: string | null;
             /** Display Score */
             display_score: number;
             /** Flags */
             flags: string[];
             /** Groups */
             groups: string[];
+            /** Name */
+            name?: string | null;
             /** Picked */
             picked: ("buy" | "sell" | "also_qualified") | null;
             /** Rank */
             rank: number;
             /** Regime */
             regime: string;
+            /** Relative Volume */
+            relative_volume?: number | null;
             /** Ribbon */
             ribbon: string;
             /** St Dir D */
@@ -2376,6 +2420,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    seed_watchlist_api_v1_watchlist_seed_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistResponse"];
                 };
             };
             /** @description Validation Error */

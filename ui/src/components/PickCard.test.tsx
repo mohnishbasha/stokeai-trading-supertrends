@@ -48,6 +48,13 @@ describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
     expect(document.querySelector('[data-shape="up"]')).not.toBeNull();
   });
 
+  it("shows the company name from the pick, the earnings date and the event risk badge (GD-024)", () => {
+    renderCard(buildPick({ name: "Oracle Corporation", event_risk: true, earnings_date: "2026-12-03", days_to_earnings: 2, flags: [] }), [], null);
+    expect(screen.getByText("Oracle Corporation")).toBeInTheDocument();
+    expect(screen.getByText("Earnings 2026-12-03 (2 sessions)")).toBeInTheDocument();
+    expect(screen.getByText(/Event risk/)).toBeInTheDocument();
+  });
+
   it("uses the down shape and the word Sell for a sell pick", () => {
     renderCard(buildPick({ side: "sell", band: "Sell", ticker: "ZZZ", display_score: 22 }));
     const badge = document.querySelector(".badge--sell");

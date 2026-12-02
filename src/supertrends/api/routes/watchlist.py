@@ -121,6 +121,23 @@ def get_watchlist(request: Request, session: Session = Depends(get_session)) -> 
 
 
 @router.post(
+    "/watchlist/seed",
+    response_model=WatchlistResponse,
+    dependencies=[Depends(require_write_token)],
+)
+def seed_watchlist(
+    request: Request,
+    session: Session = Depends(get_session),  # noqa: B008
+    resolver: SymbolResolver = Depends(get_symbol_resolver),  # noqa: B008
+) -> WatchlistResponse:
+    """Seed an empty watchlist from the default list; 409 when it still holds a ticker."""
+    _no_query(request)
+    service.reseed_empty_watchlist(session, resolver)
+    session.commit()
+    return get_watchlist(request, session)
+
+
+@router.post(
     "/watchlist/items",
     status_code=201,
     response_model=ItemResponse,

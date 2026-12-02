@@ -27,9 +27,9 @@ def test_compose_demo_runs_app_worker_and_a_one_shot_seed_in_demo_mode() -> None
     """TS-DEP-032: one image; SUPERTRENDS_DEMO=1 on the fixture provider; the app starts after
     the seed so the latest run is populated when `make demo` prints the URL."""
     svc = services()
-    assert {"app", "worker", "migrate", "seed", "postgres"} <= set(svc)
+    assert {"app", "worker", "migrate", "seed", "postgres", "llm-mock"} <= set(svc)
     image = svc["app"]["image"]
-    for name in ("app", "worker", "migrate", "seed"):
+    for name in ("app", "worker", "migrate", "seed", "llm-mock"):
         s = svc[name]
         assert s["image"] == image, name
         assert s["read_only"] is True, name
@@ -37,7 +37,10 @@ def test_compose_demo_runs_app_worker_and_a_one_shot_seed_in_demo_mode() -> None
         assert s["cap_drop"] == ["ALL"], name
     assert svc["seed"]["command"] == ["demo", "seed"]
     assert svc["seed"]["restart"] == "no"
-    assert svc["seed"]["depends_on"] == {"migrate": {"condition": "service_completed_successfully"}}
+    assert svc["seed"]["depends_on"] == {
+        "migrate": {"condition": "service_completed_successfully"},
+        "llm-mock": {"condition": "service_healthy"},
+    }
     assert svc["app"]["depends_on"]["seed"] == {"condition": "service_completed_successfully"}
     for name in ("app", "worker", "seed"):
         env = svc[name]["environment"]
@@ -49,13 +52,34 @@ def test_compose_demo_runs_app_worker_and_a_one_shot_seed_in_demo_mode() -> None
     assert "ports" not in svc["postgres"]
 
 
+def test_compose_demo_llm_mock_writes_narratives_with_one_forced_fallback() -> None:
+    """TS-DEP-652 (GD-020, GD-026): the demo points the narrative writer at the in-network LLM
+    mock (same image, no key, no published port) and forces one ticker to fall back."""
+    svc = services()
+    mock = svc["llm-mock"]
+    assert mock["command"][:1] == ["llm-mock"]
+    assert "ports" not in mock
+    assert mock["environment"]["SUPERTRENDS_LLM_MOCK_FAIL"] == "DAB"
+    assert "healthcheck" in mock
+    for name in ("app", "worker", "seed"):
+        env = svc[name]["environment"]
+        assert env["SUPERTRENDS_NARRATIVE_PROVIDER"] == "openai_compatible", name
+        assert env["SUPERTRENDS_LLM_BASE_URL"] == "http://llm-mock:8089/v1", name
+        assert env["SUPERTRENDS_LLM_MODEL"] == "supertrends-llm-mock", name
+
+
 def test_demo_watchlist_is_the_fixture_universe_plus_one_ticker_without_data() -> None:
-    """TS-DEP-032: the demo seed adds one symbol the fixture provider has no bars for, so the
-    latest run shows an excluded ticker with its reason (demo matrix row 1)."""
+    """TS-DEP-032, TS-DEP-651: the demo seed adds the demo-only case symbols (GD-021, GD-025)
+    and one symbol the fixture provider has no bars for, so the latest run shows an excluded
+    ticker with its reason (demo matrix row 1). The golden universe stays untouched."""
     demo = wl.load_seed(REPO / DEMO_SEED)
     universe = set(FixtureUniverse.symbols())
-    extra = set(demo.unique_symbols()) - universe
-    assert len(extra) == 1
+    demo_only = set(FixtureUniverse.demo_symbols())
+    assert demo_only == {"DBA", "DEH", "DMF", "DFJ", "DAB"}
+    assert not demo_only & universe
+    extra = set(demo.unique_symbols()) - universe - demo_only
+    assert extra == {"FXZ"}
+    assert demo_only <= set(demo.unique_symbols())
     assert set(demo.unique_symbols()) | set(demo.benchmarks) >= universe
 
 

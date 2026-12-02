@@ -286,3 +286,17 @@ def test_unit_watchlist_benchmarks_spy_qqq_ingested_even_if_removed(
     assert {"SPY", "QQQ"} <= set(ingest)
     assert ingest == sorted(set(ingest))
     assert watchlist_session.get(Ticker, "SPY") is not None  # row kept for bars and FKs
+
+
+def test_unit_watchlist_permissive_resolver_names_from_reference_keeps_permissive_type() -> None:
+    """TS-WL-651: demo seed names tickers from the fixture reference data (GD-024) while every
+    regex-valid symbol still resolves with the permissive type, so scoring inputs are unchanged."""
+    resolver = wl.NamedPermissiveResolver(Universe(unknown={"FXZ"}))
+    named = resolver.resolve_symbol("DEH")
+    assert named is not None
+    assert (named.name, named.type, named.active) == ("Name", "stock", True)
+    unknown = resolver.resolve_symbol("FXZ")
+    assert unknown is not None
+    assert unknown.name is None
+    assert resolver.resolve_symbol("bad symbol!") is None
+    assert wl.PermissiveResolver().resolve_symbol("DEH") == wl.PermissiveSymbol()

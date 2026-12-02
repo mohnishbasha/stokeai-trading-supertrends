@@ -29,6 +29,7 @@ from supertrends.runs import dates
 from supertrends.runs.dates import TradeDateError
 from supertrends.runs.narrator import DISCLAIMER
 from supertrends.runs.overlays import empty_overlays
+from supertrends.runs.reads import PickExtras
 from supertrends.runs.service import RecommendationView, RunView
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, config_hash
 from supertrends.trackrecord import stats as tr
@@ -114,19 +115,19 @@ def _confidence(value: float) -> int:
     return round(value)
 
 
-def _pick(
-    rec: RecommendationView, expected_move: float | None, ribbon: str, doc: Mapping[str, Any]
-) -> m.Pick:
+def _pick(rec: RecommendationView, extras: PickExtras) -> m.Pick:
     ev = rec.evidence
     st = ev.get("supertrend") or {}
     inv = ev.get("invalidation") or {}
     factors = sorted(ev.get("factors") or [], key=lambda f: -abs(float(f["contribution"])))
     narrative = rec.narrative
+    flags = [str(f) for f in ev.get("flags") or []]
     return m.Pick(
         recommendation_id=rec.id,
         side=rec.side,
         rank=rec.rank,
         ticker=rec.symbol,
+        name=extras.names.get(rec.symbol),
         display_score=rec.display_score,
         band=rec.band,
         confidence=_confidence(rec.confidence),
@@ -141,16 +142,19 @@ def _pick(
         top_factors=[
             m.TopFactor(id=f["id"], contribution=f["contribution"]) for f in factors[:TOP_FACTORS]
         ],
-        ribbon=ribbon,
-        flags=[str(f) for f in ev.get("flags") or []],
+        ribbon=extras.ribbon.get(rec.symbol, ""),
+        flags=flags,
         days_on_list=ev.get("days_on_list"),
-        expected_1d_move=expected_move,
+        expected_1d_move=extras.expected_move.get(rec.symbol),
         levels=ev.get("levels"),
         narrative=None
         if narrative is None
         else m.NarrativeOut(text=narrative.text, source=narrative.source, model=narrative.model),
         entry_price=rec.entry_price,
         entry_date=rec.entry_date,
+        event_risk="event_risk" in flags,
+        days_to_earnings=extras.days_to_earnings.get(rec.symbol),
+        earnings_date=extras.earnings_date.get(rec.symbol),
     )
 
 
@@ -169,14 +173,7 @@ def _recommendations(
     picks = store.picks(run.id)
     also = list(summary.get("also_qualified") or [])
     extras = store.pick_extras(run.id, [p.symbol for p in picks], [a["ticker"] for a in also])
-    cards = {
-        side: [
-            _pick(p, extras.expected_move.get(p.symbol), extras.ribbon.get(p.symbol, ""), summary)
-            for p in picks
-            if p.side == side
-        ]
-        for side in ("buy", "sell")
-    }
+    cards = {side: [_pick(p, extras) for p in picks if p.side == side] for side in ("buy", "sell")}
     miss = summary.get("nearest_miss") or {}
     return m.RecommendationsResponse(
         date=run.trade_date,
@@ -290,6 +287,9 @@ def rankings(  # noqa: PLR0913, PLR0917 (FastAPI parameters)
                 groups=r.groups,
                 picked=picks.get(r.ticker),
                 ribbon=ribbons.get(r.ticker, ""),
+                name=r.name,
+                relative_volume=None if r.rel_volume is None else round(r.rel_volume, 2),
+                data_quality=r.data_quality,
             )
             for r in page.rows
         ],

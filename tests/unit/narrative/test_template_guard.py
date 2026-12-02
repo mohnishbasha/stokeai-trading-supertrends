@@ -138,7 +138,10 @@ def test_unit_numeric_guard_number_not_in_evidence_rejects() -> None:
 
 
 def test_unit_numeric_guard_number_matching_within_rounding_accepts() -> None:
-    """TS-NAR-110."""
+    """TS-NAR-110, TS-NAR-017: 212.4 versus 212.40 matches; a different value does not."""
+    assert check_numbers("Close below 212.40.", {"level": 212.4}).ok
+    assert check_numbers("Close below 212.4.", {"level": 212.40}).ok
+    assert not check_numbers("Close below 212.46.", {"level": 212.4}).ok
     doc = _doc(Scored(1, 380, "buy"))
     level = doc["invalidation"]["level"]
     assert check_numbers(f"Close below {level:.1f}, or {level:.0f}.", doc).ok
@@ -146,7 +149,7 @@ def test_unit_numeric_guard_number_matching_within_rounding_accepts() -> None:
 
 
 def test_unit_numeric_guard_percent_and_decimal_formats_extracted() -> None:
-    """TS-NAR-111."""
+    """TS-NAR-111, TS-NAR-018: `3.2%`, `1,234.5`, `-4`."""
     assert extract_numbers("up 3.2%, 1,234.5 and -4 or +7.25 in 34/50") == [
         3.2,
         1234.5,

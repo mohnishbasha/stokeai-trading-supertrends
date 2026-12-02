@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
-import type { RunListItem } from "./api/types";
+import type { StatusResponse } from "./api/types";
 
-/**
- * StaleBanner kinds (DESIGN C-15). DESIGN derives these from GET /api/v1/status, which the
- * API does not serve yet; until it does, this derives the same kinds from the runs list
- * (newest first): the newest run that is in progress or failed, and the greatest published
- * trade date standing in for `last_completed_session`.
- */
+/** StaleBanner kinds (DESIGN C-15), derived from GET /api/v1/status. */
 export type Staleness =
   | { kind: "pending" }
   | { kind: "fresh" }
@@ -26,23 +21,18 @@ export const ACTIVE_RUN_STATES: ReadonlySet<string> = new Set([
   "narrating",
 ]);
 
-type Input = { showing: string | null; runs: readonly RunListItem[] | undefined; failed: boolean };
+type Input = { showing: string | null; status: StatusResponse | undefined; failed: boolean };
 
-export function deriveStaleness({ showing, runs, failed }: Input): Staleness {
+/** DESIGN section 9 rules: kinds are read from GET /api/v1/status and the as-of date on screen. */
+export function deriveStaleness({ showing, status, failed }: Input): Staleness {
   if (failed) return { kind: "unknown" };
-  if (runs === undefined) return { kind: "pending" };
-  const relevant = runs.filter((r) => r.state === "published" || r.state === "failed" || ACTIVE_RUN_STATES.has(r.state));
-  const latest = relevant[0];
-  if (latest !== undefined && ACTIVE_RUN_STATES.has(latest.state)) {
-    return { kind: "run_in_progress", showing, step: latest.state };
+  if (status === undefined) return { kind: "pending" };
+  if (status.active_run !== null) {
+    return { kind: "run_in_progress", showing, step: status.active_run.state };
   }
-  if (latest?.state === "failed") return { kind: "run_failed", showing };
-  // Greatest published trade date: a backfill run for an older date can be the newest run.
-  const latestSession = relevant
-    .filter((r) => r.state === "published")
-    .reduce<string | null>((max, r) => (max === null || r.trade_date > max ? r.trade_date : max), null);
-  if (showing !== null && latestSession !== null && latestSession > showing) {
-    return { kind: "behind", showing, latest: latestSession };
+  if (status.latest_run?.state === "failed") return { kind: "run_failed", showing };
+  if (showing !== null && showing < status.last_completed_session) {
+    return { kind: "behind", showing, latest: status.last_completed_session };
   }
   return { kind: "fresh" };
 }
