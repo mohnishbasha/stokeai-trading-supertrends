@@ -74,8 +74,24 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# After `helm upgrade --wait` or a rollback, a pod of the other ReplicaSet can stay in the Service
+# endpoints for up to one readiness period and answer /readyz with 503 (TS-DEP-226). Start smoke only
+# after SETTLE_OK consecutive 200 responses, and fail if that does not happen within SETTLE_TIMEOUT.
+settle_readyz() {
+  local ok=0 deadline=$((SECONDS + ${SETTLE_TIMEOUT:-90}))
+  while [ "${ok}" -lt "${SETTLE_OK:-5}" ]; do
+    if [ "${SECONDS}" -ge "${deadline}" ]; then
+      echo "readyz did not settle: ${SETTLE_OK:-5} consecutive 200 responses not seen in ${SETTLE_TIMEOUT:-90}s" >&2
+      return 1
+    fi
+    if curl -fsS -o /dev/null --max-time 3 "${SMOKE_BASE_URL}/readyz"; then ok=$((ok + 1)); else ok=0; fi
+    sleep 1
+  done
+}
+
 smoke() {
   step "smoke ($1)"
+  settle_readyz
   SMOKE_BASE_URL="${SMOKE_BASE_URL}" \
     SUPERTRENDS_API_TOKEN="$(KIND_CLUSTER="${CLUSTER}" NAMESPACE="${NAMESPACE}" RELEASE="${RELEASE}" scripts/smoke-token.sh)" \
     uv run pytest tests/smoke -q -p no:cacheprovider
