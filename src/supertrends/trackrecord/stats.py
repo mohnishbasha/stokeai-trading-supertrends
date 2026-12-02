@@ -11,6 +11,7 @@ same weight as winners: nothing is filtered by outcome.
 
 from __future__ import annotations
 
+import bisect
 import datetime as dt
 import itertools
 import statistics
@@ -39,7 +40,7 @@ __all__ = [
 ]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class OutcomeRow:
     """Forward returns of one pick at one horizon, as fractions (0.01 is 1 percent)."""
 
@@ -48,7 +49,7 @@ class OutcomeRow:
     excess_return: float
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class PickRecord:
     """A past pick with whatever outcomes have been measured so far."""
 
@@ -176,8 +177,7 @@ def excess_histogram(picks: Iterable[PickRecord], side: str, horizon: int) -> li
     ]
     counts = [0] * (len(edges) + 1)
     for v in values:
-        idx = sum(1 for edge in edges if v >= edge)
-        counts[idx] += 1
+        counts[bisect.bisect_right(edges, v)] += 1
     bounds: list[tuple[float | None, float | None]] = [(None, edges[0])]
     bounds += list(itertools.pairwise(edges))
     bounds.append((edges[-1], None))

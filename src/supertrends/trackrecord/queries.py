@@ -130,10 +130,15 @@ def track_record_picks(  # noqa: PLR0913 (keyword-only filters)
         .where(*conditions)
     )
     with session_scope(engine) as session:
-        rows = session.execute(picks).all()
+        # Core rows, unpacked by position: thousands per request, and the ORM row layer and
+        # attribute lookups were most of the cost.
+        connection = session.connection()
+        rows = connection.execute(picks).all()
         by_id: dict[str, dict[int, OutcomeRow]] = {}
-        for oc in session.execute(outcomes):
-            by_id.setdefault(oc.recommendation_id, {})[oc.horizon_days] = _outcome(oc)
+        for rec_id, horizon, pick, bench, excess in connection.execute(outcomes):
+            by_id.setdefault(rec_id, {})[horizon] = OutcomeRow(
+                float(pick), float(bench), float(excess)
+            )
         return [
             PickRecord(
                 recommendation_id=r.id,
