@@ -25,7 +25,7 @@ Pure: no I/O, clock or randomness.
 from __future__ import annotations
 
 import bisect
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -135,13 +135,18 @@ def _valuation(
     start = as_of - timedelta(days=VALUATION_HISTORY_DAYS)
     samples: list[tuple[date, float]] = [(d, c) for d, c in sorted(closes) if start < d <= as_of]
     values: list[float] = []
+    # The multiple's inputs change only when a new quarter becomes known, so the sorted prefix
+    # and its trailing sums are computed once per known-row count, not once per sampled day.
+    priced: dict[int, Callable[[float], float | None] | None] = {}
     for day, close in samples:
-        prefix = sorted(
-            by_known[: bisect.bisect_right(known_days, day)], key=lambda r: r.period_end
-        )
-        if not prefix:
+        known = bisect.bisect_right(known_days, day)
+        if known == 0:
             continue
-        value = _multiple(prefix, close, basis)
+        if known not in priced:
+            prefix = sorted(by_known[:known], key=lambda r: r.period_end)
+            priced[known] = _multiple_fn(prefix, basis)
+        price = priced[known]
+        value = None if price is None else price(close)
         if value is not None:
             values.append(value)
     if len(values) < MIN_VALUATION_SAMPLES:
@@ -152,14 +157,22 @@ def _valuation(
     return _percentile(values, current), basis
 
 
-def _multiple(prefix: Sequence[QuarterRow], close: float, basis: str) -> float | None:
+def _multiple_fn(prefix: Sequence[QuarterRow], basis: str) -> Callable[[float], float | None]:
+    """The multiple as a function of the close, with the quarter inputs fixed."""
     if basis == "trailing_pe":
         eps = _ttm(prefix, "eps_diluted")
-        return close / eps if eps is not None and eps > 0 else None
+        if eps is None or eps <= 0:
+            return lambda close: None
+        return lambda close: close / eps
     revenue, shares = _ttm(prefix, "revenue"), _metric(prefix[-1], "shares")
     if revenue is None or revenue <= 0 or shares is None or shares <= 0:
-        return None
-    return (close * shares + (_metric(prefix[-1], "net_debt") or 0.0)) / revenue
+        return lambda close: None
+    net_debt = _metric(prefix[-1], "net_debt") or 0.0
+    return lambda close: (close * shares + net_debt) / revenue
+
+
+def _multiple(prefix: Sequence[QuarterRow], close: float, basis: str) -> float | None:
+    return _multiple_fn(prefix, basis)(close)
 
 
 def derive_fundamentals_inputs(

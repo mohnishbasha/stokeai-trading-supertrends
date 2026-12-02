@@ -83,30 +83,54 @@ def track_record_picks(  # noqa: PLR0913 (keyword-only filters)
     Picks without any outcome yet are included so the table shows what is still pending.
     """
     rec = Recommendation
-    stmt = (
-        sa.select(rec, Run.config_hash)
+    conditions: list[Any] = [Run.published_at.is_not(None), Run.superseded_by.is_(None)]
+    if start is not None:
+        conditions.append(rec.trade_date >= start)
+    if end is not None:
+        conditions.append(rec.trade_date <= end)
+    if side is not None:
+        conditions.append(rec.side == side)
+    if band is not None:
+        conditions.append(rec.band == band)
+    if config is not None:
+        conditions.append(Run.config_hash == config)
+    # Columns only: the evidence document is large and the statistics never read it.
+    picks = (
+        sa.select(
+            rec.id,
+            rec.trade_date,
+            rec.symbol,
+            rec.side,
+            rec.rank,
+            rec.band,
+            rec.display_score,
+            rec.confidence,
+            rec.entry_price,
+            rec.entry_date,
+            Run.config_hash,
+        )
         .join(Run, Run.id == rec.run_id)
-        .where(Run.published_at.is_not(None), Run.superseded_by.is_(None))
+        .where(*conditions)
         .order_by(rec.trade_date.desc(), rec.side, rec.rank)
     )
-    if start is not None:
-        stmt = stmt.where(rec.trade_date >= start)
-    if end is not None:
-        stmt = stmt.where(rec.trade_date <= end)
-    if side is not None:
-        stmt = stmt.where(rec.side == side)
-    if band is not None:
-        stmt = stmt.where(rec.band == band)
-    if config is not None:
-        stmt = stmt.where(Run.config_hash == config)
+    # The same filter in the join, not a bound list of every recommendation id.
+    outcomes = (
+        sa.select(
+            Outcome.recommendation_id,
+            Outcome.horizon_days,
+            Outcome.pick_return,
+            Outcome.benchmark_return,
+            Outcome.excess_return,
+        )
+        .join(rec, rec.id == Outcome.recommendation_id)
+        .join(Run, Run.id == rec.run_id)
+        .where(*conditions)
+    )
     with session_scope(engine) as session:
-        rows = session.execute(stmt).all()
-        ids = [r[0].id for r in rows]
+        rows = session.execute(picks).all()
         by_id: dict[str, dict[int, OutcomeRow]] = {}
-        if ids:
-            for o in session.execute(sa.select(Outcome).where(Outcome.recommendation_id.in_(ids))):
-                oc = o[0]
-                by_id.setdefault(oc.recommendation_id, {})[oc.horizon_days] = _outcome(oc)
+        for oc in session.execute(outcomes):
+            by_id.setdefault(oc.recommendation_id, {})[oc.horizon_days] = _outcome(oc)
         return [
             PickRecord(
                 recommendation_id=r.id,
@@ -117,12 +141,12 @@ def track_record_picks(  # noqa: PLR0913 (keyword-only filters)
                 band=r.band,
                 display_score=float(r.display_score),
                 confidence=r.confidence,
-                config_hash=cfg_hash,
+                config_hash=r.config_hash,
                 entry_price=r.entry_price,
                 entry_date=r.entry_date,
                 outcomes=by_id.get(r.id, {}),
             )
-            for r, cfg_hash in ((row[0], row[1]) for row in rows)
+            for r in rows
         ]
 
 

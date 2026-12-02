@@ -11,12 +11,13 @@ from __future__ import annotations
 import math
 from datetime import date
 
+import numpy as np
 from sqlalchemy.orm import Session
 
 from supertrends.data.snapshots import load_bundle
 from supertrends.indicators.registry import Bundle
+from supertrends.indicators.supertrend import supertrend
 from supertrends.scoring.config import ScoringConfig
-from supertrends.scoring.snapshot import compute_snapshot
 from supertrends.scoring.thresholds import market_regime_from_directions
 
 __all__ = ["benchmark_direction", "compute_market_regime", "direction_from_bundle"]
@@ -27,8 +28,18 @@ def direction_from_bundle(bundle: Bundle, as_of: date, config: ScoringConfig) ->
 
     Shared by the live run (bars loaded per run) and the backtest (bars loaded once).
     """
-    value = compute_snapshot(bundle, config, as_of)["daily"]["supertrend"]["direction"]
-    if value is None or math.isnan(value):  # NaN during warm-up
+    n = int(np.searchsorted(bundle.dates, np.datetime64(as_of), side="right"))
+    if n == 0:
+        msg = f"no bars on or before {as_of.isoformat()}"
+        raise ValueError(msg)
+    b = bundle.head(n)
+    # The snapshot's `daily.supertrend.direction`, without the other ~60 indicators.
+    value = float(
+        supertrend(
+            b.high, b.low, b.close, config.supertrend.atr_length, config.supertrend.factor
+        ).direction[-1]
+    )
+    if math.isnan(value):  # NaN during warm-up
         return None
     return int(value)
 
