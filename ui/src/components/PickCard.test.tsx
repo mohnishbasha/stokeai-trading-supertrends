@@ -38,6 +38,11 @@ function renderCard(pick = rich, groups: string[] = ["semis", "fab-7"], name: st
 }
 
 describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
+  it("TS-A11Y-006 the dial announces a snake_case API band as words, not as an identifier", () => {
+    renderCard({ ...rich, band: "strong_sell", side: "sell" });
+    expect(screen.getByRole("img", { name: /out of 100, band Strong Sell$/ })).toBeInTheDocument();
+  });
+
   it("shows header, score, confidence, side word and glyph", () => {
     renderCard();
     expect(screen.getByRole("link", { name: "ORCL" })).toHaveAttribute("href", "/ticker/ORCL");

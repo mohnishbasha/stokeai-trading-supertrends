@@ -135,6 +135,7 @@ build, test, and lint tools only.
 | @aws-sdk/types | 3.975.1 | Apache-2.0 | dev |
 | @aws-sdk/xml-builder | 3.972.43 | Apache-2.0 | dev |
 | @aws/lambda-invoke-store | 0.3.0 | Apache-2.0 | dev |
+| @axe-core/playwright | 4.14.1 | MPL-2.0 | dev |
 | @babel/code-frame | 7.29.7 | MIT | dev |
 | @babel/compat-data | 7.29.7 | MIT | dev |
 | @babel/core | 7.29.13 | MIT | dev |

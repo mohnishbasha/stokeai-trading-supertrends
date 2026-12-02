@@ -127,7 +127,7 @@ export function PickCard({ pick, name, groups, date }: Props) {
           <Badge kind={pick.side} label={bandLabel(pick.band, pick.side)} />
         </header>
         <div className="pick-card__score">
-          <ScoreDial score={pick.display_score} band={pick.band} />
+          <ScoreDial score={pick.display_score} band={bandLabel(pick.band, pick.side)} />
           <div className="pick-card__confidence">
             <p>Confidence {confidence} of 100</p>
             <span className="pick-card__meter" aria-hidden="true">
