@@ -24,6 +24,9 @@ x-demo-env: &demo-env
   SUPERTRENDS_DEMO: "1"
   SUPERTRENDS_MARKET_PROVIDER: fixture
   SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
+  # Pinned so the demo matrix (3 buys, 2 sells, the fallback pick, the earnings pick) is the same
+  # on every day; ending at "the last completed session" moved the picks (GD-045).
+  SUPERTRENDS_FIXTURE_END_DATE: ${SUPERTRENDS_FIXTURE_END_DATE:-2026-12-01}
   SUPERTRENDS_WATCHLIST_SEED: config/watchlist.demo.yaml
   SUPERTRENDS_NARRATIVE_PROVIDER: openai_compatible
   SUPERTRENDS_LLM_BASE_URL: http://llm-mock:8089/v1
