@@ -78,8 +78,11 @@ test("e2e_us006_rankings_table_sortable_stable_with_trend_ribbon", async ({ page
   expect(body.items.length).toBeGreaterThan(5);
 
   await page.getByRole("button", { name: /^Score/ }).click();
-  const header = table.locator("th[aria-sort]:not([aria-sort='none'])");
-  await expect(header).toHaveCount(1);
+  // Wait for the Score header itself: until the click lands, the sorted header is Rank
+  // (ascending), and reading "the sorted header" then compared rank order to an ascending sort.
+  const header = table.locator("th[aria-sort]", { has: page.getByRole("button", { name: /^Score/ }) });
+  await expect(header).toHaveAttribute("aria-sort", /^(ascending|descending)$/);
+  await expect(table.locator("th[aria-sort]:not([aria-sort='none'])")).toHaveCount(1);
   const direction = await header.getAttribute("aria-sort");
   const scores = (await tickers()).map((t) => body.items.find((i) => i.ticker === t)?.display_score ?? Number.NaN);
   const expected = [...scores].sort((a, b) => (direction === "ascending" ? a - b : b - a));

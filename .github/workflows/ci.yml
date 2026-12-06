@@ -328,6 +328,10 @@ jobs:
     # Screenshots and traces of failed tests are uploaded as the e2e-results artifact.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      # Same pin as docker-compose.demo.yml: the US-001 story asserts exact picks, which moved
+      # with the calendar when the fixture ended at the last completed session (GD-045).
+      SUPERTRENDS_FIXTURE_END_DATE: "2026-12-01"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
