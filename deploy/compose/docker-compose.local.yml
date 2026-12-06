@@ -26,6 +26,7 @@ services:
       SUPERTRENDS_API_TOKEN: ${SUPERTRENDS_API_TOKEN:-dev-token}  # local-only default, rejected in stage and prod
       # Fixture provider symbols (ADR-075). CI e2e sets config/watchlist.demo.yaml (GD-025).
       SUPERTRENDS_WATCHLIST_SEED: ${SUPERTRENDS_WATCHLIST_SEED:-config/watchlist.fixture.yaml}
+      SUPERTRENDS_FIXTURE_END_DATE: ${SUPERTRENDS_FIXTURE_END_DATE:-}  # empty: last completed session
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -53,6 +54,7 @@ services:
       SUPERTRENDS_FUNDAMENTALS_PROVIDER: fixture
       SUPERTRENDS_API_TOKEN: ${SUPERTRENDS_API_TOKEN:-dev-token}
       SUPERTRENDS_WATCHLIST_SEED: ${SUPERTRENDS_WATCHLIST_SEED:-config/watchlist.fixture.yaml}
+      SUPERTRENDS_FIXTURE_END_DATE: ${SUPERTRENDS_FIXTURE_END_DATE:-}  # empty: last completed session
     depends_on:
       migrate:
         condition: service_completed_successfully
