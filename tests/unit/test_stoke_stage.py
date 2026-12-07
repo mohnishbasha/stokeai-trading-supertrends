@@ -422,6 +422,6 @@ def test_stoke_stage_verify_is_strict_executable_and_shellcheck_clean() -> None:
         assert result.returncode == 0, result.stdout
 
 
-@pytest.mark.parametrize("target", ["stoke-gitops-bundle", "stoke-stage-verify"])
+@pytest.mark.parametrize("target", ["stokeai-gitops-bundle", "stokeai-stage-verify"])
 def test_stoke_make_targets_exist_with_help_comment(target: str) -> None:
     assert re.search(rf"^{target}:.* ## \S", MAKEFILE, re.MULTILINE), target

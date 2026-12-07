@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
 #
-# Super Trends staging on one Spark node with Helm, outside GitOps (`make deploy-spark`,
+# Super Trends staging on one Spark node with Helm, outside GitOps (`make stokeai-deploy-spark`,
 # TS-DEP-967). Layered over the chart's values-stoke.yaml: fixture data, template narratives,
 # the bundled Postgres, and chart-generated credentials, so the node needs nothing set up first.
 # The image digest is passed on the command line by scripts/deploy-spark.sh.

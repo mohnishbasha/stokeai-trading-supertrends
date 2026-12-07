@@ -5,7 +5,7 @@ Status: measured 2026-12-01 (S9-T03, issue #78). Decision record: ADR-119 in `do
 This file records how NFR-001, NFR-003, NFR-004 and NFR-010 (`docs/PRD.md`) are measured, on what, and
 what the numbers were. The in-repo numbers come from tests that CI runs. The Stoke staging numbers
 are owner-blocked (owner checklist items 4, 5, 7, 38) and are marked `pending owner` until the owner
-runs `make stoke-perf-verify`.
+runs `make stokeai-perf-verify`.
 
 ## Environment
 
@@ -50,8 +50,8 @@ because of load. CPU time (`time.process_time`) is quoted where a profile needed
 ## Stoke staging (owner-blocked)
 
 The agent has no route to the Stoke cluster. `scripts/stoke-perf-verify.sh`
-(`make stoke-perf-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url>`) is run by the owner after
-`make stoke-stage-verify` passes and the 200 symbol universe is loaded (owner checklist items 4, 5, 7).
+(`make stokeai-perf-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url>`) is run by the owner after
+`make stokeai-stage-verify` passes and the 200 symbol universe is loaded (owner checklist items 4, 5, 7).
 
 | Check | Command output | Threshold | Result |
 |---|---|---|---|

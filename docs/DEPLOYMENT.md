@@ -173,15 +173,17 @@ make airgap-test
 
 ## 6. Stoke through Flux
 
+Every make target that acts on StokeAI is named `stokeai-*` and listed under StokeAI in `make help`. These targets take `KUBE_CONTEXT` and `NAMESPACE` only from the command line or the environment, never the kind and production defaults of the kind loop. The old names (`deploy-stoke`, `stoke-stage-verify`, and the others) stop with the new name.
+
 Stoke is the production cluster. It pulls Super Trends through Flux. The public repository ships `deploy/flux/`: a base (namespace, cosign-verified `OCIRepository`, `HelmRelease`) and `stage` and `prod` overlays with `REPLACE_` placeholders. The real values live only in the private Stoke GitOps repository. Promotion is a pull request there, never `helm upgrade` by hand. The agent has no route to Stoke. The owner checklist (`docs/OWNER_CHECKLIST.md`, items 4, 5, 7, and 38) lists what is still open.
 
 Staging in one command, once `private/stoke-values.yaml` is filled in (step 2) and `develop` is merged into `staging` (step 1):
 
 ```bash
-make deploy-stoke KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> GITOPS_DIR=~/src/<stoke-gitops-clone>   # owner, cluster only; ci: tests/unit/test_deploy_stoke.py
+make stokeai-deploy KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> GITOPS_DIR=~/src/<stoke-gitops-clone>   # owner, cluster only; ci: tests/unit/test_deploy_stoke.py
 ```
 
-`deploy-stoke` (`scripts/deploy-stoke.sh`) runs steps 2 to 5 below and prints one line per step. Full output goes to `private/deploy-stoke.log`. The steps:
+`stokeai-deploy` (`scripts/deploy-stoke.sh`) runs steps 2 to 5 below and prints one line per step. Full output goes to `private/deploy-stoke.log`. The steps:
 
 1. **Inventory.** It runs the inventory against that one context, skipped once `private/STOKE_INVENTORY.md` exists.
 2. **Secrets.** It creates the two Secrets from section 7 with generated values, but only when they are missing. Values pass through 0600 temp files, never argv or the log. Export `SUPERTRENDS_MASSIVE_API_KEY` (and `SUPERTRENDS_LLM_API_KEY`) first to include them.
@@ -189,7 +191,7 @@ make deploy-stoke KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> GI
 4. **Bundle.** It builds the bundle with `--strict`.
 5. **GitOps pull request.** It pushes a `deploy/supertrends-stage-<chart>` branch from a scratch worktree, so your clone is left as it is, opens the pull request with `gh`, and waits for the merge (`MERGE_TIMEOUT`, default 3600 s).
 6. **Flux sync.** It waits for the HelmRelease.
-7. **Verify.** It runs `stoke-stage-verify`.
+7. **Verify.** It runs `stokeai-stage-verify`.
 
 A rerun resumes: Secrets that exist are kept, and a bundle already on the GitOps default branch opens no new pull request. Optional settings: `GITOPS_PATH` (default `supertrends-stage`), `PROVIDER=massive`, `ROLLBACK=1`. It refuses the production namespace. Referencing `GITOPS_PATH` from the cluster's Flux Kustomization is a one-time edit in the GitOps repository, done by hand.
 
@@ -201,7 +203,7 @@ Staging, in order:
 2. Fill in `private/stoke-values.yaml` (git-ignored; the template and a field-by-field guide are in `private/README.md`). Then generate the stage overlay:
 
    ```bash
-   make stoke-gitops-bundle CHART_VERSION=1.0.0-sha-abc1234 IMAGE_DIGEST=sha256:<digest>   # ci: tests/unit/test_stoke_stage.py
+   make stokeai-gitops-bundle CHART_VERSION=1.0.0-sha-abc1234 IMAGE_DIGEST=sha256:<digest>   # ci: tests/unit/test_stoke_stage.py
    ```
 
    This writes `private/gitops/supertrends-stage/` and lists any placeholder that is still unresolved, by name only. Use `PROVIDER=massive` once the API key Secret exists. Add `BUNDLE_ARGS=--strict` to fail while placeholders remain.
@@ -211,31 +213,31 @@ Staging, in order:
 
    ```bash
    flux get helmreleases -n supertrends-stage --context <stoke-context>   # owner, cluster only
-   make stoke-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host>   # owner, cluster only
+   make stokeai-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host>   # owner, cluster only
    ```
 
-   `stoke-stage-verify` reconciles, waits for the HelmRelease and the API, runs `helm test`, runs the smoke suite against the stage URL, runs a daily pipeline for the last completed session, and appends PASS or FAIL per step to `private/stoke-stage-record.md`. It refuses the production namespace.
+   `stokeai-stage-verify` reconciles, waits for the HelmRelease and the API, runs `helm test`, runs the smoke suite against the stage URL, runs a daily pipeline for the last completed session, and appends PASS or FAIL per step to `private/stoke-stage-record.md`. It refuses the production namespace.
 
 Production is the same flow with the `prod` overlay: a `v*` tag publishes the release version, and a GitOps pull request pins that chart version and the image digest in namespace `supertrends`.
 
-**Verify:** the HelmRelease is `Ready`, and `stoke-stage-verify` ends with "all steps passed".
+**Verify:** the HelmRelease is `Ready`, and `stokeai-stage-verify` ends with "all steps passed".
 
 ### Staging on one Spark node, with Helm
 
 This path is an interim exception to "never `helm upgrade` by hand". Use it only until the Stoke GitOps repository renders a `supertrends-stage` layer. It is for staging only and stays outside Flux:
 
 ```bash
-make deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
+make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
 ```
 
-`deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
+`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
 
 1. **Resolve.** It exports the chart from `REF` (default `origin/staging`, fetched first). It then looks up the digest of `sha-<commit>` on GHCR unless `IMAGE_DIGEST` is given.
 2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: fixture providers, template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and no ingress. Metrics selectors stay off until the Stoke inventory resolves them.
 3. **Helm test.**
 4. **Smoke.** It runs `tests/smoke` through `kubectl port-forward` on `LOCAL_PORT` (default 18092). `SMOKE=0` skips this step.
 
-The default node is `SPARK_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another context to pick a different node, or `SPARK_NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`. Remove it with `helm --kube-context stoke-bundle1-1 -n supertrends-stage uninstall supertrends`, then delete the namespace, which also deletes the Postgres volume.
+The default node is `KUBE_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another `KUBE_CONTEXT` to pick a different node, or `NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`. Remove it with `helm --kube-context stoke-bundle1-1 -n supertrends-stage uninstall supertrends`, then delete the namespace, which also deletes the Postgres volume.
 
 ## 7. Secrets
 
@@ -268,13 +270,13 @@ make helm-upgrade-test
 
 `PREV_REF` picks the starting point (default: the newest `sprint-*-complete` tag).
 
-On Stoke, an upgrade is a GitOps pull request that changes the chart version in `patch-ocirepository.yaml` and `image.digest` in `patch-helmrelease.yaml`. Rerunning `make stoke-gitops-bundle` with the new values produces both files.
+On Stoke, an upgrade is a GitOps pull request that changes the chart version in `patch-ocirepository.yaml` and `image.digest` in `patch-helmrelease.yaml`. Rerunning `make stokeai-gitops-bundle` with the new values produces both files.
 
 **Verify**
 
 ```bash
 helm history supertrends -n supertrends-stage --kube-context <stoke-context>   # owner, cluster only
-make stoke-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host>   # owner, cluster only
+make stokeai-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host>   # owner, cluster only
 ```
 
 ## 9. Rollback
@@ -292,7 +294,7 @@ Resume Flux only after the fix is in git. Rollback never downgrades the schema (
 **Verify** (staging drill: needs two Helm revisions; suspend, roll back, smoke, resume):
 
 ```bash
-make stoke-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> ROLLBACK=1   # owner, cluster only
+make stokeai-stage-verify KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> ROLLBACK=1   # owner, cluster only
 ```
 
 `make helm-upgrade-test` (section 8) runs the same rollback on kind in CI.

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
 #
-# `make deploy-spark`: Super Trends staging on one Spark node with Helm, outside GitOps
+# `make stokeai-deploy-spark`: Super Trends staging on one Spark node with Helm, outside GitOps
 # (TS-DEP-967). Use it until the Stoke GitOps repository renders a supertrends-stage layer;
-# `make deploy-stoke` stays the GitOps path.
+# `make stokeai-deploy` stays the GitOps path.
 #
 # Steps, one terminal line each (full output in LOG_FILE):
 #   1. resolve  chart from REF (git archive), image digest of sha-<REF short> on GHCR
@@ -41,7 +41,7 @@ LOG_FILE="${LOG_FILE:-${REPO}/private/deploy-spark.log}"
 
 die() { echo "deploy-spark: $*" >&2; exit 2; }
 [ "${NAMESPACE}" != "supertrends" ] || die "refusing the production namespace; this target is for staging"
-[ "${PROVIDER}" = "fixture" ] || die "PROVIDER must be fixture here; use make deploy-stoke for massive"
+[ "${PROVIDER}" = "fixture" ] || die "PROVIDER must be fixture here; use make stokeai-deploy for massive"
 
 mkdir -p "$(dirname "${LOG_FILE}")"
 : > "${LOG_FILE}"
