@@ -49,7 +49,7 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
-        deploy-stoke stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
+        deploy-stoke deploy-spark stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -258,6 +258,11 @@ deploy-stoke: ## Owner, cluster only: Stoke staging in one command: inventory, S
 	  GITOPS_PATH="$(or $(GITOPS_PATH),supertrends-stage)" CHART_VERSION="$(CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" \
 	  PROVIDER=$(or $(PROVIDER),fixture) IMAGE=$(IMAGE) RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) \
 	  scripts/deploy-stoke.sh
+
+deploy-spark: ## Owner, cluster only: staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([SPARK_CONTEXT=stoke-bundle1-1] [SPARK_NAMESPACE=supertrends-stage] [REF=origin/staging] [SMOKE=0])
+	KUBE_CONTEXT="$(or $(SPARK_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(SPARK_NAMESPACE),supertrends-stage)" \
+	  REF="$(or $(REF),origin/staging)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
+	  scripts/deploy-spark.sh
 
 stoke-gitops-bundle: ## Stage overlay for the Stoke GitOps repo: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
 	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \

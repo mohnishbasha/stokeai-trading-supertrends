@@ -220,6 +220,23 @@ Production is the same flow with the `prod` overlay: a `v*` tag publishes the re
 
 **Verify:** the HelmRelease is `Ready`, and `stoke-stage-verify` ends with "all steps passed".
 
+### Staging on one Spark node, with Helm
+
+This path is an interim exception to "never `helm upgrade` by hand". Use it only until the Stoke GitOps repository renders a `supertrends-stage` layer. It is for staging only and stays outside Flux:
+
+```bash
+make deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
+```
+
+`deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
+
+1. **Resolve.** It exports the chart from `REF` (default `origin/staging`, fetched first). It then looks up the digest of `sha-<commit>` on GHCR unless `IMAGE_DIGEST` is given.
+2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: fixture providers, template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and no ingress. Metrics selectors stay off until the Stoke inventory resolves them.
+3. **Helm test.**
+4. **Smoke.** It runs `tests/smoke` through `kubectl port-forward` on `LOCAL_PORT` (default 18092). `SMOKE=0` skips this step.
+
+The default node is `SPARK_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another context to pick a different node, or `SPARK_NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`. Remove it with `helm --kube-context stoke-bundle1-1 -n supertrends-stage uninstall supertrends`, then delete the namespace, which also deletes the Postgres volume.
+
 ## 7. Secrets
 
 No secret value ever goes into git, values files, logs, or this repository. On kind, the chart generates the Postgres password and the API token (`supertrends-credentials`), so there is nothing to create.
