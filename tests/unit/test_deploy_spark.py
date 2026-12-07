@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""`make deploy-spark`: Super Trends staging on one Spark node with Helm (TS-DEP-967).
+"""`make stokeai-deploy-spark`: Super Trends staging on one Spark node with Helm (TS-DEP-967).
 
 The script takes the chart from a git ref, resolves the image digest for that ref's commit,
 runs `helm upgrade --install` with the Stoke profile and deploy/spark/values.yaml, then
@@ -69,8 +69,8 @@ def _calls(env: dict[str, str]) -> str:
 def test_make_target_wraps_the_script() -> None:
     phony = re.search(r"^\.PHONY:((?:.*\\\n)*.*)$", MAKEFILE, re.MULTILINE)
     assert phony
-    assert "deploy-spark" in phony.group(1).split()
-    target = re.search(r"^deploy-spark:.*##.*\n((?:\t.*\n)+)", MAKEFILE, re.MULTILINE)
+    assert "stokeai-deploy-spark" in phony.group(1).split()
+    target = re.search(r"^stokeai-deploy-spark:.*##.*\n((?:\t.*\n)+)", MAKEFILE, re.MULTILINE)
     assert target
     assert "scripts/deploy-spark.sh" in target.group(1)
     # The Makefile defaults KUBE_CONTEXT and NAMESPACE to kind and production; never inherit them.

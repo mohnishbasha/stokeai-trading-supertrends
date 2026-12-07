@@ -35,6 +35,10 @@ KIND_NODE_IMAGE ?=
 # helm and kubectl must never act on a cluster other than the one kind-up created.
 KUBE_CONTEXT ?= $(if $(filter kind,$(PROFILE)),kind-$(KIND_CLUSTER))
 HELM_CTX := $(if $(KUBE_CONTEXT),--kube-context $(KUBE_CONTEXT))
+# StokeAI targets take KUBE_CONTEXT and NAMESPACE only from the command line or the environment,
+# never the kind and production defaults above.
+STOKE_CONTEXT = $(if $(filter command environment,$(origin KUBE_CONTEXT)),$(KUBE_CONTEXT))
+STOKE_NAMESPACE = $(if $(filter command environment,$(origin NAMESPACE)),$(NAMESPACE))
 SMOKE_BASE_URL ?= http://localhost:$(or $(SUPERTRENDS_HOST_PORT),8080)
 # Host port of the demo API (make demo); separate from make up, so both can run at once.
 DEMO_PORT ?= 8090
@@ -49,11 +53,14 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
+        stokeai-deploy stokeai-deploy-spark stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
         deploy-stoke deploy-spark stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
+	@echo "Usage: make <target> [VAR=value]"
+	@awk -F':.*## ' '/^##@ /{printf "\n%s\n", substr($$0, 5); next} /^[a-z][a-z0-9-]*:.*## /{printf "  %-22s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
+##@ Build and check
 setup: ## Check prerequisites and install dependencies
 	@./scripts/check-prereqs.sh
 	uv sync --locked
@@ -92,6 +99,7 @@ coverage: ## Coverage with thresholds
 narrative-eval: ## Live narrative evaluation against SUPERTRENDS_LLM_BASE_URL and SUPERTRENDS_LLM_MODEL
 	uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)
 
+##@ Run locally
 dev: ## Native dev: Postgres in Compose, LLM mock, API (reload) and UI on the host
 	./scripts/dev.sh
 
@@ -141,6 +149,7 @@ else
 	docker compose -f deploy/compose/docker-compose.local.yml run --rm app run daily $(if $(DATE),--date $(DATE))
 endif
 
+##@ Generate and harnesses
 openapi: ## Regenerate docs/openapi.json and the UI client
 	uv run supertrends config export-openapi --output docs/openapi.json
 	uv run supertrends config export-schema --mcp --output docs/schemas/mcp-tools.json
@@ -156,6 +165,7 @@ harness-smoke: ## MCP client through every read tool against the running demo (m
 version-sync: ## Write VERSION into the checked files
 	./scripts/version-sync.sh
 
+##@ Image
 image: ## Build the image for the local architecture
 	docker buildx build $(BUILD_ARGS) -t $(IMAGE):$(VERSION) -t $(IMAGE):sha-$(COMMIT) --load .
 
@@ -182,6 +192,7 @@ image-verify: ## Verify the signature of IMAGE_REF (chart: SIGNER_WORKFLOW=relea
 	  --certificate-identity-regexp '^https://github.com/$(GH_OWNER)/stokeai-trading-supertrends/.github/workflows/$(SIGNER_WORKFLOW)@.*$$' \
 	  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
+##@ Chart and manifests
 obs-check: ## Validate alert rules (promtool) and the Grafana dashboard import, via Docker
 	./scripts/check-observability.sh
 
@@ -212,7 +223,6 @@ helm-lint: ## Lint, template, and kubeconform every profile; run the values sche
 flux-validate: ## Build the Flux overlays with kustomize and validate them with kubeconform -strict (needs network for schemas)
 	./scripts/flux-validate.sh
 
-
 helm-package: ## Package the chart into dist/ (CHART_VERSION and APP_VERSION override Chart.yaml)
 	@mkdir -p $(DIST)
 	helm package $(CHART) --destination $(DIST) --version $(CHART_VERSION) \
@@ -222,6 +232,7 @@ helm-push: ## Push the dist/ chart package to CHART_REPO (OCI); the log keeps th
 	@test -f $(DIST)/stokeai-supertrends-$(CHART_VERSION).tgz || { echo "run make helm-package first"; exit 1; }
 	set -o pipefail; helm push $(DIST)/stokeai-supertrends-$(CHART_VERSION).tgz $(CHART_REPO) 2>&1 | tee $(DIST)/helm-push.log
 
+##@ kind loop
 kind-up: ## Create the local kind cluster (host port from SUPERTRENDS_HOST_PORT, default 18080)
 	sed -e "s/hostPort: 18080/hostPort: $(KIND_HOST_PORT)/" \
 	  $(if $(KIND_NODE_IMAGE),-e "s#image: kindest/node:.*#image: $(KIND_NODE_IMAGE)#") deploy/kind/cluster.yaml \
@@ -242,6 +253,9 @@ helm-test: ## Run Helm tests
 helm-uninstall: ## Uninstall the release (the bundled Postgres PVC stays until the namespace or cluster is deleted)
 	helm uninstall $(RELEASE) -n $(NAMESPACE) $(HELM_CTX) --wait --ignore-not-found
 
+kind-down: ## Delete the kind cluster
+	kind delete cluster --name $(KIND_CLUSTER)
+
 helm-upgrade-test: image ## Upgrade and rollback test on kind: previous git ref (PREV_REF) to current, smoke each step
 	@kind get clusters | grep -qx '$(KIND_CLUSTER)' || $(MAKE) kind-up
 	KUBE_CONTEXT=kind-$(KIND_CLUSTER) IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
@@ -251,30 +265,38 @@ airgap-test: image ## Air-gap install test on kind: local registry, mirrored ima
 	IMAGE=$(IMAGE) VERSION=$(VERSION) SMOKE_BASE_URL=http://localhost:$(KIND_HOST_PORT) \
 	  KIND_NODE_IMAGE=$(KIND_NODE_IMAGE) scripts/airgap-install-test.sh
 
-# Stoke staging (S8-T05, ADR-118). The bundle is written under git-ignored private/ for the owner to
-# copy into the Stoke GitOps repository; the verification runs only where the Stoke context exists.
-deploy-stoke: ## Owner, cluster only: Stoke staging in one command: inventory, Secrets, bundle, GitOps PR (waits for merge), verify (KUBE_CONTEXT, STAGE_URL, GITOPS_DIR)
-	KUBE_CONTEXT="$(KUBE_CONTEXT)" STAGE_URL="$(STAGE_URL)" GITOPS_DIR="$(GITOPS_DIR)" \
+##@ StokeAI (owner)
+# Every target that acts on StokeAI is named stokeai-*. Stoke staging through GitOps (S8-T05,
+# ADR-118): the bundle is written under git-ignored private/ for the owner to copy into the Stoke
+# GitOps repository; the verification runs only where the Stoke context exists.
+stokeai-deploy: ## Stoke staging through GitOps: inventory, Secrets, bundle, GitOps PR (waits for merge), verify (KUBE_CONTEXT, STAGE_URL, GITOPS_DIR)
+	KUBE_CONTEXT="$(STOKE_CONTEXT)" STAGE_URL="$(STAGE_URL)" GITOPS_DIR="$(GITOPS_DIR)" \
 	  GITOPS_PATH="$(or $(GITOPS_PATH),supertrends-stage)" CHART_VERSION="$(CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" \
 	  PROVIDER=$(or $(PROVIDER),fixture) IMAGE=$(IMAGE) RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) \
 	  scripts/deploy-stoke.sh
 
-deploy-spark: ## Owner, cluster only: staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([SPARK_CONTEXT=stoke-bundle1-1] [SPARK_NAMESPACE=supertrends-stage] [REF=origin/staging] [SMOKE=0])
-	KUBE_CONTEXT="$(or $(SPARK_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(SPARK_NAMESPACE),supertrends-stage)" \
+stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [REF=origin/staging] [SMOKE=0])
+	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
 	  REF="$(or $(REF),origin/staging)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
 	  scripts/deploy-spark.sh
 
-stoke-gitops-bundle: ## Stage overlay for the Stoke GitOps repo: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
+stokeai-gitops-bundle: ## Write the stage overlay for the Stoke GitOps repo, no cluster: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
 	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \
 	  --provider $(or $(PROVIDER),fixture) $(BUNDLE_ARGS)
 
-stoke-stage-verify: ## Owner, cluster only: health, helm test, smoke, run, [ROLLBACK=1] on Stoke staging (KUBE_CONTEXT, STAGE_URL)
-	KUBE_CONTEXT="$(KUBE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
+stokeai-stage-verify: ## Health, helm test, smoke, run, [ROLLBACK=1] on Stoke staging (KUBE_CONTEXT, STAGE_URL)
+	KUBE_CONTEXT="$(STOKE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
 	  RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) scripts/stoke-stage-verify.sh
 
-stoke-perf-verify: ## Owner, cluster only: NFR-001/004/010 on Stoke staging (KUBE_CONTEXT, STAGE_URL); ADR-119
-	KUBE_CONTEXT="$(KUBE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
+stokeai-perf-verify: ## NFR-001/004/010 on Stoke staging (KUBE_CONTEXT, STAGE_URL); ADR-119
+	KUBE_CONTEXT="$(STOKE_CONTEXT)" SMOKE_BASE_URL="$(STAGE_URL)" NAMESPACE=supertrends-stage \
 	  scripts/stoke-perf-verify.sh
 
-kind-down: ## Delete the kind cluster
-	kind delete cluster --name $(KIND_CLUSTER)
+# Renamed targets (S9-T09): fail with the new name instead of running.
+RENAMED_deploy-stoke        := stokeai-deploy
+RENAMED_deploy-spark        := stokeai-deploy-spark
+RENAMED_stoke-gitops-bundle := stokeai-gitops-bundle
+RENAMED_stoke-stage-verify  := stokeai-stage-verify
+RENAMED_stoke-perf-verify   := stokeai-perf-verify
+deploy-stoke deploy-spark stoke-gitops-bundle stoke-stage-verify stoke-perf-verify:
+	@echo "make $@ was renamed: run make $(RENAMED_$@)" >&2; exit 1

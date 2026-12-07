@@ -3,7 +3,7 @@
 # Copyright 2026 Serverless Ventures LLC
 #
 # Measure NFR-001, NFR-004 and NFR-010 on the Stoke staging release (S9-T03, ADR-119). Owner,
-# cluster only: the agent has no route to Stoke. Run it after `make stoke-stage-verify` passes.
+# cluster only: the agent has no route to Stoke. Run it after `make stokeai-stage-verify` passes.
 #
 # Steps:
 #   1. latency  p95 of the read endpoints over SMOKE_BASE_URL, budget P95_MS (NFR-004, 200)
