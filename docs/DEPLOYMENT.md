@@ -175,6 +175,26 @@ make airgap-test
 
 Stoke is the production cluster. It pulls Super Trends through Flux. The public repository ships `deploy/flux/`: a base (namespace, cosign-verified `OCIRepository`, `HelmRelease`) and `stage` and `prod` overlays with `REPLACE_` placeholders. The real values live only in the private Stoke GitOps repository. Promotion is a pull request there, never `helm upgrade` by hand. The agent has no route to Stoke. The owner checklist (`docs/OWNER_CHECKLIST.md`, items 4, 5, 7, and 38) lists what is still open.
 
+Staging in one command, once `private/stoke-values.yaml` is filled in (step 2) and `develop` is merged into `staging` (step 1):
+
+```bash
+make deploy-stoke KUBE_CONTEXT=<stoke-context> STAGE_URL=https://<stage-host> GITOPS_DIR=~/src/<stoke-gitops-clone>   # owner, cluster only; ci: tests/unit/test_deploy_stoke.py
+```
+
+`deploy-stoke` (`scripts/deploy-stoke.sh`) runs steps 2 to 5 below and prints one line per step. Full output goes to `private/deploy-stoke.log`. The steps:
+
+1. **Inventory.** It runs the inventory against that one context, skipped once `private/STOKE_INVENTORY.md` exists.
+2. **Secrets.** It creates the two Secrets from section 7 with generated values, but only when they are missing. Values pass through 0600 temp files, never argv or the log. Export `SUPERTRENDS_MASSIVE_API_KEY` (and `SUPERTRENDS_LLM_API_KEY`) first to include them.
+3. **Release.** It takes the chart version and image digest from the latest `staging` build unless `CHART_VERSION` and `IMAGE_DIGEST` are given.
+4. **Bundle.** It builds the bundle with `--strict`.
+5. **GitOps pull request.** It pushes a `deploy/supertrends-stage-<chart>` branch from a scratch worktree, so your clone is left as it is, opens the pull request with `gh`, and waits for the merge (`MERGE_TIMEOUT`, default 3600 s).
+6. **Flux sync.** It waits for the HelmRelease.
+7. **Verify.** It runs `stoke-stage-verify`.
+
+A rerun resumes: Secrets that exist are kept, and a bundle already on the GitOps default branch opens no new pull request. Optional settings: `GITOPS_PATH` (default `supertrends-stage`), `PROVIDER=massive`, `ROLLBACK=1`. It refuses the production namespace. Referencing `GITOPS_PATH` from the cluster's Flux Kustomization is a one-time edit in the GitOps repository, done by hand.
+
+The same steps one at a time:
+
 Staging, in order:
 
 1. Merge `develop` into `staging`. CI publishes a `<VERSION>-sha-<commit>` chart and the image (section 3). Copy the chart version and image digest from the run summaries.
