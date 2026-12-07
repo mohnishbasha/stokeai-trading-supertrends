@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Super Trends staging on one Spark node with Helm, outside GitOps (`make stokeai-deploy-spark`,
+# TS-DEP-967). Layered over the chart's values-stoke.yaml: fixture data, template narratives,
+# the bundled Postgres, and chart-generated credentials, so the node needs nothing set up first.
+# The image digest is passed on the command line by scripts/deploy-spark.sh.
+providers:
+  market: fixture
+  fundamentals: fixture
+llm:
+  narrativeProvider: template
+secrets:
+  existingSecret: ""         # empty: the chart generates supertrends-credentials
+postgres:
+  enabled: true
+  storage: { size: 10Gi, storageClass: "" }
+networkPolicy:
+  enabled: true
+  ingressFrom: []            # no ingress yet; reach the API with kubectl port-forward
+  metricsFrom:
+    - namespaceSelector:
+        matchLabels: { kubernetes.io/metadata.name: observability }
+# The Prometheus and Grafana selector labels are Stoke inventory items; off until resolved.
+metrics:
+  serviceMonitor: { enabled: false, labels: {} }
+  prometheusRule: { enabled: false, labels: {} }
+  dashboard: { enabled: false, labels: { grafana_dashboard: "1" } }

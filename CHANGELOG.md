@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Make targets (TS-DEP-968): `make help` groups targets by section (Build and check, Run locally, Generate and harnesses, Image, Chart and manifests, kind loop, StokeAI). Every target that acts on StokeAI is now `stokeai-*`: `deploy-stoke` is `stokeai-deploy`, and `deploy-spark`, `stoke-gitops-bundle`, `stoke-stage-verify` and `stoke-perf-verify` gain the same prefix; the old names exit with the new one. `stokeai-deploy`, `stokeai-stage-verify` and `stokeai-perf-verify` no longer fall back to the kind context when `KUBE_CONTEXT` is not given (the script now refuses instead of acting on kind), and `stokeai-deploy-spark` takes `KUBE_CONTEXT` and `NAMESPACE` instead of `SPARK_CONTEXT` and `SPARK_NAMESPACE`.
+
 ### Fixed
 
 - `make stoke-stage-verify` read the API token only from the chart-generated `supertrends-credentials` Secret, which does not exist on Stoke, where the chart uses `secrets.existingSecret`. It now falls back to `supertrends-secrets` (`TOKEN_SECRET` overrides).
@@ -14,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- `make stokeai-deploy-spark` (TS-DEP-967): Super Trends staging on one Spark node with Helm, outside GitOps, until the Stoke GitOps repository renders a `supertrends-stage` layer. It takes the chart from `origin/staging` and the image digest of its `sha-` tag, installs into `supertrends-stage` on `stoke-bundle1-1` by default (fixture data, bundled Postgres, generated credentials, from `deploy/spark/values.yaml`), runs `helm test`, then runs the smoke suite through a port-forward. `docs/DEPLOYMENT.md` section 6.
 - `make deploy-stoke` (TS-DEP-966): Stoke staging in one owner command. In order it runs the inventory, creates the Secrets (only when missing, values never in argv or logs), takes the chart version and image digest from the `staging` build, builds the strict GitOps bundle, opens the GitOps pull request from a scratch worktree and waits for its merge, waits for Flux, then runs `stoke-stage-verify`. A rerun resumes where the last one stopped. `docs/DEPLOYMENT.md` section 6 and owner checklist items 4, 5 and 7 point to it.
 - `make dev` (S9-T05): Postgres in Compose, then the LLM mock, the API with reload and the Vite dev server on the host, all on 127.0.0.1 with fixture providers; `make dev-down` removes the database. `scripts/check-versions.sh` drops its last two file guards.
 - `GET /api/v1/tickers/{symbol}/history?from=&to=&limit=` (S9-T04 QA gap, part of #79, FR-804): the ticker's stored scores and pick appearances from current published runs, newest first, with entry price and measured outcomes per horizon. The Ticker screen's Score history section is now a table (Date, Score, Band, Pick) instead of the "not available yet" placeholder. OpenAPI snapshot and generated UI client regenerated.

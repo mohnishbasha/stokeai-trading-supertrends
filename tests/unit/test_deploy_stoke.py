@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""`make deploy-stoke`: one owner command for Stoke staging (TS-DEP-966, ADR-118).
+"""`make stokeai-deploy`: one owner command for Stoke staging (TS-DEP-966, ADR-118).
 
 It chains the steps from docs/DEPLOYMENT.md section 6: inventory, Secrets, the GitOps bundle,
-the GitOps pull request (waiting for its merge), and `stoke-stage-verify`. The agent has no
+the GitOps pull request (waiting for its merge), and `stokeai-stage-verify`. The agent has no
 route to Stoke, so these tests run the script against stub `kubectl`, `helm`, `flux`, `gh`,
 `docker`, and `uv` binaries and a local bare repository standing in for the GitOps repository.
 `uv run python scripts/stoke_gitops_bundle.py` runs the real bundle script.
@@ -277,7 +277,7 @@ def test_deploy_stoke_is_strict_executable_and_shellcheck_clean() -> None:
 
 
 def test_deploy_stoke_make_target_exists_with_help_comment() -> None:
-    assert re.search(r"^deploy-stoke:.* ## \S", MAKEFILE, re.MULTILINE)
+    assert re.search(r"^stokeai-deploy:.* ## \S", MAKEFILE, re.MULTILINE)
     phony = re.search(r"^\.PHONY:(?:[^\n]*\\\n)*[^\n]*", MAKEFILE, re.MULTILINE)
     assert phony
-    assert re.search(r"\bdeploy-stoke\b", phony.group(0))
+    assert re.search(r"\bstokeai-deploy\b", phony.group(0))

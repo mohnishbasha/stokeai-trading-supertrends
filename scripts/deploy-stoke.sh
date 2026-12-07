@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
 #
-# `make deploy-stoke`: Stoke staging in one command (TS-DEP-966, ADR-118, docs/DEPLOYMENT.md
+# `make stokeai-deploy`: Stoke staging in one command (TS-DEP-966, ADR-118, docs/DEPLOYMENT.md
 # section 6). Owner, cluster only: the agent has no route to Stoke.
 #
 # Steps, in order. Each is skipped when its result already exists, so a rerun resumes:
@@ -183,10 +183,10 @@ gitops() {
   if [ -z "${url}" ]; then
     url="$(cd "${wt}" && gh pr create --base "${base}" --head "${branch}" \
       --title "feat(supertrends-stage): Super Trends chart ${CHART_VERSION}" \
-      --body "Stage overlay from \`make deploy-stoke\`: chart ${CHART_VERSION}, image ${IMAGE_DIGEST}, provider ${PROVIDER}.")"
+      --body "Stage overlay from \`make stokeai-deploy\`: chart ${CHART_VERSION}, image ${IMAGE_DIGEST}, provider ${PROVIDER}.")"
   fi
   say "GitOps pull request: ${url}"
-  say "waiting for it to be merged (up to ${MERGE_TIMEOUT}s; rerun make deploy-stoke to resume)"
+  say "waiting for it to be merged (up to ${MERGE_TIMEOUT}s; rerun make stokeai-deploy to resume)"
   local start="${SECONDS}"
   while :; do
     state="$(cd "${wt}" && gh pr view "${branch}" --json state -q .state)"
