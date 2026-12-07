@@ -49,7 +49,7 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
-        stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
+        deploy-stoke stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-18s %s\n", $$1, $$2}'
@@ -253,6 +253,12 @@ airgap-test: image ## Air-gap install test on kind: local registry, mirrored ima
 
 # Stoke staging (S8-T05, ADR-118). The bundle is written under git-ignored private/ for the owner to
 # copy into the Stoke GitOps repository; the verification runs only where the Stoke context exists.
+deploy-stoke: ## Owner, cluster only: Stoke staging in one command: inventory, Secrets, bundle, GitOps PR (waits for merge), verify (KUBE_CONTEXT, STAGE_URL, GITOPS_DIR)
+	KUBE_CONTEXT="$(KUBE_CONTEXT)" STAGE_URL="$(STAGE_URL)" GITOPS_DIR="$(GITOPS_DIR)" \
+	  GITOPS_PATH="$(or $(GITOPS_PATH),supertrends-stage)" CHART_VERSION="$(CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" \
+	  PROVIDER=$(or $(PROVIDER),fixture) IMAGE=$(IMAGE) RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) \
+	  scripts/deploy-stoke.sh
+
 stoke-gitops-bundle: ## Stage overlay for the Stoke GitOps repo: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
 	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \
 	  --provider $(or $(PROVIDER),fixture) $(BUNDLE_ARGS)
