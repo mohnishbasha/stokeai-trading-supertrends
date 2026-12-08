@@ -8,6 +8,9 @@
 providers:
   market: fixture
   fundamentals: fixture
+api:
+  # The route host from `make stokeai-deploy-routes`; the API answers 421 to any other Host.
+  allowedHosts: ["localhost", "127.0.0.1", "supertrends-stage.openstoke.com"]
 llm:
   narrativeProvider: template
 secrets:
@@ -17,7 +20,7 @@ postgres:
   storage: { size: 10Gi, storageClass: "" }
 networkPolicy:
   enabled: true
-  ingressFrom: []            # no ingress yet; reach the API with kubectl port-forward
+  ingressFrom: []            # the Gateway peer comes from make stokeai-deploy-routes
   metricsFrom:
     - namespaceSelector:
         matchLabels: { kubernetes.io/metadata.name: observability }

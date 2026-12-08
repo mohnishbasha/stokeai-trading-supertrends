@@ -233,11 +233,17 @@ make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_sp
 `stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
 
 1. **Resolve.** It exports the chart from `REF` (default `origin/staging`, fetched first). It then looks up the digest of `sha-<commit>` on GHCR unless `IMAGE_DIGEST` is given.
-2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: fixture providers, template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and no ingress. Metrics selectors stay off until the Stoke inventory resolves them.
+2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: fixture providers, template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and `supertrends-stage.openstoke.com` in `api.allowedHosts`. Metrics selectors stay off until the Stoke inventory resolves them.
 3. **Helm test.**
 4. **Smoke.** It runs `tests/smoke` through `kubectl port-forward` on `LOCAL_PORT` (default 18092). `SMOKE=0` skips this step.
 
-The default node is `KUBE_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another `KUBE_CONTEXT` to pick a different node, or `NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`. Remove it with `helm --kube-context stoke-bundle1-1 -n supertrends-stage uninstall supertrends`, then delete the namespace, which also deletes the Postgres volume.
+The default node is `KUBE_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another `KUBE_CONTEXT` to pick a different node, or `NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`, or publish it on the Stoke Gateway:
+
+```bash
+make stokeai-deploy-routes   # owner, cluster only; ci: tests/unit/test_deploy_spark_routes.py
+```
+
+`stokeai-deploy-routes` (`scripts/deploy-spark-routes.sh`) applies two objects with kubectl, outside the Helm release, so `stokeai-deploy-spark` leaves them in place: an HTTPRoute on `gateway/stoke-gw` for `ROUTE_HOST` (default `supertrends-stage.openstoke.com`, covered by the Gateway's wildcard certificate), and the NetworkPolicy `supertrends-api-from-gateway`, which lets the Envoy proxy namespace (`envoy-gateway-system`) reach the API on 8080. It waits for the Gateway to accept the route, then checks `/healthz` and `/api/v1/status` over HTTPS (`VERIFY=0` skips the checks). The `*.openstoke.com` names resolve to a tailnet address, so the host is reachable only from the tailnet. A 421 answer means the host is missing from `api.allowedHosts` in `deploy/spark/values.yaml`; add it and rerun `make stokeai-deploy-spark`. Remove it with `helm --kube-context stoke-bundle1-1 -n supertrends-stage uninstall supertrends`, then delete the namespace (which also removes the route and its NetworkPolicy), which also deletes the Postgres volume.
 
 ## 7. Secrets
 
