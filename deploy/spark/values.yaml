@@ -2,7 +2,7 @@
 # Copyright 2026 Serverless Ventures LLC
 #
 # Super Trends staging on one Spark node with Helm, outside GitOps (`make stokeai-deploy-spark`,
-# TS-DEP-967). Layered over the chart's values-stoke.yaml: fixture data, template narratives,
+# TS-DEP-967). Layered over the chart's values-stoke.yaml: fixture providers (values-alpaca.yaml switches market data to Alpaca), template narratives,
 # the bundled Postgres, and chart-generated credentials, so the node needs nothing set up first.
 # The image digest is passed on the command line by scripts/deploy-spark.sh.
 providers:
@@ -11,6 +11,12 @@ providers:
 api:
   # The route host from `make stokeai-deploy-routes`; the API answers 421 to any other Host.
   allowedHosts: ["localhost", "127.0.0.1", "supertrends-stage.openstoke.com"]
+service:
+  # A shared Cilium ClusterMesh global service, so the stoke-gw Gateways on the other bundles
+  # can route supertrends-stage.openstoke.com here (TS-DEP-971, make stokeai-deploy-routes).
+  annotations:
+    service.cilium.io/global: "true"
+    service.cilium.io/shared: "true"
 llm:
   narrativeProvider: template
 secrets:

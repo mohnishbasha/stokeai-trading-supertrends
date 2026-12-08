@@ -817,3 +817,13 @@ What to change: re-read rule 22 and the Final Gate before pushing the last tag, 
 
 The Final Gate is still red on owner-only items GD-001, GD-016, GD-018, GD-028, GD-037, GD-041 and GD-042, on GD-043 (the tag), and on GD-044 (NFR-004 margin: `/track-record` missed 200 ms twice in CI). #81 (release v1.0.0) and #82 (production by digest) stay open on owner items 8 and 45. The earlier rule that the release PR waits for `sprint-9-complete` was wrong: the gate includes v1.0.0 and production, so the release comes first and the tag last.
 
+
+### Spark staging addendum (2026-12-07 to 2026-12-08)
+
+What was built: `make stokeai-deploy` (#290), `make stokeai-deploy-spark` (#291), the `stokeai-*` make target names (#292), `make stokeai-deploy-routes` (#293), Alpaca market data from OpenBao (#294), and the gateway mirror (TS-DEP-971, ADR-134). Staging runs on bundle1-1, and the first real-provider run published on 2026-12-08. GD-044 is resolved.
+
+What worked: putting every cluster action behind a make target with stub-tested scripts. Checking the keys against the vendor without printing them. Copying the clusters' own pattern (ClusterMesh global services) instead of inventing a forwarder.
+
+What did not work: a route that answered 200 on one day was reported as working, but the tailnet entry point spreads requests across three gateways, and the 404 showed up the next day. The first Bao path was outside what the `eso` role can read.
+
+What to change: when publishing a host behind the shared entry point, check it from several requests (or on every gateway), not once. Read the ExternalSecret store's policy before choosing a secret path.
