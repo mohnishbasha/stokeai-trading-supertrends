@@ -94,7 +94,9 @@ def test_alpaca_layer_reads_the_key_pair_from_openbao_on_the_market_data_host() 
     assert values["providers"]["market"] == "alternate"
     assert values["providers"]["alternateSecret"] == {
         "enabled": True,
-        "remoteKey": "openstoke/applications/supertrends",
+        "remoteKey": "stoke/applications/supertrends",
+        "keyIdProperty": "ALPACA_PAPER_API_KEY",
+        "secretProperty": "ALPACA_PAPER_API_SECRET",
     }
     assert "paper-api" not in json.dumps(values)
     assert not [k for k in values["providers"] if "url" in k.lower()]

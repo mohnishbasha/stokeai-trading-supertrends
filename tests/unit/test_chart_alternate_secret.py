@@ -71,7 +71,12 @@ def test_spark_alpaca_layer_renders_on_the_stoke_profile() -> None:
         REPO / "deploy" / "spark" / "values-alpaca.yaml",
     )
     es = one(out, "ExternalSecret", "alternate")
-    assert es["spec"]["data"][0]["remoteRef"]["key"] == "openstoke/applications/supertrends"
+    assert es["spec"]["data"][0]["remoteRef"] == {
+        "key": "stoke/applications/supertrends",
+        "property": "ALPACA_PAPER_API_KEY",
+    }
+    joined = "{{ .ALPACA_PAPER_API_KEY }}:{{ .ALPACA_PAPER_API_SECRET }}"
+    assert es["spec"]["target"]["template"]["data"]["SUPERTRENDS_ALTERNATE_API_KEY"] == joined
     api = next(d for d in of_kind(out, "Deployment") if d["metadata"]["name"] == "supertrends")
     env = {
         e["name"]: e.get("value") for e in api["spec"]["template"]["spec"]["containers"][0]["env"]
