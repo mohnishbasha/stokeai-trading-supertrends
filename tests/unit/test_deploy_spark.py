@@ -10,6 +10,7 @@ runs `helm upgrade --install` with the Stoke profile and deploy/spark/values.yam
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -86,6 +87,21 @@ def test_spark_values_are_fixture_with_bundled_postgres() -> None:
     assert values["llm"]["narrativeProvider"] == "template"
 
 
+def test_alpaca_layer_reads_the_key_pair_from_openbao_on_the_market_data_host() -> None:
+    """TS-DEP-970: PROVIDER=alternate layers values-alpaca.yaml; no trading endpoint is set."""
+    text = (REPO / "deploy" / "spark" / "values-alpaca.yaml").read_text()
+    values = yaml.safe_load(text)
+    assert values["providers"]["market"] == "alternate"
+    assert values["providers"]["alternateSecret"] == {
+        "enabled": True,
+        "remoteKey": "stoke/applications/supertrends",
+        "keyIdProperty": "ALPACA_PAPER_API_KEY",
+        "secretProperty": "ALPACA_PAPER_API_SECRET",
+    }
+    assert "paper-api" not in json.dumps(values)
+    assert not [k for k in values["providers"] if "url" in k.lower()]
+
+
 def test_deploy_installs_tests_and_smokes(env: dict[str, str]) -> None:
     result = _run(env)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -105,6 +121,7 @@ def test_deploy_installs_tests_and_smokes(env: dict[str, str]) -> None:
     assert f"image.digest={DIGEST}" in upgrade
     assert "values-stoke.yaml" in upgrade
     assert "deploy/spark/values.yaml" in upgrade
+    assert "deploy/spark/values-alpaca.yaml" in upgrade
     assert re.search(r"helm .*test supertrends", calls)
     assert "port-forward svc/supertrends 18092:8080" in calls
     assert "SMOKE_BASE_URL=http://127.0.0.1:18092 TOKEN=spark-token" in calls
@@ -122,11 +139,19 @@ def test_explicit_digest_skips_lookup_and_smoke_can_be_skipped(env: dict[str, st
     assert "pytest" not in calls
 
 
+def test_fixture_provider_skips_the_alpaca_layer(env: dict[str, str]) -> None:
+    result = _run(env, PROVIDER="fixture", SMOKE="0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    upgrade = next(line for line in _calls(env).splitlines() if " upgrade " in line)
+    assert "deploy/spark/values.yaml" in upgrade
+    assert "values-alpaca.yaml" not in upgrade
+
+
 @pytest.mark.parametrize(
     ("extra", "message"),
     [
         ({"NAMESPACE": "supertrends"}, "production namespace"),
-        ({"PROVIDER": "massive"}, "fixture"),
+        ({"PROVIDER": "massive"}, "fixture or alternate"),
     ],
 )
 def test_refuses_unsafe_inputs(env: dict[str, str], extra: dict[str, str], message: str) -> None:

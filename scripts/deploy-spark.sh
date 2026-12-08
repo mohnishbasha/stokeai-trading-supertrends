@@ -8,7 +8,8 @@
 #
 # Steps, one terminal line each (full output in LOG_FILE):
 #   1. resolve  chart from REF (git archive), image digest of sha-<REF short> on GHCR
-#   2. install  helm upgrade --install with values-stoke.yaml and deploy/spark/values.yaml
+#   2. install  helm upgrade --install with values-stoke.yaml and deploy/spark/values.yaml, plus
+#               deploy/spark/values-alpaca.yaml for PROVIDER=alternate
 #   3. test     helm test
 #   4. smoke    tests/smoke through kubectl port-forward (SMOKE=0 skips it)
 #
@@ -19,7 +20,9 @@
 #   REF           default origin/staging (fetched first); the chart and image come from it
 #   IMAGE         default ghcr.io/mohnishbasha/stokeai-supertrends
 #   IMAGE_DIGEST  skips the GHCR lookup
-#   PROVIDER      fixture only: the chart-generated Secret holds no market data key
+#   PROVIDER      default alternate: Alpaca Market Data, key pair synced from OpenBao by the
+#                 chart's ExternalSecret (needs a chart at REF with providers.alternateSecret);
+#                 fixture: synthetic data, nothing to set up. massive goes through stokeai-deploy.
 #   SMOKE         default 1; LOCAL_PORT default 18092; TIMEOUT default 10m
 #   LOG_FILE      default private/deploy-spark.log
 set -euo pipefail
@@ -33,7 +36,7 @@ RELEASE="${RELEASE:-supertrends}"
 REF="${REF:-origin/staging}"
 IMAGE="${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}"
 IMAGE_DIGEST="${IMAGE_DIGEST:-}"
-PROVIDER="${PROVIDER:-fixture}"
+PROVIDER="${PROVIDER:-alternate}"
 SMOKE="${SMOKE:-1}"
 LOCAL_PORT="${LOCAL_PORT:-18092}"
 TIMEOUT="${TIMEOUT:-10m}"
@@ -41,7 +44,10 @@ LOG_FILE="${LOG_FILE:-${REPO}/private/deploy-spark.log}"
 
 die() { echo "deploy-spark: $*" >&2; exit 2; }
 [ "${NAMESPACE}" != "supertrends" ] || die "refusing the production namespace; this target is for staging"
-[ "${PROVIDER}" = "fixture" ] || die "PROVIDER must be fixture here; use make stokeai-deploy for massive"
+case "${PROVIDER}" in
+  fixture | alternate) ;;
+  *) die "PROVIDER must be fixture or alternate here; use make stokeai-deploy for massive" ;;
+esac
 
 mkdir -p "$(dirname "${LOG_FILE}")"
 : > "${LOG_FILE}"
@@ -80,6 +86,10 @@ resolve() {
   case "${REF}" in origin/*) git fetch -q origin "${REF#origin/}" ;; esac
   sha="$(git rev-parse --short=7 "${REF}")"
   git archive "${REF}" deploy/helm | tar -x -C "${TMP}"
+  if [ "${PROVIDER}" = "alternate" ] && ! grep -q '^  alternateSecret:' "${CHART}/values.yaml"; then
+    echo "the chart at ${REF} has no providers.alternateSecret; use a newer REF or PROVIDER=fixture" >&2
+    return 1
+  fi
   if [ -z "${digest}" ]; then
     digest="$(docker buildx imagetools inspect "${IMAGE}:sha-${sha}" --format '{{json .Manifest}}' \
       | grep -o '"digest": *"sha256:[0-9a-f]*"' | head -1 | grep -o 'sha256:[0-9a-f]*')"
@@ -90,8 +100,10 @@ resolve() {
 }
 
 install() {
+  local extra=()
+  [ "${PROVIDER}" = "fixture" ] || extra=(-f "${REPO}/deploy/spark/values-alpaca.yaml")
   hm upgrade --install "${RELEASE}" "${CHART}" --create-namespace \
-    -f "${CHART}/values-stoke.yaml" -f "${REPO}/deploy/spark/values.yaml" \
+    -f "${CHART}/values-stoke.yaml" -f "${REPO}/deploy/spark/values.yaml" ${extra[@]+"${extra[@]}"} \
     --set "image.repository=${IMAGE}" --set "image.digest=$(cat "${TMP}/digest")" \
     --wait --timeout "${TIMEOUT}"
 }

@@ -65,6 +65,16 @@ providers:
   fundamentals: massive
   massiveBaseUrl: https://api.massive.com
   ratePerMinute: 5
+  # Alpaca key pair for `alternate` (ADR-032), synced by an ExternalSecret into <release>-alternate.
+  # The remote secret holds the key id and secret as two properties. Base URL stays the Market Data
+  # host (data.alpaca.markets): the trading hosts (api., paper-api.) serve no bars (FR-918).
+  alternateSecret:
+    enabled: false
+    refreshInterval: 1h
+    secretStoreRef: { name: openbao, kind: ClusterSecretStore }
+    remoteKey: ""
+    keyIdProperty: ALPACA_API_KEY
+    secretProperty: ALPACA_API_SECRET
 
 llm:
   narrativeProvider: template   # template | openai_compatible

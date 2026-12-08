@@ -94,6 +94,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "st.envFrom" -}}
 - secretRef:
     name: {{ include "st.secretName" . }}
+{{- if .Values.providers.alternateSecret.enabled }}
+- secretRef:
+    name: {{ include "st.fullname" . }}-alternate
+{{- end }}
 {{- end -}}
 
 {{- define "st.scheduling" -}}

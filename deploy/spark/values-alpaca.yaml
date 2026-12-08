@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Spark staging on Alpaca Market Data (the `alternate` provider, ADR-032), layered over
+# values.yaml by scripts/deploy-spark.sh when PROVIDER=alternate (the default).
+#
+# The paper key pair lives in OpenBao at stoke/applications/supertrends (properties
+# ALPACA_PAPER_API_KEY and ALPACA_PAPER_API_SECRET); the chart's ExternalSecret joins them into
+# SUPERTRENDS_ALTERNATE_API_KEY in the Secret supertrends-alternate. The base URL stays the
+# Market Data host (https://data.alpaca.markets, the default): a paper or live trading key pair
+# authenticates there, while the trading hosts serve no bars and the product holds no brokerage
+# integration (FR-918), so the secret's ALPACA_PAPER_API_ENDPOINT is not used.
+providers:
+  market: alternate
+  fundamentals: fixture      # Alpaca has no fundamentals
+  ratePerMinute: 200         # Alpaca Basic plan
+  alternateSecret:
+    enabled: true
+    remoteKey: stoke/applications/supertrends
+    keyIdProperty: ALPACA_PAPER_API_KEY
+    secretProperty: ALPACA_PAPER_API_SECRET
