@@ -89,10 +89,11 @@ settle_readyz() {
   done
 }
 
+# smoke LABEL EXPECTED_VERSION: /healthz must report the version of the pods that serve.
 smoke() {
-  step "smoke ($1)"
+  step "smoke ($1, expects version $2)"
   settle_readyz
-  SMOKE_BASE_URL="${SMOKE_BASE_URL}" \
+  SMOKE_EXPECTED_VERSION="$2" SMOKE_BASE_URL="${SMOKE_BASE_URL}" \
     SUPERTRENDS_API_TOKEN="$(KIND_CLUSTER="${CLUSTER}" NAMESPACE="${NAMESPACE}" RELEASE="${RELEASE}" scripts/smoke-token.sh)" \
     uv run pytest tests/smoke -q -p no:cacheprovider
 }
@@ -147,8 +148,11 @@ fi
 step "export ${PREV_REF} and build the previous image as ${IMAGE}:${PREV_TAG}"
 mkdir -p "${WORK}/prev"
 git archive "${PREV_REF}" | tar -x -C "${WORK}/prev"
+# The previous image reports the previous ref's VERSION; each smoke run expects the version of the
+# pods it reaches (TS-DEP-972).
+PREV_VERSION="$(tr -d '[:space:]' < "${WORK}/prev/VERSION")"
 (cd "${WORK}/prev" && docker build -q \
-  --build-arg "VERSION=$(tr -d '[:space:]' < VERSION)" --build-arg "COMMIT=${PREV_SHA}" \
+  --build-arg "VERSION=${PREV_VERSION}" --build-arg "COMMIT=${PREV_SHA}" \
   -t "${IMAGE}:${PREV_TAG}" .)
 kind load docker-image "${IMAGE}:${PREV_TAG}" --name "${CLUSTER}"
 kind load docker-image "${IMAGE}:${VERSION}" --name "${CLUSTER}"
@@ -164,7 +168,7 @@ helm --kube-context "${KUBE_CONTEXT}" upgrade --install "${RELEASE}" "${WORK}/pr
 prev_head="$(alembic_head)"
 echo "alembic head on the previous version: ${prev_head}"
 [ "$(api_image)" = "${IMAGE}:${PREV_TAG}" ] || { echo "previous install runs the wrong image" >&2; exit 1; }
-smoke "previous version"
+smoke "previous version" "${PREV_VERSION}"
 
 step "upgrade to the current chart and image"
 helm --kube-context "${KUBE_CONTEXT}" upgrade "${RELEASE}" "${CHART_REL}" \
@@ -182,7 +186,7 @@ echo "alembic head after upgrade: ${new_head}"
 [ -n "${new_head}" ] || { echo "no alembic head after upgrade" >&2; exit 1; }
 [ "$(api_image)" = "${IMAGE}:${VERSION}" ] || { echo "upgrade did not roll the API to ${IMAGE}:${VERSION}" >&2; exit 1; }
 upgraded_rev="$(hm history "${RELEASE}" -o json | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1]["revision"])')"
-smoke "current version"
+smoke "current version" "${VERSION}"
 
 step "rollback to the previous revision"
 # A chart that adds a ServiceAccount (the sprint-7 chart has none) cannot be rolled back by a merge
@@ -225,7 +229,7 @@ if [ "${strict_prev}" = "1" ] && [ "${prev_head}" != "${new_head}" ]; then
   rolled_head="$(alembic_head)"
   echo "alembic head after rollback: ${rolled_head} (the schema stays at the upgraded version)"
   [ "${rolled_head}" = "${new_head}" ] || { echo "schema changed during rollback" >&2; exit 1; }
-  smoke "rolled back (strict previous readiness: the current pods keep serving)"
+  smoke "rolled back (strict previous readiness: the current pods keep serving)" "${VERSION}"
   pods="$(api_pods)"
   echo "${pods}"
   echo "${pods}" | awk -v img="${IMAGE}:${VERSION}" '$2 == img && $4 == "true" {found = 1} END {exit !found}' \
@@ -239,7 +243,7 @@ else
   rolled_head="$(alembic_head)"
   echo "alembic head after rollback: ${rolled_head} (the schema stays at the upgraded version)"
   [ "${rolled_head}" = "${new_head}" ] || { echo "schema changed during rollback" >&2; exit 1; }
-  smoke "rolled back (old code, new schema)"
+  smoke "rolled back (old code, new schema)" "${PREV_VERSION}"
 fi
 
 step "upgrade and rollback test passed (previous ${PREV_REF}: head ${prev_head} -> ${new_head} -> rollback)"
