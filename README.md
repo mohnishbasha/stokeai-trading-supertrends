@@ -43,6 +43,7 @@ the evidence and a plain-language justification.
 
 - Local cluster: `make kind-up image kind-load helm-install helm-test`
 - StokeAI (k3s on DGX Spark) through Flux: see docs/DEPLOYMENT.md
+- Spark staging with Helm, outside GitOps: `make stokeai-deploy-spark`, then `make stokeai-deploy-routes` (tailnet host `supertrends-stage.openstoke.com`; docs/DEPLOYMENT.md section 6)
 - Image: `ghcr.io/mohnishbasha/stokeai-supertrends` (multi-arch, signed with cosign)
 
 ## CLI

@@ -163,7 +163,7 @@ def test_cluster_commands_against_stoke_are_marked_owner_only(doc: str) -> None:
     section = doc.split("## 6. Stoke through Flux", 1)[1].split("\n## ", 1)[0]
     for cmd in commands(section):
         words = _strip_env(cmd.text)
-        if words[:1] in (["kubectl"], ["flux"], ["helm"]) or "stoke-stage-verify" in cmd.text:
+        if words[:1] in (["kubectl"], ["flux"], ["helm"]) or "stokeai-stage-verify" in cmd.text:
             assert OWNER in cmd.comment, cmd.text
 
 

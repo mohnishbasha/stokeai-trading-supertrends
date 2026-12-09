@@ -111,7 +111,7 @@ def test_stoke_perf_verify_fails_when_a_budget_is_missed(
 
 
 def test_stoke_perf_makefile_target_and_p95_helper() -> None:
-    assert "stoke-perf-verify:" in MAKEFILE
+    assert "stokeai-perf-verify:" in MAKEFILE
     assert "scripts/stoke-perf-verify.sh" in MAKEFILE
     spec = importlib.util.spec_from_file_location("stoke_perf", REPO / "scripts" / "stoke_perf.py")
     assert spec is not None
