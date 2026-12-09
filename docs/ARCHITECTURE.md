@@ -942,6 +942,15 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Rolling back from a release after this ADR to one after this ADR works end to end. Rolling back to sprint-8-complete or older across a migration leaves the rollout stalled with the newer pods serving; the operator rolls forward or reverts again. Tests TS-API-900 to 903, TS-ING-900 to 902, TS-DEP-901. The same change set logs cosign into GHCR in `release-chart.yml` before signing (`docker/login-action`, the pin used by `release-images.yml`; cosign reads the Docker credential config, not Helm's), TS-DEP-900.
 - **Status:** Accepted. Date 2026-12-02.
 
+### ADR-134: Spark staging on one node with Helm, served by every Stoke gateway (2026-12-07 to 2026-12-08)
+- **Context:** The Stoke GitOps path (ADR-118) waits on owner items 4, 5, 7 and 38. The owner asked for staging on the Spark cluster now, through make targets. The tailnet entry point (100.122.161.14) spreads `*.openstoke.com` across the `stoke-gw` Gateways on bundle1-1, bundle2-1 and bundle3-1, and each cluster has its own Gateway and services; Cilium ClusterMesh links them.
+- **Decision:**
+  - `make stokeai-deploy-spark` (TS-DEP-967) installs the chart with Helm into `supertrends-stage` on one node (default `stoke-bundle1-1`): `values-stoke.yaml`, `deploy/spark/values.yaml`, and `deploy/spark/values-alpaca.yaml` unless `PROVIDER=fixture`. Market data comes from Alpaca with the paper key pair from OpenBao (TS-DEP-970, ADR-032 deployment note).
+  - `make stokeai-deploy-routes` (TS-DEP-969, TS-DEP-971) applies the HTTPRoute and the Gateway NetworkPolicy on the home node, marks `svc/supertrends` as a shared global service, and on every other bundle applies a selector-less `shared: "false"` Service of the same name and the same HTTPRoute. Cilium sends that traffic to the home node's pods. This is the pattern the other single-node apps on the clusters already use.
+- **Alternatives rejected:** pinning the host at the entry point (owner-only, outside the repository, and it breaks again when a bundle is added); running a replica on every bundle (three Postgres instances, three schedulers); forwarding to bundle1-1's Gateway address (a second TLS hop and a hard-coded cluster IP).
+- **Consequences:** Removing staging means deleting the namespace on every bundle. The cross-cluster hop adds a little latency, well inside NFR-004. GitOps staging (ADR-118) and production (S9-T07) are unchanged.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -2910,6 +2919,8 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
+
+As built (Spark, ADR-134): `make stokeai-deploy-spark` installs staging on one Spark node with Helm and Alpaca market data, and `make stokeai-deploy-routes` publishes it at `https://supertrends-stage.openstoke.com` on every Stoke gateway (tailnet only).
 
 As built (S8-T05, ADR-118): `make stokeai-gitops-bundle` writes the ready-to-copy `supertrends-stage` overlay to git-ignored `private/gitops/supertrends-stage/`, and the owner opens the GitOps pull request from it. After Flux reconciles, `make stokeai-stage-verify KUBE_CONTEXT=<context> STAGE_URL=https://<stage host>` runs health, `helm test`, smoke and a run, and `ROLLBACK=1` adds the suspend, rollback, smoke, resume drill. Both are owner, cluster only.
 

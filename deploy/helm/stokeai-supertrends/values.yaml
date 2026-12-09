@@ -33,6 +33,7 @@ service:
   type: ClusterIP
   port: 8080
   nodePort: null
+  annotations: {}          # e.g. Cilium ClusterMesh global-service keys (deploy/spark/values.yaml)
 
 # Executes manual runs queued by POST /api/v1/runs (ADR-020). Always one replica, Recreate strategy.
 worker:

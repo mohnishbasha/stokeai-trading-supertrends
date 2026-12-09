@@ -247,6 +247,12 @@ make stokeai-deploy-routes   # owner, cluster only; ci: tests/unit/test_deploy_s
 
 `stokeai-deploy-routes` (`scripts/deploy-spark-routes.sh`) applies two objects with kubectl, outside the Helm release, so `stokeai-deploy-spark` leaves them in place: an HTTPRoute on `gateway/stoke-gw` for `ROUTE_HOST` (default `supertrends-stage.openstoke.com`, covered by the Gateway's wildcard certificate), and the NetworkPolicy `supertrends-api-from-gateway`, which lets the Envoy proxy namespace (`envoy-gateway-system`) reach the API on 8080. It waits for the Gateway to accept the route, then checks `/healthz` and `/api/v1/status` over HTTPS (`VERIFY=0` skips the checks). The `*.openstoke.com` names resolve to a tailnet address, so the host is reachable only from the tailnet. A 421 answer means the host is missing from `api.allowedHosts` in `deploy/spark/values.yaml`; add it and rerun `make stokeai-deploy-spark`. Remove it with `helm --kube-context stoke-bundle1-1 -n supertrends-stage uninstall supertrends`, then delete the namespace (which also removes the route and its NetworkPolicy), which also deletes the Postgres volume.
 
+**Every gateway serves the host (TS-DEP-971).** The tailnet entry point spreads `*.openstoke.com` across the `stoke-gw` Gateways on bundle1-1, bundle2-1 and bundle3-1, so a route on bundle1-1 alone answers 404 `route_not_found` on the requests that land elsewhere. The clusters share services through Cilium ClusterMesh, so the target also:
+- annotates `svc/supertrends` on bundle1-1 as a shared global service (`service.cilium.io/global: "true"`, `service.cilium.io/shared: "true"`). `deploy/spark/values.yaml` sets the same annotations through the chart's `service.annotations`, so a redeploy keeps them;
+- applies, on each context in `MIRROR_CONTEXTS` (default `stoke-bundle2-1 stoke-bundle3-1`), the `supertrends-stage` namespace, a selector-less `supertrends` Service with `shared: "false"` (it only consumes the bundle1-1 endpoints), and the same HTTPRoute.
+
+This is the pattern the other single-node apps on the clusters use (for example `mr-audio-smith`). `MIRROR_CONTEXTS=""` serves the host from the home node only. To remove a mirror, delete the `supertrends-stage` namespace on that context.
+
 ## 7. Secrets
 
 No secret value ever goes into git, values files, logs, or this repository. On kind, the chart generates the Postgres password and the API token (`supertrends-credentials`), so there is nothing to create.

@@ -1540,13 +1540,28 @@ Update the `supertrends` overlay to chart `1.0.0` and the image digest from the 
 - [ ] the first scheduled run publishes (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
 - [ ] post-release actions from Versioning completed (not met: needs v1.0.0 and the Stoke GitOps repository and cluster (owner checklist #8, #45); GD-042)
 
+### Post-plan additions (2026-12-07 to 2026-12-08, owner requests)
+
+These were not in the original plan. The owner asked for them to get staging running on the Spark cluster before the GitOps path (ADR-118) is unblocked. Each was merged into `develop` through its own PR.
+
+| Task | PR | What | Tests |
+|---|---|---|---|
+| S9-T07a deploy-stoke | #290 | `make stokeai-deploy` runs Stoke staging in one command | TS-DEP-966 |
+| S9-T08 deploy-spark | #291 | `make stokeai-deploy-spark`: staging on one Spark node with Helm, outside GitOps | TS-DEP-967 |
+| S9-T09 make targets | #292 | `make help` sections; every StokeAI target is `stokeai-*` | TS-DEP-968 |
+| S9-T10 spark routes | #293 | `make stokeai-deploy-routes`: HTTPRoute and Gateway NetworkPolicy for `supertrends-stage.openstoke.com` | TS-DEP-969 |
+| S9-T11 spark alpaca | #294 | Spark staging on Alpaca market data, paper key pair from OpenBao `stoke/applications/supertrends` | TS-DEP-970 |
+| S9-T12 spark edge | this PR | Every Stoke gateway serves the host through Cilium ClusterMesh (ADR-134) | TS-DEP-971 |
+
+Status on 2026-12-08: staging runs on bundle1-1 with Alpaca data. The first real-provider run, `01M9C0N9N93EF5NYNHJZETCM4R`, published (owner checklist #9). Owner checklist #51 is to run `make stokeai-deploy-routes` once.
+
 ## Final Gate (the only hard gate)
 
 - [ ] Every checklist item from Sprints 0 to 8 is checked and `docs/GATE_DEBT.md` is empty (not met: all agent-verifiable boxes are ticked; GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042 and GD-043 stay open on owner-only actions and GD-044 on the track-record margin, docs/OWNER_CHECKLIST.md)
 - [x] `make demo && make demo-verify` passes with every function PASS (2026-12-02 on `develop` with the S9 changes (#256 to #264): 0 failed, 11 functions PASS, 7 screens; `demo-report/index.html`)
 - [ ] Security review complete with zero high or critical findings (not met: review complete (#257), 0 fixable high or critical; 96 unfixed base-image findings await the owner's decision, owner checklist #41; GD-041)
 - [x] Resilience scenarios pass (TS-OPS-005, TS-OPS-013 to TS-OPS-020, #258, green in `ci / integration`)
-- [ ] NFRs measured and met (not met: NFR-004 missed twice in CI on `/track-record`, 205.6 and 211 ms against 200 (GD-044); the rest met in CI and locally (`docs/PERFORMANCE.md`, #259); the Stoke staging half needs the cluster, ADR-119, owner checklist #42; GD-037)
+- [ ] NFRs measured and met (not met: the CI half is met, GD-044 resolved 2026-12-08 after #273, and the rest met in CI and locally (`docs/PERFORMANCE.md`, #259); the Stoke staging half needs the cluster, ADR-119, owner checklist #42; GD-037)
 - [ ] TradingView parity test passing (not met: the owner's TradingView exports are missing, so TS-IND-021/022/141/142 skip; owner checklist #3; GD-016, GD-018)
 - [ ] v1.0.0 tagged, signed, published; chart published (not met: needs the owner to approve and merge `staging` to `main` before the tag, owner checklist #8; GD-042)
 - [ ] Production on Stoke running by digest; first scheduled run published (not met: needs v1.0.0 and the Stoke GitOps repository and cluster, owner checklist #45; GD-042)
