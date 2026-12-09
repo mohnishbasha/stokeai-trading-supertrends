@@ -63,7 +63,7 @@ def test_make_kind_load_helm_install_test_down_are_implemented() -> None:
     assert "-n ns" in install
     assert "values-kind.yaml" in install
     assert "image.repository=" in install
-    assert "image.tag=0.1.0" in install
+    assert f"image.tag={(REPO / 'VERSION').read_text().strip()}" in install
     test = make_dry_run("helm-test", "RELEASE=rel", "NAMESPACE=ns")
     assert "helm test rel" in test
     assert "-n ns" in test

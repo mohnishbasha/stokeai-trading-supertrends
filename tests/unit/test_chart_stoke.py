@@ -30,7 +30,7 @@ POSTGRES_REF = (
 # Multi-arch set: the app image is built for linux/amd64 and linux/arm64 (Makefile PLATFORMS,
 # ci.yml); the postgres manifest list holds linux/arm64/v8 (ADR-116, checked 2026-12-01).
 MULTI_ARCH_IMAGES = {
-    "ghcr.io/mohnishbasha/stokeai-supertrends:0.1.0",
+    f"ghcr.io/mohnishbasha/stokeai-supertrends:{(REPO / 'VERSION').read_text().strip()}",
     POSTGRES_REF,
 }
 
