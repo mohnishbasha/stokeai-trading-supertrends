@@ -11,6 +11,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `kind-upgrade / upgrade-rollback` (TS-DEP-972): each smoke run now expects the version of the pods it reaches. Smoke used to expect the current `VERSION` even against the previous image, which failed as soon as `VERSION` moved off 0.1.0 (the 1.0.0 release PR).
 - `make stoke-stage-verify` read the API token only from the chart-generated `supertrends-credentials` Secret, which does not exist on Stoke, where the chart uses `secrets.existingSecret`. It now falls back to `supertrends-secrets` (`TOKEN_SECRET` overrides).
 - CI red on every PR since 2026-12-02 (GATE_DEBT GD-045). `ci / lint-and-typecheck`: `filelock` 4.2.10 → 4.3.3 in `uv.lock`, which clears the 30 new advisories `pip-audit --strict` reported. `ci / demo` and `e2e-tests`: the demo and e2e stacks pin `SUPERTRENDS_FIXTURE_END_DATE=2026-12-01`, so the demo matrix (3 buys, 2 sells, the template-fallback pick, the earnings pick) no longer moves when the calendar does. `make e2e` publishes for that date when it is set. The US-006 rankings sort story now waits for the Score header itself, not "any sorted header", which could still be Rank right after the click
 - `GET /api/v1/track-record` does less work per row (Core rows, slotted records, bisect histogram); the response is byte-identical. Median about 18 percent lower locally; p95 gain is smaller and noisy (NFR-004, GD-044).

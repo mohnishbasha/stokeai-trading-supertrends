@@ -72,6 +72,26 @@ def test_upgrade_script_covers_install_upgrade_rollback_with_smoke() -> None:
     assert "migrate hook Job did not report Completed" in text
 
 
+def test_each_smoke_run_expects_the_version_of_the_pods_it_hits() -> None:
+    """TS-DEP-972: the previous image reports the previous ref's VERSION, not the current one.
+
+    Smoke defaults to the current VERSION file, which only matched while both refs were 0.1.0.
+    """
+    text = UPGRADE.read_text()
+    assert 'PREV_VERSION="$(tr -d \'[:space:]\' < "${WORK}/prev/VERSION")"' in text
+    assert '--build-arg "VERSION=${PREV_VERSION}"' in text
+    assert 'SMOKE_EXPECTED_VERSION="$2"' in text
+    calls = dict(re.findall(r'^\s*smoke "([^"]+)" "([^"]+)"$', text, re.MULTILINE))
+    assert calls == {
+        "previous version": "${PREV_VERSION}",
+        "current version": "${VERSION}",
+        "rolled back (strict previous readiness: the current pods keep serving)": "${VERSION}",
+        "rolled back (old code, new schema)": "${PREV_VERSION}",
+    }
+    unversioned = re.search(r'^\s*smoke "[^"]+"$', text, re.MULTILINE)
+    assert not unversioned, "every smoke call names a version"
+
+
 def test_airgap_registry_is_pinned_by_digest_and_chart_goes_through_oci() -> None:
     text = AIRGAP.read_text()
     assert re.search(r'REGISTRY_IMAGE="registry:2@sha256:[0-9a-f]{64}"', text)
