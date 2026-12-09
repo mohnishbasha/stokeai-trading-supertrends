@@ -69,7 +69,8 @@ def test_check_versions_rejects_non_semver(tmp_path: Path) -> None:
 def test_check_versions_fails_naming_chart_app_version_on_mismatch(tmp_path: Path) -> None:
     root = _copy_version_files(tmp_path)
     chart = root / "deploy" / "helm" / "stokeai-supertrends"
-    (chart / "Chart.yaml").write_text('version: 0.1.0\nappVersion: "0.0.9"\n')
+    version = (root / "VERSION").read_text().strip()
+    (chart / "Chart.yaml").write_text(f'version: {version}\nappVersion: "0.0.9"\n')
     result = _run([str(root / "scripts" / "check-versions.sh")], root)
     assert result.returncode == 1
     assert "Chart.yaml appVersion" in result.stdout

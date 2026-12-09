@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
+First release. Open owner gate items at release time are listed in `docs/GATE_DEBT.md` (GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042, GD-043); merging the release PR accepts them as known gaps.
+
 ### Changed
 
 - Make targets (TS-DEP-968): `make help` groups targets by section (Build and check, Run locally, Generate and harnesses, Image, Chart and manifests, kind loop, StokeAI). Every target that acts on StokeAI is now `stokeai-*`: `deploy-stoke` is `stokeai-deploy`, and `deploy-spark`, `stoke-gitops-bundle`, `stoke-stage-verify` and `stoke-perf-verify` gain the same prefix; the old names exit with the new one. `stokeai-deploy`, `stokeai-stage-verify` and `stokeai-perf-verify` no longer fall back to the kind context when `KUBE_CONTEXT` is not given (the script now refuses instead of acting on kind), and `stokeai-deploy-spark` takes `KUBE_CONTEXT` and `NAMESPACE` instead of `SPARK_CONTEXT` and `SPARK_NAMESPACE`.
