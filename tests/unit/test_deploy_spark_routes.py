@@ -25,7 +25,7 @@ STUB = r"""#!/usr/bin/env bash
 name="$(basename "$0")"
 printf '%s %s\n' "$name" "$*" >> "$STUB_LOG"
 case "$name $*" in
-  "kubectl "*" apply "*) cat >> "$STUB_MANIFEST" ;;
+  "kubectl "*" apply "*) echo "---" >> "$STUB_MANIFEST"; cat >> "$STUB_MANIFEST" ;;
   "curl "*) printf '%s' "${STUB_HTTP:-200}" ;;
 esac
 exit 0
@@ -55,9 +55,16 @@ def _run(env: dict[str, str], **extra: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _all_docs(env: dict[str, str]) -> list[dict]:
+    return [d for d in yaml.safe_load_all(Path(env["STUB_MANIFEST"]).read_text()) if d]
+
+
 def _docs(env: dict[str, str]) -> dict[str, dict]:
-    docs = [d for d in yaml.safe_load_all(Path(env["STUB_MANIFEST"]).read_text()) if d]
-    return {d["kind"]: d for d in docs}
+    """The objects applied on the home context (the first HTTPRoute and its NetworkPolicy)."""
+    out: dict[str, dict] = {}
+    for d in _all_docs(env):
+        out.setdefault(d["kind"], d)
+    return out
 
 
 def test_make_target_wraps_the_script_without_the_kind_context() -> None:
@@ -113,6 +120,7 @@ def test_inputs_override_and_verify_can_be_skipped(env: dict[str, str]) -> None:
         NAMESPACE="st-2",
         ROUTE_HOST="st-2.openstoke.com",
         VERIFY="0",
+        MIRROR_CONTEXTS="",
     )
     assert result.returncode == 0, result.stdout + result.stderr
     calls = Path(env["STUB_LOG"]).read_text()
@@ -137,3 +145,64 @@ def test_refuses_unsafe_inputs(env: dict[str, str], extra: dict[str, str], messa
     assert result.returncode == 2
     assert message in result.stderr
     assert not Path(env["STUB_LOG"]).exists()
+
+
+GLOBAL = "service.cilium.io/global"
+SHARED = "service.cilium.io/shared"
+
+
+def test_home_service_is_shared_and_mirrors_route_to_it_on_the_other_gateways(
+    env: dict[str, str],
+) -> None:
+    """TS-DEP-971: every gateway behind the tailnet entry point serves the host."""
+    result = _run(env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = Path(env["STUB_LOG"]).read_text()
+    assert re.search(
+        rf"kubectl --context stoke-bundle1-1 -n supertrends-stage annotate --overwrite "
+        rf"service/supertrends {GLOBAL}=true {SHARED}=true",
+        calls,
+    )
+    docs = _all_docs(env)
+    mirrors = [d for d in docs if d["kind"] == "Service"]
+    assert len(mirrors) == 2
+    for svc in mirrors:
+        assert svc["metadata"]["name"] == "supertrends"
+        assert svc["metadata"]["namespace"] == "supertrends-stage"
+        assert svc["metadata"]["annotations"] == {GLOBAL: "true", SHARED: "false"}
+        assert "selector" not in svc["spec"]
+        assert svc["spec"]["ports"] == [
+            {"name": "http", "port": 8080, "protocol": "TCP", "targetPort": 8080}
+        ]
+    routes = [d for d in docs if d["kind"] == "HTTPRoute"]
+    assert len(routes) == 3
+    assert {r["spec"]["hostnames"][0] for r in routes} == {"supertrends-stage.openstoke.com"}
+    assert [d["kind"] for d in docs].count("Namespace") == 2
+    for ctx in ("stoke-bundle2-1", "stoke-bundle3-1"):
+        assert re.search(rf"kubectl --context {ctx} -n supertrends-stage apply", calls)
+        assert re.search(rf"kubectl --context {ctx} -n supertrends-stage wait .*httproute/", calls)
+    assert not re.search(r"kubectl --context stoke-bundle[23]-1 .*annotate", calls)
+
+
+def test_mirror_contexts_can_be_turned_off(env: dict[str, str]) -> None:
+    result = _run(env, MIRROR_CONTEXTS="", VERIFY="0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = Path(env["STUB_LOG"]).read_text()
+    assert "stoke-bundle2-1" not in calls
+    assert [d["kind"] for d in _all_docs(env)].count("HTTPRoute") == 1
+
+
+def test_a_mirror_on_the_home_context_is_refused(env: dict[str, str]) -> None:
+    result = _run(env, MIRROR_CONTEXTS="stoke-bundle1-1 stoke-bundle2-1")
+    assert result.returncode == 2
+    assert "MIRROR_CONTEXTS" in result.stderr
+    assert not Path(env["STUB_LOG"]).exists()
+
+
+def test_chart_service_takes_annotations_and_spark_values_share_it() -> None:
+    template = (
+        REPO / "deploy" / "helm" / "stokeai-supertrends" / "templates" / "service.yaml"
+    ).read_text()
+    assert ".Values.service.annotations" in template
+    values = yaml.safe_load((REPO / "deploy" / "spark" / "values.yaml").read_text())
+    assert values["service"]["annotations"] == {GLOBAL: "true", SHARED: "true"}

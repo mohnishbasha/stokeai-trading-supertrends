@@ -280,7 +280,7 @@ stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve
 	  REF="$(or $(REF),origin/staging)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
 	  scripts/deploy-spark.sh
 
-stokeai-deploy-routes: ## Publish Spark staging on the Stoke Gateway: HTTPRoute and Gateway NetworkPolicy, then check the host ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [ROUTE_HOST=supertrends-stage.openstoke.com] [VERIFY=0])
+stokeai-deploy-routes: ## Publish Spark staging on every Stoke Gateway: HTTPRoute, Gateway NetworkPolicy, ClusterMesh mirrors, then check the host ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [ROUTE_HOST=supertrends-stage.openstoke.com] [MIRROR_CONTEXTS="stoke-bundle2-1 stoke-bundle3-1"] [VERIFY=0])
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
 	  ROUTE_HOST="$(or $(ROUTE_HOST),supertrends-stage.openstoke.com)" VERIFY=$(or $(VERIFY),1) \
 	  scripts/deploy-spark-routes.sh
