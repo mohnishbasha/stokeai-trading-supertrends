@@ -221,6 +221,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "annotations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
         "type": {
           "enum": [
             "ClusterIP",
