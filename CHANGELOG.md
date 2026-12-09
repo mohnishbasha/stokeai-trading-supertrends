@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- CI `coverage` job (TS-DEP-973): timeout raised from 25 to 35 minutes. The job usually takes about 20 minutes, and a busy runner pushed it past 25 on the 1.0.0 staging → main PR.
+
 ## [1.0.0] - 2026-12-08
 
 First release. Open owner gate items at release time are listed in `docs/GATE_DEBT.md` (GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042, GD-043); merging the release PR accepts them as known gaps.

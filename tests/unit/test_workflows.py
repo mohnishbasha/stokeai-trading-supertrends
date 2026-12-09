@@ -110,3 +110,12 @@ def test_required_check_contexts_match_branch_protection() -> None:
     jobs = _load(REPO / ".github" / "workflows" / "ci.yml")["jobs"]
     assert jobs["lint-and-typecheck"]["name"] == "ci / lint-and-typecheck"
     assert jobs["unit-tests"]["name"] == "ci / unit-tests"
+
+
+def test_coverage_job_timeout_leaves_headroom_over_its_usual_runtime() -> None:
+    """TS-DEP-973: coverage with Postgres takes about 20 minutes; 25 timed out on a busy runner.
+
+    The release PR (#303) lost its coverage job to the 25-minute cap.
+    """
+    job = _load(REPO / ".github" / "workflows" / "ci.yml")["jobs"]["coverage"]
+    assert job["timeout-minutes"] >= 35
