@@ -250,8 +250,9 @@ make stokeai-deploy-routes   # owner, cluster only; ci: tests/unit/test_deploy_s
 **Every gateway serves the host (TS-DEP-971).** The tailnet entry point spreads `*.openstoke.com` across the `stoke-gw` Gateways on bundle1-1, bundle2-1 and bundle3-1, so a route on bundle1-1 alone answers 404 `route_not_found` on the requests that land elsewhere. The clusters share services through Cilium ClusterMesh, so the target also:
 - annotates `svc/supertrends` on bundle1-1 as a shared global service (`service.cilium.io/global: "true"`, `service.cilium.io/shared: "true"`). `deploy/spark/values.yaml` sets the same annotations through the chart's `service.annotations`, so a redeploy keeps them;
 - applies, on each context in `MIRROR_CONTEXTS` (default `stoke-bundle2-1 stoke-bundle3-1`), the `supertrends-stage` namespace, a selector-less `supertrends` Service with `shared: "false"` (it only consumes the bundle1-1 endpoints), and the same HTTPRoute.
+- lets the mirror gateways through the `supertrends-api-from-gateway` NetworkPolicy (TS-DEP-974). The clusters run Cilium with `policy-default-local-cluster`, so a bare `namespaceSelector` on `envoy-gateway-system` matches only bundle1-1's Envoy pods, and requests that land on bundle2-1 or bundle3-1 answer 503 (Hubble shows `Policy denied DROPPED`). A second peer adds a `podSelector` on the `io.cilium.k8s.policy.cluster` label (`operator: Exists`), so it matches the gateway pods of every mesh cluster.
 
-This is the pattern the other single-node apps on the clusters use (for example `mr-audio-smith`). `MIRROR_CONTEXTS=""` serves the host from the home node only. To remove a mirror, delete the `supertrends-stage` namespace on that context.
+This is the pattern the other single-node apps on the clusters use (for example `mr-audio-smith`, which has no NetworkPolicy and so needs no extra peer). `MIRROR_CONTEXTS=""` serves the host from the home node only. To remove a mirror, delete the `supertrends-stage` namespace on that context.
 
 ## 7. Secrets
 
