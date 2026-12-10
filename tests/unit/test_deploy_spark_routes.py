@@ -184,6 +184,25 @@ def test_home_service_is_shared_and_mirrors_route_to_it_on_the_other_gateways(
     assert not re.search(r"kubectl --context stoke-bundle[23]-1 .*annotate", calls)
 
 
+def test_gateway_policy_admits_the_mirror_gateways_across_the_clustermesh(
+    env: dict[str, str],
+) -> None:
+    """TS-DEP-974: Cilium scopes a bare namespaceSelector to the local cluster
+    (policy-default-local-cluster), so the policy must also admit the Envoy pods of the
+    other bundles' gateways, which reach the home pod through the global service."""
+    result = _run(env)
+    assert result.returncode == 0, result.stdout + result.stderr
+    peers = _docs(env)["NetworkPolicy"]["spec"]["ingress"][0]["from"]
+    proxy_ns = {"kubernetes.io/metadata.name": "envoy-gateway-system"}
+    assert {"namespaceSelector": {"matchLabels": proxy_ns}} in peers
+    assert {
+        "namespaceSelector": {"matchLabels": proxy_ns},
+        "podSelector": {
+            "matchExpressions": [{"key": "io.cilium.k8s.policy.cluster", "operator": "Exists"}]
+        },
+    } in peers
+
+
 def test_mirror_contexts_can_be_turned_off(env: dict[str, str]) -> None:
     result = _run(env, MIRROR_CONTEXTS="", VERIFY="0")
     assert result.returncode == 0, result.stdout + result.stderr
