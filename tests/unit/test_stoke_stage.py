@@ -158,11 +158,32 @@ def test_stoke_bundle_lists_unresolved_placeholders_and_strict_fails(tmp_path: P
     assert strict.returncode == 1
 
 
+@pytest.mark.parametrize("version", ["1.0.1-dev-sha-abc1234", "2.0.0-rc.1-sha-abc1234"])
+def test_stoke_bundle_accepts_a_prerelease_staging_chart(tmp_path: Path, version: str) -> None:
+    """TS-DEP-975: after a release develop is `X.Y.Z-dev`, so staging charts are
+    `X.Y.Z-dev-sha-<sha>` (release-chart.yml) and the bundle must take them."""
+    out = tmp_path / "out"
+    r = _bundle(
+        "--chart-version",
+        version,
+        "--digest",
+        DIGEST,
+        "--out",
+        str(out),
+        values=RESOLVED,
+        tmp_path=tmp_path,
+    )
+    assert r.returncode == 0, r.stderr
+    assert _load(out / "patch-ocirepository.yaml")["spec"]["ref"]["tag"] == version
+
+
 @pytest.mark.parametrize(
     ("version", "digest"),
     [
         ("0.1.0", DIGEST),  # stage pins a sha- chart, not a release
         ("latest", DIGEST),
+        ("1.0.1-dev", DIGEST),
+        ("1.0.1--sha-abc1234", DIGEST),
         (VERSION, "sha256:abc"),
         (VERSION, "REPLACE_WITH_RELEASE_DIGEST"),
     ],

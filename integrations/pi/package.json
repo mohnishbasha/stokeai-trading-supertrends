@@ -1,6 +1,6 @@
 {
   "name": "@stokeai-supertrends/pi-extension",
-  "version": "1.0.0",
+  "version": "1.0.1-dev",
   "description": "Super Trends extension for the Pi coding agent (tools and slash commands over the HTTP API)",
   "license": "SEE LICENSE IN ../../LICENSE",
   "type": "module",

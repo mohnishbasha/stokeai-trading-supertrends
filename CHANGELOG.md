@@ -5,8 +5,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Development version is `1.0.1-dev` after the v1.0.0 release.
+
 ### Fixed
 
+- `make stokeai-gitops-bundle` (TS-DEP-975): accepts a prerelease staging chart such as `1.0.1-dev-sha-abc1234`. It refused anything but `X.Y.Z-sha-…`, which would have blocked staging bundles once develop moved to `1.0.1-dev`.
 - `make stokeai-deploy-routes` (TS-DEP-974): the gateway NetworkPolicy now admits the Envoy pods of the bundle2-1 and bundle3-1 gateways. Cilium scopes a bare `namespaceSelector` to the local cluster, so requests that landed on a mirror gateway answered 503.
 - CI `coverage` job (TS-DEP-973): timeout raised from 25 to 35 minutes. The job usually takes about 20 minutes, and a busy runner pushed it past 25 on the 1.0.0 staging → main PR.
 

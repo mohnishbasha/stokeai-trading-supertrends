@@ -827,3 +827,13 @@ What worked: putting every cluster action behind a make target with stub-tested 
 What did not work: a route that answered 200 on one day was reported as working, but the tailnet entry point spreads requests across three gateways, and the 404 showed up the next day. The first Bao path was outside what the `eso` role can read.
 
 What to change: when publishing a host behind the shared entry point, check it from several requests (or on every gateway), not once. Read the ExternalSecret store's policy before choosing a secret path.
+
+### Release v1.0.0 (2026-12-08 to 2026-12-10)
+
+What was done: the release PR (#298), the staging promotion (#300, #302), the upgrade-rollback smoke fix (#301, TS-DEP-972), the coverage timeout (#304, TS-DEP-973), staging → main (#303, b84b4d1), and the annotated `v1.0.0` tag. `release-images` and `release-chart` passed, cosign verified the image and the chart, and the GitHub Release is published. develop is now `1.0.1-dev`. Known gaps at release time are listed in the CHANGELOG (GD-001, 016, 018, 028, 037, 041, 042, 043). Staging answers on every gateway after #305 (TS-DEP-974).
+
+What worked: the squash-proof promotion branch (develop plus `-s ours` staging), which keeps staging an ancestor even when the owner squash-merges. Using Hubble to find the 503 cause in one look, instead of guessing.
+
+What did not work: back-merge PRs into develop were squashed, so the next promotion conflicted again (#297). The upgrade-rollback smoke had assumed both refs share a version, which only held while every release was 0.1.0. The coverage job's 25-minute cap left no headroom. The routes NetworkPolicy was written without checking Cilium's `policy-default-local-cluster`, so the mirror gateways were dropped.
+
+What to change: when traffic crosses a ClusterMesh, write policy peers that name `io.cilium.k8s.policy.cluster`, and verify with `hubble observe` on the receiving node. Size CI timeouts at about 1.75× the usual runtime. Do not count on back-merge commits surviving; promotion branches carry the ancestry instead.
