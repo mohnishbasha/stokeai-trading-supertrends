@@ -1551,7 +1551,8 @@ These were not in the original plan. The owner asked for them to get staging run
 | S9-T09 make targets | #292 | `make help` sections; every StokeAI target is `stokeai-*` | TS-DEP-968 |
 | S9-T10 spark routes | #293 | `make stokeai-deploy-routes`: HTTPRoute and Gateway NetworkPolicy for `supertrends-stage.openstoke.com` | TS-DEP-969 |
 | S9-T11 spark alpaca | #294 | Spark staging on Alpaca market data, paper key pair from OpenBao `stoke/applications/supertrends` | TS-DEP-970 |
-| S9-T12 spark edge | this PR | Every Stoke gateway serves the host through Cilium ClusterMesh (ADR-134) | TS-DEP-971 |
+| S9-T12 spark edge | #295 | Every Stoke gateway serves the host through Cilium ClusterMesh (ADR-134) | TS-DEP-971 |
+| S9-T07b deploy-prod | this PR | `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes`: production on one Spark node with Helm from the signed v1.0.0 chart and image, at `supertrends.openstoke.com` (ADR-135). The owner chose this over the GitOps path for now (2026-12-10) | TS-DEP-976 |
 
 Status on 2026-12-08: staging runs on bundle1-1 with Alpaca data. The first real-provider run, `01M9C0N9N93EF5NYNHJZETCM4R`, published (owner checklist #9). Owner checklist #51 is to run `make stokeai-deploy-routes` once.
 

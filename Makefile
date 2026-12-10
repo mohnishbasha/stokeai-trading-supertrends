@@ -53,7 +53,7 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
-        stokeai-deploy stokeai-deploy-spark stokeai-deploy-routes stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
+        stokeai-deploy stokeai-deploy-spark stokeai-deploy-routes stokeai-deploy-prod stokeai-deploy-prod-routes stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
         deploy-stoke deploy-spark stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
@@ -284,6 +284,17 @@ stokeai-deploy-routes: ## Publish Spark staging on every Stoke Gateway: HTTPRout
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
 	  ROUTE_HOST="$(or $(ROUTE_HOST),supertrends-stage.openstoke.com)" VERIFY=$(or $(VERIFY),1) \
 	  scripts/deploy-spark-routes.sh
+
+stokeai-deploy-prod: ## Production on one Spark node with Helm from the signed release (cosign-checked): CHART_VERSION=<x.y.z> CONFIRM_PRODUCTION=supertrends [KUBE_CONTEXT=stoke-bundle1-1] [SMOKE=0]
+	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE=supertrends \
+	  CHART_VERSION="$(CHART_VERSION)" CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" \
+	  IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) LOG_FILE="$(CURDIR)/private/deploy-prod.log" \
+	  scripts/deploy-spark.sh
+
+stokeai-deploy-prod-routes: ## Publish production on every Stoke Gateway at supertrends.openstoke.com: CONFIRM_PRODUCTION=supertrends [KUBE_CONTEXT=stoke-bundle1-1] [VERIFY=0]
+	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE=supertrends \
+	  ROUTE_HOST="$(or $(ROUTE_HOST),supertrends.openstoke.com)" CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" \
+	  VERIFY=$(or $(VERIFY),1) scripts/deploy-spark-routes.sh
 
 stokeai-gitops-bundle: ## Write the stage overlay for the Stoke GitOps repo, no cluster: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
 	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \
