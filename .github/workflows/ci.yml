@@ -238,7 +238,8 @@ jobs:
 
   coverage:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # About 20 minutes with Postgres; 25 timed out on a busy runner (TS-DEP-973).
+    timeout-minutes: 35
     # Postgres so integration tests count toward coverage (DB-backed trackrecord code, S6-T01).
     services:
       postgres:
