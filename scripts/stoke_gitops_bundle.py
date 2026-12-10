@@ -42,7 +42,8 @@ DEFAULT_OUT = REPO / "private" / "gitops" / "supertrends-stage"
 NAMESPACE = "supertrends-stage"
 
 DIGEST_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
-VERSION_RE = re.compile(r"^\d+\.\d+\.\d+-sha-[0-9a-f]{7,40}$")
+# X.Y.Z or a prerelease such as X.Y.Z-dev (TS-DEP-975), then -sha-<sha> (release-chart.yml)
+VERSION_RE = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?-sha-[0-9a-f]{7,40}$")
 PLACEHOLDER_RE = re.compile(r"REPLACE_[A-Z0-9_]+")
 
 HEADER = (

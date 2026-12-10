@@ -1,6 +1,6 @@
 {
   "name": "@stokeai-supertrends/ui",
-  "version": "1.0.0",
+  "version": "1.0.1-dev",
   "private": true,
   "description": "Super Trends web UI",
   "license": "SEE LICENSE IN ../LICENSE",
