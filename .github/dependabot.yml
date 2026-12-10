@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    labels: ["type:chore", "area:ci"]
+    commit-message: { prefix: "chore(deps)" }
+  - package-ecosystem: npm
+    directory: /ui
+    target-branch: develop
+    schedule: { interval: weekly }
+    # typescript-eslint peers on typescript <6.1; a major bump breaks npm ci (ERESOLVE).
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    labels: ["type:chore", "area:ui"]
+    commit-message: { prefix: "chore(deps)" }
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    labels: ["type:chore", "area:ci"]
+    commit-message: { prefix: "chore(ci)" }
+  - package-ecosystem: docker
+    directory: /
+    target-branch: develop
+    schedule: { interval: weekly }
+    # ADR-002 pins Python 3.12 (requires-python >=3.12,<3.13); only patch and digest updates.
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    labels: ["type:chore", "area:deploy"]
+    commit-message: { prefix: "chore(deps)" }
+  - package-ecosystem: docker-compose
+    directory: /deploy/compose
+    target-branch: develop
+    schedule: { interval: weekly }
+    # One Postgres major everywhere (CI, chart, Compose; TS-DEP-111). A major upgrade needs
+    # pg_upgrade and a new data mount layout (18+), so it is an owner decision, not a bump.
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    labels: ["type:chore", "area:deploy"]
+    commit-message: { prefix: "chore(deps)" }

@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-358",
+        "object": "chat.completion",
+        "created": 1796020443,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV03 stock has a bullish label due to the daily Supertrend being up, flipped 27 bars ago, and the weekly Supertrend also being up, which agrees with the daily trend. Additionally, the close is above the 34/50 EMA cloud, adding 30 points, and the 5/12 cloud is bullish, adding 20 points. The largest contributing factors in the stock's direction are the Supertrend (+23.0 points) and the Ripster EMA clouds (+13.0 points). The largest opposing factor is mean reversion (-2.6 points), which argues against the stock due to its close being 2.00 standard deviations from its 20-day average and RSI(14) being 59.92. The invalidation level is 203.68 on a daily close below the Supertrend line."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 562,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 178,
+          "total_tokens": 740
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-693",
+        "object": "chat.completion",
+        "created": 1796020624,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick, specifically EV04 on May 25, 2023, with a bullish label. The evidence provided includes various technical indicators like Supertrend, EMA cloud, and contributions. The user wants the justification in 3-5 sentences, using only the facts and numbers from the evidence, avoiding any price or level claims beyond next_target, and using plain text without markdown or lists.\n\nFirst, I need to structure the justification step by step. The user mentioned the daily Supertrend up, flipped 3 bars ago, weekly up, and line 243.19. Then the close above the EMA cloud, which stack bullish. Invalidation is 243.19 on a daily close below the Supertrend line. The next target is 270.41, and the contributions are Supertrend +27, Ripster +11.7, etc. The largest in direction is the Supertrend"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 584,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 804
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-882",
+        "object": "chat.completion",
+        "created": 1796020629,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a stock pick using only the provided evidence. The user specified that I should use facts and numbers from the evidence, avoid adding any extra info, and not mention guaranteed, will, or can't lose. Also, no price target beyond next_target, and no markdown or lists.\n\nFirst, the user provided the EV04 2023-05-25 side buy with a bullish label. The display score is 80.0, band Strong Buy, confidence 70.1. The daily Supertrend is up, flipped 3 bars ago, weekly up, line 243.19. Close above the 34/50 EMA cloud, cloud stack bullish. Invalidation is 243.19 on a daily close below the Supertrend line. Next target is 270.41. Flags include estimated_order_flow, contributions from supertrend, ripster, macd, etc., and the largest"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 584,
+          "prompt_tokens_details": {
+            "cached_tokens": 583
+          },
+          "completion_tokens": 220,
+          "total_tokens": 804
+        }
+      }
+    }
+  ]
+}

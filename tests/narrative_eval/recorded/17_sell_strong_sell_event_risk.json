@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-439",
+        "object": "chat.completion",
+        "created": 1796020502,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock is in a bearish trend, with the daily Supertrend down and flipped 76 bars ago. The close is below the 34/50 EMA cloud, with the cloud stack bearish. The largest contributors to this trend are the Supertrend (-23.0 points) and the Ripster EMA clouds (-13.0 points), which indicate a strong bearish signal. The largest opposing factor is the support and resistance level, which is 28.99 to 1 in favor of the stock going above the current close, but this is outweighed by the bearish trend indicators. The next level (next_target) is 109.20."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 567,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 138,
+          "total_tokens": 705
+        }
+      }
+    }
+  ]
+}

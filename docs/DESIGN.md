@@ -89,6 +89,7 @@ Contrast is computed against the stated background. "Text AA" requires 4.5:1 for
   --neutral: #8A94A8;
   --accent: #E0A93B;  --accent-soft: #3D3118;
   --warn: #E0A93B;  --info: #5B9BF0;  --focus: #E0A93B;
+  --on-accent: #0B0E13;
 }
 :root[data-theme="light"] {
   --bg-0: #F6F7F9;  --bg-1: #FFFFFF;  --bg-2: #EEF1F5;  --bg-3: #E3E8EF;
@@ -99,8 +100,11 @@ Contrast is computed against the stated background. "Text AA" requires 4.5:1 for
   --neutral: #5E687B;
   --accent: #8B5F0C;  --accent-soft: #F6EBD3;
   --warn: #8B5F0C;  --info: #2A64C2;  --focus: #8B5F0C;
+  --on-accent: #FFFFFF;
 }
 ```
+
+`--on-accent` is the label color on an `--accent` fill (the primary Button, C-01): `--bg-0` in dark (9.12:1 on `--accent`) and white in light (5.61:1). It was added in S4-T01 so the primary label has a named, contrast-tested token. Dark is the default theme: `tokens.css` applies the dark block to `:root` with no `data-theme` attribute as well.
 
 ### 2.4 Recorded adjustments to the seed values
 
@@ -287,26 +291,30 @@ The Ticker screen uses `lightweight-charts` for the candlestick chart and its su
 | Element | Style | Color tokens | Default on first load |
 |---|---|---|---|
 | Candles | Up bodies `--up`, down bodies `--down`; wicks in the same color as the body. Same in light and dark themes. | `--up`, `--down` | On |
-| Supertrend line | 2 px; `--up` when the line is below price, `--down` when above; a marker at each flip (up triangle for flip up, down triangle for flip down, 8 px) | `--up`, `--down` | On |
+| Supertrend line | 2 px; `--up` when the line is below price, `--down` when above; a marker at each flip (up arrow for flip up, down arrow for flip down; `lightweight-charts` has no triangle marker shape, ADR-081). Drawn as two series, so a flip never joins the up and down segments | `--up`, `--down` | On |
 | SMA 20 | 1 px line | `--info` | Off |
 | SMA 50 | 1 px line | `--text-1` | Off |
 | SMA 200 | 1 px line | `--accent` | Off |
+| Ripster 5/12 cloud | Fill of `--up` at 15 percent opacity when the cloud is bullish and `--down` at 15 percent when bearish, no edge lines (the `-soft` tokens are already dark tints and vanish at 15 percent) | `--up`, `--down` | On |
+| Ripster 34/50 cloud | Fill of `--up` at 15 percent opacity when the cloud is bullish and `--down` at 15 percent when bearish, no edge lines (the `-soft` tokens are already dark tints and vanish at 15 percent) | `--up`, `--down` | On |
+| Ripster 8/9, 72/89 and 180/200 clouds | Fill of `--up` at 15 percent opacity when the cloud is bullish and `--down` at 15 percent when bearish, no edge lines (the `-soft` tokens are already dark tints and vanish at 15 percent) | `--up`, `--down` | Off |
 | Fibonacci levels | Dashed 1 px, right-edge labels (for example "61.8%  214.20") | `--text-2` | Off |
 | Support | Solid 1 px; strength shown by opacity (0.35 weakest to 1.0 strongest) | `--neutral` | Off |
 | Resistance | Solid 1 px; strength shown by opacity (0.35 to 1.0) | `--neutral` | Off |
 | Invalidation level | Dashed 1 px with a "Invalidation" right-edge label, drawn only when the displayed date has a pick on this ticker | `--text-0` | On when present |
 | Volume (sub-panel) | Bars; up and down split of estimated order flow drawn as stacked bars, labeled "estimated" | `--up`, `--down` | On |
 | MACD (sub-panel) | MACD and signal lines 1 px (`--text-0`, `--text-1`); histogram bars `--up` above zero and `--down` below | per series | Off |
-| RSI (sub-panel) | 1 px line `--text-0`, reference lines at 30 and 70 dashed `--text-2`; divergence markers as 8 px triangles with a text tooltip | per series | Off |
+| RSI (sub-panel) | 1 px line `--text-0`, reference lines at 30 and 70 dashed `--text-2`; divergence markers as arrows (up for bullish, down for bearish) with a text label; MACD histogram divergences are marked the same way on the MACD panel | per series | Off |
 
 Rules:
-- **Default overlays on first load:** candles, Supertrend line, volume sub-panel, and the invalidation level when present. Everything else is a toggle. Never more than the default overlays on first load.
+- **Default overlays on first load:** candles, Supertrend line, the Ripster 5/12 and 34/50 clouds, volume sub-panel, and the invalidation level when present. Everything else is a toggle. Never more than the default overlays on first load.
 - Toggle state persists per browser (local UI state), keyed by overlay id. A "Reset overlays" control returns to the defaults.
-- Supertrend flip markers always carry a shape (triangle) in addition to the line color change, so flips do not rely on color.
+- Ripster EMA Clouds: the 5/12 and 34/50 clouds as fills at 15 percent opacity, `--up` when the cloud is bullish and `--down` when bearish, no edge lines. Shown on the ticker chart by default; the 8/9, 72/89 and 180/200 clouds are toggles. Never on the pick card sparkline.
+- Supertrend flip markers always carry a shape (arrow) in addition to the line color change, so flips do not rely on color.
 - Support and resistance lines use opacity for strength, so each line also carries a right-edge label with the level and a strength word ("strong", "moderate", "weak").
 - Every right-edge label is 12 px mono `--text-2` on a `--bg-1` plate for readability, with 4.5:1 contrast per section 2.
 - Axis labels use `--text-2`. Gridlines use `--line` at 1 px. The crosshair is `--text-1`, dashed.
-- Time axis shows trading sessions only (no gaps for weekends). The right edge is the as-of date; there is no live-updating last bar. The chart footer states "End-of-day data, as of 2026-11-13".
+- Time axis shows trading sessions only (no gaps for weekends). The right edge is the as-of date; there is no live-updating last bar. The chart footer states "End-of-day data, as of 2026-11-13" and carries the "Charting by TradingView" attribution link (the library's built-in logo is disabled because it injects an inline style that the CSP blocks; ADR-081).
 - Candles use daily bars by default. A timeframe control offers 1d and 1w (the API `tf` parameter). Intraday timeframes are not offered.
 - The legend sits above the chart, one entry per visible series, each with a swatch, a line-style sample (solid or dashed), and the name. Legend entries are buttons that toggle the series (see OverlayToggles, section 8).
 - The tooltip on hover or keyboard cursor shows: date, open, high, low, close, volume, Supertrend value and direction, and the value of each visible SMA. Numbers are mono.
@@ -395,8 +403,8 @@ Global state rules:
 
 **C-07 LevelList**
 - Purpose: key price levels for a pick.
-- Props: `support` (list), `resistance` (list), `fib` (map), `nextTarget`, `invalidation` ({level, rule}), `expected1dMove` (required on a pick).
-- Layout: a compact two-column list. Invalidation first and emphasized: "Invalidation 212.40: daily close below the Supertrend line". Then "Expected 1-day move: plus or minus 4.10 (14-day ATR, an estimate from recent volatility, not a forecast)", shown on every pick card including on phone. Then "Next target 236.00", "Resistance 229.50, 236.00", "Support 215.10, 208.70", "Fib 61.8%: 214.20". Numbers in mono, two decimals.
+- Props: `support` (list), `resistance` (list), `fib` (map), `cloud3450` ([bottom, top] of the Ripster 34/50 cloud), `nextTarget`, `invalidation` ({level, rule}), `expected1dMove` (required on a pick).
+- Layout: a compact two-column list. Invalidation first and emphasized: "Invalidation 212.40: daily close below the Supertrend line". Then "Expected 1-day move: plus or minus 4.10 (14-day ATR, an estimate from recent volatility, not a forecast)", shown on every pick card including on phone. Then "Next target 236.00", "Resistance 229.50, 236.00", "Support 215.10, 208.70", "Fib 61.8%: 214.20", "34/50 cloud 206.30 to 210.80" (the trend-bias level). Numbers in mono, two decimals.
 - States: D as above; H n/a; F n/a (static list); X n/a; L Skeleton rows; E missing groups are omitted, not shown as zero; if there is no level data the list shows "No key levels computed"; R n/a; S n/a.
 
 **C-08 DataQualityTag**
@@ -456,6 +464,7 @@ Global state rules:
 - Purpose: label demo mode (`SUPERTRENDS_DEMO=1`).
 - Copy: "DEMO DATA: synthetic prices, not real markets". Persistent on every route in demo mode, absent otherwise. Sticky at the top, 32 px tall, `--accent-soft` fill, `--text-0` text. Not dismissible.
 - States: D only; others n/a.
+- As built (S4-T09): a `section` region landmark named "Demo mode" rendered by the AppShell above the header, after the skip link; demo mode is read from `GET /api/v1/demo` (200 in demo mode, 204 otherwise), asked once per session.
 
 **C-17 ThemeToggle**
 - Purpose: switch between dark and light.
@@ -471,7 +480,7 @@ Global state rules:
 **C-19 PickCard**
 - Purpose: the core unit of the product. One buy or sell pick on the Today screen.
 - Data (from `GET /api/v1/recommendations/latest`, `buys[]` or `sells[]`, enriched by the analysis endpoint when a detail is expanded): `rank`, `ticker`, `side`, `display_score`, `band`, `confidence`, `supertrend` (`dir_d`, `dir_w`, `bars_since_flip`, `line`), `regime`, `flags`, `days_on_list`, `invalidation`, `expected_1d_move` (always present, always rendered), `top_factors`, `narrative` (`text`, `source`, `model`), `ribbon`, watchlist groups.
-- Layout (top to bottom): 1) header row: rank number, ticker (20 px), company or ETF name if available (13 px `--text-1`), BuySellMark with the band; 2) ScoreDial at left with Confidence beside it ("Confidence 71 of 100" and a short bar); 3) TrendRibbon with the caption "Supertrend up (daily), up (weekly), flipped 3 bars ago"; 4) "Day 1 on the list" (or "Day N on the list"); 5) factor contribution breakdown: top 3 FactorBars (the `top_factors`, the two largest positive and the largest opposing factor when known), with a "Show all 11 factors" disclosure that expands the full list in place (not a modal); 6) NarrativeBlock; 7) LevelList with the invalidation level first; 8) flags row: FlagChip for event risk, DataQualityTag for estimated order flow, regime chip ("Trending", "Ranging", "Transitional"), watchlist group chips; 9) footer: "Details" link to `/ticker/:symbol?date=...`. The Disclaimer is page-level on Today (section 10), not repeated in every card.
+- Layout (top to bottom): 1) header row: rank number, ticker (20 px), company or ETF name if available (13 px `--text-1`), BuySellMark with the band; 2) ScoreDial at left with Confidence beside it ("Confidence 71 of 100" and a short bar); 3) TrendRibbon with the caption "Supertrend up (daily), up (weekly), flipped 3 bars ago"; 4) "Day 1 on the list" (or "Day N on the list"); 5) factor contribution breakdown: top 3 FactorBars (the `top_factors`, the two largest positive and the largest opposing factor when known), with a "Show all 12 factors" disclosure that expands the full list in place (not a modal); 6) NarrativeBlock; 7) LevelList with the invalidation level first; 8) flags row: FlagChip for event risk, DataQualityTag for estimated order flow, regime chip ("Trending", "Ranging", "Transitional"), watchlist group chips; 9) footer: "Details" link to `/ticker/:symbol?date=...`. The Disclaimer is page-level on Today (section 10), not repeated in every card.
 - Interactions: the whole card is not a link. The ticker symbol and the "Details" link navigate to the Ticker screen. The factor disclosure is a button with `aria-expanded`. Expand state persists in session UI state only.
 - States: D as above; H subtle `--bg-2` on header row only; F each interactive child shows focus; X n/a; L a card-shaped skeleton with all blocks at final size; E not applicable per card (an empty side uses NearestMissLine); R the card is replaced in place by ErrorState if the whole recommendations call fails (not per card); S a stale strip at the top of the card when its data date is behind ("Data for this pick is one session old").
 - Reading order in the DOM follows the visual order: header, score, ribbon, factors, narrative, levels, flags.
@@ -516,8 +525,8 @@ Global state rules:
 
 **C-26 PriceChart**
 - Purpose: the Ticker screen candlestick chart with overlays and sub-panels (section 6).
-- Props: `bars`, `overlays` (Supertrend, SMAs, fib, support and resistance), `invalidation`, `tf`, `visible` (overlay ids), `onVisibleChange`.
-- States: D defaults per 6.1; H crosshair and tooltip; F the chart region is focusable; Left and Right move the cursor one session, Shift plus Left or Right moves 5 sessions, Home and End jump to ends, the tooltip text is mirrored in an `aria-live="polite"` region; X n/a; L Skeleton block at the final chart height; E "No price history for this ticker"; R ErrorState inside the chart region keeping its height; S the footer line turns `--warn` and the chart title reads "Data is one session behind".
+- Props: `bars`, `overlays` (Supertrend, SMAs, Ripster clouds, fib, support and resistance), `invalidation`, `tf`, `visible` (overlay ids), `onVisibleChange`.
+- States: D defaults per 6.1; H crosshair and tooltip; F the chart region is focusable; Left and Right move the cursor one session, Shift plus Left or Right moves 5 sessions, Home and End jump to ends, Escape clears the cursor and returns focus to the chart toolbar (which holds "View as table"), the tooltip text is mirrored in an `aria-live="polite"` region; Zoom in, Zoom out, Earlier and Later buttons give pointer-free zoom and pan; toggles that cannot draw for the loaded range (for example SMA 200 with fewer than 200 sessions) are `aria-disabled` with a hint such as "Needs 200 sessions of history"; X n/a; L Skeleton block at the final chart height; E "No price history for this ticker"; R ErrorState inside the chart region keeping its height; S the footer line turns `--warn` and the chart title reads "Data is one session behind".
 
 **C-27 ChartLegend and OverlayToggles**
 - Purpose: legend entries that also toggle overlays.
@@ -533,7 +542,7 @@ Global state rules:
 **C-29 FactorTable**
 - Purpose: full factor table on the Ticker right rail.
 - Props: `factors` (id, label, score, weight, contribution, quality, reasons).
-- Columns: Factor, Score (-100 to 100), Weight, Contribution, Quality, Reasons (expand). A footer row shows "Composite" and "Display score". All 11 factors are always listed, including ones with quality `missing` ("Not available", weight shown as 0). Contributions sum to the composite and the footer states it.
+- Columns: Factor, Score (-100 to 100), Weight, Contribution, Quality, Reasons (expand). A footer row shows "Composite" and "Display score". All 12 factors are always listed, including ones with quality `missing` ("Not available", weight shown as 0). Contributions sum to the composite and the footer states it.
 - States: D; H row surface step; F reasons disclosure per row; X n/a; L Skeleton rows; E "No factor data for this date"; R ErrorState; S as-of stamp in the caption.
 
 **C-30 RegimePanel**
@@ -640,6 +649,7 @@ Global state rules:
 **C-47 Toast (status message)**
 - Purpose: confirm a completed action ("Ticker added", "Run queued").
 - Behavior: `role="status"`, polite, shown for 6 seconds at the bottom, never covering the disclaimer, dismissible, never used for errors that need a decision (those use inline errors or ErrorState). Hover and focus pause the timer. With reduced motion there is no slide, only a fade of 0 ms.
+- As built Sprint 9: `ui/src/components/Toast.tsx` with `ui/src/store/toast.ts`, mounted in the AppShell in flow and sticky below `main`, so it never covers the disclaimer; errors stay until dismissed, success messages last 6 seconds. ConfirmDialog (C-46) is `ui/src/components/ConfirmDialog.tsx` with a focus trap, Escape to cancel and focus returned to the opener (GD-023).
 
 **C-48 Footer**
 - Purpose: license notice and project statement.
@@ -669,9 +679,11 @@ Data layer rules common to all screens:
 - `GET /api/v1/recommendations/latest` (or `GET /api/v1/recommendations?date=` for `/date/:yyyy-mm-dd`): `date`, `run_id`, `published_at`, `market_regime`, `config`, `buys`, `sells`, `also_qualified`, `nearest_miss`, `excluded`, `disclaimer`.
 - `GET /api/v1/status`: `last_completed_session`, `data_freshness`, `latest_run`, `active_run`, `providers`, `llm`.
 - `GET /api/v1/watchlist`: group names for the optional group filter.
-- `GET /api/v1/tickers/{symbol}/analysis?date=`: only when a card's "Show all 11 factors" is opened, to fetch the full factor list for that ticker.
+- `GET /api/v1/tickers/{symbol}/analysis?date=`: only when a card's "Show all 12 factors" is opened, to fetch the full factor list for that ticker.
 
 **Header band.** As-of date, market regime (for example "Market regime: risk on"), run status ("Published 2026-11-13 22:34 UTC", config version and short hash), data freshness ("Data through 2026-11-13"), count of excluded tickers with a link to the details ("3 tickers excluded: stale or insufficient history"). Market regime uses shape plus word (up triangle "Risk on", down triangle "Risk off", bar "Mixed").
+
+**Implementation notes (S4-T03).** `GET /api/v1/status` is not served yet, so the header band reads run status from the recommendations payload (`published_at`, `config`, `excluded`) and the data freshness row reads "Data through" from the payload `date`; StaleBanner staleness still comes from the runs list. When `market_regime` is null the band reads "Market regime: not available". The Event risk chip reads "Event risk" without the earnings distance because the Pick carries no earnings date. Company names and group chips come from `GET /api/v1/watchlist`; the group filter is a native select, and a group view lists `GET /api/v1/rankings?group=` rows (rank, ticker, band, score, published marker). The per-card stale strip and the AlsoQualified disclosure are not rendered yet. **As built Sprint 9 (GD-023, GD-024):** StaleBanner staleness now comes from `GET /api/v1/status` (`useStatus`, `ui/src/lib/staleness.ts`) on Today, Ticker, Watchlist, Track Record and Runs (Track Record and Runs show only the failed, in-progress and unknown kinds, and Runs also "behind"). The Pick carries `name`, `event_risk`, `days_to_earnings` and `earnings_date`, so the PickCard shows the company name, "Earnings 2026-12-03 (2 sessions)" and the Event risk chip with the distance. The "Newer results published" Toast on refetch is not built yet.
 
 **Wireframe, desktop (1200 px and up).**
 
@@ -699,7 +711,7 @@ Data layer rules common to all screens:
 | | Why: Supertrend  +23.4 ==> | | Why: Supertrend  +22.0 ==> | | Why: Supertrend  +21.5 ==> |  |
 | |      MACD         +9.1 =>  | |      Buy/sell vol +10.2 => | |      SMA analysis +8.8 =>  |  |
 | |  Against: RSI     -4.2 <=  | |  Against: Volatility -5.0 <| |  Against: Fundam.  -3.1 <= |  |
-| |  [Show all 11 factors v]   | |  [Show all 11 factors v]   | |  [Show all 11 factors v]   |  |
+| |  [Show all 12 factors v]   | |  [Show all 12 factors v]   | |  [Show all 12 factors v]   |  |
 | | Narrative (3 to 5 sentences| | Narrative text ...         | | Narrative text ...         |  |
 | | ...). Written by a language| |                            | |                            |  |
 | | model (model-name).        | |                            | |                            |  |
@@ -709,6 +721,7 @@ Data layer rules common to all screens:
 | | Next target 236.00         | | Next target ...            | | Next target ...            |  |
 | | Resist 229.50 236.00       | |                            | |                            |  |
 | | Support 215.10 208.70      | |                            | |                            |  |
+| | Cloud 34/50 206.30 210.80  | |                            | |                            |  |
 | | [Event risk: earnings in 3 | | [Est. order flow: intraday]| | [Est. order flow: daily    |  |
 | |  trading days]             | | [Trending] [semis]         | |  estimate] [Trending]      |  |
 | | [Est. order flow: intraday]| |                            | |                            |  |
@@ -762,7 +775,7 @@ Notes on the wireframe: `^` is the up triangle and `v` is the down triangle; "==
 | | Why: Supertrend +23.4 ==>  | |
 | |      MACD        +9.1 =>   | |
 | |  Against: RSI    -4.2 <=   | |
-| | [Show all 11 factors v]    | |
+| | [Show all 12 factors v]    | |
 | | Narrative ...              | |
 | | Invalidation 212.40: daily | |
 | | close below the Supertrend | |
@@ -791,11 +804,11 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 - Click or press Enter on a ticker or "Details" to open `/ticker/:symbol?date=...`.
 - Group filter: re-ranks within the group, shows the note "Showing a group view. Published picks for all tickers are unchanged." with a "Show published picks" button. The published overall picks stay the source of truth and the URL records `?group=semis`.
 - DateNavigator moves through stored trading days (`/date/:yyyy-mm-dd`). A historical view shows the banner "Historical view: exactly what was published on <date>, with config version <n> (sha256:<short>)".
-- "Show all 11 factors" expands in place. "Also qualified" expands in place.
+- "Show all 12 factors" expands in place. "Also qualified" expands in place.
 - Keyboard: Tab order is skip link, navigation, theme, group filter, date controls, then each card in DOM order (ticker link, factor disclosure, details link), then the also-qualified disclosures, then the footer.
 - Refresh: the screen refetches on window focus and every 5 minutes in place. It does not animate when data changes. If a newer run was published, the AsOfStamp updates and a Toast reads "Newer results published for 2026-11-14", with no layout shift.
 
-**Card field checklist (every PickCard shows these).** rank, ticker, band with side mark, display score (dial and number), confidence, Supertrend state (daily and weekly direction), bars since flip, TrendRibbon, factor contribution breakdown (top factors plus all on demand), key levels (support, resistance, Fibonacci, next target), invalidation level and rule, event risk flag when set, estimated order flow quality label, regime, watchlist groups, "Day N on the list", narrative with source label (llm or template). Expected 1-day move is shown unconditionally on every PickCard (BUILD_PROMPT Factor 8: `expected_1d_move = atr14`, "shown on every card"). It reads the Pick field `expected_1d_move` (always present, price units; docs/ARCHITECTURE.md section 6.1) and renders in the key levels block as "Expected 1-day move: plus or minus 4.10 (14-day ATR, an estimate from recent volatility, not a forecast)". A Pick without this field is a contract error, not a reason to hide the line.
+**Card field checklist (every PickCard shows these).** rank, ticker, band with side mark, display score (dial and number), confidence, Supertrend state (daily and weekly direction), bars since flip, TrendRibbon, factor contribution breakdown (top factors plus all on demand), key levels (support, resistance, Fibonacci, the 34/50 cloud, next target), invalidation level and rule, event risk flag when set, estimated order flow quality label, regime, watchlist groups, "Day N on the list", narrative with source label (llm or template). Expected 1-day move is shown unconditionally on every PickCard (BUILD_PROMPT Factor 8: `expected_1d_move = atr14`, "shown on every card"). It reads the Pick field `expected_1d_move` (always present, price units; docs/ARCHITECTURE.md section 6.1) and renders in the key levels block as "Expected 1-day move: plus or minus 4.10 (14-day ATR, an estimate from recent volatility, not a forecast)". A Pick without this field is a contract error, not a reason to hide the line.
 
 **States.**
 
@@ -815,12 +828,13 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 
 ### 9.2 Ticker
 
-**Purpose.** For one ticker, show the chart with Supertrend, SMAs, Fibonacci levels, support and resistance, and the full factor table, regime, adjustments, fundamentals summary, and the ticker's score history (US-003, US-005, US-009).
+**Purpose.** For one ticker, show the chart with Supertrend, Ripster EMA Clouds, SMAs, Fibonacci levels, support and resistance, and the full factor table, regime, adjustments, fundamentals summary, and the ticker's score history (US-003, US-005, US-009).
 
 **Data sources.**
 - `GET /api/v1/tickers/{symbol}/analysis?date=`: factor table, evidence, levels, regime, narrative.
-- `GET /api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`: bars and overlay series (Supertrend, SMAs).
-- `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time.
+- `GET /api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`: bars and every overlay series of section 6.1 (ARCHITECTURE 6.1, ADR-076); the `ribbon` string comes from the analysis payload.
+- `GET /api/v1/tickers/{symbol}/history`: scores and pick appearances over time (newest first, current published runs only). The Score history section is a captioned table (Date, Score, Band, Pick); an excluded day reads "Not scored" and "Excluded", a pick day reads "Pick: buy, rank 1" and other days "Not picked". Loading is a table-row Skeleton, an empty history reads "No score history for ORCL yet.", and a failed request shows the ErrorState with Retry. The section appears once the analysis has loaded.
+- `GET /api/v1/recommendations?date=`: only when the analysis says the ticker was picked; supplies the invalidation level and rule and "day N on the list", which the analysis payload does not carry.
 - `GET /api/v1/watchlist`: group membership.
 
 **Wireframe, desktop.**
@@ -833,9 +847,9 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 | ORCL  Oracle Corp   [semis] [software]        ^ Buy (day 1 on the list)   Score 78.4   Conf 71  |
 | Supertrend: ^ Up daily, ^ Up weekly, flipped 3 bars ago   [UUUU DDD UUUUUUUUUUUUUUUUUUUUUUUU]   |
 +----------------------------------------------------------------+-------------------------------+
-| Timeframe: (o) 1d ( ) 1w     [View as table]  [Reset overlays] | Factors (11)                  |
+| Timeframe: (o) 1d ( ) 1w     [View as table]  [Reset overlays] | Factors (12)                  |
 | Overlays: [x]Candles [x]Supertrend [ ]SMA 20 [ ]SMA 50 [ ]SMA 200  | Factor     Scr  Wt  Contrib|
-|           [ ]Fibonacci [ ]Support/Resistance [x]Invalidation       | Supertrend 100 23.4  +23.4 |
+|  [x]Clouds [ ]Fibonacci [ ]Support/Resistance [x]Invalidation      | Supertrend 100 23.4  +23.4 |
 | +------------------------------------------------------------+ | MACD        81 11.2   +9.1 |
 | |                                      invalidation 212.40 --| | ...                        |
 | |   candles + Supertrend line with flip markers (^ v)        | | Composite             +56.8 |
@@ -851,7 +865,7 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 | End-of-day data, as of 2026-11-13                              | (summary, quality, known at)|
 +----------------------------------------------------------------+-----------------------------+
 | Narrative (llm or template, 3 to 5 sentences)                                                  |
-| Key levels: Invalidation 212.40 | Next target 236.00 | Resist 229.50 236.00 | Support 215.10 ... |
+| Key levels: Invalidation 212.40 | Next target 236.00 | Resist 229.50 236.00 | Cloud 34/50 ... |   
 | Score history for ORCL   Date        Score  Band   Pick                                        |
 |                          2026-11-13  78.4   Buy    Pick: buy, day 1                            |
 |                          2026-11-12  66.0   Buy    Not picked                                  |
@@ -859,6 +873,8 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 | (i) Disclaimer, full text                                                                      |
 +------------------------------------------------------------------------------------------------+
 ```
+
+**Implementation notes (S5-T06).** The Summary block on Ticker shows the regime badge (`RegimeBadge`: word plus shape for Trending, Ranging, Transitional), the Event risk flag with the earnings distance ("Event risk: earnings in 3 trading days", from `days_to_earnings`) and, for a pick, the narrative with its source tag (the model name for LLM text, "Template" otherwise; `NarrativeSource`, shared with the PickCard). RegimePanel lists "Weights adjusted: ..." and the base versus adjusted weights table (rows whose weight moved are bold and read "(changed)" to screen readers). The Fundamentals panel lists the stored evidence reasons (`analysis.fundamentals.items`) and the earnings countdown ("Earnings in 3 trading days"). PickCards use the same RegimeBadge and the bare "Event risk" chip, because the Pick payload carries no earnings distance; the distance is on the Ticker screen. None of these values feeds scoring, ranking or selection. As built Sprint 9: the PickCard also shows the earnings line and distance (GD-024).
 
 **Phone layout.** Header block, ribbon, then the chart (full width, 4:3) with a compact overlay toggle row that scrolls horizontally, then a stack of DisclosureSections: Factors, Regime and adjustments, Fundamentals, Key levels, Narrative, Score history, each closed by default except Narrative and Key levels. Sub-panels (volume, MACD, RSI) are toggles, off by default on phone except volume.
 
@@ -877,8 +893,9 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 |---|---|
 | Loading | Header skeleton, chart Skeleton at its final height, rail skeleton rows. Disclaimer shown immediately. |
 | Empty: ticker not found | Title: "Ticker not found". Body: "BADSYM is not on the watchlist and has no stored analysis." Actions: "Go to Watchlist", "Back to Today". |
-| Empty: no analysis for the date | Title: "No analysis for 2026-11-13". Body: "This ticker was not scored on that date. It may have been excluded or added later." If excluded, the reason is shown: "Excluded: stale data." Chart still shows available bars. |
+| Empty: no analysis for the date | Title: "No analysis for 2026-11-13" (an excluded ticker shows "Not scored for 2026-11-13"). Body: "This ticker was not scored on that date. It may have been excluded or added later." If excluded, the reason is shown: "Excluded: stale data." Chart still shows available bars. |
 | Empty: no bars | Chart region: "No price history for this ticker." The rail shows what exists. |
+| Fundamentals unavailable | "No fundamentals for this ticker. Its weight was redistributed across the other factors." Until the analysis carries a fundamentals snapshot, the section shows the fundamentals factor score, quality and reasons, without a known-at date. |
 | Empty: not a pick | The header omits the side mark and shows the band and score only; text: "Not a published pick on this date." |
 | Error: analysis | ErrorState in the rail and header: "Could not load the analysis for ORCL", detail, Retry. Chart can still render if bars loaded. |
 | Error: bars | ErrorState inside the chart region at the chart's height: "Could not load price bars for ORCL", detail, Retry. The factor table can still render. |
@@ -938,6 +955,8 @@ Columns are sortable with the header buttons (`aria-sort`). Phone: rows become s
 - Row ticker link opens the Ticker screen at the same date.
 - Published picks are marked "Pick: buy" or "Pick: sell". Ranked rows are not otherwise highlighted.
 - A ticker excluded for stale or insufficient data is listed under Excluded with its reason, never scored and never silently dropped.
+
+**Implementation notes (S4-T05).** The rankings API has no relative volume or data quality field, so the Data column shows the row flags (for example "low liquidity") or "ok" and the RelV column is omitted until the API adds it. Ties keep the server rank order (the stable sort has no alphabetical second key). Per-ticker group editing and Remove are in a "Manage tickers" list under the table (and Remove beside each excluded ticker); there is no row menu or ConfirmDialog yet. The group and date controls are local state, not URL parameters, and rows load 50 at a time (maximum 200) with "Load more". **As built Sprint 9 (GD-023, GD-024):** the table has a sortable RelV column ("1.23x", "n/a" when null) from `relative_volume`, the Data column uses `data_quality` through DataQualityTag, and each row shows the company name. Remove and group delete ask through ConfirmDialog, actions confirm with a Toast, groups are created (slug and name) and deleted on the screen, and the group, date, sort and direction are URL query parameters. The empty state "Seed default list" calls `POST /api/v1/watchlist/seed` (token; a 409 shows its detail inline).
 
 **States.**
 
@@ -1028,6 +1047,8 @@ In the real UI the Outcome column shows a check shape with "Hit" and a cross sha
 | Stale | StaleBanner (kind `behind`): "Outcomes are computed after each run. The latest run is for 2026-11-12; outcomes shown are through that date." The caption "Outcomes through 2026-11-12" appears beside the title. |
 | Small sample | Statistic with `n` below 20: Badge "Small sample" next to the value and the sentence in the tooltip "Fewer than 20 samples. Treat this number as anecdotal." |
 
+As built (S6-T04): the screen has two tabs, "Picks and outcomes" and "Backtest (hypothetical)", built on a generic `Tabs` component (roving tabindex, arrow keys wrap, Home and End). State lives in the URL (`tab`, `horizon`, `from`, `to`, `side`, `band`, `config`, `offset`, `bt`). New components: `Tabs`, `StatTile` (n beside every figure, "Small sample" badge under 20, "n/a" at n = 0), `OutcomeBadge` (check, cross or bar glyph plus Hit, Miss or Pending), `BacktestLabel` (role note), `HistogramChart` (excess-return distribution as SVG bars with counts and a screen reader bins table), `EquityCurve` (solid strategy, dashed SPY), and `BacktestFigures` (BacktestStatTile, BacktestEquityCurve, BacktestBandTable: the only way backtest numbers are drawn, each carrying the word "hypothetical"). Every pick row uses one class and never a dimmed or loss style; the default order is newest first and "Worst picks first" is a toggle. The config filter options are derived from an unfiltered track-record query, so no API addition was needed. The empty state reads "No past picks yet" and the backtest empty state reads "No backtests yet". Paging is 25 rows with Previous and Next page buttons. Styles are in `ui/src/styles/trackrecord.css`.
+
 ### 9.5 Runs
 
 **Purpose.** Show run history with state, duration, and exclusions, and let the user start a run and watch its progress (US-011, US-018 as seen from the UI).
@@ -1067,7 +1088,7 @@ In the real UI the Outcome column shows a check shape with "Hit" and a cross sha
 Phone: rows become stacked cards (trade date and state first; duration, picks, excluded, and config behind "Details"). The "Run now" button is full width and at least 44 px tall.
 
 **Interactions.**
-- "Run now" requires the token. Without a token the token prompt appears. With a run in progress the button is disabled and the hint reads "A run is already in progress". A 409 response sets that state and shows the same hint.
+- "Run now" requires the token. Without a token the button stays enabled and pressing it shows an inline "API token needed" card (token field, "Save and run", and an "Open Settings" link); the token is kept in memory and never rendered. With a run in progress the button is disabled and the hint reads "A run is already in progress". A 409 response sets that state and shows the same hint.
 - After a successful trigger, the stepper appears and polls `GET /api/v1/runs/{id}` every 2 seconds. When the state becomes `published`, a Toast reads "Run published for 2026-11-14" and the table refetches in place. When it becomes `failed`, the failed row appears and the failed-run text below is shown.
 - Row click or Enter expands the run detail in place: exclusions list with reasons, timings per step if available, superseding run if any, config hash.
 - A rerun for the same date appears as a new row; the older row shows "Superseded by <id>". Both remain visible.
@@ -1147,13 +1168,15 @@ Phone: rows become stacked cards (trade date and state first; duration, picks, e
 | Empty: no token | Status line: "No token set. Read-only mode: you can view everything but cannot run, add, or remove." |
 | Empty: provider status unknown | Row text: "Unknown. No call has been recorded yet." with an outlined circle shape. |
 | Error: config | ErrorState inside the config section: "Could not load the scoring config", detail, Retry. |
-| Error: status | Providers section: "Status unavailable. The status service did not answer." with Retry. |
+| Error: status | Providers section: "Status unavailable. The status service did not answer." with Retry. The section reads `GET /api/v1/status`, with a skeleton while loading (S9). |
 | Error: token rejected | Shown after a write action fails: "The token was not accepted. Check it and try again." The field keeps its text. |
 | Stale | In the providers section, data freshness row in `--warn` with a triangle: "Latest bar 2026-11-12. The latest completed session is 2026-11-13. Data is one session behind." If the config shown differs from the config hash of the run on Today: "The active config changed after the latest run. Today shows results from config sha256:1a2b...; the active config is sha256:3f9a... Results update after the next run." |
 
 ### 9.7 Demo (only when SUPERTRENDS_DEMO=1)
 
 The `/demo` route lists every product function with a link to the screen that shows it and its live PASS or FAIL status. The DemoBanner ("DEMO DATA: synthetic prices, not real markets") appears on every route in demo mode and on no route otherwise. The demo tour uses the same components and states as the screens above and adds no visual styles of its own.
+
+As built (S4-T09): a "Demo" link follows the five primary nav links, only in demo mode; outside demo mode `/demo` is the not-found screen. The page (h1 "Demo tour") shows a count line ("11 functions: 6 PASS, 0 FAIL, 5 SKIP.") and the check time, then a table named "Demo matrix" with Function, Status, Shown on, Detail, and Sprint. Status is a word plus a Glyph shape (PASS circle, FAIL warn, SKIP bar) so it never relies on color; `ui/src/styles/demo.css` only colors those marks with existing tokens. Rows checked by later sprints show SKIP; the screens row shows SKIP here because Playwright checks it in `make demo-verify`. States: L skeleton row, X ErrorState with Retry, D table; the short disclaimer closes the page.
 
 ---
 

@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Flux manifest validation (S8-T04, ARCHITECTURE section 10.6 and 10.7, ADR-115): build both Flux
+# overlays and the External Secrets component with kustomize and check the output with
+# kubeconform -strict against the Kubernetes and Flux CRD schemas (`make flux-validate`), then run
+# the Flux manifest unit tests with kustomize on the PATH. Tools are pinned by version and
+# verified by SHA-256. Actions are pinned by SHA. No cluster credentials.
+name: flux-validate
+
+on:
+  pull_request:
+    paths:
+      - "deploy/flux/**"
+      - "scripts/flux-validate.sh"
+      - "tests/unit/test_flux_manifests.py"
+      - ".github/workflows/flux-validate.yml"
+  push:
+    branches: [develop, staging]
+    paths:
+      - "deploy/flux/**"
+      - "scripts/flux-validate.sh"
+      - "tests/unit/test_flux_manifests.py"
+      - ".github/workflows/flux-validate.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flux-validate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.5"
+  KUSTOMIZE_VERSION: "5.8.3"
+  KUSTOMIZE_SHA256: cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61   # linux_amd64
+  KUBECONFORM_VERSION: "0.8.0"
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883   # linux-amd64
+
+jobs:
+  flux-validate:
+    name: flux-validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Install kustomize and kubeconform (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/kustomize.tgz" \
+            "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_amd64.tar.gz"
+          echo "${KUSTOMIZE_SHA256}  $RUNNER_TEMP/kustomize.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/kustomize.tgz" -C "$RUNNER_TEMP/bin" kustomize
+          curl -fsSL -o "$RUNNER_TEMP/kubeconform.tgz" \
+            "https://github.com/yannh/kubeconform/releases/download/v${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  $RUNNER_TEMP/kubeconform.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/kubeconform.tgz" -C "$RUNNER_TEMP/bin" kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Build both overlays and validate against the Flux CRD schemas
+        run: make flux-validate
+      - run: uv sync --locked
+      - name: Flux manifest unit tests (kustomize on the PATH, schema test enabled)
+        env:
+          FLUX_SCHEMA_TEST: "1"
+        run: uv run pytest tests/unit/test_flux_manifests.py -q -p no:cacheprovider

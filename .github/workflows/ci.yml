@@ -1,0 +1,448 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Pull request and branch CI (ARCHITECTURE section 10). Uses pull_request, never
+# pull_request_target; fork PRs get a read-only token and no secrets. Actions are pinned by SHA.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [develop, staging, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.5"
+  FORCE_COLOR: "1"
+  HYPOTHESIS_PROFILE: ci
+
+jobs:
+  lint-and-typecheck:
+    # The display name is the check context that branch protection requires.
+    name: ci / lint-and-typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: make setup (clean clone)
+        run: make setup
+      - name: make build
+        run: make build
+      - name: make check
+        run: make check
+      - name: SPDX headers
+        run: ./scripts/check-spdx.sh
+      - name: shellcheck
+        run: shellcheck scripts/*.sh .agent/skills/*/run.sh
+      - name: OpenAPI drift
+        # docs/openapi.json must equal what the app generates (ADR-073).
+        run: |
+          uv run supertrends config export-openapi --output /tmp/openapi.json
+          diff -u docs/openapi.json /tmp/openapi.json
+      - name: scoring.version bump (FR-331)
+        # Fails when config/scoring.yaml changed in content without a scoring.version bump.
+        run: uv run python scripts/check_scoring_version.py --base-ref origin/develop
+      - name: Validate fixtures
+        run: ./scripts/validate-fixtures.sh
+      - name: Dependency licenses
+        run: ./scripts/gen-third-party-licenses.sh
+      - name: pip-audit
+        # Audits the locked dependencies; the project itself is not on PyPI.
+        run: |
+          uv export --locked --no-emit-project --quiet -o "$RUNNER_TEMP/requirements.txt"
+          uv run --locked pip-audit --strict --disable-pip --progress-spinner off \
+            -r "$RUNNER_TEMP/requirements.txt"
+      - name: npm audit
+        run: npm --prefix ui audit --audit-level=high
+      - name: npm audit (Pi package, GD-033)
+        run: npm audit --audit-level=high --prefix integrations/pi
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --no-banner --redact
+
+  unit-tests:
+    name: ci / unit-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: uv sync --locked
+      - run: npm --prefix ui ci
+      - run: npm --prefix ui run build
+      - run: npm --prefix integrations/pi ci
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2   # the chart render tests (tests/unit/test_chart.py) need helm
+      - name: Prove the network-less namespace (GD-003)
+        # OS-level block, not only pytest-socket: the test step runs in a new network namespace
+        # (sudo unshare --net) that has a loopback interface and no route out, then drops back
+        # to the runner user so uv's environment and file ownership are unchanged. Root is only
+        # needed to create the namespace; GitHub-hosted runners have passwordless sudo. sudo
+        # resets PATH to secure_path, so the test step passes the runner PATH (with uv) through env.
+        run: |
+          sudo -E unshare --net sh -c 'ip link set lo up && exec runuser -u "$SUDO_USER" -p -- python3 - <<PY
+          import socket
+          server = socket.socket()
+          server.bind(("127.0.0.1", 0))
+          server.listen()
+          socket.create_connection(server.getsockname(), timeout=3).close()
+          try:
+              socket.create_connection(("1.1.1.1", 443), timeout=5).close()
+          except OSError:
+              print("outbound blocked, loopback open")
+          else:
+              raise SystemExit("outbound network is still open")
+          PY'
+      - name: make test (no network namespace)
+        run: sudo -E env "PATH=$PATH" unshare --net sh -c 'ip link set lo up && exec runuser -u "$SUDO_USER" -p -- make test'
+
+  kind-e2e:
+    # Real image, kind cluster, chart install with the kind profile, Helm tests, smoke suite.
+    # Sprint 3 part 2 adds the run trigger and the recommendations checks.
+    name: ci / kind-e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SUPERTRENDS_HOST_PORT: "18080"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.2
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          install_only: true
+          version: v0.33.0
+      - name: Install kubeconform (pinned, checksum verified)
+        run: |
+          curl -fsSL -o /tmp/kubeconform.tgz \
+            https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  /tmp/kubeconform.tgz" | sha256sum -c -
+          mkdir -p /tmp/kubeconform-bin
+          tar -xzf /tmp/kubeconform.tgz -C /tmp/kubeconform-bin kubeconform
+          sudo install /tmp/kubeconform-bin/kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+      - name: Lint, template, and kubeconform every chart profile
+        run: make helm-lint
+      - name: Build the image
+        run: make image
+      - name: Create the kind cluster
+        run: make kind-up
+      - name: Load the image into kind
+        run: make kind-load
+      - name: Install the chart (kind profile)
+        run: make helm-install
+      - name: Helm tests
+        run: make helm-test
+      - name: Smoke suite against the cluster
+        run: |
+          uv sync --locked
+          make smoke
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Today first meaningful paint against the kind install (NFR-003, TS-UI-039)
+        run: |
+          npm --prefix ui ci
+          (cd ui && npx playwright install --with-deps chromium)
+          make e2e E2E_ARGS=perf.spec.ts
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl --context "kind-supertrends" get all,pvc,events -A || true
+          kubectl --context "kind-supertrends" -n supertrends describe pods || true
+          kubectl --context "kind-supertrends" -n supertrends logs --all-containers --prefix -l app.kubernetes.io/instance=supertrends --tail=200 || true
+      - name: Delete the kind cluster
+        if: always()
+        run: make kind-down
+
+  demo:
+    # make demo then make demo-verify on every PR from Sprint 3 (ARCHITECTURE section 10, Demo
+    # mode): synthetic data, no API key, no cluster. demo-verify also drives the UI with Playwright
+    # (one screenshot per screen); demo-report/ is uploaded either way.
+    name: ci / demo
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build, start, and seed the demo
+        run: |
+          start=$(date +%s)
+          make demo
+          echo "make demo took $(( $(date +%s) - start ))s"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install the UI dependencies and the Playwright browser
+        run: |
+          npm --prefix ui ci
+          npx --prefix ui playwright install --with-deps chromium
+      - name: Verify the demo matrix and take one screenshot per screen
+        run: |
+          uv sync --locked
+          make demo-verify
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: demo-report
+          path: demo-report/
+          if-no-files-found: ignore
+      - name: Diagnostics
+        if: failure()
+        run: docker compose -f deploy/compose/docker-compose.demo.yml logs --tail=200 || true
+      - name: Stop the demo
+        if: always()
+        run: make demo-down
+
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # Postgres so integration tests count toward coverage (DB-backed trackrecord code, S6-T01).
+    services:
+      postgres:
+        image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+        env:
+          POSTGRES_USER: supertrends
+          POSTGRES_PASSWORD: supertrends
+          POSTGRES_DB: supertrends
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U supertrends -d supertrends"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SUPERTRENDS_IT_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@localhost:5432/supertrends
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Install pg_dump 17 (matches the Postgres 17 service; backup round trip, S6-T06)
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: uv sync --locked
+      - run: npm --prefix ui ci
+      - run: npm --prefix integrations/pi ci
+      - run: make coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            coverage.xml
+            ui/coverage/coverage-summary.json
+            integrations/pi/coverage/coverage-summary.json
+          retention-days: 14
+
+  observability:
+    name: ci / observability
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: promtool and Grafana import (make obs-check)
+        run: make obs-check
+
+  integration-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+        env:
+          POSTGRES_USER: supertrends
+          POSTGRES_PASSWORD: supertrends
+          POSTGRES_DB: supertrends
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U supertrends -d supertrends"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      SUPERTRENDS_IT_DATABASE_URL: postgresql+psycopg://supertrends:supertrends@localhost:5432/supertrends
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - name: Install pg_dump 17 (matches the Postgres 17 service; backup round trip, S6-T06)
+        run: |
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: uv sync --locked
+      - run: uv run pytest tests/integration -q
+
+  e2e-tests:
+    # Playwright stories against `make up` with the fixture provider (S4-T08, TEST_PLAN section 4).
+    # Screenshots and traces of failed tests are uploaded as the e2e-results artifact.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Same pin as docker-compose.demo.yml: the US-001 story asserts exact picks, which moved
+      # with the calendar when the fixture ended at the last completed session (GD-045).
+      SUPERTRENDS_FIXTURE_END_DATE: "2026-12-01"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - run: uv sync --locked
+      - run: npm --prefix ui ci
+      - name: Install the Playwright browser
+        working-directory: ui
+        run: npx playwright install --with-deps chromium
+      - name: Playwright against the built UI with a mocked API
+        run: npm --prefix ui run e2e:mocked
+      - name: Build the image and start the stack
+        # The demo-matrix watchlist: the latest run has 3 buys and 2 sells by construction, so
+        # the US-001 story asserts exact counts (TS-DEP-036, GATE_DEBT GD-025).
+        run: |
+          make image
+          SUPERTRENDS_WATCHLIST_SEED=config/watchlist.demo.yaml make up
+      - name: Playwright stories
+        run: E2E_EXPECT_DEMO_CASES=1 make e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: e2e-results
+          path: |
+            ui/test-results/
+            ui/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Diagnostics
+        if: failure()
+        run: docker compose -f deploy/compose/docker-compose.local.yml logs --tail=200 || true
+      - name: Stop the stack
+        if: always()
+        run: make down
+
+  build-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build args
+        id: meta
+        run: |
+          {
+            echo "version=$(tr -d '[:space:]' < VERSION)"
+            echo "commit=$(git rev-parse --short HEAD)"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          } >> "$GITHUB_OUTPUT"
+      - name: Build linux/amd64 and linux/arm64 (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: false
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ steps.meta.outputs.commit }}
+            CREATED=${{ steps.meta.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Load linux/amd64 for container tests
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ghcr.io/mohnishbasha/stokeai-supertrends:${{ steps.meta.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.version }}
+            COMMIT=${{ steps.meta.outputs.commit }}
+            CREATED=${{ steps.meta.outputs.created }}
+          cache-from: type=gha
+      - name: Container hardening and Compose loop
+        env:
+          SUPERTRENDS_IT_IMAGE: ghcr.io/mohnishbasha/stokeai-supertrends:${{ steps.meta.outputs.version }}
+        run: |
+          uv sync --locked
+          uv run pytest tests/integration/test_image.py -q
+
+  changelog:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: type:feature and type:bug PRs must update CHANGELOG.md
+        env:
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ ",$LABELS," == *",type:feature,"* || ",$LABELS," == *",type:bug,"* ]]; then
+            if ! git diff --name-only "$BASE_SHA" HEAD | grep -qx CHANGELOG.md; then
+              echo "x This PR is labeled type:feature or type:bug but does not touch CHANGELOG.md"
+              exit 1
+            fi
+          fi
+          echo "ok changelog rule satisfied"

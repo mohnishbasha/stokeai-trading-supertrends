@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-352",
+        "object": "chat.completion",
+        "created": 1796020560,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The EV27 stock is currently in a bearish state, as indicated by the daily Supertrend being down and flipped 3 bars ago. The largest contributors to this bearish trend are the Supertrend (-9.8 points) and the Ripster EMA clouds (-6.5 points), which both suggest a downward trend. The largest opposing factor is the support and resistance, which suggests that the stock is currently trading near support and resistance levels, with room above versus below being 2.87 to 1."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 565,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 107,
+          "total_tokens": 672
+        }
+      }
+    }
+  ]
+}

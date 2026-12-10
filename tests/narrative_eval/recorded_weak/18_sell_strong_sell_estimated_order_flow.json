@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-492",
+        "object": "chat.completion",
+        "created": 1796020700,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down this justification for the EV17 2023-01-12 side sell. The user provided all the evidence, so I need to use only the facts and numbers given. \n\nFirst, the daily Supertrend is down, flipped 76 bars ago, and weekly down. The Supertrend line is at 120.46. Then, the close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 120.46 on a daily close above the Supertrend line. The next target is 109.20. Flags include degraded_data and estimated_order_flow. Contributions are supertrend -23, ripster -13, macd -9.5, etc. The largest in direction is the Supertrend and Ripster, each with their respective points. The largest opposing factor is the support and resistance, which are +4.1 points. \n\nI need to structure this into three"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 594,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 814
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-360",
+        "object": "chat.completion",
+        "created": 1796020702,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell on EV17 with specific details. First, I need to make sure I use only the facts and numbers provided. The user mentioned the display score, band, confidence, and other parameters.\n\nStarting with the daily Supertrend down and the flipped 76 bars ago. That's a key point. Then the weekly down and the Supertrend line at 120.46. The close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 120.46 on a daily close above the Supertrend line. The next target is 109.20, and the flags are degraded_data and estimated_order_flow.\n\nI need to structure this into three parts: daily Supertrend, contributions, and invalidation. Contributions are the Supertrend, Ripster, and MACD. The invalidation is the 34/50 cloud. Then the largest opposing factor is"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 594,
+          "prompt_tokens_details": {
+            "cached_tokens": 593
+          },
+          "completion_tokens": 220,
+          "total_tokens": 814
+        }
+      }
+    }
+  ]
+}

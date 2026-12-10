@@ -1,0 +1,4902 @@
+{
+  "components": {
+    "schemas": {
+      "ActiveRun": {
+        "description": "The run currently queued or executing; `state` is the current step.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade_date",
+          "state"
+        ],
+        "title": "ActiveRun",
+        "type": "object"
+      },
+      "AddItemRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /watchlist/items.",
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "symbol": {
+            "description": "^[A-Z][A-Z0-9.\\-]{0,9}$",
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol"
+        ],
+        "title": "AddItemRequest",
+        "type": "object"
+      },
+      "AlsoQualified": {
+        "description": "A ticker that qualified but duplicates a pick (ADR-007 correlation limit).",
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "correlation": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation"
+          },
+          "display_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Score"
+          },
+          "duplicates": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duplicates"
+          },
+          "side": {
+            "title": "Side",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "side"
+        ],
+        "title": "AlsoQualified",
+        "type": "object"
+      },
+      "AnalysisResponse": {
+        "description": "Full factor breakdown of one ticker in one run (FR-803).",
+        "properties": {
+          "adjustments": {
+            "items": {},
+            "title": "Adjustments",
+            "type": "array"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "composite": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Composite"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ConfigRef"
+          },
+          "data_quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Quality"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "days_to_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Earnings"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "display_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Score"
+          },
+          "event_risk": {
+            "title": "Event Risk",
+            "type": "boolean"
+          },
+          "exclusion_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclusion Reason"
+          },
+          "expected_1d_move": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected 1D Move"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/FactorOut"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "flags": {
+            "items": {},
+            "title": "Flags",
+            "type": "array"
+          },
+          "fundamentals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FundamentalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "market_regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Regime"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "narrative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NarrativeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "picked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickedRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
+          "ripster": {
+            "$ref": "#/components/schemas/RipsterBlock"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "supertrend": {
+            "$ref": "#/components/schemas/SupertrendBlock"
+          },
+          "thresholds": {
+            "$ref": "#/components/schemas/Thresholds"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "name",
+          "date",
+          "run_id",
+          "market_regime",
+          "config",
+          "status",
+          "exclusion_reason",
+          "data_quality",
+          "display_score",
+          "band",
+          "confidence",
+          "composite",
+          "regime",
+          "candidate",
+          "thresholds",
+          "factors",
+          "adjustments",
+          "flags",
+          "event_risk",
+          "days_to_earnings",
+          "fundamentals",
+          "supertrend",
+          "ripster",
+          "expected_1d_move",
+          "picked",
+          "narrative",
+          "ribbon",
+          "disclaimer"
+        ],
+        "title": "AnalysisResponse",
+        "type": "object"
+      },
+      "BacktestDetailResponse": {
+        "description": "`GET /api/v1/backtests/{id}`. Always hypothetical.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/ConfigRef"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "equity_curve": {
+            "items": {
+              "$ref": "#/components/schemas/EquityPointOut"
+            },
+            "title": "Equity Curve",
+            "type": "array"
+          },
+          "from_date": {
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "hypothetical": {
+            "const": true,
+            "default": true,
+            "title": "Hypothetical",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "picks_count": {
+            "title": "Picks Count",
+            "type": "integer"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          },
+          "to_date": {
+            "format": "date",
+            "title": "To Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_date",
+          "to_date",
+          "config",
+          "state",
+          "stats",
+          "equity_curve",
+          "picks_count",
+          "label",
+          "disclaimer"
+        ],
+        "title": "BacktestDetailResponse",
+        "type": "object"
+      },
+      "BacktestListItem": {
+        "description": "A backtest run in the list.",
+        "properties": {
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "from_date": {
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "tickers": {
+            "title": "Tickers",
+            "type": "integer"
+          },
+          "to_date": {
+            "format": "date",
+            "title": "To Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "from_date",
+          "to_date",
+          "config_hash",
+          "state",
+          "created_at",
+          "finished_at",
+          "tickers"
+        ],
+        "title": "BacktestListItem",
+        "type": "object"
+      },
+      "BacktestListResponse": {
+        "description": "`GET /api/v1/backtests`. Always hypothetical.",
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "hypothetical": {
+            "const": true,
+            "default": true,
+            "title": "Hypothetical",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BacktestListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "label",
+          "disclaimer"
+        ],
+        "title": "BacktestListResponse",
+        "type": "object"
+      },
+      "BarOut": {
+        "description": "One OHLCV bar. `t` is a date (1d, 1w) or a UTC timestamp (5m).",
+        "properties": {
+          "c": {
+            "title": "C",
+            "type": "number"
+          },
+          "h": {
+            "title": "H",
+            "type": "number"
+          },
+          "l": {
+            "title": "L",
+            "type": "number"
+          },
+          "o": {
+            "title": "O",
+            "type": "number"
+          },
+          "t": {
+            "title": "T",
+            "type": "string"
+          },
+          "v": {
+            "title": "V",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "t",
+          "o",
+          "h",
+          "l",
+          "c",
+          "v"
+        ],
+        "title": "BarOut",
+        "type": "object"
+      },
+      "BarsResponse": {
+        "description": "Bars and chart overlays for a ticker (FR-804, ARCHITECTURE 6.1).\n\nEvery overlay key is always present (an empty list when there is nothing to draw). Time series\npoints carry `t` plus value fields; `fibonacci`, `support` and `resistance` are the levels as\nof the last bar and carry no `t`. Overlays are presentation only and never feed a score.",
+        "properties": {
+          "bars": {
+            "items": {
+              "$ref": "#/components/schemas/BarOut"
+            },
+            "title": "Bars",
+            "type": "array"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "overlays": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "title": "Overlays",
+            "type": "object"
+          },
+          "tf": {
+            "enum": [
+              "1d",
+              "1w",
+              "5m"
+            ],
+            "title": "Tf",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "required": [
+          "ticker",
+          "tf",
+          "from",
+          "to",
+          "bars",
+          "overlays"
+        ],
+        "title": "BarsResponse",
+        "type": "object"
+      },
+      "ConfigRef": {
+        "description": "The scoring config a run used. `version` is null when it is not the active config.",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version",
+          "hash"
+        ],
+        "title": "ConfigRef",
+        "type": "object"
+      },
+      "ConfigResponse": {
+        "description": "The active scoring config.",
+        "properties": {
+          "document": {
+            "additionalProperties": true,
+            "title": "Document",
+            "type": "object"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "loaded_at": {
+            "format": "date-time",
+            "title": "Loaded At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "hash",
+          "document",
+          "loaded_at"
+        ],
+        "title": "ConfigResponse",
+        "type": "object"
+      },
+      "ConfigVersionResponse": {
+        "description": "A stored scoring config, looked up by the hash a run or recommendation recorded.",
+        "properties": {
+          "document": {
+            "additionalProperties": true,
+            "title": "Document",
+            "type": "object"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "hash",
+          "document",
+          "first_seen_at"
+        ],
+        "title": "ConfigVersionResponse",
+        "type": "object"
+      },
+      "CreateGroupRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /watchlist/groups.",
+        "properties": {
+          "name": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "CreateGroupRequest",
+        "type": "object"
+      },
+      "DataFreshness": {
+        "description": "Freshness facts the StaleBanner reads (DESIGN.md).",
+        "properties": {
+          "latest_bar_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Bar Date"
+          },
+          "seconds_since_session_close": {
+            "title": "Seconds Since Session Close",
+            "type": "integer"
+          },
+          "stale_tickers": {
+            "title": "Stale Tickers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "latest_bar_date",
+          "stale_tickers",
+          "seconds_since_session_close"
+        ],
+        "title": "DataFreshness",
+        "type": "object"
+      },
+      "DemoFunction": {
+        "description": "One row of the demo matrix with its live status.",
+        "properties": {
+          "detail": {
+            "description": "What was checked, or why it failed or was skipped.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "function": {
+            "title": "Function",
+            "type": "string"
+          },
+          "screen": {
+            "description": "The UI route that shows the function, such as /runs.",
+            "title": "Screen",
+            "type": "string"
+          },
+          "sprint": {
+            "description": "The sprint that adds the function's check.",
+            "title": "Sprint",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "SKIP"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function",
+          "sprint",
+          "screen",
+          "status",
+          "detail"
+        ],
+        "title": "DemoFunction",
+        "type": "object"
+      },
+      "DemoResponse": {
+        "description": "Demo mode is on: the banner copy and the demo matrix, checked read-only.",
+        "properties": {
+          "banner": {
+            "title": "Banner",
+            "type": "string"
+          },
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "functions": {
+            "items": {
+              "$ref": "#/components/schemas/DemoFunction"
+            },
+            "title": "Functions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "banner",
+          "checked_at",
+          "functions"
+        ],
+        "title": "DemoResponse",
+        "type": "object"
+      },
+      "Distribution": {
+        "description": "Excess-return histogram of one side and horizon (same filters as `stats`).",
+        "properties": {
+          "bins": {
+            "items": {
+              "$ref": "#/components/schemas/HistogramBinOut"
+            },
+            "title": "Bins",
+            "type": "array"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "horizon_days",
+          "bins"
+        ],
+        "title": "Distribution",
+        "type": "object"
+      },
+      "EquityPointOut": {
+        "description": "One point of the hypothetical equity curve.",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "number"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "strategy": {
+            "title": "Strategy",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "strategy",
+          "benchmark"
+        ],
+        "title": "EquityPointOut",
+        "type": "object"
+      },
+      "Excluded": {
+        "description": "A ticker left out of the run and why.",
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "reason"
+        ],
+        "title": "Excluded",
+        "type": "object"
+      },
+      "FactorOut": {
+        "description": "One factor's score and its stated reasons.",
+        "properties": {
+          "base_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Weight"
+          },
+          "contribution": {
+            "title": "Contribution",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight"
+          }
+        },
+        "required": [
+          "id",
+          "score",
+          "base_weight",
+          "weight",
+          "contribution",
+          "quality",
+          "reasons"
+        ],
+        "title": "FactorOut",
+        "type": "object"
+      },
+      "FundamentalItem": {
+        "description": "One stored fundamentals evidence item (a named sub-score with its reason).",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "name",
+          "value",
+          "unit",
+          "reason"
+        ],
+        "title": "FundamentalItem",
+        "type": "object"
+      },
+      "FundamentalsOut": {
+        "description": "The fundamentals factor as scored: score, quality and its evidence items (S5-T06).",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FundamentalItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quality": {
+            "title": "Quality",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "score",
+          "quality",
+          "items"
+        ],
+        "title": "FundamentalsOut",
+        "type": "object"
+      },
+      "GroupResponse": {
+        "description": "A watchlist group.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Symbols",
+            "type": "array"
+          }
+        },
+        "required": [
+          "slug",
+          "name",
+          "position",
+          "symbols"
+        ],
+        "title": "GroupResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistogramBinOut": {
+        "description": "Excess-return bin `[from_pct, to_pct)` in percent; a null edge is open ended.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "from_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Pct"
+          },
+          "to_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Pct"
+          }
+        },
+        "required": [
+          "from_pct",
+          "to_pct",
+          "count"
+        ],
+        "title": "HistogramBinOut",
+        "type": "object"
+      },
+      "HistoryPickOut": {
+        "description": "A day the ticker was a published pick; a horizon not yet measured is null.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "entry_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Price"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrackRecordOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "side",
+          "rank",
+          "recommendation_id",
+          "entry_price",
+          "outcomes"
+        ],
+        "title": "HistoryPickOut",
+        "type": "object"
+      },
+      "HistoryScoreOut": {
+        "description": "One day of a ticker's score; an excluded day has a null score, band and confidence.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "display_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Score"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scored",
+              "excluded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "run_id",
+          "display_score",
+          "band",
+          "confidence",
+          "regime",
+          "status"
+        ],
+        "title": "HistoryScoreOut",
+        "type": "object"
+      },
+      "Invalidation": {
+        "description": "The level that invalidates the pick and the rule.",
+        "properties": {
+          "level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "rule": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule"
+          }
+        },
+        "title": "Invalidation",
+        "type": "object"
+      },
+      "ItemResponse": {
+        "description": "A watchlist item.",
+        "properties": {
+          "added_at": {
+            "format": "date-time",
+            "title": "Added At",
+            "type": "string"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "resolution": {
+            "title": "Resolution",
+            "type": "string"
+          },
+          "resolution_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Reason"
+          },
+          "scored": {
+            "title": "Scored",
+            "type": "boolean"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "name",
+          "type",
+          "scored",
+          "resolution",
+          "resolution_reason",
+          "added_at",
+          "groups"
+        ],
+        "title": "ItemResponse",
+        "type": "object"
+      },
+      "LicenseOut": {
+        "description": "The license notice (ADR-016).",
+        "properties": {
+          "notice": {
+            "title": "Notice",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "spdx": {
+            "title": "Spdx",
+            "type": "string"
+          }
+        },
+        "required": [
+          "notice",
+          "spdx",
+          "source_url"
+        ],
+        "title": "LicenseOut",
+        "type": "object"
+      },
+      "LlmHealth": {
+        "description": "The narrative provider. `template_fallback_last_run` is the template share (0..1).",
+        "properties": {
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unconfigured",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "template_fallback_last_run": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Fallback Last Run"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "status"
+        ],
+        "title": "LlmHealth",
+        "type": "object"
+      },
+      "MarketClosedResponse": {
+        "description": "No session to run today (200).",
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "null"
+          },
+          "state": {
+            "const": "market_closed",
+            "default": "market_closed",
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "MarketClosedResponse",
+        "type": "object"
+      },
+      "NarrativeCounts": {
+        "description": "Narratives by source.",
+        "properties": {
+          "llm": {
+            "default": 0,
+            "title": "Llm",
+            "type": "integer"
+          },
+          "template": {
+            "default": 0,
+            "title": "Template",
+            "type": "integer"
+          }
+        },
+        "title": "NarrativeCounts",
+        "type": "object"
+      },
+      "NarrativeOut": {
+        "description": "Stored narrative text and provenance.",
+        "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "source"
+        ],
+        "title": "NarrativeOut",
+        "type": "object"
+      },
+      "NearestMiss": {
+        "description": "The closest ticker to a threshold when a side has no pick.",
+        "properties": {
+          "display_score": {
+            "title": "Display Score",
+            "type": "number"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "display_score",
+          "reason"
+        ],
+        "title": "NearestMiss",
+        "type": "object"
+      },
+      "NearestMisses": {
+        "description": "Nearest miss per side.",
+        "properties": {
+          "buy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearestMiss"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sell": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NearestMiss"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "NearestMisses",
+        "type": "object"
+      },
+      "Pick": {
+        "description": "A published pick (FR-801).\n\n`name` is the company or fund name, `event_risk` is true when earnings fall inside the\nevent window, `days_to_earnings` is the trading-day distance the run scored with and\n`earnings_date` the next known earnings date on or after the trade date (GD-024).",
+        "properties": {
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "days_on_list": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days On List"
+          },
+          "days_to_earnings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days To Earnings"
+          },
+          "display_score": {
+            "title": "Display Score",
+            "type": "number"
+          },
+          "earnings_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Earnings Date"
+          },
+          "entry_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Date"
+          },
+          "entry_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Price"
+          },
+          "event_risk": {
+            "default": false,
+            "title": "Event Risk",
+            "type": "boolean"
+          },
+          "expected_1d_move": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected 1D Move"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "invalidation": {
+            "$ref": "#/components/schemas/Invalidation"
+          },
+          "levels": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Levels"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "narrative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NarrativeOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Regime"
+          },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "supertrend": {
+            "$ref": "#/components/schemas/SupertrendBlock"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "top_factors": {
+            "items": {
+              "$ref": "#/components/schemas/TopFactor"
+            },
+            "title": "Top Factors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recommendation_id",
+          "side",
+          "rank",
+          "ticker",
+          "display_score",
+          "band",
+          "confidence",
+          "supertrend",
+          "invalidation",
+          "top_factors",
+          "ribbon",
+          "flags"
+        ],
+        "title": "Pick",
+        "type": "object"
+      },
+      "PickedRef": {
+        "description": "The pick the ticker became in this run.",
+        "properties": {
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          }
+        },
+        "required": [
+          "side",
+          "rank",
+          "recommendation_id"
+        ],
+        "title": "PickedRef",
+        "type": "object"
+      },
+      "ProviderHealth": {
+        "description": "One data provider: health and the last successful call (never a secret).",
+        "properties": {
+          "capabilities": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "boolean"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capabilities"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded",
+              "unconfigured",
+              "unreachable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "title": "ProviderHealth",
+        "type": "object"
+      },
+      "ProvidersOut": {
+        "description": "Market and fundamentals providers.",
+        "properties": {
+          "fundamentals": {
+            "$ref": "#/components/schemas/ProviderHealth"
+          },
+          "market": {
+            "$ref": "#/components/schemas/ProviderHealth"
+          }
+        },
+        "required": [
+          "market",
+          "fundamentals"
+        ],
+        "title": "ProvidersOut",
+        "type": "object"
+      },
+      "RankingItem": {
+        "description": "One ranked ticker. `ribbon` is the last 60 daily Supertrend directions (U or D), or empty.\n\n`relative_volume` is the session volume over its 20-day average and `data_quality` the\nticker's bar quality in the run (`ok`, `degraded`, ...); `name` is the company or fund name.",
+        "properties": {
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "bars_since_flip": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bars Since Flip"
+          },
+          "candidate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate"
+          },
+          "composite": {
+            "title": "Composite",
+            "type": "number"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "data_quality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Quality"
+          },
+          "display_score": {
+            "title": "Display Score",
+            "type": "number"
+          },
+          "flags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flags",
+            "type": "array"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "picked": {
+            "anyOf": [
+              {
+                "enum": [
+                  "buy",
+                  "sell",
+                  "also_qualified"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Picked"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "regime": {
+            "title": "Regime",
+            "type": "string"
+          },
+          "relative_volume": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Volume"
+          },
+          "ribbon": {
+            "title": "Ribbon",
+            "type": "string"
+          },
+          "st_dir_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "St Dir D"
+          },
+          "st_dir_w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "St Dir W"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "ticker",
+          "display_score",
+          "band",
+          "confidence",
+          "composite",
+          "regime",
+          "st_dir_d",
+          "st_dir_w",
+          "bars_since_flip",
+          "candidate",
+          "flags",
+          "groups",
+          "picked",
+          "ribbon"
+        ],
+        "title": "RankingItem",
+        "type": "object"
+      },
+      "RankingsResponse": {
+        "description": "A page of the run's ranking, with data-quality exclusions.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/Excluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RankingItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "run_id",
+          "total",
+          "limit",
+          "offset",
+          "items",
+          "excluded",
+          "disclaimer"
+        ],
+        "title": "RankingsResponse",
+        "type": "object"
+      },
+      "RecommendationsResponse": {
+        "description": "Picks of one trade date (`GET /recommendations/latest` and `GET /recommendations`).",
+        "properties": {
+          "also_qualified": {
+            "items": {
+              "$ref": "#/components/schemas/AlsoQualified"
+            },
+            "title": "Also Qualified",
+            "type": "array"
+          },
+          "buys": {
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "title": "Buys",
+            "type": "array"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ConfigRef"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/Excluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "market_regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Regime"
+          },
+          "nearest_miss": {
+            "$ref": "#/components/schemas/NearestMisses"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sells": {
+            "items": {
+              "$ref": "#/components/schemas/Pick"
+            },
+            "title": "Sells",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SummaryCounts"
+          },
+          "superseded_runs": {
+            "items": {
+              "$ref": "#/components/schemas/SupersededOut"
+            },
+            "title": "Superseded Runs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "run_id",
+          "published_at",
+          "market_regime",
+          "config",
+          "buys",
+          "sells",
+          "also_qualified",
+          "nearest_miss",
+          "excluded",
+          "summary",
+          "superseded_runs",
+          "disclaimer"
+        ],
+        "title": "RecommendationsResponse",
+        "type": "object"
+      },
+      "RipsterBlock": {
+        "description": "Ripster EMA cloud state (Factor 12).",
+        "properties": {
+          "bars_since_stack_flip": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bars Since Stack Flip"
+          },
+          "bias": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bias"
+          },
+          "c2_dir": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C2 Dir"
+          },
+          "c3_bot": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C3 Bot"
+          },
+          "c3_dir": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C3 Dir"
+          },
+          "c3_top": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "C3 Top"
+          },
+          "dir_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dir W"
+          },
+          "stack": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stack"
+          }
+        },
+        "title": "RipsterBlock",
+        "type": "object"
+      },
+      "RunDetail": {
+        "description": "One run with its state history.",
+        "properties": {
+          "code_version": {
+            "title": "Code Version",
+            "type": "string"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Detail"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "market_regime": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Regime"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/RunSummaryOut"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "transitions": {
+            "items": {
+              "$ref": "#/components/schemas/TransitionOut"
+            },
+            "title": "Transitions",
+            "type": "array"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade_date",
+          "state",
+          "trigger",
+          "config_hash",
+          "code_version",
+          "market_regime",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "published_at",
+          "superseded_by",
+          "error_code",
+          "error_detail",
+          "summary",
+          "transitions"
+        ],
+        "title": "RunDetail",
+        "type": "object"
+      },
+      "RunListItem": {
+        "description": "A run in the list view.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "picks": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Picks",
+            "type": "object"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "superseded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Superseded By"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade_date",
+          "state",
+          "trigger",
+          "created_at",
+          "finished_at",
+          "published_at",
+          "superseded_by",
+          "error_code",
+          "picks",
+          "duration_seconds"
+        ],
+        "title": "RunListItem",
+        "type": "object"
+      },
+      "RunListResponse": {
+        "description": "Runs newest first; pass `next_before` as `before` for the next page.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RunListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before"
+          }
+        },
+        "required": [
+          "items",
+          "next_before"
+        ],
+        "title": "RunListResponse",
+        "type": "object"
+      },
+      "RunSummaryOut": {
+        "description": "The stored run summary (FR-906).",
+        "properties": {
+          "buys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Buys",
+            "type": "array"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/Excluded"
+            },
+            "title": "Excluded",
+            "type": "array"
+          },
+          "narrative": {
+            "$ref": "#/components/schemas/NarrativeCounts"
+          },
+          "sells": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sells",
+            "type": "array"
+          },
+          "tickers_excluded": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tickers Excluded"
+          },
+          "tickers_scored": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tickers Scored"
+          },
+          "tickers_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tickers Total"
+          }
+        },
+        "title": "RunSummaryOut",
+        "type": "object"
+      },
+      "RunTriggerRequest": {
+        "additionalProperties": false,
+        "description": "Body of `POST /runs`; no date means today's completed session.",
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          }
+        },
+        "title": "RunTriggerRequest",
+        "type": "object"
+      },
+      "RunTriggerResponse": {
+        "description": "A queued run (202).",
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "const": "queued",
+            "title": "State",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "state",
+          "trade_date"
+        ],
+        "title": "RunTriggerResponse",
+        "type": "object"
+      },
+      "ScoringRef": {
+        "description": "The active scoring config.",
+        "properties": {
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "hash"
+        ],
+        "title": "ScoringRef",
+        "type": "object"
+      },
+      "SetGroupsRequest": {
+        "additionalProperties": false,
+        "description": "Body of PUT /watchlist/items/{symbol}/groups.",
+        "properties": {
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          }
+        },
+        "required": [
+          "groups"
+        ],
+        "title": "SetGroupsRequest",
+        "type": "object"
+      },
+      "StatusResponse": {
+        "description": "`GET /api/v1/status`: version, license, runs, freshness, provider and LLM health.",
+        "properties": {
+          "active_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "data_freshness": {
+            "$ref": "#/components/schemas/DataFreshness"
+          },
+          "demo": {
+            "title": "Demo",
+            "type": "boolean"
+          },
+          "env": {
+            "title": "Env",
+            "type": "string"
+          },
+          "last_completed_session": {
+            "format": "date",
+            "title": "Last Completed Session",
+            "type": "string"
+          },
+          "latest_run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "license": {
+            "$ref": "#/components/schemas/LicenseOut"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/LlmHealth"
+          },
+          "next_scheduled_run": {
+            "format": "date-time",
+            "title": "Next Scheduled Run",
+            "type": "string"
+          },
+          "providers": {
+            "$ref": "#/components/schemas/ProvidersOut"
+          },
+          "scoring": {
+            "$ref": "#/components/schemas/ScoringRef"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "commit",
+          "env",
+          "license",
+          "demo",
+          "latest_run",
+          "active_run",
+          "last_completed_session",
+          "data_freshness",
+          "providers",
+          "llm",
+          "scoring",
+          "next_scheduled_run"
+        ],
+        "title": "StatusResponse",
+        "type": "object"
+      },
+      "StatusRun": {
+        "description": "The latest run in any state.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "trade_date": {
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "trade_date",
+          "state"
+        ],
+        "title": "StatusRun",
+        "type": "object"
+      },
+      "SummaryCounts": {
+        "description": "Run counts shown with the picks.",
+        "properties": {
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "narrative_llm": {
+            "default": 0,
+            "title": "Narrative Llm",
+            "type": "integer"
+          },
+          "narrative_template": {
+            "default": 0,
+            "title": "Narrative Template",
+            "type": "integer"
+          },
+          "tickers_excluded": {
+            "default": 0,
+            "title": "Tickers Excluded",
+            "type": "integer"
+          },
+          "tickers_scored": {
+            "default": 0,
+            "title": "Tickers Scored",
+            "type": "integer"
+          },
+          "tickers_total": {
+            "default": 0,
+            "title": "Tickers Total",
+            "type": "integer"
+          }
+        },
+        "title": "SummaryCounts",
+        "type": "object"
+      },
+      "SupersededOut": {
+        "description": "An earlier published run of the same date.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SupersededOut",
+        "type": "object"
+      },
+      "SupertrendBlock": {
+        "description": "Supertrend state of the pick or ticker.",
+        "properties": {
+          "bars_since_flip": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bars Since Flip"
+          },
+          "dir_d": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dir D"
+          },
+          "dir_w": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dir W"
+          },
+          "distance_atr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance Atr"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "title": "SupertrendBlock",
+        "type": "object"
+      },
+      "Thresholds": {
+        "description": "The buy and sell display-score thresholds applied to the ticker.",
+        "properties": {
+          "buy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buy"
+          },
+          "sell": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sell"
+          }
+        },
+        "required": [
+          "buy",
+          "sell"
+        ],
+        "title": "Thresholds",
+        "type": "object"
+      },
+      "TickerHistoryResponse": {
+        "description": "`GET /api/v1/tickers/{symbol}/history`: scores and pick appearances, newest first.",
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPickOut"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "scores": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryScoreOut"
+            },
+            "title": "Scores",
+            "type": "array"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "scores",
+          "picks",
+          "disclaimer"
+        ],
+        "title": "TickerHistoryResponse",
+        "type": "object"
+      },
+      "TopFactor": {
+        "description": "One of the factors that moved the score most.",
+        "properties": {
+          "contribution": {
+            "title": "Contribution",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "contribution"
+        ],
+        "title": "TopFactor",
+        "type": "object"
+      },
+      "TrackRecordFilters": {
+        "description": "The filters the response was computed with (null means not filtered).",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "config": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Config"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "side": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Side"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          }
+        },
+        "title": "TrackRecordFilters",
+        "type": "object"
+      },
+      "TrackRecordOutcome": {
+        "description": "Forward return of a pick at one horizon, in percent.",
+        "properties": {
+          "benchmark_pct": {
+            "title": "Benchmark Pct",
+            "type": "number"
+          },
+          "excess_pct": {
+            "title": "Excess Pct",
+            "type": "number"
+          },
+          "pick_pct": {
+            "title": "Pick Pct",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pick_pct",
+          "benchmark_pct",
+          "excess_pct"
+        ],
+        "title": "TrackRecordOutcome",
+        "type": "object"
+      },
+      "TrackRecordPick": {
+        "description": "A past pick with its measured outcomes; a horizon not yet measured is null.",
+        "properties": {
+          "band": {
+            "title": "Band",
+            "type": "string"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "integer"
+          },
+          "config_hash": {
+            "title": "Config Hash",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "display_score": {
+            "title": "Display Score",
+            "type": "number"
+          },
+          "entry_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Date"
+          },
+          "entry_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entry Price"
+          },
+          "outcomes": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/TrackRecordOutcome"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Outcomes",
+            "type": "object"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recommendation_id",
+          "date",
+          "ticker",
+          "side",
+          "rank",
+          "band",
+          "display_score",
+          "confidence",
+          "config_hash",
+          "entry_price",
+          "entry_date",
+          "outcomes"
+        ],
+        "title": "TrackRecordPick",
+        "type": "object"
+      },
+      "TrackRecordResponse": {
+        "description": "`GET /api/v1/track-record`: statistics, distributions and a page of past picks.",
+        "properties": {
+          "benchmark": {
+            "title": "Benchmark",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "distributions": {
+            "items": {
+              "$ref": "#/components/schemas/Distribution"
+            },
+            "title": "Distributions",
+            "type": "array"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/TrackRecordFilters"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordPick"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "picks_total": {
+            "title": "Picks Total",
+            "type": "integer"
+          },
+          "stats": {
+            "items": {
+              "$ref": "#/components/schemas/TrackRecordStat"
+            },
+            "title": "Stats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "filters",
+          "benchmark",
+          "stats",
+          "distributions",
+          "picks",
+          "picks_total",
+          "limit",
+          "offset",
+          "disclaimer"
+        ],
+        "title": "TrackRecordResponse",
+        "type": "object"
+      },
+      "TrackRecordStat": {
+        "description": "Statistics of one side and horizon, overall (`band` null) or for one band.\n\nWith `n` 0 every number is 0 and `worst` is null.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "hit_rate": {
+            "title": "Hit Rate",
+            "type": "number"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "mean_excess_pct": {
+            "title": "Mean Excess Pct",
+            "type": "number"
+          },
+          "median_excess_pct": {
+            "title": "Median Excess Pct",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "small_sample": {
+            "title": "Small Sample",
+            "type": "boolean"
+          },
+          "worst": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrackRecordWorst"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "side",
+          "horizon_days",
+          "band",
+          "n",
+          "small_sample",
+          "hit_rate",
+          "mean_excess_pct",
+          "median_excess_pct",
+          "worst"
+        ],
+        "title": "TrackRecordStat",
+        "type": "object"
+      },
+      "TrackRecordWorst": {
+        "description": "Worst pick of a group: lowest excess for a buy, highest excess for a sell.",
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "excess_pct": {
+            "title": "Excess Pct",
+            "type": "number"
+          },
+          "recommendation_id": {
+            "title": "Recommendation Id",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "date",
+          "excess_pct",
+          "recommendation_id"
+        ],
+        "title": "TrackRecordWorst",
+        "type": "object"
+      },
+      "TransitionOut": {
+        "description": "One state transition.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "seq": {
+            "title": "Seq",
+            "type": "integer"
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "from",
+          "to",
+          "at"
+        ],
+        "title": "TransitionOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WatchlistResponse": {
+        "description": "GET /watchlist.",
+        "properties": {
+          "benchmarks": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Benchmarks",
+            "type": "array"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupResponse"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "count",
+          "max",
+          "groups",
+          "items",
+          "benchmarks"
+        ],
+        "title": "WatchlistResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Super Trends Market Agent",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/backtests": {
+      "get": {
+        "description": "Backtest runs, newest first. Always labeled hypothetical (ADR-029).",
+        "operationId": "backtests_api_v1_backtests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hypothetical backtest runs"
+      }
+    },
+    "/api/v1/backtests/{id}": {
+      "get": {
+        "description": "Statistics (same shape as the track record) and equity curve of one backtest.",
+        "operationId": "backtest_detail_api_v1_backtests__id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One hypothetical backtest"
+      }
+    },
+    "/api/v1/config/scoring": {
+      "get": {
+        "description": "The validated scoring config and its hash.",
+        "operationId": "scoring_config_api_v1_config_scoring_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "The active scoring config"
+      }
+    },
+    "/api/v1/config/scoring/{hash}": {
+      "get": {
+        "description": "The exact config document that produced a run or recommendation (FR-332).",
+        "operationId": "scoring_config_by_hash_api_v1_config_scoring__hash__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hash",
+            "required": true,
+            "schema": {
+              "pattern": "^sha256:[0-9a-f]{64}$",
+              "title": "Hash",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigVersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A stored scoring config by hash"
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "description": "The banner and every demo-matrix function with its screen and PASS, FAIL, or SKIP.",
+        "operationId": "demo_matrix_api_v1_demo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "204": {
+            "description": "Demo mode is off."
+          }
+        },
+        "summary": "Demo mode and the live demo matrix",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/v1/rankings": {
+      "get": {
+        "description": "Scored tickers by rank, optionally limited to a watchlist group.",
+        "operationId": "rankings_api_v1_rankings_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z0-9][a-z0-9-]{0,47}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Group"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ranking of a run"
+      }
+    },
+    "/api/v1/recommendations": {
+      "get": {
+        "description": "The current published run of `date`.",
+        "operationId": "recommendations_by_date_api_v1_recommendations_get",
+        "parameters": [
+          {
+            "description": "Trade date (an XNYS session).",
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "description": "Trade date (an XNYS session).",
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Picks of a trade date"
+      }
+    },
+    "/api/v1/recommendations/latest": {
+      "get": {
+        "description": "Buys, sells, also-qualified, nearest miss and exclusions of the latest published run.",
+        "operationId": "recommendations_latest_api_v1_recommendations_latest_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Picks of the latest published run"
+      }
+    },
+    "/api/v1/runs": {
+      "get": {
+        "description": "A page of runs; `next_before` is the cursor for the next page.",
+        "operationId": "list_runs_api_v1_runs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runs, newest first"
+      },
+      "post": {
+        "description": "Queue a run for `date` (default: today's completed session). A worker executes it.",
+        "operationId": "trigger_run_api_v1_runs_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunTriggerRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketClosedResponse"
+                }
+              }
+            },
+            "description": "No session to run."
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunTriggerResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue a run"
+      }
+    },
+    "/api/v1/runs/{run_id}": {
+      "get": {
+        "description": "State, summary, exclusions and transitions of one run.",
+        "operationId": "get_run_api_v1_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One run with its history"
+      }
+    },
+    "/api/v1/status": {
+      "get": {
+        "description": "Latest and active run, data freshness, provider and LLM health (no secrets, no picks).",
+        "operationId": "status_api_v1_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Version, runs, freshness, health",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/v1/tickers/{symbol}/analysis": {
+      "get": {
+        "description": "Every factor's score, weight and reasons, or why the ticker was excluded.",
+        "operationId": "ticker_analysis_api_v1_tickers__symbol__analysis_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalysisResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Factor breakdown of a ticker"
+      }
+    },
+    "/api/v1/tickers/{symbol}/bars": {
+      "get": {
+        "description": "OHLCV bars in `[from, to]` (default: the latest window) with chart overlays.",
+        "operationId": "ticker_bars_api_v1_tickers__symbol__bars_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tf",
+            "required": false,
+            "schema": {
+              "default": "1d",
+              "pattern": "^(1d|1w|5m)$",
+              "title": "Tf",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BarsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bars and overlays of a ticker"
+      }
+    },
+    "/api/v1/tickers/{symbol}/history": {
+      "get": {
+        "description": "Scores and pick appearances in current published runs, most recent first.",
+        "operationId": "ticker_history_api_v1_tickers__symbol__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "description": "First trade date.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First trade date.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last trade date.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last trade date.",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 120,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickerHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Score history and pick appearances of a ticker"
+      }
+    },
+    "/api/v1/track-record": {
+      "get": {
+        "description": "Hit rate, mean and median excess, worst pick and sample size per side and horizon.\n\nStatistics and distributions cover every pick that matches the filters; `picks` is one page\nof them, newest first. An empty range answers 200 with zeros and `n` 0.",
+        "operationId": "track_record_api_v1_track_record_get",
+        "parameters": [
+          {
+            "description": "First trade date.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "First trade date.",
+              "title": "From"
+            }
+          },
+          {
+            "description": "Last trade date.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last trade date.",
+              "title": "To"
+            }
+          },
+          {
+            "in": "query",
+            "name": "side",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "buy",
+                    "sell"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Side"
+            }
+          },
+          {
+            "in": "query",
+            "name": "band",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Strong Buy",
+                    "Buy",
+                    "Neutral, leaning up",
+                    "Neutral, leaning down",
+                    "Sell",
+                    "Strong Sell"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Band"
+            }
+          },
+          {
+            "in": "query",
+            "name": "config",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^sha256:[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Config"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackRecordResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Track record: statistics and every past pick"
+      }
+    },
+    "/api/v1/watchlist": {
+      "get": {
+        "description": "The default watchlist with groups, items, and benchmarks. No token.",
+        "operationId": "get_watchlist_api_v1_watchlist_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Watchlist",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/groups": {
+      "post": {
+        "description": "Create a named group.",
+        "operationId": "create_group_api_v1_watchlist_groups_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Group",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/groups/{slug}": {
+      "delete": {
+        "description": "Delete a group and its memberships, never its items.",
+        "operationId": "delete_group_api_v1_watchlist_groups__slug__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Group",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/items": {
+      "post": {
+        "description": "Add a symbol, optionally to existing groups.",
+        "operationId": "add_item_api_v1_watchlist_items_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Item",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/items/{symbol}": {
+      "delete": {
+        "description": "Remove an item and its memberships; history is kept.",
+        "operationId": "remove_item_api_v1_watchlist_items__symbol__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Item",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/items/{symbol}/groups": {
+      "put": {
+        "description": "Replace an item's group memberships.",
+        "operationId": "put_item_groups_api_v1_watchlist_items__symbol__groups_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGroupsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ItemResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Item Groups",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/api/v1/watchlist/seed": {
+      "post": {
+        "description": "Seed an empty watchlist from the default list; 409 when it still holds a ticker.",
+        "operationId": "seed_watchlist_api_v1_watchlist_seed_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchlistResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Seed Watchlist",
+        "tags": [
+          "watchlist"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "description": "Liveness. No database access.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Healthz Healthz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Healthz"
+      }
+    },
+    "/readyz": {
+      "get": {
+        "description": "Readiness: the database answers and its schema is at or ahead of this build, else 503.\n\nA revision unknown to this build means a newer release migrated further (a rollback\nkeeps the newer schema, ADR-117); expand and contract keeps it usable, so it is ready\nwith a `schema_ahead` warning (ADR-133).",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Readyz Readyz Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readyz"
+      }
+    }
+  }
+}

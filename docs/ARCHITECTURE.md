@@ -21,7 +21,7 @@
 
 ## 1. System Overview
 
-Super Trends is a CPU-only, single-owner server product. A scheduled job ingests end-of-day market data for a watchlist, computes indicators, scores eleven factors per ticker, combines them into a composite score, selects at most 3 buys and at most 2 sells, writes a justification per pick, and publishes the result atomically. A stateless API serves the published results to a browser UI, a CLI, and an MCP server. An LLM is used only to word the narrative, never to score.
+Super Trends is a CPU-only, single-owner server product. A scheduled job ingests end-of-day market data for a watchlist, computes indicators, scores twelve factors per ticker, combines them into a composite score, selects at most 3 buys and at most 2 sells, writes a justification per pick, and publishes the result atomically. A stateless API serves the published results to a browser UI, a CLI, and an MCP server. An LLM is used only to word the narrative, never to score.
 
 ```
                                    Owner (browser, terminal, AI agent)
@@ -61,7 +61,7 @@ Super Trends is a CPU-only, single-owner server product. A scheduled job ingests
 
  Daily run pipeline inside the job or worker process (one code path, also used by backtests):
 
-   providers -> ingest + data quality -> indicators -> factors (11) -> regime + weights
+   providers -> ingest + data quality -> indicators -> factors (12) -> regime + weights
      -> composite, display score, band, confidence -> selection (candidates, ranking,
      correlation guard) -> evidence documents -> narrative (LLM with numeric guard, or
      template) -> atomic publication -> outcome tracking for earlier picks -> retention
@@ -96,8 +96,8 @@ Module paths are relative to `src/supertrends/` unless stated otherwise. The imp
 | Errors | `errors.py` | Domain error hierarchy rooted at `SuperTrendsError` | none | exception classes | Every `except` handles, re-raises, or records and fails the run cleanly. |
 | Logging | `logging.py` | structlog JSON configuration, request ID binding, secret redaction processor | settings | JSON log lines on stdout | No `print` anywhere. Redaction is unit-tested. |
 | Version | `version.py` | Version and commit from `SUPERTRENDS_VERSION` / `SUPERTRENDS_COMMIT` (image) or package metadata (wheel) | build args | `VERSION`, `COMMIT` | `supertrends --version` prints `supertrends {VERSION} ({commit})`. |
-| Indicator engine | `indicators/` | Pure, vectorized indicator functions: primitives, Supertrend, SMA, MACD, ADX, divergences, mean reversion, volatility, Fibonacci, levels, volume, estimated order flow; a registry of every public indicator | numpy arrays or pandas frames, parameters | arrays of the same length with NaN during warm-up; typed records for pivots, divergences, legs, levels | Imports nothing from `api`, `cli`, `mcp`, `data`, `runs`. No I/O, clock, randomness, or globals. Every public function is registered with the no-look-ahead harness. |
-| Scoring | `scoring/` | `Factor` protocol and registry, the eleven factor modules, regime detection, weight adjustment and renormalization, composite, display score, band, confidence, the scoring config model and `config_hash` | indicator snapshot, context (benchmarks, fundamentals, earnings), scoring config | `FactorResult` per factor, `TickerScore` per ticker | Same import rules as indicators. Factor scores validated in [-100, 100]. Every factor ID in `config/scoring.yaml` maps to a registered factor and the reverse. |
+| Indicator engine | `indicators/` | Pure, vectorized indicator functions: primitives, Supertrend, Ripster EMA Clouds, SMA, MACD, ADX, divergences, mean reversion, volatility, Fibonacci, levels, volume, estimated order flow; a registry of every public indicator | numpy arrays or pandas frames, parameters | arrays of the same length with NaN during warm-up; typed records for pivots, divergences, legs, levels | Imports nothing from `api`, `cli`, `mcp`, `data`, `runs`. No I/O, clock, randomness, or globals. Every public function is registered with the no-look-ahead harness. |
+| Scoring | `scoring/` | `Factor` protocol and registry, the twelve factor modules, regime detection, weight adjustment and renormalization, composite, display score, band, confidence, the scoring config model and `config_hash` | indicator snapshot, context (benchmarks, fundamentals, earnings), scoring config | `FactorResult` per factor, `TickerScore` per ticker | Same import rules as indicators. Factor scores validated in [-100, 100]. Every factor ID in `config/scoring.yaml` maps to a registered factor and the reverse. |
 | Selection | `selection/` | Candidate rules, ranking with the tie-breaker chain, max counts, correlation guard, "also qualified" list, nearest-miss record | `TickerScore` list, return series for correlation, config | `Selection` (buys, sells, also qualified, nearest misses) | Same import rules. Never pads a side. |
 | Narrative | `narrative/` | Evidence document builder, deterministic template narrative, `NarrativeProvider` implementations (`template`, `openai_compatible`), numeric guard, banned-phrase and sentence-count checks, versioned prompts | evidence document | `Narrative` (text, source, model, prompt version, tokens) | The prompt contains only numbers and enumerated labels from the evidence document. Output treated as untrusted plain text. Never changes a score. |
 | Data layer | `data/` | SQLAlchemy 2 models, repository functions, ingestion, trading calendar (XNYS via `exchange_calendars`), data-quality pass, provider protocols, adapters, and registry | provider responses, database | rows in Postgres, typed frames for the engine | Providers are selected only from settings. Base URLs never come from request input. |
@@ -197,6 +197,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Alternatives rejected:** Unofficial scraping libraries (unreliable, terms risk).
 - **Consequences:** Adding a vendor is one module and one registry line. Market data and fundamentals may come from different vendors.
 - **Status:** Accepted.
+- **Vendor verification (verified 2026-11-15, S1-T04):** Massive docs (massive.com/docs/rest) confirm aggregates `GET /v2/aggs/ticker/{ticker}/range/{mult}/{timespan}/{from}/{to}` (fields `t,o,h,l,c,v,vw,n`, `limit` max 50000), grouped daily `GET /v2/aggs/grouped/locale/us/market/stocks/{date}` (fields `T,t,o,h,l,c,v,vw`; all Stocks plans), and `GET /v3/reference/tickers/{ticker}`. Differences from section 7.6: splits and dividends are now `GET /stocks/v1/splits` (`execution_date`, `split_from`, `split_to`) and `GET /stocks/v1/dividends` (`ex_dividend_date`, `cash_amount`) with `ticker` and date-comparator filters; financials are `GET /stocks/financials/v1/income-statements` (`tickers`, `timeframe=quarterly`, `period_end`, `filing_date`; Stocks Advanced or Financials expansion plans only), so `fcf` and `net_debt` are `None` until balance-sheet and cash-flow endpoints are added; the docs list no earnings calendar endpoint, so `earnings_dates` raises `CapabilityNotSupported`. The docs state no free-tier rate limit; the default of 5 calls per minute is kept and configurable. Both 401 and 403 map to `ProviderUnconfigured` (the vendor also uses 403 for plan gating, which the adapter cannot distinguish). Retries are hand-rolled (full jitter, base 1 s, cap 30 s, 5 attempts, `Retry-After` honored) rather than `tenacity`, which is not a dependency. Grouped daily bars take the requested session as the bar date; the vendor `t` is ignored for them.
 
 ### ADR-010: Estimated order flow from 5-minute bars
 - **Context:** True order flow needs L2 and tick data that v1 does not buy.
@@ -244,7 +245,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Context:** The owner wants public source, no commercial use by others, and all rights kept by Serverless Ventures LLC.
 - **Decision:** The unmodified PolyForm Noncommercial License 1.0.0 with the Required Notice line, plus a Contributor License Agreement enforced in CI. The project is described as source-available and free for noncommercial use.
 - **Alternatives rejected:** AGPL-3.0 (allows commercial use); Apache-2.0 or MIT (allow everything); a custom-written license (untested wording); BUSL (time-limited, converts later).
-- **Consequences:** Dependency licenses are restricted to a permissive allowlist (LGPL only for unmodified libraries such as psycopg); GPL, AGPL, SSPL, and unknown licenses fail CI. The license notice appears in the UI footer, `supertrends --version`, and `GET /api/v1/status`.
+- **Consequences:** Dependency licenses are restricted to a permissive allowlist (LGPL only for unmodified libraries such as psycopg; Zlib and CC0-1.0 are also accepted, added 2026-11-15 because numpy 2.5, pulled in by `exchange_calendars`, is `BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`); GPL, AGPL, SSPL, and unknown licenses fail CI. The license notice appears in the UI footer, `supertrends --version`, and `GET /api/v1/status`.
 - **Status:** Accepted.
 
 ### ADR-017: GitHub repository name
@@ -256,7 +257,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 
 ### ADR-018: Tables and columns added beyond the Appendix D seed
 - **Context:** The seed schema does not hold everything the specified behavior needs: rankings for every ticker, per-ticker exclusions, persisted state transitions, corporate-action detection, job metrics from a short-lived pod, and group membership.
-- **Decision:** Add `ticker_scores`, `run_transitions`, `corporate_actions`, `watchlist_groups`, `watchlist_group_members`, and `metric_counters`; add a `backtests` schema (ADR-029). Rename the seed column `outcomes.return` to `pick_return` (avoids a keyword-like identifier in SQL and in pydantic). Remove `group_name` from `watchlist_items` in favor of the many-to-many tables (ADR-019).
+- **Decision:** Add `ticker_scores`, `run_transitions`, `corporate_actions`, `watchlist_groups`, `watchlist_group_members`, `watchlist_seed_unresolved` (ADR-130), and `metric_counters`; add a `backtests` schema (ADR-029). Rename the seed column `outcomes.return` to `pick_return` (avoids a keyword-like identifier in SQL and in pydantic). Remove `group_name` from `watchlist_items` in favor of the many-to-many tables (ADR-019).
 - **Alternatives rejected:** Storing rankings and exclusions inside `runs.summary` JSONB only (no indexes, slow history queries, NFR-004 risk); recomputing rankings on read (violates "evidence is the contract").
 - **Consequences:** Section 5 is the complete schema. `ticker_scores` and the existing append-only tables are protected by triggers.
 - **Status:** Accepted.
@@ -353,11 +354,18 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Status:** Accepted.
 
 ### ADR-032: Alternate market data provider selection
-- **Context:** S1-T05 requires a second provider behind the same interface, chosen between Alpaca Market Data and Tiingo after reading their current docs and terms.
-- **Decision:** The registry name is `alternate` and the module is `data/providers/alternate.py`. The vendor choice, its verified endpoints, rate limits, and terms, and the date verified are recorded by amending this ADR in the S1-T05 PR.
-- **Alternatives rejected:** Choosing now without reading current terms.
-- **Consequences:** Settings keys for the alternate vendor are added with that PR (`SUPERTRENDS_ALTERNATE_API_KEY`, `SUPERTRENDS_ALTERNATE_BASE_URL`).
-- **Status:** Proposed (decided in S1-T05).
+- **Context:** S1-T05 requires a second provider behind the same interface, chosen between Alpaca Market Data and Tiingo after reading their current docs and terms (verified 2026-11-15).
+- **Decision:** Alpaca Market Data. The registry name is `alternate` and the module is `data/providers/alternate.py`.
+  - Auth: headers `APCA-API-KEY-ID` and `APCA-API-SECRET-KEY` against `https://data.alpaca.markets`. Alpaca uses a key pair, so `SUPERTRENDS_ALTERNATE_API_KEY` holds `KEY_ID:SECRET`; a value without both parts reports `unconfigured`.
+  - Endpoints: `GET /v2/stocks/bars` (`timeframe=1Day` or `5Min`, `adjustment=all`, `feed=iex`, `limit` up to 10000, `page_token` pagination, response `bars.{symbol}[]` with `t o h l c v n vw`) and `GET /v1/corporate-actions` (`forward_splits`, `reverse_splits` with `new_rate` and `old_rate`, `cash_dividends` with `rate`, `ex_date`).
+  - Plan: the free Basic plan allows 200 calls per minute, the IEX feed only for equities, and history since 2016; Algo Trader Plus (about $99 per month) has 10,000 calls per minute and the full SIP feed. Intraday 5-minute bars and adjusted daily bars are available on the free plan, so `intraday=True` and `adjusted=True`.
+  - Capabilities: `grouped_daily=False` (no whole-market endpoint) and `trades=False` raise `CapabilityNotSupported`. `resolve_symbol` is a recent-bar lookup (the asset catalog is on the trading API host and does not distinguish ETFs), so it returns type `stock` and no name.
+  - Terms: market data is licensed under the NASDAQ and NYSE subscriber agreements, which restrict republishing or reselling data. The product publishes derived picks, not raw quotes, but the owner must review the terms before production use (OWNER_CHECKLIST row 20).
+- **Why Alpaca over Tiingo:** The free Tiingo plan allows 50 requests per hour and 1,000 per day (a 200-symbol backfill is impractical), and limits use to personal use with no display or sharing of data (the paid personal plan is $30 per month). Alpaca's 200 calls per minute and multi-symbol bars fit the daily run, and header-key auth matches ADR-035. Tiingo remains a documented fallback: its single-token header auth (`Authorization: Token`), `/tiingo/daily/{ticker}/prices` (with `divCash` and `splitFactor`), and a per-ticker `adj*` series would also fit the interface.
+- **Alternatives rejected:** Tiingo (rate limits and personal-use terms above); choosing without reading current terms.
+- **Consequences:** Settings keys `SUPERTRENDS_ALTERNATE_API_KEY` and `SUPERTRENDS_ALTERNATE_BASE_URL` (added in S1-T02). On the free plan, volume comes from IEX only, so volume-based factors differ from the primary vendor; `feed="sip"` is a constructor option for a paid plan. The adapter has its own retry loop; consolidate with the Massive adapter into one shared HTTP helper (token bucket, per-run cache, `provider_calls` recording) when S1-T04 lands.
+- **Deployment note (2026-12-08):** Spark staging reads the key pair from OpenBao through the chart's `providers.alternateSecret` ExternalSecret (TS-DEP-970). Alpaca paper and live trading key pairs also authenticate against the Market Data host. The base URL stays `https://data.alpaca.markets`: the trading hosts (`paper-api.alpaca.markets/v2`, `api.alpaca.markets`) serve accounts and orders, not bars, and FR-918 rules out brokerage integration.
+- **Status:** Accepted (verified 2026-11-15).
 
 ### ADR-033: Weekly bars are resampled in memory, not persisted
 - **Context:** Weekly bars are resampled from daily bars (week ending Friday) for Supertrend, MACD, and divergences.
@@ -378,7 +386,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Decision:** The adapter sends the key only in the `Authorization` header. `provider_calls.endpoint` stores the path template and `params` stores non-secret parameters. Logged URLs are built without the key.
 - **Alternatives rejected:** Query parameter (`apiKey=`) with a scrubber (one missed path leaks the key).
 - **Consequences:** If the vendor stops accepting the header, the adapter fails with `ProviderUnconfigured` rather than silently switching to the query parameter; the fix requires a reviewed change.
-- **Status:** Accepted (verify vendor support at implementation time).
+- **Status:** Accepted. Verified 2026-11-15 (S1-T04): the Massive quickstart documents both `?apiKey=` and `Authorization: Bearer <key>`; the adapter uses only the header, strips any `apiKey` from vendor `next_url` values, scrubs the key from vendor text it quotes, and discards transport exception text (which can echo the URL).
 
 ### ADR-036: Forward-return horizon definition
 - **Context:** The track record measures forward returns "at 1, 5, 10, and 20 trading days" from an entry at the next session's open; the exit point is not defined.
@@ -480,10 +488,468 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 
 ### ADR-050: Nearest miss selection (PRD A-15)
 - **Context:** "The nearest candidate" is not defined when several tickers miss for different reasons.
-- **Decision:** Per side, the nearest miss is the scored, non-excluded ticker with the smallest distance between its display score and that side's adjusted threshold; ties use the selection tie-breakers. The reason names the first failing rule in the order of the selection rules (PRD section 7.15).
+- **Decision:** Per side, the nearest miss is the scored, non-excluded ticker with the smallest distance between its display score and that side's adjusted threshold; ties use the selection tie-breakers. The reason names the first failing rule in the order of the selection rules (PRD section 7.16).
 - **Alternatives rejected:** Counting failed rules (less intuitive, needs its own tie rule).
 - **Consequences:** `nearest_miss` (section 6.1) carries `ticker`, `display_score`, and `reason`; present only when that side has fewer picks than the max.
 - **Status:** Accepted pending owner confirmation.
+
+### ADR-051: CLA enforced without `pull_request_target`
+- **Context:** S0-T08 needs a CLA check that blocks unsigned PRs from other accounts. Common CLA actions run on `pull_request_target`, which section 9 forbids, because it runs with a write token in the context of untrusted PR code.
+- **Decision:** Two workflows. `cla.yml` runs on `pull_request` with a read-only token, checks out the base commit (never the PR head), reads `signatures/cla.json` from the `cla-signatures` branch, and runs `scripts/cla.py check`; the owner, `dependabot[bot]`, and `github-actions[bot]` are exempt. `cla-sign.yml` runs on `issue_comment`, never checks out PR code, records a signature when the comment is exactly "I have read the CLA Document and I hereby sign the CLA" (creating the `cla-signatures` branch on first use), and re-runs the `cla` check for that PR.
+- **Alternatives rejected:** A hosted CLA bot (third-party write access to the repo); `pull_request_target` actions (forbidden); signatures committed to `develop` (every signature would need a protected-branch PR).
+- **Consequences:** The check is merge-blocking only when `cla` is a required status check (owner checklist #18). A fork PR runs workflows from its own head, so a PR that edits `cla.yml` is visible in review and fork PRs from first-time contributors need approval before workflows run.
+- **Status:** Accepted.
+
+### ADR-052: Reviewed dev-only license exceptions
+- **Context:** The license allowlist (ADR-016) rejects every license outside MIT, BSD, Apache-2.0, ISC, PSF, MPL-2.0, and LGPL. Npm packages that only the UI toolchain uses carry other permissive licenses: `caniuse-lite` (CC-BY-4.0, browser data used by the build), `minimatch`, `lru-cache`, and `@isaacs/nonrecursive-glob-match` (BlueOak-1.0.0). S4-T02 adds `argparse` (Python-2.0, the PSF license under its SPDX id), which `js-yaml` pulls in for the `openapi-typescript` client generator.
+- **Decision:** `scripts/gen_third_party_licenses.py` keeps a named list of reviewed exceptions that applies only to dev-only npm packages. The same license on a runtime dependency still fails CI, as does GPL, AGPL, SSPL, or unknown anywhere.
+- **Alternatives rejected:** Widening the allowlist for all dependencies (silently admits these licenses at runtime); dropping the tools (not possible without dropping Vite and ESLint).
+- **Consequences:** Adding an exception is a reviewed code change with a test. `THIRD_PARTY_LICENSES.md` still lists these packages with their licenses.
+- **Status:** Accepted.
+
+### ADR-053: Indicator primitive definitions and package aggregation
+- **Context:** S2-T01 needs exact definitions the spec leaves open, and later Sprint 2 tasks must add indicators in parallel without merge conflicts in `indicators/__init__.py`.
+- **Decision:** `percentile_rank` is the share of the window's earlier n-1 values strictly below the current value, times 100. RSI of a flat window is 50 (all gains 100, all losses 0). ZigZag runs on closes; a swing is confirmed on the first close reversing by at least the threshold (per-bar array allowed, value at the reversal bar), and the running extreme is returned separately as tentative. `zigzag_threshold` uses the 8% floor while ATR is in warm-up. Pivots are reported only when `p + width <= last index`, with `confirmed_at = p + width`. `resample_weekly` works on numpy arrays and does not import `supertrends.data`; tests assert equality with `data/resample.py`. `indicators/__init__.py` star-imports every module and concatenates their `__all__`; tasks add names only to their own module's `__all__` (ruff `F401`/`F403` are ignored for that one file).
+- **Alternatives rejected:** Dynamic `globals()` re-export (mypy cannot see the names); hand-edited `__init__.py` (conflicts across parallel tasks).
+- **Consequences:** The number may need renumbering at merge. A new indicator module needs a one-line change here.
+- **Status:** Accepted.
+
+### ADR-054: Trend and momentum indicator definitions
+- **Context:** Factor 2, Factor 3, and the regime ADX leave several details open (S2-T03).
+- **Decision:** ADX uses Wilder: `+DM = up if up > down and up > 0 else 0`, `-DM = down if down > up and down > 0 else 0` (`up = high[t] - high[t-1]`, `down = low[t-1] - low[t]`), TR, +DM, and -DM smoothed with the Wilder RMA over bars 1..14, `+DI = 100 * RMA(+DM) / RMA(TR)`, `DX = 100 * |+DI - -DI| / (+DI + -DI)`, `ADX = RMA(DX, 14)`; any zero denominator yields 0, so a flat series gives DI = DX = ADX = 0. A cross at t needs the prior bar on the other side or equal (`a[t-1] <= b[t-1]` and `a[t] > b[t]` for golden); `last_cross` looks at the last N bars including the latest. Slope is `sma[t] - sma[t-5]`. Weekly MACD is evaluated as of each day from the completed weekly EMA state plus the in-progress week closed at that day's close, so it equals the finished weekly bar's MACD on the last session of a week and never uses later bars. A histogram run is 3 consecutive strict changes.
+- **Alternatives rejected:** Forward-filling the last completed weekly MACD (stale by up to 4 days); recomputing the whole weekly series per day (O(n^2)).
+- **Consequences:** The number may need renumbering at merge.
+- **Status:** Accepted.
+
+### ADR-055: Support and resistance clustering, strength, and Fibonacci projection
+
+- **Context:** Factors 6 and 7 leave the clustering rule, the strength weighting, the "intact yesterday" test, and the extension anchor open.
+- **Decision:** Pivot prices are sorted and clusters are anchored on their lowest price (a pivot joins while within `0.5 * atr14` of the anchor); the level is the mean price. Strength is the sum of per-touch weights `1 - 0.7 * age / 250` (identical to `touches * mean weight`). The 52-week high and low are extra levels (touches 1) on top of the 4 strongest per side. Breakout and breakdown use the levels computed as of the previous bar, so the flag appears only on the crossing bar. Fibonacci extensions are `A + ratio * (B - A)`; the ZigZag threshold is the scalar at the as-of bar. Both functions are as-of-last-bar: callers pass `bars[:t+1]`.
+- **Alternatives rejected:** Single-linkage chaining (clusters can grow without bound); per-cluster mean weight times touches (same value, less clear).
+- **Consequences:** The number may need renumbering at merge. See PRD A-22.
+- **Status:** Accepted.
+
+### ADR-056: Indicator registry and the determinism harness
+
+- **Context:** NFR-007 needs every public indicator under the no-look-ahead property, and NFR-002 needs a committed determinism hash.
+- **Decision:** `supertrends.indicators.registry` lists every public indicator with an adapter, its kind (series or as-of) and `confirm_lag`; non-indicator public names are exempt with a reason, and a test fails on any name in `indicators.__all__` that is neither. Hypothesis draws only generator parameters and numpy builds the bars. Weekly values are checked as of completed weeks (ADR-033). Hashes of the synthetic dataset and of all indicator outputs (canonical JSON, NaN as null, floats rounded to 10 significant digits by `round_significant`, because full-precision `repr` differed between macOS arm64 and Linux amd64 CI in the last bits of a few recursive indicators) live in `tests/golden/*.sha256` and change only through `scripts/regen-golden.sh --reason`. The package aggregator imports modules under `_m_` aliases so the `supertrend` function can be exported next to the module of the same name.
+- **Alternatives rejected:** Registry under `tests/` (the snapshot task needs it too); drawing raw floats in hypothesis (slow shrinking).
+- **Consequences:** `indicators.supertrend` is the function, so use `importlib` for the module. Profiles `ci` (100, derandomized) and `nightly` (1000) come from `HYPOTHESIS_PROFILE`.
+- **Status:** Accepted.
+
+### ADR-057: Indicator snapshot document and persistence
+
+- **Context:** S2-T09 stores the `computing` output per ticker. The table key is (`run_id`, `symbol`) and has no date or hash column.
+- **Decision:** `scoring.snapshot.compute_snapshot(bundle, cfg, as_of)` is pure: it drops bars after `as_of`, computes every registered per-bar indicator at the last bar with parameters from the config (registry defaults where the config has none: BBW rank window 126, ATR% rank window 252, relative volume 20, HV20), and returns canonical JSON (NaN null, floats to 10 significant digits via `indicators.registry.round_significant`, sorted keys in `snapshot_bytes`). It lives in `scoring/` because it reads the config; `indicators/` stays free of it. `data.snapshots.write_snapshot` is `INSERT ... ON CONFLICT DO NOTHING`; on conflict it compares the stored document and returns `unchanged` when equal, else raises `SnapshotConflictError`. `compute_and_store` refuses a config whose hash differs from `runs.config_hash`. No migration: date and hash come from the run row.
+- **Alternatives rejected:** Adding `trade_date` and `config_hash` columns (duplicates `runs`, needs a migration); upsert (the table is append-only).
+- **Consequences:** A retry of `computing` is safe. Changing bars or config means a new run.
+- **Status:** Accepted.
+
+### ADR-058: Ripster EMA Clouds fidelity and parity (PRD A-24)
+- **Context:** Factor 12 must "match" Ripster47's TradingView indicator at its default settings, but the seed does not say which price source or EMA seeding to use, or which bars the parity test runs on.
+- **Decision:** The price source is `hl2` and the average type is EMA, matching the TradingView Ripster EMA Clouds defaults. EMA is seeded per the Signal Engine conventions (alpha = 2/(n+1), seeded with the SMA of the first n values). Parity is computed on the export's own bars, not on the fixture provider's bars, with a 200-bar warm-up. The 72/89 cloud is evidence only and is not scored. The owner may revisit the weights (Factor 12 base weight 10, regime multipliers 1.20, 0.70, 1.00) after seeing real results; any change bumps `scoring.version`.
+- **Alternatives rejected:** `close` as the source (does not match the indicator's defaults); parity on provider bars (differences in adjustment or timestamps would mask indicator errors); scoring the 72/89 cloud (the seed gives it no points).
+- **Consequences:** `indicators/ripster_clouds.py` is registered with the no-look-ahead harness; the parity test is skipped with a visible reason until the owner supplies the export (OWNER_CHECKLIST item 3).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-059: Factor framework, quality vocabulary, and snapshot audit (PRD A-25)
+- **Context:** Four parallel Sprint 3 tasks (S3-T02, S3-T03, S3-T04, S3-T14) each write factors and must not touch shared code. Spec 1.1.0 adds Factor 12 and its config block, and an audit of every rule input against the snapshot found gaps.
+- **Decision:** `scoring.factor` holds the shared framework: `FactorResult` (score in -100 to 100, never NaN, frozen, strict), `EvidenceItem` (name, scalar value, unit, reason), `FactorContext` (config, as-of date, and injectable regime, fundamentals, days to earnings, event risk), the `Factor` protocol (`id`, `input_paths`, `compute(snapshot, context)`), `ReasonTemplate` with one number format, and `FactorRegistry`. Quality is `ok`, `degraded`, `missing`, or `daily_estimate`, the same vocabulary as the `factor_scores.quality` CHECK. A `missing` result has score 0 and is left out of the composite. The weight discount (flow `daily_estimate` x 0.6, stale fundamentals x 0.5) rides on `FactorResult.weight_multiplier` and is applied by the weights step (S3-T05). Confidence deducts for `degraded`; how `daily_estimate` counts is left to S3-T05. The registry is built from the explicit list `scoring.factors.ALL_FACTORS`, ordered by the config `weights` order; there is no import-side-effect registration, and `validate_against` rejects a mismatch both ways. Each factor lives in `scoring/factors/<id>.py` with `FACTOR`, `FACTOR_ID`, `INPUT_PATHS`, and a docstring listing the paths. The snapshot (schema 2) gained `daily.prev_close`, `high`, `low`, `close_lag_3`, `ret_5`, `avg_dollar_volume_20d`, and a `ripster` block (five clouds, bias, stack, bars since stack flip, pullback, c2 and c3 direction, c3 levels, weekly direction). `daily.sma_cross` was SMA20 vs SMA50; Factor 2 needs SMA50 vs SMA200, so it now uses the second and third `sma.periods`. Config spec 1.1.0 equals Appendix E with `scoring.version` 2 and a strict `ripster` model.
+- **Alternatives rejected:** A decorator registry (order depends on import order and a missed import silently drops a factor); one shared factors module (the four tasks would conflict); applying the weight multiplier inside each factor (the composite owns weights).
+- **Consequences:** Each factor task edits one module and its tests. `snapshot.SCHEMA_VERSION` is 2, so stored version 1 snapshots stay valid history but do not carry the new fields. The determinism hash covers indicators only and is unchanged. TS-SCR-196 (a test 3 bars ago counts) conflicts with the indicator window t-2 to t; PRD A-25 records the window and S3-T14 resolves the row.
+- **Status:** Accepted.
+
+### ADR-060: Factors 1 to 4 scoring details (PRD A-26, A-27)
+- **Context:** Factors 1 to 4 (Supertrend, SMA, MACD, Divergences) read the indicator snapshot. The seed rules leave open how window boundaries are counted, how ties score, what a weekly divergence "of the same type" is, and what a null input does.
+- **Decision:** Each factor is a pure function of the snapshot and the scoring config; thresholds and multipliers (`fresh_flip_bars`, `stretch_atr`, `cross_lookback`, `weekly_disagree_multiplier`, divergence points, `hidden_multiplier`, `weekly_confirm_multiplier`, `recency_bars`) are read from the config, and the fixed point values of the rule lines (60, 25, 15, 10, 30, 20, 35) are module constants. Windows follow the indicators: the as-of bar is bar 1 of a cross window, and divergence recency is `t - p2`; the factors re-check the window so the boundary is tested without the indicator. Ties add 0. The weekly divergence confirmation matches on oscillator, kind and side, multiplies the total once, and needs a counted daily divergence. A null warm-up input makes the factor `missing`; a null weekly or secondary input scores 0 for that part and marks the factor `degraded`. Evidence items and reasons come from `ReasonTemplate`s, one item per rule input, named after the input (`st_line`, `bars_since_flip`, `macd_hist_run`, `rsi_regular_bullish`, and so on).
+- **Alternatives rejected:** Trusting the snapshot windows without a re-check (the boundary could then only be tested through full snapshots); matching the weekly confirmation on side and kind only (a weekly OBV divergence would amplify a daily RSI one); scoring a null input as neutral without a flag (hides data gaps from the confidence step).
+- **Consequences:** The four modules also declare `bars` and `weekly.weeks` as inputs. A snapshot change to the cross or recency windows must change the factors with it (the pipeline tests TS-SCR-320 to 322 fail otherwise).
+- **Status:** Accepted.
+
+### ADR-061: Factors 5 to 8 rule resolution (PRD A-28, A-29)
+- **Context:** Mean reversion, Fibonacci, Support and resistance, and Volatility are specified as rule lists. Two lists leave overlaps or empty cases open: several Fibonacci levels can be near at once, and a close at the 52-week extreme leaves one side of the S/R set empty.
+- **Decision:** Fibonacci tries its rules in listed order and the first match wins (38.2, 50.0, 61.8 holds, then the failure rule, then the resume rule); `near` and `holding` are the S2-T06 indicator functions, with the `near_atr` config value. S/R takes `d_s` and `d_r` from the snapshot's nearest levels and falls back to the 52-week low and high (floored at 0) when a side is empty; the breakout and breakdown flags from the indicator also need relative volume at or above `levels.breakout_rel_volume`. Volatility derives the squeeze from `bbw_rank < squeeze_rank` (strict) and takes the expansion from the snapshot flag, because "bbw rising 3 bars" is not recoverable from the last bar; it then re-checks `bbw_rank > expansion_rank`. A null z-score or RSI degrades Mean reversion and contributes 0; both null make it `missing`. Percent-like volatility evidence (ATR %, HV20, band width) is stored as percent so the reason's number equals the evidence value. Factors read values through `scoring/factors/_values.py` (`num`, `sign`): null and non-finite read as None, an absent path raises `KeyError`.
+- **Alternatives rejected:** Highest score wins among overlapping Fibonacci levels (not in the spec text, and rewards the deepest level); treating an empty S/R side as `rr` 1 (hides the room-to-the-extreme signal); recomputing expansion from the rank alone (drops the rising condition).
+- **Consequences:** No config change, so `scoring.version` stays 2. A flat price series makes `compute_snapshot` raise ZeroDivisionError in `support_resistance` (ATR 0), an S2-T06 indicator defect that is outside this task and is reported to the owner.
+- **Status:** Accepted.
+
+### ADR-063: Ripster rules outside the factor score (PRD A-31)
+- **Context:** Factor 12 touches three modules that do not exist yet in S3-T14 (composite and confidence, selection, evidence), and the spec leaves open what happens before the clouds are defined.
+- **Decision:** `scoring/factors/ripster.py` holds the score rules and reads the snapshot's `ripster.pullback` flag (window t-2 to t, ADR-059). `scoring/ripster_rules.py` holds three pure helpers for the later tasks: `confidence_stack_penalty(snapshot, config) -> float`, `selection_bias_gate(snapshot, side, config) -> (passed, reason)`, and `ripster_evidence(snapshot) -> dict`. They read only snapshot paths already declared in `CONFIDENCE_INPUT_PATHS`, `SELECTION_INPUT_PATHS` and the factor's `INPUT_PATHS`. Null core inputs make the factor `missing`; a null 180/200 position makes it `degraded` with `long` 0; the gate fails closed on an undefined bias.
+- **Alternatives rejected:** Putting the rules inside the composite and selection modules (three tasks would each re-derive the Ripster rule text); treating a null 180/200 cloud as `missing` (it would drop the whole factor for tickers with 50 to 199 bars although four of six components are defined).
+- **Consequences:** S3-T05 calls `confidence_stack_penalty`, S3-T06 calls `selection_bias_gate` and records its reason, S3-T08 embeds `ripster_evidence` as the `ripster` block. Helpers are pure and covered by TS-SCR-430 to 433, TS-SEL-150 to 159 and TS-NAR-150 to 154.
+- **Status:** Accepted.
+
+### ADR-064: Score card, interpretations of the composite and confidence rules (PRD A-32)
+- **Context:** The selection, orchestrator and evidence tasks all need the composite, display score, band, confidence, contributions and weights of a ticker, and the spec leaves several edge cases open: what "same sign" means for a composite of 0, what a null snapshot input does to a deduction, whether `daily_estimate` counts as degraded, where the 80, 50 and 20 band edges and the 15 and 10 point deductions live (the config has only the 65 and 35 thresholds), and what happens when no factor is scorable.
+- **Decision:** `scoring.composite.score_ticker(snapshot, results, context)` is the single pure entry point and returns a frozen `ScoreCard` (read-only mappings). It takes the twelve `FactorResult`s by ID, so it does not depend on the factor implementations; a missing, extra or mislabelled result is a `ValueError`, and all-missing raises `NoScorableFactorsError`. Weights follow ADR-038 using `scoring.weights.compute_weights`; the regime multipliers come only from `context.regime` (None in Sprint 3, so 1.0), while `ScoreCard.regime` still reports the ADX regime for display. Contributions are `weight * score / 100` and the composite is their `fsum`, so the sum matches to float precision. `display = round((composite + 100) / 2, 1)` uses Python's round (half to even on the double) and is clamped to 0..100. Bands use `thresholds.buy_display_min` and `thresholds.sell_display_max` for the Buy floor and Sell ceiling, and constants 80, 50 and 20 for the other edges. Confidence is unrounded; the deduction sizes 15, 10, 10, 10 are constants and the Ripster deduction is `ripster.confidence_stack_conflict_penalty`; the ATR rank limit is `volatility.extreme_atr_rank` (90). Sign 0 equals sign 0 (a composite within 1e-9 of 0 agrees with factors scoring exactly 0); a null snapshot input never fires a deduction; the Ripster deduction needs both `rc_stack` and `st_dir_d` non-zero; only quality `degraded` (not `daily_estimate` or `missing`) counts as degraded. Each deduction that fired is returned with a code and reason. The Ripster deduction calls `scoring.ripster_rules.confidence_stack_penalty` (S3-T14), so the rule lives in one place.
+- **Alternatives rejected:** Adding config keys for the band edges and deduction sizes (changes the S3-T01 schema and the spec's Appendix E); rounding confidence to an integer (the selection compares against 50 and a rounded value could move a candidate across the line); returning a zero composite when everything is missing (a false neutral).
+- **Consequences:** Selection reads `card.display_score`, `card.confidence` and `card.band`; the evidence task reads `contributions`, `weights`, `weight_detail`, `deductions` and `adjustments`. Threshold shifts (fundamentals, market regime) and the market regime classification are not part of this task (S5-T05).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-065: Selection details beyond the spec (PRD A-33)
+- **Context:** The selection rules (BUILD_PROMPT, "Selection rules") and ADR-050 leave open how a warm-up null affects a candidate rule, how far a candidate is from the threshold when its score clears it but another rule failed, which pick an "also qualified" entry duplicates when it correlates with two picks, how unknown tie-breakers rank, and what an undefined correlation means.
+- **Decision:** `selection.candidates.selection_input_from_snapshot` builds a frozen `SelectionInput` from a score card and the snapshot, reading exactly `scoring.factor.SELECTION_INPUT_PATHS`; a null or NaN becomes None, never 0, and an absent path is a `KeyError`. A None direction, bias or dollar volume fails its rule with a reason (fail closed). The `rc_bias` gate delegates to `scoring.ripster_rules.selection_bias_gate` (S3-T14). The nearest-miss distance is the score shortfall against the adjusted threshold, 0 when the score clears it; stale and guard-skipped tickers are never misses; ties use the side's ranking. A guard-skipped candidate is listed under the pick it correlates with most. The walk stops when the side is full, so later candidates are not tested. A None `bars_since_flip` or relative volume ranks after any known value. Correlation follows PRD A-33. `selection.ranking.select` is pure and deterministic.
+- **Alternatives rejected:** Treating a null as 0 (passes the inside-the-cloud gate on a ticker with no cloud yet); measuring the nearest miss across all failed rules (needs a scale per rule); skipping on undefined correlation (drops new listings for no evidence).
+- **Consequences:** The orchestrator (S3-T07) builds `SelectionInput`s and passes the closes for the correlation window; the evidence and API layers read `also_qualified` (with the duplicated pick in `duplicates` and its correlation) and `nearest_miss` from the selection result.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-067: Evidence document, template narrative and numeric guard (PRD A-35)
+- **Context:** The spec (BUILD_PROMPT, "Justification") shows an example evidence document and states the narrative order and the numeric guard, but does not fix the schema location, rounding, how the next level is chosen, whether the 34/50 label counts as a number, or how a number "matches within rounding".
+- **Decision:** `narrative.evidence.build_evidence` builds a plain dict from the pick, snapshot, factor results and config; it validates against `src/supertrends/narrative/schemas/evidence.schema.json` (JSON Schema 2020-12, `additionalProperties: false`, shipped as package data, validated in tests with `jsonschema`, a dev dependency). Beyond the spec example it adds `schema_version`, `rank`, `days_on_list`, `composite`, `cloud_label` ("34/50"), `confidence_deductions`, `also_qualified` (the guard-skipped candidates that duplicate this pick) and `config_version`. Prices, scores, weights and contributions are rounded to 4 decimals, display score and confidence to 1. `levels.next_target` is the nearest resistance above the close for a buy (support below for a sell), else the nearest Fibonacci extension on that side, else null. Flags are `event_risk`, `degraded_data`, `estimated_order_flow` and `data_<quality>`. The nearest miss is a per-side fact, not a per-pick one, so it stays on the selection result. The disclaimer is attached by each surface, not stored in the evidence. `narrative.template.narrate` is a pure function returning a frozen `NarrativeResult` (it quotes confidence as `round(confidence)`, the integer every surface shows, so the demo check over API values matches); `narrative.guard.check_numbers` compares absolute values within the narrative number's own rounding against every numeric leaf of the document and every number inside its strings.
+- **Alternatives rejected:** Generating the schema from pydantic models (a second source of truth for a contract the UI and MCP also read); matching with a fixed tolerance (accepts 212.4 for 212.43 at two decimals); putting the disclaimer in each document (repeats a constant 5 times a day and diverges on edits); an untyped sign-sensitive match (a formatting choice such as "-4" versus "below 4" would reject a true narrative).
+- **Consequences:** S3-T07 calls `build_evidence` then `narrate` per pick and stores both. S5 reuses the guard and adds the banned-phrase and length checks (S5-T02); the document and its schema are the only input to the LLM prompt (S5-T01). Narrative code imports scoring and selection types but nothing under scoring or selection imports narrative.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-068: Run orchestrator, executors and atomic publication (PRD A-36, A-38)
+- **Context:** ARCHITECTURE sections 4.1 and 8 fix the states, the advisory lock (ADR-021) and the publication transaction, but not how a trigger is executed, what a killed process leaves behind, how a rerun relates to the run it replaces, or what the run summary lists.
+- **Decision:** `runs.orchestrator.execute_run` (CLI and CronJob) takes the session-level advisory lock, reaps abandoned runs, inserts a `queued` run and drives it through the states; `runs.service.trigger_run` plus `run_next_queued` is the API and worker path over the same `drive_run`. Each step commits its own transaction (`run_transitions` row with the state), so a SIGKILL leaves a non-terminal run and no recommendations; the next executor holding the lock fails it as `abandoned`. A second trigger while the lock is held, or while another run is active, returns `already_running` and inserts nothing. Publication (`runs.publish`) is one SERIALIZABLE transaction retried 3 times: recommendations and narratives are inserted, the previous current run for the date gets `superseded_by`, and the run moves to `published`. Any failure before or inside it ends in `failed` (`error_code`, `error_detail`) and the previous published run stays current, so a failed rerun never supersedes. `runs.summary` holds counts, the exclusions with their reasons (`unresolved`, `no_data`, `insufficient_history`, `stale`), provider errors, picks, also-qualified, nearest misses, narrative counts per source and the duration. The trade date is validated first (`runs.dates`, ADR-022). The outcome of `execute_run` is a frozen `RunOutcome`, and the read functions in `runs.service` return frozen views.
+- **Alternatives rejected:** One long transaction for the whole run (a kill would hold row locks and the run would be invisible to the status API); a heartbeat column to detect dead runs (the advisory lock already proves liveness); deleting the superseded run's rows (the audit trail and track record need both).
+- **Consequences:** The Read API (S3-T09) calls `runs.service` only. The CronJob (S3-T10) runs `supertrends run daily`. Fault-injection scenarios (S9-T02, `tests/integration/test_resilience.py`) reuse `RunDeps` to inject providers and narrators, and simulate a database restart by terminating the database's backends with `pg_terminate_backend` (scoring transaction, advisory-lock session, publishing transaction); every scenario ends published or cleanly failed with the previous run current.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-069: Narrator plug-in and fallback (PRD A-37)
+- **Context:** The `narrating` step must store the full evidence document and a narrative per pick, from S3-T08 now and an LLM in Sprint 5, and a narrative problem must never fail a run or change a pick (ARCHITECTURE section 4.1).
+- **Decision:** `runs.narrator.Narrator` is a protocol, `narrate(PickContext) -> NarratedPick(evidence, narrative)`. `PickContext` carries only engine output (pick, snapshot, factor results, config, selection). `TemplateNarrator` is the default: `build_evidence` then `narrative.template.narrate`, stored as `source = template`. `MinimalNarrator` (a small deterministic document, no narrative text) is the fallback when a narrator raises; the run publishes and the summary counts `narrative_errors`. The orchestrator calls the narrator after selection and stores the result; nothing it returns is read back by scoring, ranking or selection. The schema is checked by the test suite (`jsonschema` stays a dev dependency), not at run time.
+- **Alternatives rejected:** Failing the run on a narrator error (violates "a narrative problem never fails a run"); validating against the schema at run time (adds a runtime dependency for a check the builder's tests already make); building the evidence in the selection step (blurs the boundary the LLM must not cross).
+- **Consequences:** S5 adds an `LlmNarrator` behind the same protocol with its own template fallback; the disclaimer is attached by `runs.service` views, not stored.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-072: Read API, store port and read-time derivations (PRD A-40)
+- **Context:** FR-801 to FR-807 define the read endpoints, but the spec does not say where the pick ribbon, the expected 1-day move and the also-qualified scores come from (none is stored), what "latest" means when a date has several published runs, how a non-session day on `POST /runs` is reported, or how the API is tested without Postgres (the runs tables need Postgres features SQLite cannot host).
+- **Decision:** Routes depend on a `ReadStore` protocol (`api/store.py`); `runs.reads.PgStore` implements it over Postgres and unit tests use an in-memory fake. "Latest" is the current published run (`published_at IS NOT NULL AND superseded_by IS NULL`) with the greatest trade date; earlier published runs of the date are listed as `superseded_runs`. The ribbon (last 10 daily Supertrend directions as `U` and `D`; 60 since ADR-076) and bar overlays (Supertrend, SMAs, Ripster c2 and c3; the full set since ADR-076) are computed at read time from stored bars with the active config (`runs.overlays`); `expected_1d_move` is the snapshot's daily ATR. `picked` on rankings comes from the run's recommendations and the summary's also-qualified list. Unknown query parameters are rejected with 422. `POST /runs` only queues a run (ADR-020): 202 with `Location`, 409 `run-in-progress` with `active_run_id`, 409 `session-not-complete`, 422 `not-a-trading-date` or `date-in-future`, and 200 `{"run_id": null, "state": "market_closed"}` when no date is given on a non-session day. Every pick or score payload carries the disclaimer string from `runs.narrator`.
+- **Alternatives rejected:** Storing the ribbon and ATR in the evidence document (changes the S3-T08 schema and repeats data); SQLAlchemy queries inside the routes (forces Postgres into every contract test); returning 404 for a non-session `POST /runs` (the schedule treats a closed market as success).
+- **Consequences:** Bar overlays are recomputed per request (bounded by the 10-year range limit and the single-user scale). S3-T10 and the smoke suite rely on the `market_closed` body. The API never reads LLM text into a number; narratives are returned as stored.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-073: Committed OpenAPI document and drift check (PRD A-41)
+- **Context:** The UI client and MCP tools need a stable HTTP contract, and a contract that is not committed drifts silently.
+- **Decision:** `docs/openapi.json` is the FastAPI OpenAPI 3.1 document rendered by `supertrends.api.openapi.render_openapi` (sorted keys, two-space indent, trailing newline) and written by `supertrends config export-openapi --output`. `make openapi` regenerates it and runs the UI client generator only when `ui/scripts/generate-api-client.sh` exists. A unit test and a CI step (`OpenAPI drift` in the lint job) fail when the committed file differs from the generated one.
+- **Alternatives rejected:** Generating it only in CI (no reviewable contract diff in a PR); a hand-written document (second source of truth).
+- **Consequences:** Any route or model change needs `make openapi` and a commit of `docs/openapi.json`. Field names in `api/schemas/read.py` are the public contract.
+- **Status:** Accepted.
+
+### ADR-070: Minimal chart with a bundled Postgres for kind and a migration hook (PRD A-39)
+- **Context:** Sprint 3 needs a deployable loop (`kind-up image kind-load helm-install helm-test smoke`) before the full Sprint 8 chart (NetworkPolicy, ingress, signing). The run orchestrator and recommendations API ship in parallel tasks.
+- **Decision:** `deploy/helm/stokeai-supertrends` holds the API Deployment and Service, the daily-run CronJob (`30 17 * * 1-5`, `America/New_York`, `concurrencyPolicy: Forbid`, `supertrends run daily`), a migration Job as a pre-install/pre-upgrade hook, and a Helm test Pod. Default values expect an existing Secret and an external database; `values-kind.yaml` turns on a bundled Postgres StatefulSet (pinned by digest, the same as CI and Compose) whose Secret and Service are hooks ordered before the migration. The kind profile uses the fixture provider and template narratives, a kind-loaded image, and NodePort 30080 mapped to the host by `deploy/kind/cluster.yaml`. The smoke check on `/api/v1/recommendations/latest` skips until S3-T07 and S3-T09 land.
+- **Alternatives rejected:** A subchart for Postgres (a new dependency and image for a test-only database); Compose in CI instead of kind (does not exercise the chart).
+- **Consequences:** Sprint 8 extends this chart rather than replacing it; production never bundles Postgres.
+- **Status:** Accepted.
+
+### ADR-071: OS-level outbound network block for unit tests in CI (GD-003, GD-017)
+- **Context:** pytest-socket blocks sockets only inside the Python process; a dependency that spawns a subprocess could still reach the network.
+- **Decision:** The CI unit-test job proves, then uses, a network namespace (`sudo unshare --net`) that has loopback up and no route out: a loopback connection works and `1.1.1.1:443` fails, then `make test` runs inside it as the runner user (`runuser -u $SUDO_USER -p`, environment preserved). Unprivileged `unshare --user` was tried and rejected: ubuntu-24.04 restricts unprivileged user namespaces (AppArmor), so the uid_map write fails.
+- **Alternatives rejected:** iptables with an owner-match group (`sudo -g nonet` is not permitted by the runner sudoers, which allows runas users only); a container with `--network none` (the job needs the host toolchain).
+- **Consequences:** The integration and coverage jobs, which need Postgres, are not blocked. Needs passwordless sudo, which GitHub-hosted runners have; on a runner without it the proof step fails visibly and GD-017 stays open.
+- **Status:** Accepted.
+
+### ADR-074: Market closed is a non-error result of trade-date resolution (PRD A-42)
+- **Context:** The CronJob fires every weekday including holidays, and ADR-022 says the no-date command exits 0 with "market closed" and publishes nothing. The S3-T07 date resolver raised `not_a_trading_date` (exit 2) for that case, which would fail the Job on every holiday.
+- **Decision:** `resolve_trade_date(None)` on a non-session day raises `TradeDateError` with code `market_closed` and exit code 0. `supertrends run daily` catches it before opening the database, prints `market closed: <date> is not an XNYS session` (or `{"status": "market_closed", "trade_date", "run_id": null}` with `--json`), and returns 0. An explicit `--date` that is not a session keeps `not_a_trading_date`, exit 2. The clock is `runs.dates.utc_now`, replaced in tests. `make run-daily` runs `uv run supertrends run daily` when `SUPERTRENDS_DATABASE_URL` is set, else `docker compose run --rm app run daily` against the Compose Postgres, with an optional `DATE=`.
+- **Alternatives rejected:** Exit 0 for an explicit holiday date too (hides a typo in a manual or backfill call); a return value instead of an exception (every caller of the resolver would have to remember to check it).
+- **Consequences:** Holidays leave no `runs` row and no failed Job. The API trigger path (S3-T09) maps the same code to HTTP 200 `market_closed`.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-075: One smoke suite, a worker in every stack, and the token through the environment (S3-T12)
+- **Context:** The smoke suite must pass unchanged against Compose, kind, and Stoke, and its triggered-run check (TEST_PLAN 9.1 check 5) needs something to execute the queued run (ADR-020). The write token differs per target: Compose uses a development default, kind generates one in a Secret.
+- **Decision:** `tests/smoke/` reads only `SMOKE_BASE_URL` and `SUPERTRENDS_API_TOKEN`. `supertrends worker` (`runs.worker.run_worker`, a loop over `runs.service.run_next_queued`) runs as the Compose `worker` service and the chart Deployment `supertrends-worker` (one replica, Recreate, `worker.enabled`); a database error is logged by type and the loop continues. Compose and the kind profile use the fixture providers, so a run needs no key and no network. `make smoke` resolves the token with `scripts/smoke-token.sh` (kind Secret when the base URL is the kind host port, then `SUPERTRENDS_API_TOKEN`, then `dev-token`) and passes it in the environment only. Compose and the kind profile seed `config/watchlist.fixture.yaml` through `SUPERTRENDS_WATCHLIST_SEED` (chart `watchlist.seed`), because the default seed lists real symbols the fixture provider does not know. The worker touches `/tmp/supertrends-worker.heartbeat` before each poll, and the Compose worker healthcheck is `supertrends healthcheck --heartbeat` (the image HEALTHCHECK probes HTTP, which the worker does not serve). On a non-session day, or a session day before the close (409 `session-not-complete`), the suite triggers the run for the last completed session. CI `kind-e2e` runs `make smoke` after `make helm-test`.
+- **Alternatives rejected:** The token as a pytest option or command-line argument (visible in the process list and CI logs); a smoke-only inline executor in the API (a second run path, rejected by ADR-020); port-forwarding in the Makefile (the kind NodePort is already mapped to the host).
+- **Consequences:** Stage at `replicaCount: 0` still runs one worker unless `worker.enabled=false` (the Sprint 8 profile work revisits this). The Compose token default is local-only and rejected in stage and prod by the settings validator.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-076: 60-session ribbon on every surface and the full chart overlay set (S4-T04, DESIGN 5.1, 6.1, 9)
+- **Context:** ADR-072 fixed the ribbon at the last 10 daily Supertrend directions and the bar overlays at Supertrend, SMAs and the Ripster 5/12 and 34/50 clouds. DESIGN 5.1 (which owns presentation) says the ribbon is 60 cells on every pick card, watchlist row and the Ticker header, and DESIGN 6.1 and 9.2 need the other three Ripster clouds with state, Supertrend flip markers, MACD, RSI with divergence markers, an estimated buy and sell volume split, Fibonacci levels, and support and resistance with a strength word. Watchlist rows (DESIGN 9.3) and the Ticker header had no ribbon field.
+- **Decision:** Spec Change Protocol option B (the presentation spec wins). `runs.overlays.RIBBON_LENGTH` is 60. `ribbon` (the same `U` and `D` string) is added to every ranking item and to the analysis payload, computed at read time like the Pick ribbon. `PgStore.ribbons(symbols, trade_date)` serves a whole page with one `bars_daily` query (at most 640 calendar days and 400 sessions per symbol for Supertrend warm-up), and the Pick ribbon uses it too. `GET /tickers/{symbol}/bars` overlays gain `supertrend_flips`, `ripster_c1`, `c4`, `c5`, a `state` on every cloud point, `macd`, `rsi`, `divergences`, `volume_flow`, `fibonacci`, `support` and `resistance` (shapes in section 6.1). Every indicator comes from `supertrends.indicators` with the periods of the active `config/scoring.yaml`; nothing is reimplemented. All overlay keys are always present, so the UI can toggle without key checks. Existing keys and fields keep their names and meaning (`ripster_c2` and `ripster_c3` only gain `state`). `volume_flow.quality` is `daily_estimate` in v1 because the intraday order flow path judges a whole window, not each bar.
+- **Alternatives rejected:** Keeping 10 (contradicts DESIGN 5.1 and gives a stub ribbon); storing ribbons in `ticker_scores` (a schema change and a second source for a presentation value); computing each ranking ribbon with its own query (about 200 round trips per page); a separate overlays endpoint (two requests per chart with the same bars).
+- **Consequences:** `scoring.version` is unchanged: no scoring rule, weight, threshold or stored snapshot changes, and no overlay feeds a score, rank or selection. Response size of the bars endpoint grows (about 12 more series); the per-request cost is about 14 ms of compute for 1260 bars, and a 200-ticker ranking page adds one query and about 0.4 ms of Supertrend math per ticker. Divergence markers are the same detector as scoring but listed for the whole range, so a chart may show markers that were no longer inside the 15-bar recency window on the day they were confirmed. Support, resistance and Fibonacci levels are as of the last bar in range, not per bar.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-080: UI design tokens, base components and their test tooling (S4-T01)
+- **Context:** Sprint 4 builds every screen from one set of tokens and base components (DESIGN sections 2 to 4 and 8.1). TS-UI-001, TS-UI-002, TS-A11Y-003 and TS-A11Y-014 need component tests, keyboard interaction and an accessibility engine in vitest. jsdom does not lay out or paint, so axe cannot compute rendered color contrast there.
+- **Decision:** `ui/src/styles/tokens.css` holds the DESIGN 2.3 color tokens for `:root[data-theme="dark"]` (also applied to `:root` with no attribute, so dark is the default) and `:root[data-theme="light"]`, plus the type, spacing and surface scales; `ui/src/styles/components.css` holds the base component styles, the focus ring and the `prefers-reduced-motion` rules. The theme is the `data-theme` attribute on `<html>`. `--on-accent` was added to DESIGN 2.3 for the primary button label. Base components live in `ui/src/components/` (Button, Card, Badge and BandBadge, ScoreDial, TrendRibbon, FactorBar, LevelList, DataQualityTag, Disclaimer, EmptyState, ErrorState, Skeleton, Glyph); pure helpers live in `ui/src/lib/` (`format`, `contrast`, `ribbon`, `bands`, `dial`, `quality`, `cssTokens`), and every rendered number goes through `lib/format.ts`. Buy and sell always carry a triangle shape and a word, the ribbon encodes direction by cell height, and the dial thirds carry a shape and a word, so no state depends on color alone. Token contrast is computed from `tokens.css` in a unit test (WCAG relative luminance); axe-core runs in vitest through `ui/src/test/axe.ts` with the color-contrast rule disabled, in both themes. Dev dependencies added, versions checked with `npm view` on 2026-11-29: `axe-core` ^4.14.1 (MPL-2.0) and `@testing-library/user-event` ^14.6.13 (MIT).
+- **Alternatives rejected:** `vitest-axe` (0.1.0, unmaintained) and `jest-axe` (Jest matchers and types) in favor of a 20-line helper over `axe-core`; self-hosted Inter and JetBrains Mono through `@fontsource` packages, deferred because the fonts are OFL-1.1, which is not in the license allowlist (the font stacks fall back to system faces and no font is fetched from a CDN); a CSS-in-JS theme object (a runtime dependency and no plain CSS for the tests to parse).
+- **Consequences:** A token change in DESIGN 2.3 without the same change in `tokens.css` fails TS-UI-002. Self-hosting the two faces needs an owner decision on adding OFL-1.1 to the allowlist. Rendered contrast in a real browser is checked by the Playwright axe runs (TS-A11Y-001, TS-A11Y-002).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-081: Ticker chart on TradingView Lightweight Charts behind a thin engine wrapper (S4-T04)
+- **Context:** The Ticker screen (DESIGN 6.1, 9.2, FR-7xx, US-005) needs candles with the Supertrend, SMAs, five Ripster clouds, Fibonacci, support and resistance and invalidation levels, plus MACD, RSI and volume sub-panels, under the strict CSP of `api/security_headers.py` (`style-src 'self'`, no inline styles or scripts). jsdom has no canvas, so component tests cannot drive a real chart.
+- **Decision:** `lightweight-charts` ^5.3.0 (Apache-2.0; its one dependency `fancy-canvas` 2.1.0 is MIT). API shape checked against the official v5.3 docs and the published type definitions on 2026-11-29: `createChart`, `chart.addSeries(Definition, options, paneIndex)`, `addCustomSeries`, `createSeriesMarkers`, `createPriceLine`, `setCrosshairPosition`, `subscribeCrosshairMove`, `panes()[i].setStretchFactor`. Three layers: `ui/src/lib/chart/overlays.ts` (toggle ids, names, defaults), `ui/src/lib/chart/model.ts` (pure mapping from the bars payload to series, markers, levels, the data table, the live cursor text and toggle hints; no library import), and `ui/src/lib/chart/engine.ts` (the only file that imports the library; `createPriceChart(host, palette)` returns `render`, `setCursor`, `zoom`, `pan`, `onHover`, `setPalette`, `dispose`). Component tests mock `createPriceChart`; `engine.test.ts` mocks the library module. Pane order: price (stretch 3), volume, MACD, RSI (stretch 1 each, only when toggled). The Supertrend is two line series (up and down) with whitespace gaps so a flip never draws a joining segment; flips are `arrowUp` and `arrowDown` markers on the candles (the library has no triangle shape). Ripster clouds are one custom series (`CloudView`) that fills a polygon per same-state run. Colors come from the CSS tokens on the chart host and refresh when `<html data-theme>` changes. The invalidation level comes from the published pick (`GET /recommendations?date=`), because the analysis payload carries none.
+- **CSP:** `layout.attributionLogo` injects a `<style>` element, which `style-src 'self'` blocks; every other style the library sets goes through the CSSOM, which the CSP allows. The logo is disabled and the chart footer carries a visible "Charting by TradingView" link to https://www.tradingview.com/, which satisfies the library's attribution requirement. The package NOTICE text (Apache-2.0 section 4(d)) is "TradingView Lightweight Charts™ Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/"; `THIRD_PARTY_LICENSES.md` lists the package and its license, and carrying the NOTICE text into a shipped NOTICE file is a follow-up for the license generator. The mocked Playwright spec re-serves the document with the production CSP and fails on any CSP console violation. The CSP is unchanged.
+- **Alternatives rejected:** Apache ECharts and Chart.js with a financial plugin (larger bundles, no native price scale and crosshair, and both draw through options objects that are harder to mock); hand-written SVG (no zoom, pan or crosshair without re-implementing a chart library); relaxing `style-src` for the attribution logo (weakens the policy for a logo the link replaces).
+- **Consequences:** The main bundle grows by about 170 KB minified and passes Vite's 500 KB warning; splitting the Ticker route into a lazy chunk is a follow-up. Library upgrades are confined to `engine.ts` and `engine.test.ts`. Markers use arrows, not triangles (DESIGN 6.1 updated). No chart output feeds scoring, ranking or selection.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-090: Narrative provider, versioned prompts and the OpenAI-compatible request shape (S5-T01)
+- **Context:** Sprint 5 adds the LLM narrative path (PRD 7.17, ARCHITECTURE 7.8, NFR-012) behind the Sprint 3 template. The endpoint is the OpenAI-compatible gateway in front of vLLM on Stoke.
+- **Decision:** `narrative/provider.py` defines `NarrativeProvider` (`generate(evidence, *, temperature, timeout_s) -> NarrativeDraft`, `status()`), with `TemplateProvider` and `OpenAICompatibleProvider` (httpx, synchronous like the orchestrator). Request shape, checked against the official OpenAI Chat Completions reference and the vLLM OpenAI-compatible server docs on 2026-11-30: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions`, JSON body `model`, `messages` (`system` then `user`), `max_tokens`, `temperature`; optional `Authorization: Bearer`; the answer is read from `choices[0].message.content`, tokens from `usage.prompt_tokens` and `usage.completion_tokens`, model from `model`. OpenAI marks `max_tokens` deprecated in favor of `max_completion_tokens` (and o-series models reject it); vLLM and the Stoke gateway accept `max_tokens`, so the spec field is kept, and a switch is a one-line change in `request_body` if the gateway changes. Prompts live in `narrative/prompts/<version>.system.txt` and `<version>.user.txt`; `PROMPT_VERSION` (`v1`) is stored with each narrative (`template-v1` for the template). The user prompt is `prompt.render_evidence`: a compact rendering of whitelisted evidence fields (labels, numbers, engine-written reasons, a ticker matching a strict pattern), so no provider-supplied string reaches the model. Token budget: estimate `ceil(chars / 3) + 4` per message (no tokenizer dependency, conservative), 900 prompt tokens, `max_tokens` 220; over budget drops reasons per factor (3, 2, 1, 0) and then raises `PromptOverBudget`, which the provider reports as `NarrativeProviderError("prompt")` for the fallback (S5-T02).
+- **Alternatives rejected:** The `openai` SDK (a large dependency for one POST); tiktoken (model-specific, an extra dependency, and the gateway model's tokenizer differs anyway); rendering the whole evidence JSON (about 5.7 KB, over budget).
+- **Consequences:** The estimate over-counts on purpose, so real usage is below budget. Prompt wording changes bump `PROMPT_VERSION` and add new files; old versions stay for recorded-response tests. No draft feeds scoring, ranking or selection.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-091: Narrative validation chain, retry, fallback and counters (S5-T02)
+- **Context:** PRD 7.17 and TEST_PLAN section 8 require every LLM narrative to pass the numeric guard, a banned-phrase check and a length check, with one retry and a template fallback, and no narrative failure may fail a run (section 4.1).
+- **Decision:** `narrative/validate.py` returns rejection codes (`plain:*`, `length:n`, `length:chars`, `banned:*`, `number:v`, `number_word:w`); `narrative/writer.py` `write_narrative` runs attempt 1 at temperature 0.3 and attempt 2 at 0.0, then stores the template narrative (`source: template`, the attempted model name and `attempts` kept, reasons in `narratives.rejection_reasons`). A timeout, HTTP or shape error, or any unexpected exception is a failed attempt; a prompt that cannot be built (over budget) skips the retry. Banned phrases are word-boundary regexes: guarantee, will, can't/cannot lose (straight and curly apostrophes), position size or sizing, option(s), leverage, shorting and short selling. Number words from one to one hundred directly before a unit noun (bars, sessions, days, weeks, points, percent, ATR) are checked against the evidence like digits. Whitespace in a draft is collapsed to single spaces before validation and storage. `runs.narrator.LlmNarrator` wraps the writer; `narrator_for(settings)` picks `TemplateNarrator` or `LlmNarrator` from `SUPERTRENDS_NARRATIVE_PROVIDER` and the CLI `run daily` and worker pass it in `RunDeps`. Counters: `NarrativeText.outcomes` lists `(source, result)` pairs and `publish` increments `supertrends_narrative_total{source,result}` for each inside the publish transaction: `llm` with `accepted`, `rejected`, `timeout` or `error` per attempt, `template` with `accepted` (template provider) or `fallback`. The earlier placeholder result `ok` is replaced by `accepted`.
+- **Alternatives rejected:** Counting only the final outcome (hides retry rate and timeouts); failing the pick on a bad narrative (violates run safety); a validation score instead of hard checks (the numeric guard is binary by spec).
+- **Consequences:** Worst case per pick is two timeouts (16 s at the default 8 s), so an unreachable endpoint on a 5-pick run costs at most 80 s before publishing; a long-term outage should switch the provider to `template`. The gauge `supertrends_narrative_tokens{kind}` (TS-NAR-013) is still deferred until the run-side metrics collector exists. No narrative or counter feeds scoring, ranking or selection (TS-NAR-032).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-095: Fundamentals inputs derived at score time from point-in-time rows (S5-T04)
+- **Context:** Factor 11 (FR-314, FR-315) needs growth, margin, leverage and valuation-percentile inputs, `days_to_earnings`, and FR-115 requires that live scoring and backtests see only rows with `known_at` at or before the scoring date.
+- **Decision:** No new table or migration. `data/fundamentals_store.py` reads `fundamentals` rows with `known_at` before the end of the scoring day (UTC) and `bars_daily` closes, and `scoring/fundamentals_inputs.py` (pure) derives the factor inputs: YoY against the quarter 365 days earlier (+/- 25 days), TTM over four quarters, EBITDA as the `ebitda` metric when present, else `operating_margin x revenue` (an approximation), and the valuation percentile over 3 years of daily closes where each day uses only quarters known that day (trailing P/E, or EV/Sales when TTM EPS is not positive; ADR-027; at least 60 samples). ETFs (`tickers.type = 'etf'`) get `{etf: true}` and score `missing`. `days_to_earnings` counts XNYS sessions after the run date up to the next stored earnings date, is stored in the fundamentals `factor_scores.evidence.context`, and never enters the score; it drives the event weight multiplier and the `event_risk` flag only. `earnings_calendar.known_at` is not filtered, because the date is a schedule, not a restated value.
+- **Alternatives rejected:** a derived-inputs table (a second copy of point-in-time data that can drift); computing inside the factor (needs DB access in pure scoring code).
+- **Consequences:** The weekly and day-after-earnings refresh schedule (TS-SCR-179) is not implemented here and is carried in GD-035. No LLM output reaches this path.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-096: Regime, market regime and threshold shifts are applied in the run (S5-T05)
+- **Context:** The weights module and the regime table existed but the Sprint 3 run injected no regime, and no threshold shift or market regime existed (FR-317 to FR-322).
+- **Decision:** `_score` classifies each ticker from its daily ADX (`runs.pipeline.ticker_regime`) and passes it as `FactorContext.regime`. `data/market_regime.py` computes the daily Supertrend direction of QQQ and SPY from stored bars (ingested on every run, so they need not be on the watchlist, and no snapshot is written for them), `scoring/thresholds.py` maps the pair to `risk_off`, `risk_on` or `neutral`, and the result is written to `runs.market_regime` and passed as `FactorContext.market_regime`. `score_ticker` adds the additive buy and sell threshold shifts (market regime plus the fundamentals score, none when fundamentals are `missing`) to `ScoreCard`, and appends each shift to `adjustments`, after the weight adjustments. `SelectionInput` carries the shifts, so selection and the stored `buy_threshold` and `sell_threshold` agree. The evidence document lists `adjustments` and takes `market_regime` from the card. Order of operations is unchanged: base, regime, event (fundamentals only), quality, drop missing, renormalize to 100.
+- **Alternatives rejected:** a separate shift table (the shifts are derived, and the card already persists in `ticker_scores`); computing the market regime in the API (it must be fixed per run).
+- **Consequences:** Runs now score with regime multipliers, so scores differ from Sprint 3 and 4 runs of the same data. `scoring.version` is unchanged here because `config/scoring.yaml` is unchanged (the rules were already in the PRD); the owner of S5-T07 decides on any bump. No LLM output reaches this path.
+- **Owner decision (2026-12-02):** `scoring.version` stays 2 for v1.0.0. Version 2 is spec 1.1.0 as written, and #216 made the run apply rules that version already defined; the only runs scored without them are pre-release Sprint 3 and 4 dev, demo and fixture runs, and no production pick exists yet. The bump to 3 is planned for a later change, not v1.0.0 (owner checklist item 49). It changes only the integer and so the config hash: one line in `config/scoring.yaml` and a CHANGELOG entry under a "Scoring" heading; no golden or fixture file holds the hash.
+- **Status:** Accepted (owner, 2026-12-02).
+
+### ADR-097: Narrative evaluation runs the production writer over a recorded set (S5-T03)
+- **Context:** FR-515 needs 30 evidence documents, a recorded-response CI test, and a live command that reports acceptance rate, mean tokens and latency. ARCHITECTURE first named a `scripts/narrative_eval.py` that wrote `docs/NARRATIVE_EVAL.md` directly.
+- **Decision:** `supertrends.narrative.evaluation` runs each document through `write_narrative` (the same validate, retry and fallback path as the daily run), so the evaluation measures what users would see. It also re-checks every stored text with the numeric guard. The 30 documents are generated by `tests/narrative_eval/build_set.py` from synthetic bars through the real scoring pipeline. A `RecordingTransport` saves raw chat-completion responses (`--record`), and a `ReplayTransport` serves them in CI. Two sets are committed: `recorded/` (`llama3.2`, the acceptance path) and `recorded_weak/` (`qwen3:0.6b`, the rejection and fallback path), both recorded from local Ollama on 2026-11-30. The command prints JSON and does not edit docs; `docs/NARRATIVE_EVAL.md` records results by hand with the model and date.
+- **Alternatives rejected:** hand-written fake responses (they test the fake, not a model); a script that rewrites the doc (a live run must not change tracked files).
+- **Consequences:** The Stoke-model run (target >= 90 percent) needs the gateway and is an owner item. Recordings are regenerated when the prompt version changes. No LLM output reaches scoring, ranking or selection.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-100: Outcome tracker (S6-T01)
+- **Context:** Section 4.5 and ADR-036 define entry fill and forward returns but leave open when the measurement runs relative to market data, what "closed" means, and how a split after the entry fill is reconciled with the stored `entry_price`.
+- **Decision:** `trackrecord/outcomes.refresh_outcomes` runs after `publish` in `drive_run` (and is callable standalone). Its cut-off `as_of` is `last_completed_session(deps.now)`. An entry is filled only when the next session after `trade_date` is `<= as_of` and has a stored bar; `entry_price` and `entry_date` are written in one UPDATE (the trigger allows a single NULL-to-value change). An outcome for horizon h is inserted only when the exit session (entry session is session 1, via the XNYS calendar) is `<= as_of` and its bar is stored for both the pick and SPY. Inserts use `ON CONFLICT DO NOTHING`, so reruns are idempotent and an existing row is never replaced. `adjustment_factor` is `current adjusted open of the entry session / stored entry_price` (1.0 within 1e-9); the pick return is `close(exit) / (entry_price * factor) - 1`, so a split after the fill yields the economic return and the factor is recorded. SPY uses its own open on the entry session. Failures in this step are logged and never fail the run. The forward-return math is pure (`trackrecord/returns.py`) and shared with the backtest.
+- **Alternatives rejected:** Deriving the factor from `corporate_actions` split rows (misses adjustments the provider applies without a stored row, and needs the fill time); computing outcomes at read time (the statistics API would repeat the work and the result could drift with later re-adjustments).
+- **Consequences:** Outcomes for superseded runs are also computed (they are recommendations); the statistics service decides whether to filter them. A split-style factor also absorbs any other re-adjustment of the entry-session open (for example a dividend adjustment if a provider supplied one). A missing SPY or pick bar defers the outcome to a later run.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-101: Track-record statistics are computed on read by a pure module (S6-T02)
+- **Context:** FR-603 to FR-608 define hit rate, mean and median excess, worst pick, sample size and the small-sample label, per side and horizon, overall and by band, filterable by date, side, band and config hash. ARCHITECTURE 4.5 step 3 says they are computed on read. The Track Record screen also needs every past pick with its outcome columns and an excess-return distribution. The 6.1 draft showed null statistics for an empty range while FR-606 and S6-T02 require zeros.
+- **Decision:** `trackrecord/stats.py` is a pure module (no I/O) over `PickRecord` values; `trackrecord/queries.py` reads `recommendations` of currently published, non-superseded runs joined with `outcomes` (and the `backtests` schema for the backtest endpoints). `GET /api/v1/track-record` computes statistics and the distribution over every matching pick and returns one page of `picks` (`limit` 1..500, `offset`). A hit is excess > 0 for a buy and excess < 0 for a sell; exactly zero is a hit on neither side. The worst pick is the lowest excess for a buy and the highest excess for a sell. Mean and median are of the raw excess, not sign-flipped. Percent fields are in percent, `hit_rate` is a fraction. The small-sample threshold is `track_record.small_sample` from the active config. An empty group returns `n: 0`, zeros, `worst: null`, `small_sample: true`. Per-band rows exist only for bands that have picks of that side. The distribution uses fixed 1 percentage point bins from -10 to +10 with open-ended outer bins so the UI draws a stable axis. `GET /api/v1/backtests` and `GET /api/v1/backtests/{id}` read the `backtests` schema, reuse the same statistics code, and always carry `"hypothetical": true` and the label (ADR-029). Backtest pick ids are the synthetic `{backtest_id}:{date}:{side}:{rank}` because the backtest picks have no recommendation id.
+- **Alternatives rejected:** a materialized statistics table (stale after each outcome insert, and the data is small); returning every pick unpaginated (grows without bound); sign-flipping sell excess in the mean (hides what the table shows per pick); null statistics for empty ranges (conflicts with FR-606).
+- **Consequences:** Statistics always match the stored outcomes. Loading all matching picks per request is fine at the expected scale (a few picks per day); revisit with SQL aggregation if the table passes tens of thousands of picks. Test reference: pandas, added as a dev-only dependency (it was already locked as a transitive dependency of `exchange-calendars`, so `uv.lock` changes by one line).
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-102: Backtest engine replays the live functions and checks itself for look-ahead (S6-T03)
+- **Context:** Section 4.4 requires a backtest that uses the same indicator, factor, composite and selection functions as the daily run, point-in-time inputs, next-open entries, the track-record outcome definitions and a hypothetical label on everything, without touching the live tables. It must also be able to prove it has no look-ahead, and finish 2 years of 20 tickers in 3 minutes.
+- **Decision:** `trackrecord/backtest.py` is a pure engine over in-memory bars; `trackrecord/backtest_store.py` loads bars and fundamentals, writes the `backtests` rows and renders the artifacts. There is no second scoring path: the engine calls `pipeline.classify_universe`, `compute_snapshot` (which truncates to the session itself), `direction_from_bundle` (extracted from `benchmark_direction` for the market regime), `pipeline.context_for` and `pipeline.closes_window_start` (extracted from the orchestrator, which now calls them too), `pipeline.score_one`, `selection.select` and `TemplateNarrator` for the stored evidence. Fundamentals come from `load_fundamentals_context` with `as_of` the session (a quarter counts when `known_at` is before the next day). Outcomes use `returns.forward_return`; statistics use `stats.compute_stats` over `PickRecord`s built from the backtest picks. Prior picks (`days_on_list`, the duplicate guard) are the engine's own earlier days, at most 30. No-look-ahead check: a sample of 12 sessions per run (first and last included) recomputes every symbol's snapshot from bars physically cut at the session and compares it with the snapshot computed with all later bars present; any difference raises `LookaheadError`, the run is stored `failed` with the reason in `error_detail`, no picks are written and the CLI exits 1. The snapshot function is injectable, which is how the tests inject a leaky one. Equity curve: each trade date's buys form a tranche, equal weight, entered at the next open and held to the close of session 5 (entry is session 1, ADR-036); a session's return is the mean over active tranches (0 with none); SPY is held from the first entry; both start at 100. `--out` is the JSON path, a directory, or absent (`./backtest-{id}.json`), with the Markdown beside it. The run never takes the advisory lock and writes only the `backtests` schema plus its `config_versions` row. The last SPY bar is the data end, so horizons that have not closed produce no outcome row. Runtime is one process: 20 tickers over 504 sessions took 91.6 s on the development machine (limit 180 s), so no worker pool was added.
+- **Alternatives rejected:** Re-using `compute_and_store` and the run tables (would write `public`); recomputing every snapshot for the look-ahead check (doubles the cost for no extra signal over a sample); a process pool (not needed under the budget, and snapshots would have to be pickled).
+- **Consequences:** The sampled check can miss a leak that only shows on an unsampled session; sampling is deterministic, so a leak in the indicator code is caught by the property tests of the indicator harness first. `days_to_earnings` ignores `EarningsCalendar.known_at`, as the live run does, so a backtest sees the earnings date as stored today (a limitation shared with live scoring). Entry prices are adjusted opens as stored now, so a later split is consistent across the window. The seeded demo runs a 10-session backtest so the demo matrix can check the endpoint.
+- **Status:** Accepted pending owner confirmation.
+
+### ADR-104: Run-side metrics, alerts, and dashboard (S6-T05)
+- **Context:** ADR-023 decided that run-side counters live in `metric_counters` and that the API's `/metrics` exposes them through a custom collector, but only the run state and narrative counters existed. FR-907 and S6-T05 need the full metric set, a Grafana dashboard, and PrometheusRule alerts that pass `promtool check rules`.
+- **Decision:**
+  - `supertrends.api.collector.RunMetricsCollector` reads `metric_counters` and derives every gauge from the latest current published run (`published_at` set, `superseded_by` null), cached 10 s, with a 2 s statement timeout. It is registered on the same registry as the HTTP metrics.
+  - Provider counters are incremented in `DbCallRecorder.record`, in the same transaction as the `provider_calls` row. `increment_counter` moved to `supertrends.data.counters` (re-exported by `runs.repo`) so `data` does not import `runs`.
+  - `supertrends_publication_overdue` uses the XNYS calendar (`last_completed_session`) and `SUPERTRENDS_PUBLICATION_DEADLINE` in America/New_York. `supertrends_data_freshness_seconds` compares the newest stored `SPY` bar with that session.
+  - Assets: `deploy/prometheus/supertrends.rules.yaml` (+ `promtool test rules` cases) and `deploy/dashboards/supertrends.json`, copied into the chart's `files/` and rendered behind `metrics.*` flags. A unit test fails if the copies drift.
+  - Validation tooling is pinned and run through Docker: `prom/prometheus:v3.16.0` (promtool 3.16.0) and `grafana/grafana:13.3.2`. Versions checked against Docker Hub on 2026-11-30 (the `latest` tags resolved to these releases). `make obs-check` runs both; CI runs it in the `observability` job.
+- **Alternatives rejected:** a Pushgateway or scraping job pods (ADR-023); a second copy of the rules written by hand in the template (drift); symlinks from the chart to `deploy/` (Helm packaging does not follow them reliably); enabling the ServiceMonitor in the kind profile (the Prometheus Operator CRDs are not installed there, so `helm install` would fail).
+- **Consequences:** `timeout` is not distinguishable from `error` in provider calls, and `provider_rate_limited_total` counts HTTP 429 only (documented in ARCHITECTURE 11.5). With several API replicas every replica serves the same database values; the dashboard and alerts use `max by (...)`. The kind-cluster scrape check is done at sprint end; the ServiceMonitor is off there and Prometheus can scrape the Service directly.
+- **Status:** Accepted.
+
+### ADR-105: Retention evidence window and backup tooling (S6-T06)
+- **Context:** FR-910 deletes intraday bars after 90 days but never rows referenced by a recommendation's evidence window; ADR-031 only named "any pick published in the last 10 sessions", which would protect nothing once 90 days have passed. FR-911 needs a `pg_dump` wrapper and a documented restore. The production image (`python:3.12-slim-bookworm`) has no PostgreSQL client, and Debian bookworm ships client 15 while the server is 17.
+- **Decision:**
+  - The evidence window of a recommendation for symbol S on trade date D is the 5-minute bars of S whose `ts` lies in the 10 regular XNYS sessions ending at D (from the open of the 10th session back, to the end of D UTC; PRD FR-218 flow window). It covers every recommendation ever published. `supertrends db prune` and the daily run (after publication, ADR-031) delete `bars_intraday` older than 90 days that are outside every window, and `provider_calls` older than 30 days. Daily bars, recommendations, factor scores, narratives, outcomes, and config versions are never touched. A prune failure in the daily run is logged and counted in `supertrends_retention_failed_total`; the run stays published.
+  - `supertrends db backup --out PATH` runs `pg_dump --format=custom` with the connection in the libpq environment (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`), never on the command line, and writes a 0600 file. It does not log the URL. No `db restore` command is added: restore is `pg_restore` (ARCHITECTURE 10.24), which keeps the CLI contract unchanged.
+  - The production image does not ship `pg_dump`. Adding the PGDG repository and client 17 would grow the image and the attack surface for an operator task. Backup runs where the client tools are installed (an operator machine or a `postgres:17` container); without them the command exits 1 with "pg_dump not found". Use a client at least as new as the server for `pg_dump`, and `pg_restore` of the same or a newer major version than the dump (a pg_dump 18 archive of a 17 server restores with pg_restore 18, not 15).
+- **Alternatives rejected:** keeping only the last 10 sessions of picks (violates the acceptance criterion after 90 days); a `db restore` wrapper (spec change, little value over `pg_restore`); installing `postgresql-client-17` in the image.
+- **Consequences:** Each pick keeps about 10 sessions x 78 bars for its symbol forever (a few hundred KB per year of picks). Retention joins `recommendations` and `bars_intraday` through a temporary table inside one transaction.
+- **Status:** Accepted pending owner confirmation.
+
+
+### ADR-106: Pi extension packages and API shape (S7-T03)
+- **Context:** BUILD_PROMPT S7-T03 asks for an extension "built on `pi-agent-core`" and says to verify the package name and API at implementation time. Verified on 2026-12-01 with `npm view` and by reading the installed `.d.ts` files and docs.
+- **Decision:**
+  - The unscoped npm package `pi-agent-core` (0.0.1) is a name-reservation placeholder ("Placeholder package name reservation for pi-agent-core"); it is not used. The real packages are `@earendil-works/pi-agent-core` 1.7.0 (MIT; `AgentToolResult`, `AgentToolUpdateCallback`), `@earendil-works/pi-coding-agent` 1.7.0 (MIT; `ExtensionAPI`, `ToolDefinition`, `registerTool`, `registerCommand`, `sendMessage`), `@earendil-works/pi-ai` 1.7.0 (MIT), and TypeBox as the package `typebox` 1.x (installed 1.4.7), not `@sinclair/typebox`.
+  - Extension shape (docs/extensions.md and docs/packages.md of pi-coding-agent 1.7.0): `export default function (pi: ExtensionAPI)`; `pi.registerTool({name, label, description, parameters, execute(toolCallId, params, signal, onUpdate, ctx)})` where `onUpdate` receives partial `{content, details}` results; `pi.registerCommand(name, {description, getArgumentCompletions, handler(args, ctx)})`. The package declares `"pi": {"extensions": ["./dist/index.js"]}` and the `pi-package` keyword; users run `pi install npm:@stokeai-supertrends/pi-extension`.
+  - Pi bundles its core packages, so `@earendil-works/pi-agent-core`, `@earendil-works/pi-coding-agent`, and `typebox` are `peerDependencies` (`*`) and also dev dependencies for types and tests. The extension has no runtime dependencies of its own and imports only types from the Pi packages. String enums are plain JSON Schema (`Type.Unsafe` with `enum`), the same wire shape as `StringEnum` in `pi-ai`, so `pi-ai` is not imported.
+  - The extension calls the HTTP API (`SUPERTRENDS_API_URL`, default `http://127.0.0.1:8080`; `SUPERTRENDS_API_TOKEN`). The token is sent only on writes (`POST /runs`, watchlist add and remove), is never logged, and never appears in errors. Tool errors are thrown with the RFC 9457 `title: detail`. `supertrends_run` converts a 409 `run-in-progress` problem into an `already_running` result and a 200 `market_closed` body into a result, and otherwise polls `GET /runs/{id}` every 2 s, emitting each state change through `onUpdate`. `supertrends_rank` pages the 200-row API limit to reach `top` (up to 300).
+  - The slash command is a single `/supertrends today | analyze <ticker> | rank [top]`; output is sent with `pi.sendMessage` and ends with the API's disclaimer.
+  - `integrations/pi/package-lock.json` is added to the dependency-license check (`scripts/gen-third-party-licenses.sh`); the four BlueOak-1.0.0 dev-only packages in the Pi tree (`glob`, `graceful-fs`, `minipass`, `path-scurry`) join the reviewed dev exceptions.
+- **Alternatives rejected:** the placeholder `pi-agent-core`; a custom agent loop on `pi-agent-core` `Agent` (the coding-agent extension API is what Pi users load); bundling the Pi packages (Pi forbids it); importing `StringEnum` from `pi-ai` (an extra runtime peer for one line of schema).
+- **Consequences:** The Pi packages moved from the `@mariozechner` scope to `@earendil-works` (verified on npm 2026-12-01, S9-T01; the old scope has no patched release for the npm audit advisories, GD-033). `integrations/pi/package.json` pins `cross-spawn` and `minimatch` through `overrides` so `npm audit --audit-level=high` is clean, and CI runs that audit on the package. The Pi packages change often; the versions above are the verified ones, and the type check and unit tests fail on a breaking change in `ToolDefinition` or `ExtensionAPI` when the dev dependencies are bumped. The tool schemas mirror ARCHITECTURE 6.3 by hand until the MCP server (S7-T01) can export them.
+- **Status:** Accepted.
+
+### ADR-107: The CLI and MCP reach the API through one HTTP-shaped client; `GET /status` from stored facts (S7-T01)
+- **Context:** 6.2 says local mode "calls the service functions directly" and that `--json` validates against the API response schemas, and the S7 checklist requires `today --json` to match the API. The MCP tools (6.3) need the same payloads. Rebuilding each response from service calls in the CLI would duplicate the routes' assembly (picks, nearest miss, ribbon, disclaimer) and drift. `GET /api/v1/status` was specified (6.1) but not built, and the CLI `status`, MCP `supertrends_status` and the Pi extension all read it.
+- **Decision:**
+  - `supertrends.cli.client` returns an HTTP client for the mode. Local mode runs `create_app(settings)` in process with Starlette's `TestClient` (base URL `http://localhost`, which the Host allowlist accepts; logs to stderr; `raise_server_exceptions=False` so failures come back as problem details) and sends the configured `SUPERTRENDS_API_TOKEN`. Remote mode uses `httpx.Client` on `--api-url` and sends the bearer token from the environment when set. Read commands print the response body unchanged for `--json`.
+  - One mapping from status and problem slug to exit code (`exit_code_for`, 6.2).
+  - `watchlist`, `run daily` and the other write commands keep their direct local paths (no change in behavior) and gain remote branches in `supertrends.cli.remote`; remote `run daily` polls `GET /runs/{id}` every 2 s.
+  - `GET /api/v1/status` is assembled by a pure `build_status(facts, settings, config, now)` from `PgStore.status_facts()` (latest run, active run, max daily bar date, last status and last 2xx time per provider in `provider_calls`). No live vendor or LLM probe, so no 60 s cache and no `unreachable` value yet (6.1 as built).
+  - Dependency: `mcp>=2.3` (MCP Python SDK 2.3.0, PyPI, checked 2026-12-01) for S7-T02, which depends on `httpx2`; Starlette's `TestClient` is `httpx2`-based, so the client module types against a small protocol and treats both libraries' transport errors as `unreachable`.
+- **Alternatives rejected:** CLI-side reassembly from service functions (duplicate logic, schema drift); always requiring a running server for the CLI (breaks local use and tests); live provider probes in `/status` (slow, spends vendor quota, needs secrets on every call).
+- **Consequences:** Local read commands import FastAPI at call time (start-up of about 1 s); `--help` and the local-only commands stay lazy. The in-process app opens its own engine per command and disposes it. `capabilities` in `/status` is null until providers report them.
+- **Status:** Accepted.
+
+### ADR-108: MCP on the SDK's low-level server, stateless Streamable HTTP per request, schemas from response models (S7-T02)
+- **Context:** 6.3 asks for seven tools with strict 2020-12 schemas over stdio and Streamable HTTP at `/mcp`, with results equal to the API. The MCP Python SDK 2.3.0 (PyPI, checked 2026-12-01) offers the high-level `MCPServer` (schemas inferred from Python signatures) and the low-level `mcp.server.lowlevel.Server` (handlers `on_list_tools`, `on_call_tool`, explicit `Tool` objects). Its `StreamableHTTPSessionManager` needs `run()` entered once per instance, normally from the app lifespan. The CLI's in-process `TestClient` and the unit tests do not run the lifespan.
+- **Decision:**
+  - Use the low-level `Server` with hand-written input schemas and output schemas generated from the API's pydantic response models (`strict()` adds `additionalProperties: false`, and `disclaimer` becomes a `const`), so schemas and payloads cannot drift.
+  - Validate inputs with `jsonschema>=4.26` (4.26.0, checked 2026-12-01; now a runtime dependency, with `types-jsonschema` for mypy) and run the synchronous executor in a worker thread (`anyio.to_thread`).
+  - HTTP: an ASGI route `/mcp` on the FastAPI app checks the bearer token with `hmac.compare_digest` (as `require_write_token`), then serves the POST with a new `StreamableHTTPSessionManager(stateless=True, json_response=True)` inside its own `run()`. No lifespan dependency, and no session state to share between replicas. Tools call the same app through one in-process `TestClient` per app.
+  - stdio: `supertrends mcp` opens one client for the session (in process, or `--api-url` remote) and logs to stderr.
+- **Alternatives rejected:** `MCPServer` decorators (schemas follow Python signatures, not the API models, and extras cannot be forbidden at every level); one stateful manager started in the lifespan (breaks in-process use and needs sticky sessions); calling service functions from tools (duplicates route assembly, see ADR-107).
+- **Consequences:** Each MCP POST builds a small task group (cheap next to the database reads). Internal tool calls go through the observability middleware a second time, so each tool call logs two request lines with distinct request IDs. Write tools called over `/mcp` share one write rate-limit bucket (the in-process client address), not one per remote caller. Server-to-client requests (sampling, elicitation) are not available over HTTP, and no tool needs them.
+- **Status:** Accepted.
+
+### ADR-109: Harness configs for Goose, OpenCode, and Claude Code, validated by starting each stdio command (S7-T04)
+- **Context:** S7-T04 ships config snippets for three agent harnesses and asks that each be validated by a script that starts the stdio server with that config's command line and lists the tools. Formats checked 2026-12-01: OpenCode at https://opencode.ai/docs/mcp-servers/ (`mcp.servers.<name>` with `type: local` and a `command` array plus `environment`, or `type: remote` with `url`, `headers`, `oauth`, `disabled`, and `{env:NAME}` substitution); Claude Code at https://code.claude.com/docs/en/mcp (`.mcp.json` `mcpServers.<name>` with `command`, `args`, `env`, or `type: http` with `url` and `headers`, and `${VAR}` / `${VAR:-default}` expansion); Goose from the `block/goose` repository docs (`documentation/docs/getting-started/using-extensions.md`) and source (`crates/oi-kit-agent/src/extension.rs`), because the docs site returned 404: `extensions.<key>` with `type: stdio`, `cmd`, `args`, `envs`, `enabled`, `timeout`, or `type: streamable_http` with `uri` and `headers`.
+- **Decision:**
+  - `integrations/goose/toolkit.yaml`, `integrations/opencode/opencode.json`, and `integrations/claude-code/mcp.json` each hold a local stdio entry (`supertrends mcp`) and an HTTP entry to `/mcp` with the token from an environment placeholder. Each README embeds its file verbatim.
+  - `scripts/validate_harness_configs.py` (`make harness-validate`, and the unit test `tests/unit/test_harness_configs.py`) parses each file with that harness's field names, starts every stdio entry with its own command and environment through the MCP SDK client, and requires exactly the seven tools. HTTP entries must end in `/mcp` and use a `SUPERTRENDS_API_TOKEN` placeholder, never a literal token. A README whose snippet drifts from its file fails.
+- **Alternatives rejected:** running the harnesses themselves in CI (three extra toolchains, and the configs are the contract under test); checking only that the files parse (would not prove the command line starts the server).
+- **Consequences:** A format change in a harness needs the parser in the script updated with the file. Goose expands environment variables in some fields only; the Goose README says to paste the token when headers are not expanded.
+- **Status:** Accepted.
+
+### ADR-110: Harness smoke runs on the demo stack over HTTP and stdio (S7-T05)
+- **Context:** S7-T05 asks for a CI job `harness-smoke-tests` on `staging` and release tags that starts the API with the fixture provider, runs an MCP client through all read tools, and asserts shape.
+- **Decision:**
+  - `.github/workflows/harness-smoke.yml` (push to `staging`, tags `v*`, and manual dispatch) runs `make demo` (the built image on the fixture provider with 60 seeded trading days), then `make harness-smoke` and `make harness-validate`.
+  - `scripts/harness_smoke.py` connects twice: Streamable HTTP to `/mcp` with the bearer token (MCP SDK `streamable_http_client` with an `httpx2` client that carries the header), and stdio through `supertrends --api-url <url> mcp`. Each time it requires exactly the seven tools and calls `supertrends_recommend`, `supertrends_rank` (top 5), `supertrends_analyze` on the top-ranked ticker, `supertrends_watchlist` (`list`), `supertrends_status`, and `supertrends_track_record`. A result passes when it is not an error, its structured content validates against the tool's listed output schema, its text item holds the same JSON, and every `disclaimer` in it is the product one. Write tools are not called.
+- **Alternatives rejected:** `make up` with an e2e-style run first (the demo already publishes runs and needs no token setup); HTTP only (the stdio path is what agent harnesses start).
+- **Consequences:** The job needs a Docker build (about the cost of the `demo` job). Its result appears only after a push to `staging` or a tag, so the S7-T05 acceptance (`job green on staging`) waits for the owner's promotion.
+- **Status:** Accepted.
+
+### ADR-111: Chart values schema, cross-field checks, and the scoring override (S8-T01)
+- **Context:** The chart must reject bad values at render time: unknown keys, secret literals, a bad cron, an invalid image digest, and a scoring override whose factor weights do not total 100. JSON Schema cannot sum map values.
+- **Decision:**
+  - `values.schema.json` (draft 7) closes every object with `additionalProperties: false` and types every key. Any key whose name contains password, passwd, token, apiKey, api_key, privateKey, or credential (any letter case) must be the empty string, in free-form maps too (`scoring.config`, probes, affinity). Label and annotation maps reject such key names. `dailyRun.schedule` must match a five-field cron expression or an `@` macro. `image.digest` matches `^(sha256:[a-f0-9]{64})?$`.
+  - `scoring.config` is a complete scoring document in the shape of `config/scoring.yaml`, rendered to the ConfigMap `<release>-scoring` and mounted at `/etc/supertrends/scoring.yaml` in the API, worker, daily-run CronJob, and seed Job through `SUPERTRENDS_SCORING_CONFIG`, the variable the CLI and API already read. The weights live in its top-level `weights` map.
+  - `templates/validate.yaml` calls the helper `st.validate`, which `fail`s with a message starting `stokeai-supertrends:` when the weights do not sum to 100 (the tolerance of `Weights._sum_to_100`), the bundled and external database are both on, External Secrets lacks a store or key, the ingress has no host, `minReplicas` exceeds `maxReplicas`, or `seed.enabled` is used with a vendor provider. The application still validates the full document at start.
+  - `externalsecret.yaml` is a `pre-install` hook so the Secret exists before the migration hook on first install.
+  - `make helm-lint` pipes every profile through `kubeconform -strict -summary` with the datree CRDs-catalog as a second schema location and `-ignore-missing-schemas`, renders every profile with an `image.digest`, and runs six schema negative cases. CI installs kubeconform v0.8.0 with a sha256 check (versions and checksum verified against the upstream release on 2026-12-01).
+- **Alternatives rejected:** Validating weights only in the application (a bad override would install and then crash the pods); one schema regex per secret key name without a free-form walk (nested keys escape it); a `lookup` of the Secret (breaks `helm template`).
+- **Consequences:** A weight change in an override needs the whole document, which is verbose but lets the application's own validation own every other rule. `helm-uninstall` leaves the bundled Postgres PVC until the namespace or kind cluster is deleted.
+- **Status:** Accepted.
+
+### ADR-112: The in-chart LLM mock is deferred (S8-T01)
+- **Context:** Section 10.6 lists `llmMock.enabled`, `deployment-llm-mock.yaml`, and `service-llm-mock.yaml` for the kind profile. The codebase has no OpenAI-compatible mock server, and the narrative layer already falls back to templates when no gateway answers. Writing a server only for the chart would add code that is not under test elsewhere.
+- **Decision:** The chart does not ship `llmMock` values or templates. `values-kind.yaml` uses `llm.narrativeProvider: template`. The NetworkPolicy keeps an LLM egress allowance (`networkPolicy.llmEgress`, `llmEgressPorts`) for a real gateway. A mock can be added later as its own task (an `supertrends-llm-mock` entry point plus the two templates) without changing the values schema contract. The kind profile also enables `seed.enabled`, so the first read after install has a published run.
+- **Alternatives rejected:** A stub container with a shell or Python one-liner server (untested, runs as an unreviewed script in the image); a third-party mock image (adds an unpinned dependency).
+- **Consequences:** The kind loop does not exercise the openai_compatible narrative path. That path is covered by the narrative unit tests and the Stoke deployment.
+- **Status:** Accepted.
+
+### ADR-113: Image publishing, scan gates and signing (S8-T03)
+- **Context:** S8-T03 publishes the image to GHCR for every `staging` push and release tag, with a scan gate and a signature a consumer can verify.
+- **Decision:**
+  - `.github/workflows/release-images.yml` runs on push to `staging` (tag `sha-<7 char sha>`), tags `v*` (tags `<VERSION>` and the sha tag; the git tag must equal `v<VERSION>`), and manual dispatch (which only publishes from `staging` or a `v*` tag). Never `latest`. One job has `contents: read`, `packages: write` and `id-token: write`, and nothing wider. Concurrency is per ref and does not cancel a running publish.
+  - Trivy runs twice. Gate 1 scans a local amd64 build before anything is pushed, so a finding leaves no package. Gate 2 scans the pushed digest for linux/amd64 and linux/arm64, because arm64 packages can differ. Cosign signs only after both pass, so a digest in the registry without a signature is never one that was accepted.
+  - `make image-scan IMAGE_REF=<ref>` runs `trivy image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1`. `--ignore-unfixed` skips findings with no fixed version, since the build cannot act on them; fixed HIGH and CRITICAL findings fail. There is no ignore file.
+  - The push uses `sbom: true` and `provenance: mode=max`. Cosign signs `ghcr.io/mohnishbasha/stokeai-supertrends@<digest>` keyless. The digest is a job output (`digest`) and in the job summary.
+  - `make image-push` is the local equivalent (buildx push, then `cosign sign` by digest from `--metadata-file`). `make image-verify IMAGE_REF=<ref>` runs `cosign verify` with `--certificate-identity-regexp '^https://github.com/mohnishbasha/stokeai-trading-supertrends/.github/workflows/<SIGNER_WORKFLOW>@.*$'` and issuer `https://token.actions.githubusercontent.com`; `SIGNER_WORKFLOW` is `release-images.yml` by default and `release-chart.yml` for the chart.
+  - TS-DEP-026: `tests/fixtures/seeded-cve/Dockerfile` pins `alpine:3.10` by digest (fixed CRITICAL CVE-2021-36159 in apk-tools). Workflow `seeded-cve-check.yml` builds it and requires `make image-scan` to fail and name a CVE. Run locally on 2026-12-01 with Trivy: exit 1, 1 CRITICAL.
+  - Action versions and SHAs were checked against the GitHub API on 2026-12-01.
+- **Alternatives rejected:** scanning only after push (leaves a vulnerable package in the registry); scanning only before push (misses arm64 differences); failing on unfixed findings (blocks releases with no possible fix); a `latest` tag (deployments use digests).
+- **Consequences:** Two scans cost a few minutes. A new base image CVE with a fix blocks the next publish until the digest in the Dockerfile is refreshed. Signature verification (TS-DEP-027) needs a published artifact and stays manual.
+- **Status:** Accepted.
+
+### ADR-114: Chart publishing and version scheme (S8-T03)
+- **Context:** Flux and the staging install consume the chart from `oci://ghcr.io/mohnishbasha/charts`. They need a version rule they can match.
+- **Decision:**
+  - `.github/workflows/release-chart.yml` has the same triggers as the image workflow and the same permissions. It runs `make helm-lint`, `make helm-package`, `make helm-push`, reads the digest from the `helm push` output, and signs `ghcr.io/mohnishbasha/charts/stokeai-supertrends@<digest>` with cosign keyless.
+  - Version scheme: on `staging` the chart version is `<VERSION>-sha-<7 char sha>` and appVersion is `sha-<7 char sha>` (a SemVer pre-release, so it sorts below `<VERSION>`). On tag `v<VERSION>` both are `<VERSION>`. The `Chart.yaml` version is a development placeholder; the workflow overrides it with `helm package --version` and `--app-version` through `CHART_VERSION` and `APP_VERSION`.
+  - Packages go to `dist/`. `make helm-push` logs to `dist/helm-push.log`.
+- **Alternatives rejected:** a moving `staging` chart tag (not immutable); committing the version into `Chart.yaml` per merge (noise and merge conflicts).
+- **Consequences:** The sha chart version contains the commit that was built, so a Flux semver range on `>=<VERSION>-0` selects staging builds. The chart's default image tag is overridden by appVersion or by digest in the Flux values.
+- **Status:** Accepted.
+
+### ADR-115: Flux manifests, overlays and validation (S8-T04)
+- **Context:** Stoke deploys through Flux (ADR-012). S8-T04 ships `deploy/flux/` that the Stoke GitOps repository references or copies. CI must hold no cluster credentials, and the chart values schema allows only known keys.
+- **Decision:**
+  - API versions checked 2026-12-01 against flux2 v2.10.1: `source.toolkit.fluxcd.io/v1` (OCIRepository) and `helm.toolkit.fluxcd.io/v2` (HelmRelease). The Stoke Flux version stays unknown until owner checklist item 4; the README says to confirm the cluster serves both.
+  - Base holds Namespace, OCIRepository with cosign keyless `verify` (issuer `^https://token.actions.githubusercontent.com$`, subject regex of `release-chart.yml` in this repository) and a HelmRelease with `chartRef`, install remediation retries, upgrade remediation `strategy: rollback`, `test.enable`, `rollback.cleanupOnFail`, and Stoke-profile values inline. A `chartRef` cannot select a values file in the chart, so the values are copied from `values-stoke.yaml` and use only schema keys.
+  - Stage pins one exact `sha-` chart tag (placeholder `REPLACE_WITH_SHA_CHART_VERSION`) because `<VERSION>-sha-<7>` prereleases compare by the sha text, not by time, so a semver range cannot pick the newest. Prod pins an exact released semver and the image by digest. Promotion is a pull request.
+  - No Secret is in git. The base expects owner-created `supertrends-secrets` and `supertrends-postgres`. An optional kustomize Component `components/external-secrets` renders two ExternalSecrets with placeholder store and remote keys. SOPS is described in the README only.
+  - `make flux-validate` runs `scripts/flux-validate.sh`: `kustomize build` for both overlays and the component into `kubeconform -strict -summary` with the Kubernetes schemas and a commit-pinned datreeio CRDs-catalog (checked 2026-12-01). `.github/workflows/flux-validate.yml` runs it on pull requests that touch `deploy/flux/**` and on pushes to `develop` and `staging`, with kustomize 5.8.3 and kubeconform 0.8.0 installed by version and SHA-256.
+  - The `unit-tests` job does not install kustomize. The manifest tests skip there (as `test_chart.py` skips without helm) and run in `flux-validate.yml`, where kustomize is pinned. This keeps one pinned install and avoids a network-dependent schema test in `unit-tests`.
+- **Alternatives rejected:** `valuesFrom` a ConfigMap (more moving parts, drifts from the chart); a semver range for stage (picks the wrong sha); installing kustomize in `unit-tests` (second pinned copy to maintain).
+- **Consequences:** Updating Flux or the chart values keys means updating the base values and the catalog commit. The datreeio catalog is third party, pinned by commit.
+- **Status:** Accepted.
+
+### ADR-116: Stoke profile and inventory handling (S8-T02)
+- **Context:** The owner has not yet run `scripts/stoke-inventory.sh` (owner checklist item 4), so no cluster value is known. The repository is public, so the profile must hold no cluster identifiers.
+- **Decision:**
+  - `values-stoke.yaml` carries only generic settings: arm64 `nodeSelector`, small requests and limits for a shared node, CPU only, ServiceMonitor, PrometheusRule and dashboard on, NetworkPolicy on, ingress off (the host comes from the GitOps patch), bundled Postgres with an empty `storageClass` (cluster default). Cluster-specific values are `REPLACE_FROM_STOKE_INVENTORY` placeholders: LLM base URL and model, and the namespace selectors for ingress, metrics and LLM egress. The previous draft named a monitoring namespace; it is now a placeholder.
+  - `private/stoke-values.yaml` (git-ignored) is the owner's patch template with one `REPLACE_` key per cluster-specific value and a comment naming the inventory row that resolves it; `private/README.md` describes the copy step into the GitOps repository. All keys stay unresolved until the inventory runs. Each is an owner checklist entry.
+  - `scripts/stoke-inventory.sh` now ends its output with a "Where each row goes" list mapping each row to values keys. It stays read-only and keeps the 10-row table.
+  - Classification from the expected table, to be confirmed by the inventory: REUSE for Kubernetes, Flux, the LLM gateway, kube-prometheus-stack, storage class, ingress or tailnet, secret management when present, and NetworkPolicy enforcement when enforced. NOT NEEDED for the Postgres operator and GPU Operator or KubeRay. No INSTALL item is planned, so no INSTALL ADR is needed. If the inventory reports INSTALL for a row, a new ADR must justify it.
+  - Images in the Stoke render: the app image is built for `linux/amd64` and `linux/arm64` (Makefile `PLATFORMS`, `ci.yml` build step; the signed release workflow is S8-T03). The pinned Postgres digest is a manifest list. `docker buildx imagetools inspect postgres@sha256:40865bc8...b536` on 2026-12-01 listed `linux/386`, `linux/amd64`, `linux/arm/v7`, `linux/arm64/v8`, `linux/ppc64le`. TS-DEP-014 asserts the rendered image set equals these two references.
+- **Consequences:** TS-DEP-190 to TS-DEP-194 cover the profile. The overlay test fills placeholders with dummies, so a schema regression in the overlay values fails CI before the owner patches them.
+- **Status:** Accepted.
+
+### ADR-117: Upgrade, rollback, and air-gap tests on kind (S8-T06)
+- **Context:** No chart is published to GHCR yet, so "the previous chart version" cannot be pulled. The self-host profile needs an air-gap procedure that is exercised, not only written.
+- **Decision:**
+  - The previous version is the chart and image built from a git ref: the latest `sprint-*-complete` tag reachable from HEAD, or `PREV_REF`. `scripts/upgrade-rollback-test.sh` exports it with `git archive` into a temp directory (no change to the repo or its worktree list), builds the image as `prev-<sha>`, loads it into kind, installs the previous chart with its own kind profile, runs the smoke suite, upgrades to the current chart and image, checks that the migrate pre-upgrade hook Job reported Completed (the Job is deleted on success, its event stays) and records the alembic head, runs smoke, runs `helm rollback` to the previous revision, checks the old image is back and the schema head did not change, and runs smoke again. It refuses any context that is not `kind-*`. After v1.0.0 the job can switch to the OCI chart at the previous release.
+  - Rolling back to a chart that has no ServiceAccount (the sprint-7 chart) fails with a plain merge: the Deployments keep `serviceAccountName`, Helm deletes the ServiceAccount, and the worker pods are refused. The script detects that the previous chart renders no ServiceAccount and uses `helm rollback --force-replace --server-side=false` for that bridge only (Helm 4 refuses force replace with server-side apply). Once both charts carry a ServiceAccount the rollback is a plain one, as Flux does it.
+  - Air gap: `scripts/airgap-install-test.sh` creates its own cluster from `deploy/kind/cluster-airgap.yaml` (adds the containerd `certs.d` config path), starts `registry:2@sha256:a3d8aaa6...` (index digest checked 2026-12-01) on the kind network, and writes `certs.d/<registry>:5000/hosts.toml` on each node for plain HTTP. The app image is pushed with `docker push`, because it exists only in the local daemon. Postgres is copied with `oras copy` for the node platform only (the multi-platform index is several GB from Docker Hub; a first attempt at the full index ran over 40 minutes and was abandoned). The platform manifest has its own digest, so the install sets `postgres.image.digest` to it and the pin stays a digest. The chart goes up with `helm push --plain-http` and installs from `oci://localhost:<port>/charts` with `global.imageRegistry=<container name>:5000`. The test asserts every init and app container image starts with that registry, that no Pulling event names another registry, then runs `helm test` and the smoke suite. The nodes never get `kind load`.
+  - CI: `kind-upgrade.yml`, jobs `upgrade-rollback` (checkout with `fetch-depth: 0`) and `airgap` (oras 1.4.0 with a SHA-256 check; setup-oras was not used so the tool path matches the other jobs). Actions use the same pinned SHAs as `ci.yml` (verified 2026-12-01).
+- **Alternatives rejected:** `git worktree add` for the previous ref (writes to the repo's git metadata); skopeo (not installed on the dev machine, and oras is already in the toolchain); copying the full Postgres index (too slow, GB per run); `kind load` for the air-gap images (would not prove the registry path).
+  - Readiness on rollback (ADR-133): the rolled-back pods must become Ready on the newer schema, so `/readyz` accepts a revision unknown to the older build. A previous ref built before ADR-133 cannot, and the script then asserts a safe stalled rollback instead.
+- **Consequences:** Between sprint-7-complete and this commit no migration file differs, so the hook runs with nothing to apply and the alembic head is the same (`0002`); the test asserts the hook and the head, and begins to cover a real schema change when one lands. Local run on kind v0.30 (node v1.34.0, arm64): `make helm-upgrade-test` passed (smoke 12 passed 1 skipped on sprint-7-complete, 13 passed after upgrade, 13 passed after rollback; head 0002 throughout); `make airgap-test` passed in 3 minutes (helm test both suites Succeeded, pod images `supertrends-registry:5000/...` only, smoke 13 passed). The `--force-replace` bridge can go once the previous ref has a ServiceAccount.
+- **Status:** Accepted.
+
+### ADR-118: Stoke staging deploy without cluster access (S8-T05)
+- **Context:** S8-T05 asks for the `supertrends-stage` overlay as a pull request to the Stoke GitOps repository, then health, `helm test`, smoke, a fixture run, a real-provider run, and a rollback drill on Stoke. The agent has no Stoke credentials and no access to the GitOps repository, and `scripts/stoke-inventory.sh` has not run (owner checklist item 4). No `staging` push has published a `sha-` chart yet, so the chart version and image digest are unknown.
+- **Decision:**
+  - `scripts/stoke_gitops_bundle.py` (`make stokeai-gitops-bundle CHART_VERSION= IMAGE_DIGEST= [PROVIDER=fixture|massive]`) writes a self-contained Kustomize directory to git-ignored `private/gitops/supertrends-stage/`: a copy of `deploy/flux/base`, a Kustomization with namespace `supertrends-stage`, a HelmRelease patch holding the `common` and `stage` sections of `private/stoke-values.yaml` (stage wins), the image digest and the provider, and an OCIRepository patch pinning the exact `sha-` chart. It refuses a release version, a malformed digest, and any output path inside the repository outside `private/`. It lists unresolved `REPLACE_` placeholders by name only (values are never printed), and `--strict` fails while any is left. It runs `kustomize build` on the output when kustomize is installed. The owner copies the directory into the GitOps repository and opens the pull request; that pull request is the S8-T05 pull request.
+  - The first deploy uses `PROVIDER=fixture` (the image carries the fixture data), so health, `helm test`, smoke and a run can pass before the provider key exists. Re-running the bundle with `PROVIDER=massive` after the owner creates the API key Secret is the real-provider step.
+  - `scripts/stoke-stage-verify.sh` (`make stokeai-stage-verify KUBE_CONTEXT= STAGE_URL= [ROLLBACK=1] [RUN=0]`) runs on the owner's machine: `flux reconcile` and waits for the HelmRelease and API Deployment, `helm test`, the smoke suite, `supertrends run daily` in remote mode for the last completed session, and, only with `ROLLBACK=1`, `flux suspend`, `helm rollback` to the previous revision, smoke, `flux resume` (resume runs even when the rollback or smoke fails; the drill needs two revisions). It refuses a missing context or URL and the production namespace, names the context on every `kubectl` and `helm` call, reads the write token from the `<release>-credentials` Secret into the environment only, and appends PASS or FAIL per step to `private/stoke-stage-record.md`.
+- **Alternatives rejected:** committing a filled `supertrends-stage` overlay (cluster values in a public repository); a semver range for stage (ADR-115); making the rollback drill part of every verification (it changes the live release, so it is opt-in).
+- **Consequences:** TS-DEP-200 to 214 cover the bundle and the verification script with stub `kubectl`, `helm`, `flux` and `uv`. TS-DEP-030 stays manual until the owner runs the steps in owner checklist item 7; the Sprint 8 checklist item for staging on Stoke is met only as "blocked on recorded owner actions".
+- **Status:** Accepted.
+
+### ADR-119: Performance NFRs measured in CI and locally; the Stoke measurement is owner-blocked (S9-T03)
+- **Context:** NFR-001, NFR-003, NFR-004 and NFR-010 name the Stoke cluster or a 200 ticker, one year dataset. The agent has no route to Stoke (owner checklist items 4, 5, 7, 38), and CI has neither the cluster nor the real provider. S9-T03 must show each NFR met, or explain the gap and the plan. The backtest budget (TS-BKT-010, 180 s) had also been exceeded on shared runners (185 to 238 s).
+- **Decision:**
+  - Every NFR has a test that runs without Stoke, results and method in `docs/PERFORMANCE.md`. NFR-001 compute: TS-OPS-021 (about 3 s for 200 tickers x 3 years, budget 60 s). NFR-001 run: TS-OPS-028 local half, a 200 symbol fixture run on real Postgres in a subprocess (budget 600 s). NFR-003: TS-UI-039 Playwright test in the CI e2e job (budget 1.5 s). NFR-004: TS-API-029, 200 tickers x 252 published runs, p95 of 11 read endpoints in process (budget 200 ms). NFR-010: TS-OPS-027, peak RSS of the API probe (512 MiB) and of the run process (1.5 GiB). The integration perf tests run only with `SUPERTRENDS_IT_DATABASE_URL` and skip under coverage tracing, so they measure untraced time. They are plain `pytest` tests with the existing `integration` marker; no new marker was registered.
+  - Regressions fixed rather than budgets moved: the track-record read (517 ms to 83 ms quiet) and the backtest replay (CPU 90.5 s to 58.3 s, output unchanged). The 180 s budget stays.
+  - The Stoke half is owner-blocked. The owner runs `make stokeai-perf-verify KUBE_CONTEXT=<ctx> STAGE_URL=<url>` (`scripts/stoke-perf-verify.sh`, after `make stokeai-stage-verify` and a 200 symbol load) and copies the numbers into `docs/PERFORMANCE.md`. Thresholds: each read endpoint p95 at or under 200 ms over the stage URL (network included, so stricter than in process); a remote `supertrends run daily` at or under 600 s; highest sampled API pod at or under 512 Mi; highest sampled run job pod at or under 1536 Mi. The script refuses the production namespace and a missing context or URL, passes the token through the environment, names the context on every `kubectl` call, and writes `private/stoke-perf-record.md`. Its wiring is tested with stub `kubectl` and `uv` (TS-OPS-752 to 755).
+- **Alternatives rejected:** raising the 180 s backtest budget (hides the regression); a `perf` pytest marker (the repo registers only `integration`, and the tests already need the database URL); measuring NFR-003 with a headless browser at local load 53 (no usable number); scraping `container_memory_working_set_bytes` from the script (needs Prometheus access that varies by cluster; `kubectl top` is the lowest common denominator, and the doc says to cross-check).
+- **Consequences:** NFR-001 (Stoke wall time), NFR-003 on the tailnet and NFR-010 on the cluster stay `pending owner (owner checklist #38)` until the owner runs the script; the in-repo numbers have wide margins (run 119 s under load against 600 s, API 177 MiB against 512). The NFR-004 margin on the paginated rankings endpoint is the thinnest (144 ms quiet, 218 ms once at load 53). TS-OPS-030 adds `run_state` structured log events (run_id, state) to the orchestrator.
+- **Status:** Accepted. Date 2026-12-01.
+
+### ADR-130: One ingest rule for index symbols; seed symbols that cannot be stored (GD-005, GD-013)
+- **Context:** The PRD (FR-009) says VIX is ingested when the provider offers it and exposed as market-regime evidence, while section 4.1 said VIX-style index symbols are not ingested. `watchlist.symbols_to_ingest` already keeps resolved, active, non-crypto items (VIX included, `scored = false`) and adds SPY and QQQ, but `ingest.default_symbols` carried a second, stricter copy of the rule. Separately, a seed symbol that fails the `tickers` symbol-format CHECK (for example `000660`) was only reported in the seed result and left no trace in the database.
+- **Decision:** The PRD wins (it is the product-behavior source). `ingest.default_symbols` delegates to `watchlist.symbols_to_ingest`; index symbols are ingested and never scored or ranked, crypto is neither. A seed symbol that fails the symbol-format CHECK is recorded in the new table `watchlist_seed_unresolved` (migration 0003) as `resolution = 'unresolved'`, `reason = 'invalid_symbol_format'`, with the detail text; it is excluded from ingest and scoring and is never replaced by a similar symbol.
+- **Alternatives rejected:** Dropping index symbols from ingest (loses the VIX regime evidence, contradicts FR-009); storing the invalid symbol in `tickers` (violates the CHECK); keeping two ingest rules (they drift).
+- **Consequences:** Section 4.1 and section 5 updated. `SeedResult.unresolved` now includes invalid-format symbols. PRD A-60. Tests TS-WL-600, TS-WL-601, TS-ING-075.
+- **Status:** Accepted.
+
+### ADR-131: Earnings dates come from the fundamentals provider only (GD-012)
+- **Context:** `EarningsCalendar` rows feed `days_to_earnings`, which drives the event-risk rules (FR-116, FR-3xx). Massive's REST API offers no earnings-calendar endpoint (checked against the vendor documentation on 2026-12-01), the fixture provider generates dates, and no other earnings source is approved.
+- **Decision:** Earnings dates are read through `FundamentalsProvider.earnings_dates` and nothing else. A provider that cannot supply them raises `CapabilityNotSupported`; ingest keeps the stored fundamentals quarters, writes no earnings rows, and `days_to_earnings` stays null, so no event-risk adjustment fires. No scraped or unapproved source is added. Fixture runs carry earnings dates; real-provider runs carry them only if a future fundamentals adapter supplies them.
+- **Alternatives rejected:** Scraping a public earnings calendar (terms of service, reliability); guessing dates from the quarterly cadence (a wrong event-risk flag is worse than none).
+- **Consequences:** PRD A-61 states the limit. Test TS-ING-610. Choosing a real earnings source is a later ADR.
+- **Status:** Accepted.
+
+### ADR-132: Shared vendor adapter runtime (GD-008)
+- **Context:** The token bucket, response cache and `provider_calls` recording lived inside the Massive client; the alternate provider (Alpaca) had only retry and backoff, so a run could exceed its vendor rate limit.
+- **Decision:** `data/providers/adapter_base.py` holds `AdapterRuntime` (`TokenBucket`, a cache keyed by endpoint and sorted non-secret params, and call recording). `MassiveClient` and `AlternateProvider` both subclass it; every HTTP attempt takes a token and is recorded, and a cache hit makes no HTTP call. Status probes bypass the cache.
+- **Alternatives rejected:** A copy per adapter (drifts); an httpx transport wrapper (the cache and recording need the endpoint template, not the URL).
+- **Consequences:** Section 7.7 updated. `SUPERTRENDS_PROVIDER_RATE_PER_MIN` applies to both vendors. Tests TS-ING-600 to TS-ING-604.
+- **Status:** Accepted.
+
+### ADR-133: Forward-compatible readiness and migrate; a safe rollback check for older refs (Sprint 9 release gates)
+- **Context:** Migration 0003 (ADR-130) was the first schema change since the upgrade and rollback test began (ADR-117). The test installs sprint-8-complete (head 0002), upgrades to HEAD (0003), and runs `helm rollback`, which keeps the newer schema. The old `/readyz` returned 503 `migrations_behind` whenever the database revision differed from its own head, so the rolled-back pods never became Ready and `kind-upgrade / upgrade-rollback` failed on every pull request (`Pending termination: 1`). Section 5.4 promises expand and contract, so the old code can serve on the newer schema; readiness contradicted that. Reverting a release with `helm upgrade` (the GitOps revert path) would also run the older image's migrate hook, and alembic fails on a revision it does not know.
+- **Decision:**
+  - `db.classify_revision` compares the database revision with this build: `head` (equal to the bundled head), `behind` (none, or a revision id in the bundled graph below head), `ahead` (an exact id the bundled graph does not contain, meaning a newer release migrated further). `/readyz` is 200 for `head` and `ahead` (`"migrations": "ahead"`, warning log `schema_ahead` with both revisions), 503 `migrations_behind` for `behind`, 503 `database_unreachable` as before. `supertrends db migrate` to `head` on an `ahead` schema changes nothing, logs `schema_ahead`, and exits 0, so the older chart's migrate hook passes. No other code gates on the revision (worker and runs do not check it).
+  - Releases built before this ADR (sprint-8-complete and older) keep the strict check and cannot change. `scripts/upgrade-rollback-test.sh` detects that from the previous tree (no `schema_ahead` in `src/supertrends/api/app.py`). When the previous ref is strict and the alembic head changed, it asserts the safe outcome instead of a full rollback: `helm rollback` without `--wait`, the Deployment template carries the old image, an old pod passes its startup probe (`/healthz`) and does not restart, its own `/readyz` is 503 `migrations_behind`, a current pod is still Ready (`maxUnavailable: 0`, so the rollout stalls with the current pods serving), smoke passes through the Service, and the schema head is unchanged. It prints a note naming this ADR. Otherwise the full readiness path runs as before. The current tree carries the marker, so once a release after this ADR becomes the previous ref the full path returns.
+- **Alternatives rejected:** pinning the previous ref past sprint-8-complete (the tag is the published baseline; skipping it hides the real gap); a down migration on rollback (section 5.4 forbids downgrades in production); dropping the readiness migration check (a pod on a schema it does not know is behind would serve against missing tables); treating any non-head revision as ready (an image newer than the schema must wait for its migrate hook).
+- **Consequences:** Rolling back from a release after this ADR to one after this ADR works end to end. Rolling back to sprint-8-complete or older across a migration leaves the rollout stalled with the newer pods serving; the operator rolls forward or reverts again. Tests TS-API-900 to 903, TS-ING-900 to 902, TS-DEP-901. The same change set logs cosign into GHCR in `release-chart.yml` before signing (`docker/login-action`, the pin used by `release-images.yml`; cosign reads the Docker credential config, not Helm's), TS-DEP-900.
+- **Status:** Accepted. Date 2026-12-02.
+
+### ADR-134: Spark staging on one node with Helm, served by every Stoke gateway (2026-12-07 to 2026-12-08)
+- **Context:** The Stoke GitOps path (ADR-118) waits on owner items 4, 5, 7 and 38. The owner asked for staging on the Spark cluster now, through make targets. The tailnet entry point (100.122.161.14) spreads `*.openstoke.com` across the `stoke-gw` Gateways on bundle1-1, bundle2-1 and bundle3-1, and each cluster has its own Gateway and services; Cilium ClusterMesh links them.
+- **Decision:**
+  - `make stokeai-deploy-spark` (TS-DEP-967) installs the chart with Helm into `supertrends-stage` on one node (default `stoke-bundle1-1`): `values-stoke.yaml`, `deploy/spark/values.yaml`, and `deploy/spark/values-alpaca.yaml` unless `PROVIDER=fixture`. Market data comes from Alpaca with the paper key pair from OpenBao (TS-DEP-970, ADR-032 deployment note).
+  - `make stokeai-deploy-routes` (TS-DEP-969, TS-DEP-971) applies the HTTPRoute and the Gateway NetworkPolicy on the home node, marks `svc/supertrends` as a shared global service, and on every other bundle applies a selector-less `shared: "false"` Service of the same name and the same HTTPRoute. Cilium sends that traffic to the home node's pods. This is the pattern the other single-node apps on the clusters already use.
+- **Alternatives rejected:** pinning the host at the entry point (owner-only, outside the repository, and it breaks again when a bundle is added); running a replica on every bundle (three Postgres instances, three schedulers); forwarding to bundle1-1's Gateway address (a second TLS hop and a hard-coded cluster IP).
+- **Consequences:** Removing staging means deleting the namespace on every bundle. The cross-cluster hop adds a little latency, well inside NFR-004. GitOps staging (ADR-118) and production (S9-T07) are unchanged.
+- **Status:** Accepted.
 
 ---
 
@@ -517,7 +983,7 @@ transition computing
   indicators on daily + weekly (resampled in memory, ADR-033) + intraday
   -------------------------------> indicator_snapshots
 transition scoring
-  11 factors, ticker regime, market regime, weight multipliers,
+  12 factors, ticker regime, market regime, weight multipliers,
   event and fundamentals adjustments, renormalize, composite,
   display, band, confidence
   -------------------------------> factor_scores, ticker_scores (scored and excluded rows)
@@ -537,7 +1003,9 @@ post-publication (failures logged, never fail the run)
 release advisory lock, exit 0
 ```
 
-Exclusions: tickers with quality `stale` or `insufficient_history` get a `ticker_scores` row with `status = 'excluded'` and `exclusion_reason`, are not scored, and are listed in `runs.summary.excluded`. Tickers below the liquidity floor are scored (they appear in rankings) but are never candidates. VIX-style index symbols and crypto entries from the seed are not ingested or scored.
+Fundamentals schedule (FR-115, TS-SCR-179): `ingest_plan.fundamentals_due` runs inside every ingest, so the CronJob run and worker-queued runs share it. Fundamentals refresh on first load, on the first session of each ISO week, and on the session after a stored earnings date; other sessions skip the vendor call.
+
+Exclusions: tickers with quality `stale` or `insufficient_history` get a `ticker_scores` row with `status = 'excluded'` and `exclusion_reason`, are not scored, and are listed in `runs.summary.excluded`. Tickers below the liquidity floor are scored (they appear in rankings) but are never candidates. VIX-style index symbols are ingested as regime evidence but never scored, ranked or picked (`scored = false`, FR-009, ADR-130); crypto entries from the seed are neither ingested nor scored.
 
 Failure: any unhandled error in states `ingesting` through `narrating` moves the run to `failed` with `error_code` and `error_detail`; nothing from that run is visible as published; the previous published run remains latest. Narrative failures never fail the run (fallback to template). Provider rate limits wait inside the token bucket; persistent provider failure for a ticker degrades or excludes that ticker; failure of the benchmark data (SPY or QQQ) fails the run with `error_code = 'benchmark_unavailable'`, because market regime and outcomes depend on it.
 
@@ -574,6 +1042,8 @@ Trigger: `supertrends backtest --from --to --config` (CLI only, local mode).
 
 Isolation: the backtest never writes to `public.runs`, `public.recommendations`, or `public.outcomes`, and does not take the run advisory lock (it can run alongside a daily run).
 
+Implementation (S6-T03, ADR-102): `trackrecord/backtest.py` is the pure engine (`replay`, `measure_outcomes`, `build_equity_curve`) and `trackrecord/backtest_store.py` reads stored bars and fundamentals, writes the `backtests` rows and renders the JSON and Markdown artifacts (`supertrends backtest --from --to [--config] [--out] [--symbols]`). It calls the live code: `runs.pipeline` (`classify_universe`, `context_for`, `score_one`, `closes_window_start`), `scoring.snapshot.compute_snapshot`, `data.market_regime.direction_from_bundle`, `selection.select`, `TemplateNarrator` for the stored evidence, `load_fundamentals_context` for point-in-time fundamentals, `trackrecord.returns` for entries and outcomes and `trackrecord.stats.compute_stats` for the statistics. The no-look-ahead check recomputes sampled (symbol, session) snapshots from bars cut at the session and compares them with the snapshot computed with all later bars present; a difference fails the run (`state='failed'`, `error_detail` says look-ahead, no picks are written). The only write outside the `backtests` schema is the `config_versions` row the run references. The seeded demo also runs a 10-session backtest (section 10, Demo mode).
+
 ### 4.5 Outcome measurement
 
 Runs as the post-publication step of every successful daily run (and is also callable through `supertrends track-record --refresh` in local mode).
@@ -581,6 +1051,8 @@ Runs as the post-publication step of every successful daily run (and is also cal
 1. Entry prices: for every recommendation with `entry_price IS NULL` whose next session after `trade_date` has a stored daily bar, set `entry_price` to that session's adjusted open. The trigger allows this single update from NULL to a value.
 2. For each recommendation with an entry price and each horizon h in {1, 5, 10, 20}: if no outcome row exists and exit session h has closed and has a stored bar, compute `pick_return = close(exit) / entry_price - 1` with adjusted prices, where the entry session counts as session 1 and the exit session is session h (ADR-036), the same for SPY over the same sessions (SPY entry at the same open), and `excess_return = pick_return - benchmark_return`. Insert one `outcomes` row. Splits between entry and exit are handled because all bars are adjusted, and adjusted history is refetched on a new split.
 3. Statistics (`GET /api/v1/track-record`) are computed on read from `recommendations` joined with `outcomes`: hit rate (buy hit when excess > 0, sell hit when excess < 0), mean and median excess, worst pick, sample size, `small_sample` when n < 20; per side, per horizon, overall and by band, filterable by config hash.
+
+Implementation (S6-T01, ADR-100): `trackrecord/returns.py` holds the pure math (`window_return`, `forward_return`, `exit_session`, `next_session`) that the backtest reuses; `trackrecord/outcomes.py` holds `fill_entry_prices`, `compute_outcomes` and `refresh_outcomes`. The orchestrator calls `refresh_outcomes` after `publish`, wrapped so any error is logged and never fails the run. The cut-off `as_of` is the last completed session (at `RunDeps.now`), so no outcome exists before its exit session has closed. Outcome inserts use `ON CONFLICT DO NOTHING` on `(recommendation_id, horizon_days)`.
 
 Entry price adjustment note: `entry_price` is stored as the adjusted open known at fill time. If a later split re-adjusts history, outcome computation uses the stored bar series consistently adjusted at computation time and rescales `entry_price` by the cumulative split factor between fill and computation, recorded in the outcome row (`adjustment_factor`).
 
@@ -644,6 +1116,18 @@ PK (`watchlist_id`, `symbol`). The 300-item cap is enforced in the service (422)
 | `symbol` | `text` | no | | FK (`watchlist_id`, `symbol`) to `watchlist_items` ON DELETE CASCADE |
 
 PK (`group_id`, `symbol`). Index on (`watchlist_id`, `symbol`).
+
+#### `watchlist_seed_unresolved`
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `watchlist_id` | `integer` | no | | FK `watchlists(id)` ON DELETE CASCADE |
+| `symbol` | `text` | no | | seed symbol that cannot be stored in `tickers` (fails the symbol-format CHECK) |
+| `resolution` | `text` | no | `'unresolved'` | CHECK = `unresolved` |
+| `reason` | `text` | no | `'invalid_symbol_format'` | CHECK = `invalid_symbol_format` |
+| `detail` | `text` | yes | | seed note for the symbol |
+| `created_at` | `timestamptz` | no | `now()` | |
+
+PK (`watchlist_id`, `symbol`). Added by migration 0003 (ADR-130, GD-005). Such a symbol is excluded and never substituted.
 
 #### `bars_daily`
 | Column | Type | Null | Default | Notes |
@@ -752,7 +1236,7 @@ PK (`run_id`, `seq`). Append-only.
 | `symbol` | `text` | no | | FK `tickers(symbol)` |
 | `values` | `jsonb` | no | | values at bar t for every registered indicator, daily and weekly |
 
-PK (`run_id`, `symbol`). Append-only.
+PK (`run_id`, `symbol`). Append-only. The trade date and config hash are those of the `runs` row (the document repeats them as `as_of` and `config_hash`). `values` is the canonical snapshot of ADR-057: `daily`, `weekly`, `levels`, `fib`, `divergences`, `flow`. A write of an equal document for an existing key is skipped; a different one raises (no UPDATE ever).
 
 #### `ticker_scores`
 | Column | Type | Null | Default | Notes |
@@ -786,7 +1270,7 @@ PK (`run_id`, `symbol`). Index on (`symbol`, `run_id`). `CHECK (status = 'scored
 |---|---|---|---|---|
 | `run_id` | `text` | no | | FK `runs(id)` |
 | `symbol` | `text` | no | | |
-| `factor_id` | `text` | no | | one of the 11 factor IDs |
+| `factor_id` | `text` | no | | one of the 12 factor IDs |
 | `score` | `double precision` | yes | | `CHECK (score BETWEEN -100 AND 100)`; NULL when quality is missing |
 | `weight` | `double precision` | no | | final weight after renormalization, 0..100 |
 | `contribution` | `double precision` | no | | `weight * score / 100` |
@@ -807,7 +1291,7 @@ PK (`run_id`, `symbol`, `factor_id`). FK (`run_id`, `symbol`) to `ticker_scores`
 | `display_score` | `numeric(4,1)` | no | | |
 | `confidence` | `double precision` | no | | |
 | `band` | `text` | no | | |
-| `evidence` | `jsonb` | no | | the evidence document (validated against the committed JSON schema): the section 7.16 shape plus required `expected_1d_move` (`atr14`) and flow quality |
+| `evidence` | `jsonb` | no | | the evidence document (validated against the committed JSON schema): the section 7.17 shape plus required `expected_1d_move` (`atr14`) and flow quality |
 | `entry_price` | `double precision` | yes | | filled once |
 | `entry_date` | `date` | yes | | filled once with `entry_price` |
 | `created_at` | `timestamptz` | no | `now()` | |
@@ -894,7 +1378,7 @@ Retention deletes (`bars_intraday`, `provider_calls`) are on tables without the 
 - `supertrends db migrate` runs `alembic upgrade head` under the advisory lock `hashtext('supertrends.migrate')` so concurrent migration Jobs serialize.
 - Expand and contract: a revision released in version N must leave the schema usable by version N-1 (add nullable columns or columns with defaults, add tables, backfill in a later release; drop or rename only one release after the code stopped using it). This makes `helm rollback` safe without a down migration.
 - `downgrade` is implemented for every revision and tested (`upgrade head` then `downgrade base` on an empty database in CI), but production rollback never runs downgrades.
-- `/readyz` returns 503 until the database revision equals the head revision bundled in the image.
+- `/readyz` returns 503 while the database revision is missing or a known revision below the head bundled in the image. A revision the image does not know means a newer release migrated further (a rollback keeps the newer schema); expand and contract keeps it usable, so `/readyz` is ready and logs `schema_ahead`, and `db migrate` to head does nothing (ADR-133).
 - Triggers and the `backtests` schema are created in migrations, not by SQLAlchemy `create_all`.
 
 ---
@@ -971,8 +1455,13 @@ Shared JSON objects (used below):
   "narrative": {"text": "...", "source": "llm", "model": "..."},
   "ribbon": "UUUUDDDUUU",
   "recommendation_id": "01JCX...",
-  "entry_price": null
+  "entry_price": null,
+  "name": "Oracle Corporation", "event_risk": true, "days_to_earnings": 2, "earnings_date": "2026-11-17"
 }
+
+// Pick: `name` is the company or fund name, `event_risk` mirrors the event_risk flag,
+// `days_to_earnings` the trading-day distance the run scored with, `earnings_date` the next
+// stored earnings date on or after the trade date; each null when unknown (S9, GD-024).
 
 // AlsoQualified
 {"ticker": "VOO", "side": "buy", "display_score": 77.9, "confidence": 70, "duplicates": "SPY", "correlation": 0.99}
@@ -984,7 +1473,7 @@ Shared JSON objects (used below):
 {"ticker": "ABC", "reason": "stale"}
 ```
 
-`expected_1d_move` is `atr14` in price units (Factor 8, "shown on every card"); it is always present on a Pick, never null, and is also stored in the pick's evidence document. `ribbon` is the last 10 daily Supertrend directions oldest first (`U` up, `D` down). `top_factors` has the 3 largest absolute contributions. `flags` values: `event_risk`, `weekly_disagrees`, `high_volatility`, `degraded_data`, `daily_estimate_flow`.
+`expected_1d_move` is `atr14` in price units (Factor 8, "shown on every card"); it is always present on a Pick, never null, and is also stored in the pick's evidence document. `ribbon` is the last 60 daily Supertrend directions oldest first (`U` up, `D` down; shorter when the ticker has less history, empty with no bars; ADR-076). The same string is on every ranking item and on the analysis payload. `top_factors` has the 3 largest absolute contributions. `flags` values: `event_risk`, `weekly_disagrees`, `high_volatility`, `degraded_data`, `daily_estimate_flow`.
 
 ---
 
@@ -997,7 +1486,7 @@ Response 200:
 
 #### GET `/readyz`
 Auth: none. Host check exempt.
-Response 200 `{"status": "ready", "database": "ok", "migrations": "head", "revision": "0007"}`. Response 503 (problem `not-ready`) with the same fields set to `"unreachable"` or `"behind"`.
+Response 200 `{"status": "ready", "migrations": "head"}`, or `"migrations": "ahead"` when the database is at a revision newer than this build (ADR-133). Response 503 (problem `not-ready`) with `reason` `database_unreachable` or `migrations_behind`.
 
 #### GET `/metrics`
 Auth: none (cluster-internal; NetworkPolicy limits callers to the monitoring namespace). Host check exempt. Response 200 Prometheus text format 0.0.4 (section 11).
@@ -1037,13 +1526,15 @@ Response 200:
   "items": [
     {"rank": 1, "ticker": "ORCL", "display_score": 78.4, "band": "Buy", "confidence": 71,
      "composite": 56.8, "regime": "trending", "st_dir_d": 1, "st_dir_w": 1, "bars_since_flip": 3,
-     "candidate": "buy", "picked": "buy", "flags": [], "groups": ["ai-infra"]}
+     "candidate": "buy", "picked": "buy", "flags": [], "groups": ["ai-infra"],
+     "ribbon": "UUUUDDDUUU", "name": "Oracle Corporation", "relative_volume": 1.23,
+     "data_quality": "ok"}
   ],
   "excluded": [{"ticker": "ABC", "reason": "stale"}],
   "disclaimer": "..."
 }
 ```
-`picked` is `buy`, `sell`, `also_qualified`, or null. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
+`picked` is `buy`, `sell`, `also_qualified`, or null. `name`, `relative_volume` (session volume over its 20-day average, 2 places) and `data_quality` are null when unknown (S9, GD-024). `ribbon` is the last 60 daily Supertrend directions (`U` or `D`, oldest first, empty without stored bars), computed at read time from one batched bars query for the page (ADR-076); the example is truncated. Errors: 404 `no-published-run`, 404 `not-found` (group), 422.
 
 #### GET `/api/v1/tickers/{symbol}/analysis?date=`
 Auth: none. `date` optional (default latest published run date).
@@ -1055,6 +1546,7 @@ Response 200:
   "display_score": 78.4, "composite": 56.8, "band": "Buy", "confidence": 71,
   "regime": "trending", "market_regime": "risk_on",
   "supertrend": {"dir_d": 1, "dir_w": 1, "bars_since_flip": 3, "line": 212.4, "distance_atr": 1.2},
+  "ripster": {"bias": 1, "stack": 1, "bars_since_stack_flip": 12, "c2_dir": 1, "c3_dir": 1, "c3_top": 210.8, "c3_bot": 206.3, "dir_w": 1},
   "thresholds": {"buy": 65.0, "sell": 30.0},
   "candidate": "buy", "picked": {"side": "buy", "rank": 1, "recommendation_id": "01JCX..."},
   "factors": [
@@ -1063,32 +1555,62 @@ Response 200:
   ],
   "adjustments": ["trending regime"],
   "flags": [],
-  "levels": {"support": [215.1, 208.7], "resistance": [229.5, 236.0], "fib": {"61.8": 214.2}, "next_target": 236.0},
+  "levels": {"support": [215.1, 208.7], "resistance": [229.5, 236.0], "fib": {"61.8": 214.2}, "cloud_34_50": [206.3, 210.8], "next_target": 236.0},
   "invalidation": {"level": 212.4, "rule": "daily close below the Supertrend line"},
   "expected_1d_move": 4.1,
-  "fundamentals": {"quality": "ok", "valuation_basis": "trailing_pe", "days_to_earnings": 12, "sub_scores": {}},
+  "event_risk": false, "days_to_earnings": 12,
+  "fundamentals": {"score": 42.0, "quality": "ok", "items": [{"name": "revenue_growth_score", "value": 12.0, "unit": "points", "reason": "Revenue growth YoY 12.0%"}]},
   "order_flow": {"label": "estimated order flow", "quality": "intraday_estimate"},
   "narrative": {"text": "...", "source": "template", "model": null},
+  "ribbon": "UUUUDDDUUU",
   "config": {"version": 1, "hash": "sha256:..."},
   "disclaimer": "..."
 }
 ```
-For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
+`ribbon` is the same 60-character string as on a Pick (ADR-076); it is present for scored, excluded and `not_in_run` tickers (empty string without stored bars). For an excluded ticker: `status: "excluded"`, `exclusion_reason`, and score fields null. `narrative` is present only for picks. `event_risk` is true when the stored flags carry `event_risk` (FR-319); `days_to_earnings` is the trading-day countdown stored with the fundamentals factor evidence (S5-T04), null when no date is known; `fundamentals` is the stored factor as scored (null for an excluded or `not_in_run` ticker) and its `items` are the stored evidence items. All three are read from stored rows, never recomputed (S5-T06). Errors: 404 `ticker-not-found`, 404 `no-published-run`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/bars?tf=1d&from=&to=`
 Auth: none. `tf` is `1d` (default), `1w`, or `5m`; `from`, `to` dates (default: last 252 sessions ending at the latest stored bar; max span 1260 sessions for `1d`/`1w`, 30 sessions for `5m`).
-Response 200:
+Response 200 (arrays truncated to one element; every overlay key is always present and is an empty list when there is nothing to draw, including when the ticker has no bars):
 ```json
 {
   "ticker": "ORCL", "tf": "1d", "from": "2025-11-13", "to": "2026-11-13",
   "bars": [{"t": "2026-11-13", "o": 220.1, "h": 224.0, "l": 219.2, "c": 223.5, "v": 9123000}],
   "overlays": {
     "supertrend": [{"t": "2026-11-13", "value": 212.4, "dir": 1}],
-    "sma_20": [{"t": "2026-11-13", "value": 218.0}], "sma_50": [], "sma_200": []
+    "supertrend_flips": [{"t": "2026-11-10", "dir": 1, "value": 211.9}],
+    "sma_20": [{"t": "2026-11-13", "value": 218.0}], "sma_50": [], "sma_200": [],
+    "ripster_c1": [{"t": "2026-11-13", "top": 222.4, "bot": 221.9, "dir": 1, "state": "bullish"}],
+    "ripster_c2": [{"t": "2026-11-13", "top": 221.9, "bot": 220.4, "dir": 1, "state": "bullish"}],
+    "ripster_c3": [{"t": "2026-11-13", "top": 210.8, "bot": 206.3, "dir": 1, "state": "bullish"}],
+    "ripster_c4": [{"t": "2026-11-13", "top": 205.1, "bot": 203.9, "dir": 1, "state": "bullish"}],
+    "ripster_c5": [{"t": "2026-11-13", "top": 196.0, "bot": 194.2, "dir": -1, "state": "bearish"}],
+    "macd": [{"t": "2026-11-13", "line": 2.1, "signal": 1.7, "hist": 0.4}],
+    "rsi": [{"t": "2026-11-13", "value": 61.3}],
+    "divergences": [{"t": "2026-10-28", "kind": "bearish", "type": "regular", "indicator": "rsi", "confirmed_t": "2026-11-04"}],
+    "volume_flow": [{"t": "2026-11-13", "buy": 5400000.0, "sell": 3723000.0, "quality": "daily_estimate", "label": "estimated"}],
+    "fibonacci": [{"ratio": 0.618, "price": 214.2, "kind": "retracement"}, {"ratio": 1.272, "price": 241.5, "kind": "extension"}],
+    "support": [{"price": 215.1, "strength": 2.71, "strength_label": "strong", "touches": 3, "kind": "cluster"}],
+    "resistance": [{"price": 229.5, "strength": 0.8, "strength_label": "weak", "touches": 1, "kind": "high52"}]
   }
 }
 ```
-Overlay values are NaN-free (warm-up points omitted). No disclaimer (no pick or score). Errors: 404 `ticker-not-found`, 422.
+Overlay contract (ADR-076; DESIGN 6.1 and 9.2 own what is drawn):
+
+| Key | Element | Notes |
+|---|---|---|
+| `supertrend` | `{t, value, dir}` | `dir` 1 up, -1 down; price-unit line value |
+| `supertrend_flips` | `{t, dir, value}` | Each bar where `dir` differs from the previous point; `dir` is the new direction |
+| `sma_<n>` | `{t, value}` | One key per `sma.periods` of the active config (20, 50, 200) |
+| `ripster_c1` to `ripster_c5` | `{t, top, bot, dir, state}` | Cloud pairs from `ripster.clouds`: c1 8/9, c2 5/12, c3 34/50, c4 72/89, c5 180/200. `state` is `bullish` when `dir` is 1, else `bearish` |
+| `macd` | `{t, line, signal, hist}` | `macd.fast`, `slow`, `signal` periods; points start once all three exist |
+| `rsi` | `{t, value}` | RSI with `mean_reversion.rsi_length` (14); the UI draws the 30 and 70 reference lines |
+| `divergences` | `{t, kind, type, indicator, confirmed_t}` | `kind` `bullish` or `bearish`; `type` `regular` or `hidden`; `indicator` `rsi` or `macd_hist`; `t` is the date of the later pivot (where to draw), `confirmed_t` the first date the divergence was knowable (pivot width bars later, never after the last bar). Pivot width, window and recency come from `divergence.*` (weekly width for `tf=1w`) |
+| `volume_flow` | `{t, buy, sell, quality, label}` | Estimated split with `buy + sell == volume`. `label` is always `estimated`; `quality` is `daily_estimate` (the close-location split on daily bars). Intraday-quality flow stays in the analysis snapshot |
+| `fibonacci` | `{ratio, price, kind}` | No `t`. Levels of the latest completed ZigZag leg as of the last bar in range: retracements 0.236, 0.382, 0.5, 0.618, 0.786 and extensions 1.272, 1.618; empty when no leg is confirmed |
+| `support`, `resistance` | `{price, strength, strength_label, touches, kind}` | No `t`. As of the last bar in range, nearest first. `strength` is the sum of recency weights of the touches (0.3 to 1 per touch); `strength_label` is `strong` at 2.5 or more, `moderate` at 1.5 or more, else `weak`; `kind` is `cluster`, `high52` or `low52` |
+
+`from` and `to` limit the time series points (`t` between them); levels are computed as of the last bar on or before `to`. Overlays are computed over all stored history up to `to` so indicators are warmed up, never past it (no look-ahead), then cut to the range. For `tf=1w` the weekly series is used for every overlay. For `tf=5m` every key is present and empty. Overlay values are NaN-free (warm-up points omitted). The overlays are presentation only and never feed a score. No disclaimer (no pick or score). Errors: 404 `ticker-not-found`, 422.
 
 #### GET `/api/v1/tickers/{symbol}/history?from=&to=&limit=`
 Auth: none. `limit` 1..500 default 120 (most recent first).
@@ -1101,7 +1623,7 @@ Response 200:
   "disclaimer": "..."
 }
 ```
-Only current published runs are included. Errors: 404 `ticker-not-found`, 422.
+Only current published runs are included (superseded reruns never appear). `scores` includes excluded days (`status: "excluded"`, null score, band and confidence). `confidence` is an integer 0 to 100. Each `outcomes` horizon is `null` until measured, then `{"pick_pct", "benchmark_pct", "excess_pct"}` in percent (the same object as `/track-record`). `limit` applies to `scores` and to `picks` separately; `from`/`to` are inclusive trade dates (`from` after `to` is 422). Unknown parameters are 422. Errors: 404 `ticker-not-found`, 422.
 
 #### GET `/api/v1/watchlist`
 Auth: none.
@@ -1110,7 +1632,7 @@ Response 200:
 {
   "id": 1, "name": "default", "count": 200, "max": 300,
   "groups": [{"slug": "ai-infra", "name": "AI Infra", "position": 0, "symbols": ["NVDA", "ORCL"]}],
-  "items": [{"symbol": "ORCL", "name": "Oracle Corp", "type": "stock", "scored": true, "resolution": "resolved", "added_at": "2026-11-01T12:00:00Z", "groups": ["ai-infra"]}],
+  "items": [{"symbol": "ORCL", "name": "Oracle Corp", "type": "stock", "scored": true, "resolution": "resolved", "resolution_reason": null, "added_at": "2026-11-01T12:00:00Z", "groups": ["ai-infra"]}],
   "benchmarks": ["SPY", "QQQ"]
 }
 ```
@@ -1130,6 +1652,9 @@ Auth: token. Body `{"slug": "ai-infra", "name": "AI Infra", "position": 0}`. Res
 
 #### DELETE `/api/v1/watchlist/groups/{slug}` (ADR-025)
 Auth: token. Deletes the group and memberships, never the items. Response 204. Errors: 401, 404, 429.
+
+#### POST `/api/v1/watchlist/seed` (S9, GD-023)
+Auth: token. No body. Fills an empty default watchlist from the configured seed (`SUPERTRENDS_WATCHLIST_SEED`), creating missing seed groups, or creates the default watchlist when none exists. Response 200 watchlist object (as `GET /api/v1/watchlist`). Errors: 401, 409 `already-exists` (a ticker remains; owner edits are never undone), 422 (query parameter), 429.
 
 #### GET `/api/v1/runs?limit=&before=`
 Auth: none. `limit` 1..200 default 30; `before` optional run ID cursor.
@@ -1162,8 +1687,9 @@ No disclaimer (no picks). Errors: 404 `not-found`.
 Auth: token. Body `{"date": "2026-11-13"}` (optional; `{}` allowed).
 Responses: 202 `{"run_id": "01JCX...", "state": "queued", "trade_date": "2026-11-13"}` with `Location`; 200 `{"run_id": null, "state": "market_closed", "trade_date": "2026-11-14"}` (ADR-022). Errors: 401, 409 `run-in-progress` (body includes `active_run_id`), 409 `session-not-complete`, 422 `not-a-trading-date` / `date-in-future`, 429.
 
-#### GET `/api/v1/track-record?from=&to=&side=&band=&config=`
-Auth: none. `side` `buy` | `sell` (default both); `band` one of the six band names; `config` a config hash; `from`/`to` dates on `trade_date` (default all).
+#### GET `/api/v1/track-record?from=&to=&side=&band=&config=&limit=&offset=` (ADR-101)
+Auth: none. `from`/`to` dates on `trade_date` (inclusive, default all; `from` after `to` is 422); `side` `buy` | `sell` (default both); `band` one of `Strong Buy`, `Buy`, `Neutral, leaning up`, `Neutral, leaning down`, `Sell`, `Strong Sell`; `config` a config hash (`sha256:` plus 64 hex), matched against the hash of the run that published the pick; `limit` 1..500 default 100 and `offset` >= 0 page only `picks`. Unknown parameters are 422.
+Only picks of currently published runs count (a superseded run's picks are excluded). Statistics and `distributions` cover every pick that matches the filters, never only the page. Percent values are percent (`0.41` is 0.41 percent); `hit_rate` is a fraction.
 Response 200:
 ```json
 {
@@ -1174,13 +1700,16 @@ Response 200:
      "hit_rate": 0.548, "mean_excess_pct": 0.41, "median_excess_pct": 0.22,
      "worst": {"ticker": "XYZ", "date": "2026-10-02", "excess_pct": -9.81, "recommendation_id": "01J..."}}
   ],
-  "picks": [{"recommendation_id": "01J...", "date": "2026-10-02", "ticker": "XYZ", "side": "buy", "band": "Buy",
-             "display_score": 71.2, "confidence": 58, "config_hash": "sha256:...", "entry_price": 51.2,
+  "distributions": [{"side": "buy", "horizon_days": 5,
+                     "bins": [{"from_pct": null, "to_pct": -10.0, "count": 1}, {"from_pct": -10.0, "to_pct": -9.0, "count": 0}]}],
+  "picks": [{"recommendation_id": "01J...", "date": "2026-10-02", "ticker": "XYZ", "side": "buy", "rank": 1, "band": "Buy",
+             "display_score": 71.2, "confidence": 58, "config_hash": "sha256:...", "entry_price": 51.2, "entry_date": "2026-10-05",
              "outcomes": {"1": {"pick_pct": -1.2, "benchmark_pct": 0.1, "excess_pct": -1.3}, "5": null, "10": null, "20": null}}],
+  "picks_total": 84, "limit": 100, "offset": 0,
   "disclaimer": "..."
 }
 ```
-`stats` contains one row per side x horizon overall, then per band. Empty ranges return `n: 0` and null statistics, not an error. Errors: 422.
+`stats` holds, for each requested side and each horizon 1, 5, 10, 20, one overall row (`band` null) followed by one row per band that has picks of that side (sorted by band name). Every row carries `n`, and `small_sample` is true when `n` is below `track_record.small_sample` (20). A buy is a hit when `excess` > 0, a sell when `excess` < 0, and exactly 0 is a hit on neither side. `mean_excess_pct` and `median_excess_pct` are the raw excess (pick minus SPY), not sign-flipped for sells. `worst` is the lowest excess for a buy and the highest excess for a sell, null when `n` is 0. `distributions` has one entry per requested side and horizon with 22 fixed bins `[from_pct, to_pct)` of 1 percentage point from -10 to +10 plus open-ended bins (null edge) below and above; they count the same samples as `n`. `picks` is newest first (trade date descending, then side, then rank), includes picks whose outcomes are not yet measured (`null` per horizon), and holds losers and winners alike. Empty ranges return 200 with `n: 0`, `hit_rate`, `mean_excess_pct` and `median_excess_pct` of 0, `worst: null`, `small_sample: true`, and `picks: []`. Errors: 422.
 
 #### GET `/api/v1/backtests?limit=` (ADR-025)
 Auth: none. `limit` 1..100 default 20. Response 200 `{"items": [{"id", "from_date", "to_date", "config_hash", "state", "created_at", "finished_at", "tickers"}], "hypothetical": true, "label": "Backtest (hypothetical)", "disclaimer": "..."}`.
@@ -1192,7 +1721,7 @@ Auth: none. Response 200 `{"id", "from_date", "to_date", "config": {"version", "
 Auth: none. Response 200 `{"version": 1, "hash": "sha256:...", "document": { /* validated scoring.yaml as JSON */ }, "loaded_at": "..."}`.
 
 #### GET `/api/v1/config/scoring/{hash}` (ADR-025)
-Auth: none. `hash` is `sha256:<64 hex>`. Response 200 `{"version", "hash", "document", "first_seen_at"}`. Errors: 404, 422.
+Auth: none. `hash` is `sha256:<64 hex>`. Response 200 `{"version", "hash", "document", "first_seen_at"}`. Errors: 404 (`config-not-found`), 422. Implemented in S5-T07 over `config_versions` (`PgStore.config_version`).
 
 #### GET `/api/v1/status`
 Auth: none.
@@ -1222,15 +1751,25 @@ Field semantics used by clients for freshness and stale detection (docs/DESIGN.m
 
 Provider and LLM `status` values: `ok`, `degraded`, `unconfigured`, `unreachable`. Status checks are cached for 60 s and never send secrets in the response. No disclaimer (no pick).
 
+As built (S7-T01, `supertrends.api.routes.status`): health is derived from stored facts only, so no request reaches a vendor or the LLM and no cache is needed. Market and fundamentals: `fixture` is `ok`; a vendor without its key is `unconfigured`; a vendor whose most recent `provider_calls` row is not 2xx is `degraded`; otherwise `ok`. `last_success_at` is the newest 2xx `provider_calls.ts` of that provider. `capabilities` is null. LLM: `template` is `unconfigured` (`model` null); `openai_compatible` is `degraded` when `template_fallback_last_run` is at least 0.5, otherwise `ok`; `last_success_at` is the latest published run's `published_at` when it used the LLM at least once. `unreachable` is reserved for a future live probe and is not produced. `next_scheduled_run` is the next firing of `SUPERTRENDS_RUN_CRON` in America/New_York. `PgStore.status_facts()` supplies the facts.
+
+#### GET `/api/v1/demo` (S4-T09)
+Auth: none. Only in demo mode (`SUPERTRENDS_DEMO=1`); otherwise 204 No Content (not a 404, which the browser would log as a console error on every page). Response 200:
+```json
+{"banner": "DEMO DATA: synthetic prices, not real markets", "checked_at": "2026-11-16T22:00:00Z",
+ "functions": [{"function": "Ingest and data quality flags", "sprint": 3, "screen": "/runs", "status": "PASS", "detail": "excluded: FXZ (no_data)"}]}
+```
+One item per demo-matrix row (section 10) in matrix order; `status` is `PASS`, `FAIL`, or `SKIP`; `screen` is the UI route that shows the function (`/ticker/{first checked ticker}` for ticker rows). The checks are read-only GETs the app sends to itself over loopback (`http://127.0.0.1:<bind port>` with the first allowed host); the result is cached for 30 s. No disclaimer (no pick).
+
 #### POST `/mcp`
 Auth: token for every request on HTTP (read and write tools alike, per the security guidelines). MCP streamable HTTP transport in stateless JSON-response mode. `GET /mcp` and `DELETE /mcp` return 405. Unauthenticated calls return 401 before any MCP processing. Tools in section 6.3.
 
 #### Static UI routes
 - GET `/assets/{file}`: hashed bundle files, `Cache-Control: public, max-age=31536000, immutable`; 404 problem if missing.
-- GET `/{path}` (any path not starting with `api/`, `mcp`, `assets/`, `healthz`, `readyz`, `metrics`): `index.html` with `Cache-Control: no-cache` (SPA fallback).
-- Security headers on every response: `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. HSTS is added by the ingress where TLS terminates.
+- GET `/{path}` (any path whose first segment is not `api`, `mcp`, `assets`, `healthz`, `readyz`, `metrics`, `docs`, `redoc`, or `openapi.json`, and whose last segment has no file extension, or which lies under the client route prefix `/ticker/`, where symbols such as `BRK.B` contain a dot): a file from `ui/dist` when one matches, else `index.html` with 200 (SPA fallback, so `/ticker/NVDA`, `/date/2026-11-27`, and `/watchlist` survive a refresh). `index.html` and other non-asset files carry `Cache-Control: no-cache`. Outside `/ticker/`, a missing file with an extension (`/missing.png`) is a 404 problem, not `index.html`. Non-GET methods are 405. Implemented by `supertrends.api.ui.SpaStaticFiles` mounted last, so every API route wins.
+- Security headers on every response, including probe, error, and 421 responses (`supertrends.api.security_headers.SecurityHeadersMiddleware`, outermost): `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. UI constraints that follow: no inline script, no inline `<style>`, no `style=` attributes in markup (styles set through the CSSOM are allowed), no external fonts, images, or APIs. HSTS is added by the ingress where TLS terminates.
 
-Endpoint count: 19 from Appendix C, 6 added by ADR-025, 2 static routes: 27 operations.
+Endpoint count: 19 from Appendix C, 6 added by ADR-025, 1 added by S4-T09 (`GET /api/v1/demo`), 2 static routes: 28 operations. `/mcp` (6.3, S7-T02) sits outside `/api/v1`, is excluded from the OpenAPI document, and is not counted here.
 
 ### 6.2 CLI commands
 
@@ -1238,7 +1777,9 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 
 **Global options** (before the command): `--version` (prints `supertrends {VERSION} ({commit})` and the line `Copyright Serverless Ventures LLC. Noncommercial use only. {SUPERTRENDS_SOURCE_URL}`, exit 0), `--api-url URL` (remote mode; env `SUPERTRENDS_API_URL`), `--log-level LEVEL` (env `SUPERTRENDS_LOG_LEVEL`), `--config PATH` (scoring config, env `SUPERTRENDS_SCORING_CONFIG`).
 
-**Modes.** Local mode (no `--api-url`): talks to Postgres through `SUPERTRENDS_DATABASE_URL` and calls the service functions directly. Remote mode (`--api-url`): calls the HTTP API; write commands send `Authorization: Bearer $SUPERTRENDS_API_TOKEN`. Commands marked "local only" exit 2 with a message in remote mode.
+**Modes.** Local mode (no `--api-url`): talks to Postgres through `SUPERTRENDS_DATABASE_URL`. The read commands (`today`, `analyze`, `rank`, `status`, `track-record`, `config show --json`) and the MCP tools run the API app in process (`supertrends.cli.client`, Starlette `TestClient` on `http://localhost` with the configured token), so their `--json` output is the API body (ADR-107); `watchlist`, `run daily`, `ingest`, `backtest` and the `db` commands call the service functions directly. Remote mode (`--api-url`): calls the HTTP API (`supertrends.cli.client`, `supertrends.cli.remote`); every request sends `Authorization: Bearer $SUPERTRENDS_API_TOKEN` when the variable is set, and the API requires it for writes. Commands marked "local only" exit 2 with a message in remote mode.
+
+API errors map to exit codes in one place (`supertrends.cli.client.exit_code_for`): problem slugs `no-published-run`, `session-not-complete`, `not-ready`, `run-in-progress` and any 503 are 3; 400 and 422 are 2; every other non-2xx, including 401 and a 404 for a ticker, is 1; a transport failure (`unreachable`) is 1. The problem `slug: detail` goes to stderr.
 
 **Exit codes** (all commands):
 
@@ -1253,23 +1794,23 @@ Program: `supertrends` (Typer), entry point `supertrends.cli.app:main`. Every co
 |---|---|---|---|---|
 | `today` | `[--date D] [--json]` | both | cards: rank, ticker, score, band, confidence, Supertrend state, invalidation, expected 1-day move, narrative; also qualified; nearest miss; disclaimer | exit 3 if no published run |
 | `analyze TICKER` | `[--date D] [--json]` | both | factor table (score, weight, contribution, quality, reasons), levels, regime, adjustments, disclaimer | exit 2 invalid symbol; exit 1 on 404 with message |
-| `rank` | `[--date D] [--top N] [--group SLUG] [--json]` | both | ranked table; `--top` default 20, max 300 | |
+| `rank` | `[--date D] [--top N] [--group SLUG] [--json]` | both | ranked table; `--top` default 20, max 300 | pages `GET /rankings` by 200; `--json` is one `RankingsResponse` with `limit` = N |
 | `watchlist list` | `[--json]` | both | groups and items | |
 | `watchlist add SYMBOL` | `[--group SLUG]...` | both | confirmation | remote mode needs the token |
 | `watchlist remove SYMBOL` | | both | confirmation | remote mode needs the token |
 | `run daily` | `[--date D] [--json] [--no-wait]` | both | local: one line per state transition, then the summary; remote: enqueues, then polls `GET /runs/{id}` every 2 s and prints transitions unless `--no-wait` | exit 0 published, market closed, or already running for the same date; exit 1 failed; exit 3 session not complete or active run for another date |
-| `worker` | `[--poll-seconds N] [--once]` | local only | logs | ADR-020; `--once` processes at most one queued run then exits (tests) |
+| `worker` | `[--poll-seconds N] [--once]` | local only | logs; `--once` prints `published <id>`, `failed <id>` or `idle` | ADR-020, ADR-075; `--once` processes at most one queued run then exits (tests) |
 | `ingest` | `[--date D] [--symbols A,B] [--full]` | local only | per-ticker summary and data-quality counts | idempotent; `--full` refetches full adjusted history |
 | `backtest` | `--from D --to D [--config PATH] [--out PREFIX] [--json]` ; `--list` ; `--delete ID` | local only | statistics table, equity summary, "Backtest (hypothetical)" header, disclaimer; files `PREFIX.json` and `PREFIX.md` | |
 | `track-record` | `[--from D] [--to D] [--side buy|sell] [--band B] [--config HASH] [--refresh] [--json]` | both (`--refresh` local only) | stats table with sample sizes and "small sample" labels, disclaimer | `--refresh` runs outcome measurement (4.5) |
-| `status` | `[--json]` | both | version, license notice, latest run, freshness, provider and LLM health | exit 3 if not ready |
+| `status` | `[--json]` | both | version, license notice, latest run, freshness, provider and LLM health | exit 3 if not ready: no run published yet (`latest_run` null or unpublished) or the API returns 503 |
 | `serve` | `[--bind HOST:PORT] [--workers N]` | local only | logs | default bind `SUPERTRENDS_BIND`; runs uvicorn with the app factory; serves UI from `SUPERTRENDS_UI_DIR` |
 | `mcp` | | both | MCP over stdio | local mode uses the database; remote mode proxies to the HTTP API with the token |
-| `healthcheck` | `--url URL [--timeout S]` | n/a | `ok` or reason | GET `{url}/readyz`; exit 0 ready, 3 not ready, 1 unreachable; default timeout 3 s; used by Compose health checks |
+| `healthcheck` | `--url URL [--timeout S]` or `--heartbeat FILE [--max-age S]` | n/a | `ok` or reason | GET `{url}/readyz`, or the heartbeat file age (default 900 s, ADR-075); exit 0 ready, 3 not ready or stale, 1 unreachable or no heartbeat; default timeout 3 s; used by Compose health checks |
 | `db migrate` | `[--revision REV]` | local only | revision applied | advisory-locked (5.4) |
 | `db backup` | `--out PATH` | local only | file path and size | wraps `pg_dump --format=custom`; file mode 0600 |
 | `db prune` | `[--dry-run]` | local only | rows deleted per table | ADR-031 |
-| `config show` | `[--json]` | both | active scoring config, version, hash | |
+| `config show` | `[--path P] [--json]` | both | active scoring config, version, hash | `--json` and remote mode print `GET /config/scoring`; local text mode reads the file (`--path`) |
 | `config validate` | `[PATH]` | n/a | `valid sha256:...` or errors | exit 2 on invalid (weights not summing to 100, unknown factor ID, missing factor) |
 | `config export-openapi` | `[--out PATH]` | n/a | OpenAPI 3.1 JSON to stdout or file | used by `make openapi` |
 | `config export-schema` | `[--out DIR]` | n/a | JSON schemas: evidence document, scoring config, MCP tool schemas | committed under `docs/schemas/` and diffed in CI |
@@ -1297,6 +1838,8 @@ Shared definitions: `date` = `{"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{
 Error semantics: validation failures and domain errors (no published run, ticker not found, session not complete) return a tool result with `isError: true` and a text item holding the RFC 9457 problem JSON. Missing token on HTTP returns HTTP 401 before MCP processing. On stdio in local mode, write tools are allowed without a token (the caller already has database access); in remote mode the token from `SUPERTRENDS_API_TOKEN` is forwarded.
 
 Tool count: 7.
+
+As built (S7-T02, ADR-108): `src/supertrends/mcp/tools.py` holds the seven specs and one executor; `src/supertrends/mcp/server.py` serves them with the SDK's low-level `Server`. Tool calls go through the HTTP-shaped client of ADR-107, so every result is the REST body of the matching route (`supertrends_rank` pages `GET /rankings` and returns the first `top` rows with `limit = top`; `supertrends_track_record` asks for 100 picks). Inputs are checked with `jsonschema` (Draft 2020-12) before any API call; a failure is an `isError` result holding a 422 `validation-error` problem. API problems pass through unchanged as `isError` results; successful results carry `structuredContent` and one text item with the same JSON. Output schemas are generated from the response models: every object that lists `properties` has `"additionalProperties": false`, and free-form maps the API documents as open (`levels`, `snapshot`, the scoring `document`) keep their value schema. The watchlist `if` condition is exempt, because a condition that forbids extras would never match. `supertrends_run` reports `trade_date: null` for `market_closed` when no date was given. Tools are annotated read-only and idempotent except `supertrends_watchlist` and `supertrends_run`. Over HTTP, `/mcp` accepts only POST (other methods return 405 problem+json with `Allow: POST`). A missing or wrong bearer token returns 401 problem+json before the SDK sees the request. Each POST is served by a fresh stateless `StreamableHTTPSessionManager` with JSON responses and no session IDs. The SDK's DNS-rebinding check is off because the app's Host allowlist (section 9) already applies, and tools call the same app in process. On stdio in local mode, the in-process app gets a one-off token when `SUPERTRENDS_API_TOKEN` is empty. `supertrends config export-schema --mcp` writes the tool list to `docs/schemas/mcp-tools.json` (also run by `make openapi`; a test keeps it current).
 
 ---
 
@@ -1438,7 +1981,7 @@ def market_provider(settings: Settings) -> MarketDataProvider: ...
 def fundamentals_provider(settings: Settings) -> FundamentalsProvider: ...
 ```
 
-An unknown name raises `ConfigError("SUPERTRENDS_MARKET_PROVIDER='x' is not one of: fixture, massive, alternate")` at startup. `SUPERTRENDS_DEMO=1` with a non-fixture market provider is a startup error.
+The tables hold lazy `"module:attribute"` targets (or registered factories via `register_market_provider` and `register_fundamentals_provider`) so each adapter module is imported only when selected and the S1-T03, S1-T04, and S1-T05 adapters plug in independently; a name whose module does not exist yet raises `ConfigError` ("has no implementation yet"). The market and fundamentals providers are chosen independently and may come from different vendors. An unknown name raises `ConfigError("SUPERTRENDS_MARKET_PROVIDER='x' is not one of: fixture, massive, alternate")` at startup. `SUPERTRENDS_DEMO=1` with a non-fixture market provider is a startup error.
 
 ### 7.5 Fixture provider (`data/providers/fixture.py`)
 
@@ -1471,7 +2014,7 @@ Massive was formerly Polygon.io. Endpoint paths below follow the vendor's docume
 
 ### 7.7 Alternate provider (`data/providers/alternate.py`)
 
-Implements `MarketDataProvider` for the vendor chosen in S1-T05 (Alpaca Market Data or Tiingo, ADR-032). Same error, retry, rate-limit, recording, and header-auth rules. Passes the shared contract suite in `tests/contract/test_market_provider.py`.
+Implements `MarketDataProvider` for Alpaca Market Data (chosen over Tiingo, ADR-032, verified 2026-11-15). Header auth only, with the key pair in `SUPERTRENDS_ALTERNATE_API_KEY` as `KEY_ID:SECRET`; retry on 429, 5xx, and transport errors per 7.3. Daily bars are adjusted; intraday is 5-minute regular-session bars; `grouped_daily` and `trades` raise `CapabilityNotSupported`. Tested by the shared contract suite (`tests/contract/provider_contract.py`) against recorded fixtures in `tests/fixtures/providers/alpaca/`. The rate-limit token bucket, response cache, and `provider_calls` recording come from the shared `AdapterRuntime` in `data/providers/adapter_base.py`, the same one Massive uses (ADR-132): every attempt takes a token and is recorded, and a cache hit makes no HTTP call.
 
 ### 7.8 Narrative provider (`narrative/`)
 
@@ -1482,6 +2025,7 @@ class NarrativeDraft:
     model: str | None
     tokens_in: int | None
     tokens_out: int | None
+    prompt_version: str   # `v1`... for LLM drafts, `template-v1` for the template
 
 class NarrativeProvider(Protocol):
     name: Literal["template", "openai_compatible"]
@@ -1492,10 +2036,10 @@ def write_narrative(evidence: EvidenceDocument, provider: NarrativeProvider, set
     """Attempt 1 at temperature 0.3, attempt 2 at 0.0, then template. Never raises."""
 ```
 
-- `openai_compatible`: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions` with `model`, `messages` (versioned system prompt plus compact evidence rendering), `max_tokens = 220`, `temperature`. Optional `Authorization: Bearer <SUPERTRENDS_LLM_API_KEY>`. Timeout `SUPERTRENDS_LLM_TIMEOUT_SECONDS` (default 8).
+- `openai_compatible`: `POST {SUPERTRENDS_LLM_BASE_URL}/chat/completions` with `model`, `messages` (versioned system prompt from `narrative/prompts/` plus compact evidence rendering, ADR-090), `max_tokens = 220`, `temperature`. Optional `Authorization: Bearer <SUPERTRENDS_LLM_API_KEY>`. Timeout `SUPERTRENDS_LLM_TIMEOUT_SECONDS` (default 8).
 - Prompt budget: the rendered prompt must be at most 900 tokens (counted with a fixed tokenizer approximation in code, tested in CI on the fixture set); if over budget, lower-ranked factor reasons are dropped from the rendering until it fits.
 - Validation chain on every draft: plain text only (no Markdown links, no HTML), 3 to 5 sentences, max 1200 characters, banned phrases ("guaranteed", "will", "can't lose", position size, options, leverage terms), numeric guard (every number in the text matches an evidence value within rounding to the displayed precision). Rejection reasons are recorded in `narratives.rejection_reasons`.
-- `template`: deterministic, built from the evidence document in the required order (Supertrend state, two largest positive contributions, largest opposing factor, invalidation level); always passes the numeric guard (tested).
+- `template`: deterministic, built from the evidence document in the required order (Supertrend state and the Ripster 34/50 cloud bias, two largest positive contributions, largest opposing factor, invalidation level); always passes the numeric guard (tested).
 - Errors and timeouts never propagate; `write_narrative` always returns a `Narrative`.
 
 ---
@@ -1543,8 +2087,8 @@ Allowed edges: `queued -> ingesting`, `ingesting -> computing`, `computing -> sc
 | `ingesting` | incremental ingest, corporate actions, fundamentals, earnings, data-quality pass | bars, actions, fundamentals, calendar, `provider_calls` |
 | `computing` | indicators daily, weekly, intraday | `indicator_snapshots` |
 | `scoring` | factors, regimes, weights, composite, display, band, confidence; exclusions | `ticker_scores`, `factor_scores` |
-| `selecting` | candidates, ranking, correlation guard, also qualified, nearest misses, evidence documents, `days_on_list` | in memory, plus `runs.summary` |
-| `narrating` | narrative per pick | in memory |
+| `selecting` | candidates, ranking, correlation guard, also qualified, nearest misses, `days_on_list` | in memory, plus `runs.summary` |
+| `narrating` | evidence document and narrative per pick (ADR-069), engine output only | in memory |
 | `published` | publication transaction committed | `recommendations`, `narratives`, `runs` |
 | `failed` | `error_code`, `error_detail` set | `runs` |
 
@@ -1567,6 +2111,7 @@ If any step fails, the transaction rolls back, the run moves to `failed` in a ne
 
 - At most one active run (partial unique index `ux_runs_one_active`) and one executing process (advisory lock), per ADR-021.
 - Reaping: executors reap abandoned non-queued runs on start; queued runs older than `SUPERTRENDS_QUEUED_RUN_TIMEOUT_SECONDS` are failed with `not_picked_up`. The API also reaps stale queued rows when handling `POST /api/v1/runs`, so a missing worker cannot block triggers forever.
+- A killed process (SIGKILL, OOM) leaves its run in a non-terminal state with no recommendations; the previous published run stays latest, and the next executor that takes the lock fails the orphan as `abandoned` (ADR-068).
 - Process signals: on SIGTERM the executor finishes the current database statement, moves the run to `failed` with `error_code = 'internal'` and detail `terminated`, releases the lock, and exits 1. The CronJob `activeDeadlineSeconds` is 3600.
 - Determinism: the same bars and config hash produce byte-identical `factor_scores`, `ticker_scores`, and selection (NFR-002); no clock or randomness reaches the engine; the run's "as of" is the trade date.
 
@@ -1595,7 +2140,7 @@ If any step fails, the transaction rolls back, the run moves to `failed` in a ne
 
 | Threat | Control |
 |---|---|
-| Unauthorized writes (runs, watchlist) | Bearer token from a Kubernetes Secret, constant-time compare, write rate limit, 401 without detail |
+| Unauthorized writes (runs, watchlist) | Bearer token from a Kubernetes Secret, constant-time compare, write rate limit per client IP (also on unauthorized `/mcp` calls), 401 without detail |
 | DNS rebinding or misrouted traffic | `SUPERTRENDS_ALLOWED_HOSTS` check (421), with probe exemptions only for `/healthz`, `/readyz`, `/metrics` (ADR-024) |
 | XSS through narrative or names | LLM output and provider strings rendered as text nodes only; strict CSP with no inline script or style; no Markdown rendering |
 | Prompt injection | Provider strings (names, descriptions, news) never enter the prompt; prompt contains only numbers and enumerated labels |
@@ -1638,11 +2183,24 @@ This section mirrors the Build and Deployment, Versioning, Environment Model, an
 | GitHub repository references (OCI `source` label, cosign identity regexps, Flux `matchOIDCIdentity.subject`, `git clone` URL, `SUPERTRENDS_SOURCE_URL`) use `mohnishbasha/stokeai-trading-supertrends`. Image, chart, package, CLI, chart directory, and namespaces keep `stokeai-supertrends` / `supertrends`. | Makefile `image-verify`, Path 1, Dockerfile label, Path 3 verify, Flux `OCIRepository` | ADR-017 |
 | Worker Deployment for manual runs: chart template `deployment-worker.yaml`, values key `worker`, Compose service `worker` in `docker-compose.local.yml`, `docker-compose.demo.yml`, `docker-compose.prod.yml`, and `docker-compose.dev.yml` (dev runs it on the host with `uv run supertrends worker`). Stage at `replicaCount: 0` also runs zero workers. | chart tree, values, Compose | ADR-020 |
 | Chart appends the in-cluster Service DNS names to `SUPERTRENDS_ALLOWED_HOSTS`; probes and `/metrics` are exempt from the Host check. | `_helpers.tpl`, `deployment-api.yaml` | ADR-024 |
-| Values keys named in the profile table but missing from the seed values are defined: `llmMock` (template `deployment-llm-mock.yaml`, kind only), `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
+| Values keys named in the profile table but missing from the seed values are defined: `seed` (post-install Job `job-seed.yaml`, kind only), `global.imageRegistry` (air-gap). | values, chart tree | ADR-020 (worker), this section |
 | Secret keys: the chart reads the `existingSecret` keys exactly as named in the seed values and owner commands (`SUPERTRENDS_API_TOKEN`, `SUPERTRENDS_MASSIVE_API_KEY`, `SUPERTRENDS_LLM_API_KEY`, `SUPERTRENDS_DATABASE_URL`, optional `SUPERTRENDS_FUNDAMENTALS_API_KEY`) via `envFrom`. Section 9.3 lists logical key names; the env var names are authoritative. | `deployment-*.yaml`, `cronjob-daily-run.yaml` | none (clarification) |
-| Make target `narrative-eval` (S5-T03): `uv run python scripts/narrative_eval.py --report docs/NARRATIVE_EVAL.md`, needs `SUPERTRENDS_LLM_BASE_URL`. | Makefile | none (named by S5-T03) |
+| Make target `narrative-eval` (S5-T03): `uv run python -m supertrends.narrative.evaluation $(NARRATIVE_EVAL_ARGS)`, needs `SUPERTRENDS_LLM_BASE_URL` and `SUPERTRENDS_LLM_MODEL`; prints a JSON report (`--record DIR` saves raw responses, `--texts` includes the narratives); results are copied into `docs/NARRATIVE_EVAL.md` by hand (ADR-097). | Makefile | none (named by S5-T03) |
+| Make target `harness-validate` (S7-T04): `uv run python scripts/validate_harness_configs.py` starts each Goose, OpenCode, and Claude Code stdio config and lists the MCP tools. The Claude Code example is `integrations/claude-code/mcp.json` (copied to `.mcp.json` by the user) so it does not configure this repository. | Makefile, `integrations/` | ADR-109 |
+| Make target `harness-smoke` (S7-T05): `uv run python scripts/harness_smoke.py --base-url http://localhost:$(DEMO_PORT)` runs an MCP client through every read tool against the running demo, over HTTP and stdio. | Makefile | ADR-110 |
 | Retention runs after each daily run (no extra CronJob). | none | ADR-031 |
 | Metrics from the CronJob and worker are persisted to Postgres and exposed by the API, so ServiceMonitor targets only the API Service. | `servicemonitor.yaml` | ADR-023 |
+| Root `Makefile` adds `export IMAGE VERSION` so Compose can substitute `${IMAGE}:${VERSION}`. | Makefile | none (needed for Compose) |
+| The local Compose host port is `${SUPERTRENDS_HOST_PORT:-8080}`, still bound to 127.0.0.1, so a machine where 8080 is taken can run `make up` and `make smoke` (set `SMOKE_BASE_URL` to match). | `docker-compose.local.yml` | none (default unchanged) |
+| Until Sprint 1 adds Alembic, the Dockerfile build stage copies `README.md`, `src/`, and `config/` and runs `uv sync --locked --no-dev --no-editable`; base images are pinned by digest. | Dockerfile | none (staged delivery) |
+| The required jobs carry the display names `ci / lint-and-typecheck` and `ci / unit-tests`, which are the check contexts branch protection requires. | `ci.yml` | none (alignment) |
+| Ruff excludes `*.md`: ruff 0.17 formats Python code blocks inside Markdown, and the spec documents are not reformatted by tools. | `pyproject.toml` | none (tooling) |
+| Ingestion (S1-T06): `ingest()` returns per-ticker data quality (`ok`, `stale`, `degraded`, `insufficient_history`) and the daily run stores it in `ticker_scores.data_quality`; weekly resample is in memory in `data/resample.py` (ADR-033); fundamentals refresh when empty, on the first session of the ISO week, after an earnings date, or with `--full`; the default universe is the resolved watchlist plus SPY and QQQ (TODO(#17)); `data/call_recorder.py` uses the same `CallRecord` shape as the Massive recorder; per-ticker daily bars are used (grouped daily is S1-T04). | `data/ingest.py`, `data/quality.py`, `data/resample.py` | none (implementation detail) |
+| CLA check and signer workflows. | `cla.yml`, `cla-sign.yml` | ADR-051 |
+| Massive adapter endpoint paths follow the 2026-11-15 vendor docs where they differ from section 7.6 (`/stocks/v1/splits`, `/stocks/v1/dividends`, `/stocks/financials/v1/income-statements`); no earnings endpoint, so `earnings_dates` is `CapabilityNotSupported`; retries are hand-rolled instead of `tenacity`. | `data/providers/massive.py` (`ENDPOINTS`) | ADR-009 |
+| Network is blocked for tests: `pytest-socket` (MIT) with `--disable-socket --allow-unix-socket --allow-hosts=127.0.0.1,localhost,::1` in pytest `addopts`, so unit and integration tests reach only loopback (local Postgres) and a stray outbound call fails the test. | `pyproject.toml` | none (Sprint 1 checklist) |
+| Dev-only npm license exceptions in the license script. | `scripts/gen_third_party_licenses.py` | ADR-052 |
+| Watchlist item objects add a nullable `resolution_reason` (PRD FR-007 requires the reason on the Watchlist screen). The seed symbol `000660` fails the `tickers.symbol` format CHECK, so it is reported by the seed loader but cannot be stored; it stays in `docs/OWNER_CHECKLIST.md` row 13. Watchlist routes render problem+json through a route class until S1-T08 adds app-wide handlers. | `api/routes/watchlist.py`, `data/watchlist.py` | none (S1-T07) |
 
 Additional values (merged into the seed `values.yaml` in 10.6):
 
@@ -1658,15 +2216,13 @@ worker:
     requests: { cpu: 50m, memory: 192Mi }
     limits: { cpu: "2", memory: 1536Mi }
 
-llmMock:
-  enabled: false           # kind profile only: OpenAI-compatible mock for narratives
-  image: { repository: ghcr.io/mohnishbasha/stokeai-supertrends, tag: "", digest: "" }   # same image, command: supertrends-llm-mock
-
 seed:
   enabled: false           # kind profile only: post-install Job runs fixture ingest and one run
 ```
 
-Additional chart templates: `deployment-worker.yaml`, `deployment-llm-mock.yaml` (when `llmMock.enabled`), `service-llm-mock.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). The llm mock is a console script `supertrends-llm-mock` shipped in the same wheel (dev-only behavior, deterministic canned responses that pass the numeric guard plus one forced-failure mode for fallback tests).
+Additional chart templates: `deployment-worker.yaml`, `job-seed.yaml` (post-install hook, when `seed.enabled`). As built (S8-T01), the llm mock (`llmMock`, `deployment-llm-mock.yaml`, `service-llm-mock.yaml`, `supertrends-llm-mock`) is deferred: ADR-112.
+
+As built in Sprint 8 (S8-T07): `docs/DEPLOYMENT.md` is the operator guide produced from this section. It has eleven parts: local build, local deploy, images, chart, kind loop, Stoke through Flux, secrets, upgrades, rollback, backup and restore, and troubleshooting (provider rate limits, stale data, LLM gateway down, CronJob time zone), with a verification command for every step. Each command in its `bash` blocks is either run by a CI workflow as written (a `make` target a workflow invokes, or the same text in a workflow), annotated `# ci: <path>` with the workflow, test, or script that runs it in CI, or marked `# owner, cluster only`. `tests/unit/test_deployment_doc.py` enforces this, together with the required sections, the ordered kind sequence (`make setup`, `image`, `kind-up`, `kind-load`, `helm-install`, `helm-test`, `smoke`, `kind-down`, matching the `ci / kind-e2e` job), the owner-only marking of every `kubectl`, `helm`, and `flux` command against Stoke, and the absence of digests, addresses, and secret values. When a command, target, or workflow in this section changes, update the guide in the same pull request.
 
 ### 10.1 Overview
 This section is mandatory and explicit. `docs/ARCHITECTURE.md` must mirror it, and Sprint 8 produces `docs/DEPLOYMENT.md` from it. The root `Makefile` is the only documented way to build and deploy.
@@ -1677,6 +2233,8 @@ Super Trends is a server product with a web UI, not a desktop app. "Local binary
 ### 10.2 Single entry point: root Makefile
 
 Create this in Sprint 0 (S0-T03). Targets not yet implementable print a notice and exit 0 until their sprint.
+
+As built Sprint 9 (S9-T05): every target in the Makefile is implemented. `make dev` runs `scripts/dev.sh` (section 10.4) and `make dev-down` removes its Postgres container and volume.
 
 ```makefile
 SHELL := /bin/bash
@@ -1848,7 +2406,7 @@ Build outputs:
 | Python wheel (includes the CLI) | `dist/supertrends-{VERSION}-py3-none-any.whl` | `uv build --wheel` |
 | UI bundle | `ui/dist/` | `npm --prefix ui run build` |
 | Container image | `ghcr.io/mohnishbasha/stokeai-supertrends:{VERSION}` | `make image` |
-| Helm chart package | `dist/charts/stokeai-supertrends-{VERSION}.tgz` | `make helm-package` |
+| Helm chart package | `dist/stokeai-supertrends-{VERSION}.tgz` | `make helm-package` |
 | Pi extension | `integrations/pi/dist/` | `npm --prefix integrations/pi run build` |
 
 Rules: a clean clone must build with `make setup && make build`, and CI proves it on every PR. Release builds use `make build-release` (locked dependencies, pinned toolchain through `.python-version` and `.nvmrc`). The CLI and `/healthz` report version and commit.
@@ -1865,12 +2423,14 @@ make check && make test
 **Native run for development**
 
 ```bash
-make dev                         # Postgres and an LLM mock in Compose, API on :8080 with reload, UI on :5173
+make dev                         # Postgres in Compose; LLM mock, API (reload) on :8080 and UI on :5173 on the host
 uv run supertrends ingest              # fixture provider by default
 uv run supertrends run daily
 curl -fsS localhost:8080/api/v1/recommendations/latest | jq '.buys[].ticker, .sells[].ticker'
 uv run supertrends today
 ```
+
+As built Sprint 9 (S9-T05): `scripts/dev.sh` starts Postgres from `deploy/compose/docker-compose.dev.yml` (bound to 127.0.0.1, port `DEV_PG_PORT`, default 55432), runs `supertrends db migrate`, then starts the LLM mock, the API with `--reload` on 127.0.0.1 (`DEV_API_PORT`, default 8080) and the Vite dev server, which proxies `/api` to `SUPERTRENDS_DEV_API_URL`. Fixture providers are used and no key is needed. Ctrl-C stops the host processes; `make dev-down` removes the database.
 
 **Native install of the release CLI**
 
@@ -1883,7 +2443,7 @@ supertrends serve --bind 127.0.0.1:8080 &
 supertrends healthcheck --url http://127.0.0.1:8080     # exit 0 when ready
 ```
 
-Provide `deploy/systemd/supertrends.service` and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units.
+Provided: `deploy/systemd/supertrends.service` `deploy/systemd/supertrends-daily.service` (oneshot, `supertrends run daily`), and `deploy/systemd/supertrends-daily.timer` (17:30 America/New_York, weekdays) for a single-host install without Kubernetes, with `scripts/install.sh` that installs the wheel into `/opt/supertrends`, writes an environment file with mode 0600, and enables the units. The units are hardened (`NoNewPrivileges`, `ProtectSystem=strict`, empty capability set, and more), hold no secrets (they read `/etc/supertrends/supertrends.env`), and the API unit runs `db migrate` before `serve`. The install script is idempotent, never overwrites the env file, and has `--uninstall`. Tests: `tests/unit/test_systemd_units.py` (TS-DEP-037).
 
 **Compose run from the built image**
 
@@ -1915,7 +2475,7 @@ Demo matrix (extend it in the same PR as any new function):
 | Function | Verified by | Added in |
 |---|---|---|
 | Ingest and data quality flags | API status, excluded ticker shown with reason | 3 |
-| All 11 factors scored, contributions sum to the composite | analysis endpoint for 3 tickers | 3 (fundamentals and regimes in 5) |
+| All 12 factors scored, contributions sum to the composite | analysis endpoint for 3 tickers | 3 (fundamentals and regimes in 5) |
 | Top 3 buys and top 2 sells, duplicate guard | latest recommendations | 3 |
 | Supertrend line, direction, flip age | bars endpoint and chart overlay | 3, chart in 4 |
 | Today, Ticker, Watchlist, Runs, Settings screens | Playwright screenshots | 4 |
@@ -1924,6 +2484,19 @@ Demo matrix (extend it in the same PR as any new function):
 | Track record and backtest | statistics for the 60 replayed days | 6 |
 | CLI and MCP parity with the API | `supertrends today --json`, MCP tool calls | 7 |
 | Watchlist groups and add / remove | API round trip and UI | 3, UI in 4 |
+| Replayed history (60 trading days) | `GET /api/v1/runs` pages: 60 published trading days | 3 |
+
+As built in Sprint 3 (S3-T13): the seed service runs `supertrends demo seed [--days 60]`, which seeds the watchlist from `config/watchlist.demo.yaml` (the fixture universe plus `FXZ`, a symbol without fixture bars, which every run excludes with reason `no_data`), then replays the sessions ending at `SUPERTRENDS_FIXTURE_END_DATE` (default: the last completed session) with trigger `demo`. It refuses to run without `SUPERTRENDS_DEMO=1`, skips dates that already have a published run, and exits 1 on a failed run. The app and the worker start after the seed completes; the API listens on `DEMO_PORT` (default 8090), so `make up` and `make demo` can run side by side. `scripts/demo_verify.py` checks each matrix row added so far and prints SKIP with the sprint for the others. The LLM mock joins with the narrative LLM layer (Sprint 5). The fixture universe does not yet give 3 buys and 2 sells by construction (GATE_DEBT GD-021).
+
+As built in Sprint 4 (S4-T09): the matrix and its checks live in `supertrends.demo.matrix` (each row also names the UI route that shows it), and `scripts/demo_verify.py` is a thin CLI over it. `GET /api/v1/demo` (section 6.1) runs the same checks read-only (`verify(..., mutate=False)`: the watchlist row lists groups and symbols instead of the add / remove round trip) over loopback to the app itself and caches the result for 30 s; it answers 204 No Content when `SUPERTRENDS_DEMO` is off (the UI also treats a 404 as off). The UI calls it once per session (`useDemo`, `ui/src/lib/api/demo.ts`): in demo mode the AppShell shows the sticky `DemoBanner` (a region landmark named "Demo mode") above the header on every route and adds a "Demo" nav link; the `/demo` route (`ui/src/routes/Demo.tsx`) shows the matrix with a status shape and word per row, a link to each screen, and the sprint, and is the not-found screen outside demo mode. `make demo-verify` then runs the demo Playwright config (`ui/playwright.demo.config.ts`, spec `ui/tests/e2e/demo/screens.spec.ts`, no web server, `DEMO_BASE_URL`) through `supertrends.demo.report`: one full-page screenshot per screen (Today, Ticker, Watchlist, Track record, Runs, Settings, Demo tour) into `demo-report/screens/`, each asserted to show the banner and its h1 with no loading skeleton left; the screens row is PASS only when all 7 pass, and `index.html` embeds the screenshots with relative paths. `--no-ui` skips Playwright (the screens row stays SKIP). The CI demo job installs Node, the UI dependencies, and the Chromium browser before `make demo-verify`.
+
+As built in Sprint 5 (sprint end): the narrative and dynamic-weights rows have checks. The narrative row requires every pick of the latest run to carry a narrative with source `llm` or `template` (a template names no model), and runs the numeric guard (`check_numbers`) over its text against the pick and its analysis without the narrative, so every number must come from the published values. The weights row requires the factor weights of each checked ticker to sum to 100, a known regime, the run's market regime on every analysis with its threshold shift listed in `adjustments` (`risk-on market` or `risk-off market`), buy above sell threshold, and a boolean `event_risk` that names `days_to_earnings` when set. The demo seed still runs the template provider, and its fixture tickers are all trending with no earnings dates, so the spec'd cases (one LLM-mock narrative, one forced fallback, a ranging ticker, an earnings-window pick) are carried in GATE_DEBT GD-026.
+
+As built in Sprint 6 (S6-T03): the "Track record and backtest" row has a check (`check_track_record`). It requires `GET /api/v1/track-record` to return overall statistics with `n` above 0 for some horizon (the outcome refresh after each published replay day filled them), a sample size on every row and the disclaimer, and `GET /api/v1/backtests` to list a completed run with `hypothetical: true` whose detail is also hypothetical. `supertrends demo seed` therefore ends with a backtest over the last 10 replayed sessions (skipped when a completed backtest exists, so a restarted seed adds none; a failed backtest exits 1).
+
+As built in Sprint 7: the "CLI and MCP parity with the API" row has a check (`check_parity`). It runs the CLI's own request path (`supertrends.cli.client.call`, which `supertrends today --json` prints in remote mode) and requires the body to equal `GET /api/v1/recommendations/latest`; then it posts stateless JSON-RPC to `POST /mcp` with the token: `tools/list` must list 7 tools, and the `structuredContent` of `supertrends_recommend` and of `supertrends_analyze` for the first checked ticker must equal the REST bodies. Only read-only tools are called. The `mutate=False` mode of `GET /api/v1/demo` holds no token, and `/mcp` needs one, so the tour runs the CLI half only and says so in the row detail; `make demo-verify` runs both halves.
+
+As built in Sprint 9 (GATE_DEBT GD-020, GD-021, GD-025, GD-026): the latest demo run holds every matrix case by construction. `FixtureUniverse.demo_symbols()` adds five demo-only profiles outside `symbols()`, so the 14 golden symbols and their hashes are untouched: DBA, DEH (earnings 2 sessions out, so `event_risk`) and DMF (a range that breaks out on the last session) are the 3 buys, the ETFs DFJ and DAB are the 2 sells. They sit in the `demo-cases` group of `config/watchlist.demo.yaml`. The fixture values depend only on the seed and the session index counted back from the end date, so the latest run is the same for any end date. With the 12 fixture tickers the run also shows the three regimes, a fresh flip, a regular divergence, a Fibonacci hold and FXZ excluded. `docker-compose.demo.yml` runs `llm-mock` (`supertrends llm-mock`, `supertrends.narrative.mock_server`, same image, no key, no published port): an OpenAI-compatible endpoint whose 3-sentence answer uses only numbers from the rendered evidence, so it passes the validation chain. `SUPERTRENDS_LLM_MOCK_FAIL=DAB` makes DAB fall back to the template with no model named. The checks now require each case: exactly 3 buys and 2 sells, the three factor cases, a flip within 5 bars, at least one LLM and one template narrative, all three regimes and an event-risk pick inside the window (TS-DEP-033, TS-DEP-036, TS-DEP-650, TS-NAR-650). The CI e2e stack seeds the same watchlist (`SUPERTRENDS_WATCHLIST_SEED` overrides `docker-compose.local.yml`), so the US-001 stack story asserts the exact picks. `POST /api/v1/watchlist/seed` (token) fills an empty watchlist from the seed for the UI "Seed default list"; it returns 409 when a ticker remains.
 
 `docker-compose.local.yml`: the app image (read-only root filesystem, non-root, health check using `supertrends healthcheck`), Postgres with a named volume and health check, a one-shot `migrate` service, a one-shot `seed` service (fixture ingest and one run), and an LLM mock. `docker-compose.prod.yml`: pinned image digests, resource limits, no published database port, an internal network, and secrets from an env file outside the repository.
 
@@ -2006,7 +2579,7 @@ Commands:
 ```bash
 make image                 # local arch, loaded into Docker
 make image-multiarch       # both arches, proves the build
-make image-scan
+make image-scan IMAGE_REF=<ref>   # trivy, fixed HIGH and CRITICAL fail
 make image-push            # CI only: build, push, SBOM, provenance, cosign sign
 make image-verify          # what a consumer runs:
 cosign verify ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0 \
@@ -2023,7 +2596,7 @@ deploy/helm/stokeai-supertrends/
   Chart.yaml
   values.yaml
   values.schema.json
-  values-kind.yaml          # local kind, bundled Postgres, fixture provider, LLM mock
+  values-kind.yaml          # local kind, bundled Postgres, fixture provider, template narratives (LLM mock deferred, ADR-112)
   values-stoke.yaml         # existing k3s ARM64 cluster on DGX Spark (stage and prod)
   values-selfhost.yaml      # any single cluster, bundled Postgres, template narratives by default
   values-hosted.yaml        # AWS: external Postgres, ALB ingress, External Secrets
@@ -2032,15 +2605,12 @@ deploy/helm/stokeai-supertrends/
     configmap-scoring.yaml
     deployment-api.yaml
     deployment-worker.yaml        # manual-run worker (ADR-020)
-    deployment-llm-mock.yaml      # when llmMock.enabled (kind)
-    service-llm-mock.yaml         # when llmMock.enabled (kind)
     service.yaml
     cronjob-daily-run.yaml
     job-migrate.yaml              # pre-install, pre-upgrade hook
     job-seed.yaml                 # post-install hook when seed.enabled (kind)
     statefulset-postgres.yaml     # when postgres.enabled
     service-postgres.yaml
-    pvc.yaml
     ingress.yaml
     hpa.yaml
     pdb.yaml
@@ -2168,7 +2738,7 @@ Chart rules:
 - `values.schema.json` validates every key, rejects unknown keys, rejects any key named `password`, `token`, or `apiKey` that carries a literal value, and validates the cron expression format.
 - API Deployment: `RollingUpdate` with `maxUnavailable: 0`, `maxSurge: 1`; startup, readiness (`/readyz`), and liveness (`/healthz`) probes; `preStop` sleep of 5 seconds and SIGTERM handling so in-flight requests finish; `/tmp` as `emptyDir`.
 - The daily run is a CronJob with `concurrencyPolicy: Forbid`, `timeZone`, `startingDeadlineSeconds: 3600`, and history limits. Because the run is a CronJob, the API is stateless and can scale horizontally.
-- Migration Job runs as a `pre-install,pre-upgrade` hook with `hook-delete-policy: before-hook-creation,hook-succeeded`. Migrations are backward compatible for one version so rollback works.
+- Migration Job runs as a `pre-install,pre-upgrade` hook with `hook-delete-policy: before-hook-creation,hook-succeeded`. Migrations are backward compatible for one version so rollback works; readiness and the migrate hook accept a schema newer than the image (ADR-133).
 - Bundled Postgres is a single-replica StatefulSet with a PVC. With `externalDatabase.enabled` it is not rendered.
 - PodDisruptionBudget and HPA are rendered only when enabled and only make sense with more than one replica; the hosted profile enables both.
 - NetworkPolicy default deny with the allowances listed in Security Guidelines.
@@ -2178,10 +2748,12 @@ Profiles:
 
 | Profile | Database | Provider | LLM | Exposure | Notes |
 |---|---|---|---|---|---|
-| `values-kind.yaml` | bundled | fixture | in-chart mock (`llmMock.enabled`) | port-forward | CI and local loop; seeds data and triggers a run with a post-install Job |
+| `values-kind.yaml` | bundled | fixture | template narratives (in-chart mock deferred, ADR-112) | NodePort 30080 | CI and local loop; seeds fixture sessions with a post-install Job (`seed.enabled`) |
 | `values-stoke.yaml` | bundled on `local-path` (or the class found in the inventory) | massive | Stoke gateway | `supertrends.openstoke.com` (stage: `supertrends-stage.openstoke.com`) through the tailnet service or the existing ingress found in the inventory; reachable only privately | `nodeSelector: {kubernetes.io/arch: arm64}`, ServiceMonitor and dashboard on, no GPU |
 | `values-selfhost.yaml` | bundled | massive | template (LLM optional) | ingress off by default | air-gap friendly: `global.imageRegistry` override |
 | `values-hosted.yaml` | external (AWS RDS Postgres) | massive | any OpenAI-compatible endpoint | ALB ingress with TLS | External Secrets from AWS Secrets Manager, HPA 2 to 3, PDB on, amd64 or arm64 (Graviton) |
+
+As built (S8-T02, ADR-116): `values-stoke.yaml` holds only generic settings and `REPLACE_FROM_STOKE_INVENTORY` placeholders (LLM URL and model, namespace selectors). The hostnames in the table above are the intended values; they are set only in the Stoke GitOps patch (template: git-ignored `private/stoke-values.yaml`), never in this repository. Ingress is off in the profile. The inventory output ends with a "Where each row goes" list that maps rows to values keys. No INSTALL item is planned.
 
 **Stoke profile and inventory.** Stoke already runs a platform. Super Trends reuses it and installs nothing cluster-wide. `scripts/stoke-inventory.sh` (read-only) writes `private/STOKE_INVENTORY.md` (git-ignored) with one row per dependency:
 
@@ -2250,10 +2822,16 @@ deploy/flux/
     stage/                  # namespace supertrends-stage, sha- chart or prerelease, replicas may be 0
       kustomization.yaml
       patch-helmrelease.yaml
+      patch-ocirepository.yaml   # as built: pins one sha- chart tag
     prod/                   # namespace supertrends, released chart version, image by digest
       kustomization.yaml
       patch-helmrelease.yaml
+      patch-ocirepository.yaml   # as built: pins the released semver
+  components/
+    external-secrets/       # as built: optional ExternalSecret objects, no values
 ```
+
+As built (S8-T04, ADR-115): the chart tag lives in `patch-ocirepository.yaml` in each overlay, and `deploy/flux/README.md` lists every placeholder and the promotion and rollback commands.
 
 Shape of the two key objects (confirm API versions against the Flux version found in the inventory):
 
@@ -2320,25 +2898,31 @@ Chart verification in CI:
 - `helm lint` and `helm template` for every profile (`make helm-lint`), output validated with `kubeconform`.
 - Schema negative tests: a values file with a literal secret, an invalid cron, and an unknown key must each fail.
 - `kind-e2e`: kind install with the kind profile, post-install seed and run, Helm tests, smoke suite.
-- Upgrade and rollback test: previous released chart to current, smoke, rollback, smoke.
+- Upgrade and rollback test (`make helm-upgrade-test`, workflow `kind-upgrade`, ADR-117): chart and image built from the previous git ref (default: the latest `sprint-*-complete` tag; `PREV_REF` overrides; once v1.0.0 is published the job can pull `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at the previous release instead) to the current chart, smoke, `helm rollback`, smoke. Rollback keeps the newer schema, so the last smoke run is old code on the new schema. When the previous ref predates forward-compatible readiness and a migration changed, the test asserts a safe stalled rollback instead (ADR-133).
 - `kustomize build` and schema validation for both Flux overlays.
 
-Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands.
+Air-gapped install (self-host profile): mirror the image and chart into a private registry with `oras copy` or `skopeo copy --all`, set `global.imageRegistry` and the chart URL, and use the `fixture` or an internally reachable provider. `DEPLOYMENT.md` carries the exact commands. As built (S8-T06, ADR-117): `make airgap-test` starts `registry:2` (pinned by digest) on the kind network, mirrors the app image with `docker push` and Postgres with `oras copy` (the manifest for the node platform; the install overrides `postgres.image.digest` with that digest), pushes the chart with `helm push --plain-http`, installs from the OCI chart with `global.imageRegistry=<registry as the nodes see it>`, asserts every pod image comes from the local registry, and runs Helm tests and smoke. `deploy/kind/cluster-airgap.yaml` and `deploy/kind/README-airgap.md` hold the node setup.
 
 ### 10.7 CI and CD pipeline map
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds, integration (Postgres service), e2e (Playwright on Compose), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
+| `ci.yml` | PR and push to `develop`, `staging`, `main` | lint, type-check, unit, coverage thresholds (Postgres service, so integration tests count), integration (Postgres service), e2e (Playwright on Compose: `make image`, `make up`, `make e2e`; the global setup publishes a run for the last completed session, failure screenshots upload as `e2e-results`), image build for both architectures, `helm-lint`, version and changelog checks, gitleaks, audits |
 | `kind-e2e.yml` | PR touching `src/`, `deploy/`, `Dockerfile`; push to `staging` | kind install, Helm tests, smoke suite, upgrade and rollback test |
-| `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag) | multi-arch build, Trivy, push to GHCR, cosign sign, SBOM and provenance |
-| `release-chart.yml` | same as above | `helm package`, `helm push` to OCI, cosign sign |
+| `release-images.yml` | push to `staging` (sha tag), tag `v*` (version tag, must equal `VERSION`), manual dispatch from `staging` or a tag | as built S8-T03 (ADR-113): amd64 build and Trivy before push, multi-arch push with `sbom: true` and `provenance: mode=max`, Trivy again on the pushed digest per platform, cosign keyless sign by digest, digest as job output and in the summary; per-ref concurrency without cancel |
+| `release-chart.yml` | same as above | as built S8-T03 (ADR-114): `make helm-lint`, `make helm-package`, `make helm-push` to `oci://ghcr.io/mohnishbasha/charts`, cosign keyless sign by digest; chart version `<VERSION>-sha-<7 char sha>` on `staging`, `<VERSION>` on a tag |
+| `seeded-cve-check.yml` | PR touching the release image workflow, `Dockerfile`, `Makefile` or `tests/fixtures/seeded-cve/`; manual dispatch | builds the seeded vulnerable fixture and requires `make image-scan` to exit non-zero (TS-DEP-026, ADR-113) |
 | `release.yml` | tag `v*` | version check, full suite, calls the two workflows above, creates the GitHub Release |
-| `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data |
-| `flux-validate.yml` | PR touching `deploy/flux/` | `kustomize build`, schema validation |
+| `harness-smoke.yml` | push to `staging`, tag `v*` | MCP client against the API with fixture data (as built S7-T05: job `harness-smoke-tests` runs `make demo`, `make harness-smoke`, and `make harness-validate`; ADR-110) |
+| `flux-validate.yml` | PR touching `deploy/flux/**`, push to `develop` and `staging` | `kustomize build`, schema validation (as built S8-T04: `make flux-validate` runs `kubeconform -strict -summary` against Kubernetes and Flux CRD schemas, then the Flux manifest unit tests; kustomize and kubeconform pinned by SHA-256; ADR-115) |
+| `kind-upgrade.yml` | PR touching `src/`, `migrations/`, `deploy/helm/`, `deploy/kind/`, `Dockerfile`, the two scripts; push to `staging` | jobs `upgrade-rollback` (`make helm-upgrade-test`, full git history for the tag) and `airgap` (`make airgap-test`, oras pinned by SHA-256); ADR-117 |
 | `nightly.yml` | schedule | full suite inside the ARM64 image under QEMU, dependency audit, determinism hash check |
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
+
+As built (Spark, ADR-134): `make stokeai-deploy-spark` installs staging on one Spark node with Helm and Alpaca market data, and `make stokeai-deploy-routes` publishes it at `https://supertrends-stage.openstoke.com` on every Stoke gateway (tailnet only).
+
+As built (S8-T05, ADR-118): `make stokeai-gitops-bundle` writes the ready-to-copy `supertrends-stage` overlay to git-ignored `private/gitops/supertrends-stage/`, and the owner opens the GitOps pull request from it. After Flux reconciles, `make stokeai-stage-verify KUBE_CONTEXT=<context> STAGE_URL=https://<stage host>` runs health, `helm test`, smoke and a run, and `ROLLBACK=1` adds the suspend, rollback, smoke, resume drill. Both are owner, cluster only.
 
 ### 10.8 Which sprint delivers which part
 
@@ -2398,7 +2982,7 @@ check "$(awk '/^appVersion:/{print $2}' deploy/helm/stokeai-supertrends/Chart.ya
 echo "All versions consistent: $CANONICAL"
 ```
 
-Runs in CI on every PR to `staging` and `main`. Files that do not exist yet in early sprints are skipped with a guard you add, and the guard is removed in the sprint that creates the file.
+Runs in CI on every PR to `staging` and `main`. Files that do not exist yet in early sprints are skipped with a guard you add, and the guard is removed in the sprint that creates the file. As built Sprint 9: every file exists, so `scripts/check-versions.sh` has no guards left.
 
 ### 10.12 Version bump process
 
@@ -2554,6 +3138,20 @@ Do not add a technical-analysis library (TA-Lib, pandas-ta) as a runtime depende
 | Flux | the version running on Stoke |
 
 
+### 10.24 Backup and restore
+
+Backup: `supertrends db backup --out PATH` (custom-format `pg_dump`, file mode 0600; ADR-105). The connection comes from `SUPERTRENDS_DATABASE_URL` and is passed to `pg_dump` through `PG*` environment variables, never argv. The image does not contain `pg_dump`; run the command from a host or a `postgres:17` container that has it (or the operator workstation). Use `pg_dump` and `pg_restore` of version 17 or newer; a 15 client cannot dump a 17 server.
+
+Restore into an empty database (the server version must be the same major or newer):
+
+```bash
+createdb -h HOST -U USER supertrends_restored
+PGPASSWORD=... pg_restore --no-owner --exit-on-error -h HOST -U USER -d supertrends_restored backup.dump
+SUPERTRENDS_DATABASE_URL=postgresql+psycopg://USER:...@HOST/supertrends_restored supertrends db migrate   # prints the revision; no-op at head
+```
+
+Restore over a live database only after stopping the API, worker, and CronJob; add `--clean --if-exists` to replace existing objects. The append-only triggers are part of the dump and are restored with it. The integration test `it_backup_pg_dump_restore_roundtrip_preserves_recommendations` exercises this path. Retention (ADR-031, ADR-105) runs after each daily run and as `supertrends db prune [--dry-run]`.
+
 ---
 
 ## 11. Observability
@@ -2574,7 +3172,7 @@ All metrics are exposed at `GET /metrics` on the API (port 8080). Run-side metri
 | `supertrends_narrative_total` | counter | `source` (`llm`, `template`), `result` (`accepted`, `rejected`, `timeout`, `error`, `fallback`) | DB `metric_counters` | narrative attempts and outcomes |
 | `supertrends_narrative_tokens` | gauge | `kind` (`prompt`, `completion`) | DB: latest published run | max per-pick tokens in the latest run (budget 900 / 220) |
 | `supertrends_picks_published` | gauge | `side` (`buy`, `sell`) | DB: latest published run | picks in the latest published run |
-| `supertrends_run_narrative_fallback_ratio` | gauge | none | DB: latest published run | template narratives divided by picks (0 when no picks) |
+| `supertrends_run_narrative_fallback_ratio` | gauge | none | DB: latest published run | real fallbacks divided by picks (0 when no picks): a template narrative stored after a failed LLM attempt (it carries rejection reasons); the `template` provider is never a fallback, so a template-only install reports 0 |
 | `supertrends_last_published_run_timestamp_seconds` | gauge | none | DB | `published_at` of the latest current run, Unix seconds |
 | `supertrends_publication_overdue` | gauge | none | DB plus calendar | 1 when the last completed session has no published run and the time in America/New_York is past `SUPERTRENDS_PUBLICATION_DEADLINE` (default `19:00`) on that session's date or later, else 0 |
 | `supertrends_build_info` | gauge (always 1) | `version`, `commit` | process | build identity |
@@ -2609,10 +3207,18 @@ Series sourced from the database use `max by (...)` so several API replicas do n
 | `SuperTrendsDataStale` | `max(supertrends_data_freshness_seconds) > 0` and `max(supertrends_publication_overdue) == 1` | 15m | warning |
 | `SuperTrendsProviderErrorRate` | `sum(rate(supertrends_provider_requests_total{status=~"5xx|timeout|error|429"}[15m])) / sum(rate(supertrends_provider_requests_total{status!="cache"}[15m])) > 0.2` | 15m | warning |
 | `SuperTrendsNarrativeFallbackHigh` | `max(supertrends_run_narrative_fallback_ratio) > 0.5` | 0m | info |
-| `SuperTrendsRunFailed` | `increase(max(supertrends_run_state_total{state="failed"})[1h:]) > 0` | 0m | warning |
+| `SuperTrendsRunFailed` | `max(increase(supertrends_run_state_total{state="failed"}[1h])) > 0` | 0m | warning |
 | `SuperTrendsMetricsCollectorErrors` | `increase(supertrends_collector_errors_total[15m]) > 0` | 15m | info |
 
-The provider error-rate alert uses counters, which are monotonic across pods because they are stored in Postgres. Rules are checked by `promtool check rules` in CI. Alerts carry `summary` and `runbook_url` annotations pointing to sections of `docs/RUNBOOK.md`.
+The provider error-rate alert uses counters, which are monotonic across pods because they are stored in Postgres. Rules are checked by `promtool check rules` and `promtool test rules` in CI (`make obs-check`). Alerts carry `summary` and `runbook_url` annotations pointing to sections of `docs/RUNBOOK.md`.
+
+### 11.5 As built (S6-T05, ADR-104)
+
+- **Collector:** `supertrends.api.collector.RunMetricsCollector` is registered on the API's per-app registry, so `GET /metrics` serves the HTTP series and the run-side series together. The runs (CronJob or worker) only write Postgres: `metric_counters` (run state, narrative, and provider counters) and the run tables the gauges are derived from. Provider counters are incremented by `DbCallRecorder` in the same transaction as the `provider_calls` row (`supertrends.data.counters`). Rows whose name or label set is not in the collector's allow-list are ignored.
+- **Statuses:** `timeout` is never emitted (a transport error cannot be told from a timeout in `CallRecord`); it is reported as `error`. `supertrends_provider_rate_limited_total` counts HTTP 429 responses only; local token-bucket waits are not counted.
+- **Failure and cache:** one query set per scrape, cached 10 s (failures are cached too, so a dead database costs one attempt per 10 s), `SET LOCAL statement_timeout = 2000`. A failure increments `supertrends_collector_errors_total` and omits database-sourced series. The `other` value of `supertrends_tickers_excluded{reason}` covers any exclusion reason outside the four listed.
+- **Assets:** rules in `deploy/prometheus/supertrends.rules.yaml` with `promtool test rules` cases in `supertrends.rules.test.yaml`; dashboard in `deploy/dashboards/supertrends.json` (uid `supertrends-overview`, datasource variable `DS_PROMETHEUS`). The chart carries byte-identical copies in `files/` (Helm cannot read outside the chart; a unit test enforces equality) and renders them into a PrometheusRule, a ServiceMonitor, and a dashboard ConfigMap behind `metrics.prometheusRule.enabled`, `metrics.serviceMonitor.enabled`, and `metrics.dashboard.enabled` (all false by default, including the kind profile, which has no Prometheus Operator CRDs).
+- **Validation:** `make obs-check` (`scripts/check-observability.sh`) runs `promtool check rules` and `promtool test rules` in `prom/prometheus:v3.16.0` and imports the dashboard into `grafana/grafana:13.3.2` through `POST /api/dashboards/db`. CI runs it in the `observability` job.
 
 ---
 
@@ -2658,7 +3264,7 @@ stokeai-trading-supertrends/
     env.py  script.py.mako  versions/                                   (+ layout)
   src/supertrends/
     __init__.py  version.py  settings.py  errors.py  logging.py
-    indicators/     primitives.py  supertrend.py  trend.py  momentum.py  divergence.py
+    indicators/     primitives.py  supertrend.py  ripster_clouds.py  trend.py  momentum.py  divergence.py
                     meanrev.py  volatility.py  fibonacci.py  levels.py  volume.py  flow.py  registry.py
     scoring/        factor.py  factors/ (one module per factor)  regime.py  weights.py
                     composite.py  confidence.py  config.py
@@ -2668,7 +3274,7 @@ stokeai-trading-supertrends/
     data/           models.py  repo.py  ingest.py  calendar.py  quality.py  retention.py (+)
                     providers/  base.py  fixture.py  massive.py  alternate.py  registry.py
     runs/           orchestrator.py  state.py  publish.py  worker.py (+)  reaper.py (+)
-    trackrecord/    outcomes.py  stats.py  backtest.py
+    trackrecord/    returns.py (pure forward-return math)  outcomes.py  stats.py  backtest.py
     api/            app.py  deps.py  routes/  schemas.py  security.py  static.py
                     services.py (+ shared service functions, section 2)  problems.py (+)
     mcp/            server.py  tools.py
@@ -2684,14 +3290,14 @@ stokeai-trading-supertrends/
     compose/   docker-compose.dev.yml  docker-compose.local.yml  docker-compose.prod.yml
                docker-compose.demo.yml (+ named in Path 2)
     helm/stokeai-supertrends/
-    flux/      base/  overlays/stage/  overlays/prod/
+    flux/      base/  overlays/stage/  overlays/prod/  components/external-secrets/
     kind/      cluster.yaml
-    systemd/   supertrends.service  supertrends-daily.timer
+    systemd/   supertrends.service  supertrends-daily.service  supertrends-daily.timer
     dashboards/ supertrends.json
   scripts/
     check-prereqs.sh  check-versions.sh  version-sync.sh  extract-changelog.sh
     check_coverage.py  gen-third-party-licenses.sh  stoke-inventory.sh  validate-fixtures.sh  install.sh
-    demo_verify.py (+ named in Path 2)  narrative_eval.py (+ S5-T03)  check_scoring_version.py (+ S5-T07)
+    demo_verify.py (+ named in Path 2)  check_scoring_version.py (+ S5-T07)
   tests/
     unit/  integration/  smoke/  regression/  golden/  narrative_eval/  fixtures/
     contract/ (+ provider contract suites and API contract tests)
@@ -2705,11 +3311,11 @@ Rules: `private/`, `logs/`, `.env`, `demo-report/`, `dist/`, and `ui/dist/` are 
 
 Three layers: the scoring config (`config/scoring.yaml`, versioned and hashed), environment settings (`SUPERTRENDS_*`, pydantic-settings), and Helm values (section 10.6) that render settings and the scoring ConfigMap.
 
-### 13.1 `config/scoring.yaml` (seed, verbatim from BUILD_PROMPT Appendix E)
+### 13.1 `config/scoring.yaml` (spec 1.1.0, verbatim from BUILD_PROMPT Appendix E with `scoring.version` 2)
 
 ```yaml
 scoring:
-  version: 1
+  version: 2
 min_history_bars: 250
 liquidity:
   min_avg_dollar_volume_20d: 20000000
@@ -2772,25 +3378,39 @@ flow:
 fundamentals:
   stale_days: 120
   stale_weight_multiplier: 0.5
+ripster:
+  source: hl2
+  ma_type: ema
+  clouds:
+    c1: [8, 9]
+    c2: [5, 12]
+    c3: [34, 50]
+    c4: [72, 89]
+    c5: [180, 200]
+  points: { bias: 30, trend: 20, stack: 20, mid: 10, long: 10, pullback: 10 }
+  pullback_lookback_bars: 3
+  confidence_stack_conflict_penalty: 10
+  selection_bias_gate: true
 weights:
   supertrend: 20
-  sma: 10
-  macd: 10
-  divergence: 10
-  mean_reversion: 8
-  fibonacci: 6
-  levels: 8
-  volatility: 5
+  sma: 7
+  macd: 8
+  divergence: 9
+  mean_reversion: 7
+  fibonacci: 5
+  levels: 7
+  volatility: 4
   volume_osc: 6
   flow: 9
   fundamentals: 8
+  ripster: 10
 regime:
   adx_length: 14
   trending_min: 25
   ranging_max: 20
   multipliers:
-    trending:     { supertrend: 1.25, sma: 1.20, macd: 1.10, divergence: 0.90, mean_reversion: 0.50, fibonacci: 1.00, levels: 0.90 }
-    ranging:      { supertrend: 0.70, sma: 0.70, macd: 0.90, divergence: 1.20, mean_reversion: 1.60, fibonacci: 1.10, levels: 1.40 }
+    trending:     { supertrend: 1.25, sma: 1.20, macd: 1.10, divergence: 0.90, mean_reversion: 0.50, fibonacci: 1.00, levels: 0.90, ripster: 1.20 }
+    ranging:      { supertrend: 0.70, sma: 0.70, macd: 0.90, divergence: 1.20, mean_reversion: 1.60, fibonacci: 1.10, levels: 1.40, ripster: 0.70 }
     transitional: {}
 events:
   earnings_window_days: 5
@@ -2819,9 +3439,10 @@ track_record:
 The pydantic model `scoring.config.ScoringConfig` (exported as `docs/schemas/scoring.schema.json` by `supertrends config export-schema`) validates the document. Rules:
 
 - Unknown keys at any level are rejected (`extra = "forbid"`). Every key in the seed is required; there are no silent defaults in code for values that the file defines (exception: omitted regime multipliers, below).
-- `scoring.version` is an integer >= 1.
-- `weights` has exactly the eleven factor IDs `supertrend`, `sma`, `macd`, `divergence`, `mean_reversion`, `fibonacci`, `levels`, `volatility`, `volume_osc`, `flow`, `fundamentals`; each weight is a number >= 0; the sum must equal 100 (tolerance 1e-9). Every weight key maps to a registered factor and every registered factor has a weight (S3-T01).
-- `regime.multipliers` has exactly the three regimes `trending`, `ranging`, `transitional`; each maps a subset of the eleven factor IDs to a multiplier > 0. A factor omitted from a regime has multiplier 1.00, which matches the specification table (the seed lists only the cells that differ from 1.00, and `transitional: {}`). This is the one documented default; it is applied by the model, so it is part of the validated document and of the hash (ADR-037).
+- `scoring.version` is an integer >= 1. The seed is 2: spec 1.1.0 added the `ripster` block and weight and changed the other weights (Spec Change Protocol, option B; S3-T01).
+- `ripster` (Factor 12) is strict: `source` is `hl2`, `ma_type` is `ema`; `clouds.c1` to `c5` are `[short, long]` pairs of positive integers with short < long (8/9, 5/12, 34/50, 72/89, 180/200); `points` has `bias`, `trend`, `stack`, `mid`, `long`, `pullback` (numbers >= 0, summing to 100 in the seed); `pullback_lookback_bars` is an integer >= 1 (the window includes the as-of bar); `confidence_stack_conflict_penalty` is a number >= 0; `selection_bias_gate` is a boolean.
+- `weights` has exactly the twelve factor IDs `supertrend`, `sma`, `macd`, `divergence`, `mean_reversion`, `fibonacci`, `levels`, `volatility`, `volume_osc`, `flow`, `fundamentals`, `ripster`; each weight is a number >= 0; the sum must equal 100 (tolerance 1e-9). Every weight key maps to a registered factor and every registered factor has a weight (S3-T01).
+- `regime.multipliers` has exactly the three regimes `trending`, `ranging`, `transitional`; each maps a subset of the twelve factor IDs to a multiplier > 0. A factor omitted from a regime has multiplier 1.00, which matches the specification table (the seed lists only the cells that differ from 1.00, and `transitional: {}`). This is the one documented default; it is applied by the model, so it is part of the validated document and of the hash (ADR-037).
 - Periods and lengths are positive integers; `regime.ranging_max <= regime.trending_min`; `thresholds.sell_display_max < thresholds.buy_display_min`; display thresholds are within 0..100; `min_confidence` within 0..100; `selection.max_buys` and `max_sells` are integers 0..10; `correlation_max` within (0, 1]; `track_record.horizons_days` is a non-empty ascending list of positive integers.
 - `benchmarks` contains SPY and QQQ (the market regime rule is defined on both).
 - `supertrends config validate [PATH]` prints `valid sha256:<hash>` or the list of errors and exits 2. The API and jobs refuse to start with an invalid config.
@@ -2836,7 +3457,7 @@ canonical_json = json.dumps(doc, sort_keys=True, separators=(",", ":"), ensure_a
 - Computed over the validated document after parsing YAML (comments, key order, and formatting do not change the hash), with numbers normalized by the pydantic model (`3` and `3.0` for a float field hash the same). `scoring.version` is part of the document and therefore of the hash (ADR-026).
 - Each distinct hash is inserted into `config_versions` with the full document the first time it is used by a run or backtest.
 - Every run, factor result (through `runs.config_hash`), recommendation evidence document, and backtest records the hash.
-- CI check `scripts/check_scoring_version.py`: if the hash of `config/scoring.yaml` on the PR differs from `develop` and `scoring.version` did not increase, the check fails (S5-T07). Golden factor fixture changes without a version bump also fail (ADR-026).
+- CI check `scripts/check_scoring_version.py`: if the hash of `config/scoring.yaml` on the PR differs from `develop` and `scoring.version` did not increase, the check fails (S5-T07). The script compares the validated `config_hash` of the working tree with `origin/develop` (`--base-ref`), exits 1 on failure, and runs in `ci / lint-and-typecheck`. Golden factor fixture changes without a version bump also fail (ADR-026).
 - The active config source: `SUPERTRENDS_SCORING_CONFIG` path; on Kubernetes the chart renders `scoring.config` values into a ConfigMap mounted read-only at `/etc/supertrends/scoring.yaml` when non-empty, else the image default `/app/config/scoring.yaml` is used.
 
 ### 13.4 Environment settings

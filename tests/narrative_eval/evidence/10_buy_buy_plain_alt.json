@@ -1,0 +1,243 @@
+{
+  "adjustments": [
+    "trending regime",
+    "fundamentals missing, weight redistributed"
+  ],
+  "also_qualified": [],
+  "band": "Buy",
+  "cloud_label": "34/50",
+  "composite": 47.1851,
+  "confidence": 87.9,
+  "confidence_deductions": [],
+  "config_hash": "sha256:37ae129d9d8661d6d622ada577e5c11696728e23083956bd3554abf1dcb0aab5",
+  "config_version": 2,
+  "date": "2023-08-28",
+  "days_on_list": 2,
+  "display_score": 73.6,
+  "factors": [
+    {
+      "contribution": 22.1124,
+      "id": "supertrend",
+      "quality": "ok",
+      "reasons": [
+        "Daily Supertrend is up",
+        "Weekly Supertrend is up, which agrees with the daily trend",
+        "Supertrend line (invalidation level) is 980.50",
+        "Supertrend ATR(10) is 29.05",
+        "Supertrend flipped 44 bars ago",
+        "Close is 2.71 ATR from the Supertrend line"
+      ],
+      "score": 85.0,
+      "weight": 26.0146
+    },
+    {
+      "contribution": 3.4964,
+      "id": "sma",
+      "quality": "ok",
+      "reasons": [
+        "Close 1062.01 is above the 200-day average 957.01",
+        "The 50-day average 904.51 is below the 200-day average 957.01",
+        "Close 1062.01 is above the 50-day average 904.51",
+        "The 20-day average 946.70 rose 43.13 over 5 bars",
+        "No 50/200-day cross in the last 10 bars"
+      ],
+      "score": 40.0,
+      "weight": 8.7409
+    },
+    {
+      "contribution": 5.4943,
+      "id": "macd",
+      "quality": "ok",
+      "reasons": [
+        "MACD line 46.58 is above the signal 32.78",
+        "MACD line 46.58 is above zero",
+        "MACD histogram has no 3-bar run",
+        "No MACD signal cross in the last 3 bars",
+        "Weekly MACD line 8.03 is above the weekly signal -15.67",
+        "Weekly MACD signal is -15.67",
+        "Weekly MACD agrees with daily, so the score is unchanged"
+      ],
+      "score": 60.0,
+      "weight": 9.1571
+    },
+    {
+      "contribution": 0.0,
+      "id": "divergence",
+      "quality": "ok",
+      "reasons": [
+        "No RSI, MACD histogram, or OBV divergence with a second pivot in the last 15 bars"
+      ],
+      "score": 0.0,
+      "weight": 8.4287
+    },
+    {
+      "contribution": -2.8171,
+      "id": "mean_reversion",
+      "quality": "ok",
+      "reasons": [
+        "Close is 1.56 standard deviations from its 20-day average",
+        "RSI(14) is 76.31",
+        "Close sits at 0.89 of the Bollinger band width",
+        "Stretch from the average contributes -37.35 points",
+        "RSI contributes -40.00 points"
+      ],
+      "score": -77.3484,
+      "weight": 3.642
+    },
+    {
+      "contribution": 2.6015,
+      "id": "fibonacci",
+      "quality": "ok",
+      "reasons": [
+        "Last swing leg runs down from 1025.70 to 812.94; levels are measured back from 812.94",
+        "Close 1062.01 is beyond the 78.60 percent retracement at 980.17: the swing failed",
+        "Next level is the 127.2 percent extension at 755.07",
+        "Further level is the 161.8 percent extension at 681.46"
+      ],
+      "score": 50.0,
+      "weight": 5.2029
+    },
+    {
+      "contribution": 0.7627,
+      "id": "levels",
+      "quality": "ok",
+      "reasons": [
+        "Nearest support is 0.68 ATR below the close",
+        "Nearest resistance is 0.87 ATR above the close",
+        "Room above versus below is 1.29 to 1",
+        "Nearest support level is 1042.34",
+        "Nearest resistance level is 1087.41",
+        "The 52-week range is 777.67 to 1087.41",
+        "Room above versus below contributes 11.63 points"
+      ],
+      "score": 11.6348,
+      "weight": 6.5557
+    },
+    {
+      "contribution": 0.8325,
+      "id": "volatility",
+      "quality": "ok",
+      "reasons": [
+        "Band width rank 100.00 is above 85.00 and rising, and the close moved with the trend",
+        "Expected one-day move is 29.05 (ATR 14)",
+        "ATR is 2.74 percent of the close",
+        "20-day historical volatility is 35.42 percent annualized",
+        "Bollinger band width is 31.31 percent of the average"
+      ],
+      "score": 20.0,
+      "weight": 4.1623
+    },
+    {
+      "contribution": 0.9131,
+      "id": "volume_osc",
+      "quality": "ok",
+      "reasons": [
+        "Volume oscillator (5 vs 10 bars) is -12.69 percent",
+        "The 5-bar return is 0.11",
+        "Volume fades the up 5-bar move: volume part -25.37 (oscillator -12.69)",
+        "OBV slope over 20 bars has sign 1",
+        "OBV part of the volume score is 40.00"
+      ],
+      "score": 14.6252,
+      "weight": 6.2435
+    },
+    {
+      "contribution": 2.5511,
+      "id": "flow",
+      "quality": "ok",
+      "reasons": [
+        "Estimated buy minus sell volume averaged over 10 sessions is 0.02 of volume",
+        "Chaikin money flow over 20 bars is 0.11",
+        "Order flow data quality is intraday",
+        "10 of the last 10 sessions have 5-minute bars",
+        "1 accumulation days in the last 20 sessions (up close, volume 1.5x)",
+        "1 distribution days in the last 20 sessions (down close, volume 1.5x)"
+      ],
+      "score": 27.2396,
+      "weight": 9.3652
+    },
+    {
+      "contribution": 0.0,
+      "id": "fundamentals",
+      "quality": "missing",
+      "reasons": [
+        "Fundamentals are not available for this ticker"
+      ],
+      "score": 0.0,
+      "weight": 0.0
+    },
+    {
+      "contribution": 11.2383,
+      "id": "ripster",
+      "quality": "ok",
+      "reasons": [
+        "Close is above the 34/50 cloud, adding 30 points",
+        "The 5/12 cloud is bullish, adding 20 points",
+        "The 5/12 cloud is fully above the 34/50 cloud, adding 20 points",
+        "The 34/50 cloud is bullish, adding 10 points",
+        "Close is above the 180/200 cloud, adding 10 points",
+        "No held test of the 8/9 cloud, adding no points",
+        "Close position against the 34/50 cloud is 1",
+        "The cloud stack is 1",
+        "The cloud stack last flipped 10 bars ago",
+        "The 34/50 cloud top is 941.85",
+        "The 34/50 cloud bottom is 927.82",
+        "The weekly 34/50 cloud direction is -1"
+      ],
+      "score": 90.0,
+      "weight": 12.487
+    }
+  ],
+  "flags": [],
+  "invalidation": {
+    "level": 980.5031,
+    "rule": "daily close below the Supertrend line"
+  },
+  "levels": {
+    "cloud_34_50": [
+      927.8223706,
+      941.8460789
+    ],
+    "fib": {
+      "127.2": 755.0725,
+      "161.8": 681.459,
+      "23.6": 863.1524,
+      "38.2": 894.2148,
+      "50": 919.32,
+      "61.8": 944.4252,
+      "78.6": 980.1681
+    },
+    "next_target": 1087.4068,
+    "resistance": [
+      1087.4068
+    ],
+    "support": [
+      1042.3442,
+      1002.4307,
+      931.4667
+    ]
+  },
+  "market_regime": "risk_on",
+  "rank": 1,
+  "regime": "trending",
+  "ripster": {
+    "bars_since_stack_flip": 10,
+    "bias": 1,
+    "c2_dir": 1,
+    "c3_bot": 927.8223706,
+    "c3_dir": 1,
+    "c3_top": 941.8460789,
+    "dir_w": -1,
+    "stack": 1
+  },
+  "schema_version": 1,
+  "side": "buy",
+  "supertrend": {
+    "bars_since_flip": 44,
+    "dir_d": 1,
+    "dir_w": 1,
+    "distance_atr": 2.71,
+    "line": 980.5031
+  },
+  "ticker": "EV09"
+}

@@ -1,0 +1,427 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+// Copyright 2026 Serverless Ventures LLC
+import type {
+  AnalysisResponse,
+  TickerHistoryResponse,
+  ConfigResponse,
+  Pick,
+  RankingItem,
+  RankingsResponse,
+  RecommendationsResponse,
+  RunDetail,
+  RunListItem,
+  RunListResponse,
+  StatusResponse,
+  WatchlistItem,
+  WatchlistResponse,
+  BacktestDetailResponse,
+  BacktestListResponse,
+  TrackRecordDistribution,
+  TrackRecordPick,
+  TrackRecordResponse,
+  TrackRecordStat,
+} from "../lib/api/types";
+
+/**
+ * Builders for API payloads. Each returns a complete, schema-valid object; pass a
+ * partial to override fields. Values are synthetic and never vendor data.
+ */
+export const FIXTURE_DATE = "2026-11-13";
+export const FIXTURE_DISCLAIMER = "Fixture disclaimer: not investment advice.";
+
+export function buildPick(overrides: Partial<Pick> = {}): Pick {
+  return {
+    recommendation_id: "rec-1",
+    side: "buy",
+    rank: 1,
+    ticker: "AAA",
+    display_score: 82,
+    band: "strong_buy",
+    confidence: 0.74,
+    supertrend: { dir_d: 1, dir_w: 1, bars_since_flip: 6, line: 101.5, distance_atr: 1.2 },
+    invalidation: { level: 99.8, rule: "daily close below the Supertrend line" },
+    top_factors: [{ id: "trend", contribution: 12.5 }],
+    ribbon: "UUUUUUDDUUUU",
+    flags: [],
+    event_risk: false,
+    ...overrides,
+  };
+}
+
+export function buildRecommendations(overrides: Partial<RecommendationsResponse> = {}): RecommendationsResponse {
+  return {
+    date: FIXTURE_DATE,
+    run_id: "run-1",
+    published_at: "2026-11-13T22:34:00Z",
+    market_regime: "risk_on",
+    config: { version: 3, hash: "sha256:abc1234" },
+    buys: [buildPick(), buildPick({ recommendation_id: "rec-2", rank: 2, ticker: "BBB", display_score: 77 })],
+    sells: [buildPick({ recommendation_id: "rec-3", side: "sell", rank: 1, ticker: "ZZZ", display_score: 21, band: "strong_sell" })],
+    also_qualified: [],
+    nearest_miss: {},
+    excluded: [],
+    summary: { tickers_total: 40, tickers_scored: 38, tickers_excluded: 2, narrative_llm: 0, narrative_template: 3 },
+    superseded_runs: [],
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildRankingItem(overrides: Partial<RankingItem> = {}): RankingItem {
+  return {
+    rank: 1,
+    ticker: "AAA",
+    display_score: 82,
+    band: "strong_buy",
+    confidence: 0.74,
+    composite: 0.64,
+    regime: "trend",
+    st_dir_d: 1,
+    st_dir_w: 1,
+    bars_since_flip: 6,
+    candidate: "buy",
+    flags: [],
+    groups: [],
+    picked: "buy",
+    ribbon: "UUUUUUDDUUUU",
+    ...overrides,
+  };
+}
+
+export function buildRankings(overrides: Partial<RankingsResponse> = {}): RankingsResponse {
+  return {
+    date: FIXTURE_DATE,
+    run_id: "run-1",
+    total: 1,
+    limit: 50,
+    offset: 0,
+    items: [buildRankingItem()],
+    excluded: [],
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildHistory(overrides: Partial<TickerHistoryResponse> = {}): TickerHistoryResponse {
+  return {
+    ticker: "AAPL",
+    scores: [
+      { date: "2026-11-13", run_id: "run-2", display_score: 78.4, band: "Buy", confidence: 71, regime: "trending", status: "scored" },
+      { date: "2026-11-12", run_id: "run-1", display_score: 66, band: "Buy", confidence: 64, regime: "trending", status: "scored" },
+    ],
+    picks: [{ date: "2026-11-13", side: "buy", rank: 1, recommendation_id: "rec-1", entry_price: null, outcomes: { "1": null, "5": null, "10": null, "20": null } }],
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildAnalysis(overrides: Partial<AnalysisResponse> = {}): AnalysisResponse {
+  return {
+    ticker: "AAPL",
+    name: "Example Corp",
+    date: FIXTURE_DATE,
+    run_id: "run-1",
+    market_regime: "risk_on",
+    config: { version: 3, hash: "sha256:abc1234" },
+    status: "scored",
+    exclusion_reason: null,
+    data_quality: "ok",
+    display_score: 68.4,
+    band: "buy",
+    confidence: 0.61,
+    composite: 0.37,
+    regime: "trend",
+    candidate: "buy",
+    thresholds: { buy: 65, sell: 35 },
+    factors: [],
+    adjustments: [],
+    flags: [],
+    event_risk: false,
+    days_to_earnings: null,
+    fundamentals: null,
+    supertrend: { dir_d: 1, dir_w: 1, bars_since_flip: 4, line: 180.2, distance_atr: 0.8 },
+    ripster: {},
+    expected_1d_move: 1.4,
+    ribbon: "UUUUUUDDUUUU",
+    picked: null,
+    narrative: null,
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildWatchlistItem(overrides: Partial<WatchlistItem> = {}): WatchlistItem {
+  return {
+    symbol: "AAPL",
+    name: "Example Corp",
+    type: "stock",
+    groups: [],
+    added_at: "2026-11-01T12:00:00Z",
+    resolution: "resolved",
+    resolution_reason: null,
+    scored: true,
+    ...overrides,
+  };
+}
+
+export function buildWatchlist(overrides: Partial<WatchlistResponse> = {}): WatchlistResponse {
+  return {
+    id: 1,
+    name: "Default",
+    count: 2,
+    max: 100,
+    groups: [],
+    items: [buildWatchlistItem(), buildWatchlistItem({ symbol: "MSFT", name: "Sample Inc" })],
+    benchmarks: ["SPY"],
+    ...overrides,
+  };
+}
+
+export function buildRun(overrides: Partial<RunListItem> = {}): RunListItem {
+  return {
+    id: "run-1",
+    trade_date: FIXTURE_DATE,
+    state: "published",
+    trigger: "schedule",
+    created_at: "2026-11-13T22:30:00Z",
+    finished_at: "2026-11-13T22:34:00Z",
+    published_at: "2026-11-13T22:34:00Z",
+    superseded_by: null,
+    error_code: null,
+    picks: { buy: 2, sell: 1 },
+    duration_seconds: 240,
+    ...overrides,
+  };
+}
+
+export function buildStatus(overrides: Partial<StatusResponse> = {}): StatusResponse {
+  return {
+    version: "0.1.0",
+    commit: "abc1234",
+    env: "test",
+    demo: false,
+    license: { notice: "Noncommercial use only.", source_url: "https://example.invalid/license", spdx: "PolyForm-Noncommercial-1.0.0" },
+    scoring: { version: 3, hash: "sha256:abc1234" },
+    last_completed_session: FIXTURE_DATE,
+    next_scheduled_run: "2026-11-16T22:30:00Z",
+    active_run: null,
+    latest_run: { id: "run-1", state: "published", trade_date: FIXTURE_DATE, published_at: "2026-11-13T22:34:00Z" },
+    data_freshness: { latest_bar_date: FIXTURE_DATE, seconds_since_session_close: 3600, stale_tickers: 0 },
+    providers: {
+      market: { name: "fixture", status: "ok" },
+      fundamentals: { name: "fixture", status: "ok" },
+    },
+    llm: { provider: "none", model: null, status: "unconfigured" },
+    ...overrides,
+  };
+}
+
+export function buildRunList(items: RunListItem[] = [buildRun()], nextBefore: string | null = null): RunListResponse {
+  return { items, next_before: nextBefore };
+}
+
+export function buildRunDetail(overrides: Partial<RunDetail> = {}): RunDetail {
+  return {
+    id: "run-1",
+    trade_date: FIXTURE_DATE,
+    state: "published",
+    trigger: "schedule",
+    config_hash: "sha256:abc1234",
+    code_version: "0.0.0",
+    market_regime: "risk_on",
+    created_at: "2026-11-13T22:30:00Z",
+    started_at: "2026-11-13T22:30:01Z",
+    finished_at: "2026-11-13T22:34:00Z",
+    published_at: "2026-11-13T22:34:00Z",
+    superseded_by: null,
+    error_code: null,
+    error_detail: null,
+    summary: {},
+    transitions: [],
+    ...overrides,
+  };
+}
+
+export function buildConfig(overrides: Partial<ConfigResponse> = {}): ConfigResponse {
+  return { version: 3, hash: "sha256:abc1234", document: {}, loaded_at: "2026-11-13T00:00:00Z", ...overrides };
+}
+
+export type Problem = {
+  type: string;
+  title: string;
+  status: number;
+  detail: string;
+  instance: string;
+  request_id: string;
+};
+
+export function buildProblem(overrides: Partial<Problem> = {}): Problem {
+  return {
+    type: "urn:supertrends:problem:internal",
+    title: "Internal Server Error",
+    status: 500,
+    detail: "The ranking store is unavailable.",
+    instance: "/api/v1/recommendations/latest",
+    request_id: "req-500-abc",
+    ...overrides,
+  };
+}
+
+export function buildTrackRecordStat(overrides: Partial<TrackRecordStat> = {}): TrackRecordStat {
+  return {
+    side: "buy",
+    horizon_days: 5,
+    band: null,
+    n: 150,
+    hit_rate: 0.54,
+    mean_excess_pct: 0.4,
+    median_excess_pct: 0.2,
+    small_sample: false,
+    worst: { ticker: "ABC", date: "2026-03-09", excess_pct: -14.2, recommendation_id: "rec-worst" },
+    ...overrides,
+  };
+}
+
+export function buildTrackRecordPick(overrides: Partial<TrackRecordPick> = {}): TrackRecordPick {
+  return {
+    recommendation_id: "rec-1",
+    date: "2026-11-04",
+    ticker: "GHI",
+    side: "buy",
+    rank: 1,
+    band: "Strong Buy",
+    display_score: 83.5,
+    confidence: 77,
+    config_hash: "sha256:abc1234567890def",
+    entry_price: 220,
+    entry_date: "2026-11-05",
+    outcomes: {
+      "1": { pick_pct: 2.2, benchmark_pct: 1, excess_pct: 1.2 },
+      "5": { pick_pct: 4, benchmark_pct: 0.6, excess_pct: 3.4 },
+      "10": null,
+      "20": null,
+    },
+    ...overrides,
+  };
+}
+
+export function buildDistribution(overrides: Partial<TrackRecordDistribution> = {}): TrackRecordDistribution {
+  const edges = [-10, -5, 0, 5, 10];
+  const counts = [1, 4, 9, 6, 2, 1];
+  const bins = counts.map((count, i) => ({ from_pct: i === 0 ? null : (edges[i - 1] ?? null), to_pct: edges[i] ?? null, count }));
+  return { side: "buy", horizon_days: 5, bins, ...overrides };
+}
+
+/** A track record with one winning and one losing buy, and a losing sell. */
+export function buildTrackRecord(overrides: Partial<TrackRecordResponse> = {}): TrackRecordResponse {
+  const picks = [
+    buildTrackRecordPick({ recommendation_id: "rec-win", ticker: "GHI", date: "2026-11-06" }),
+    buildTrackRecordPick({
+      recommendation_id: "rec-loss",
+      ticker: "ABC",
+      date: "2026-11-05",
+      band: "Buy",
+      display_score: 72.1,
+      outcomes: {
+        "1": { pick_pct: -2.1, benchmark_pct: 0, excess_pct: -2.1 },
+        "5": { pick_pct: -4.8, benchmark_pct: 0, excess_pct: -4.8 },
+        "10": null,
+        "20": null,
+      },
+    }),
+    buildTrackRecordPick({
+      recommendation_id: "rec-sell-loss",
+      ticker: "DEF",
+      date: "2026-11-04",
+      side: "sell",
+      band: "Sell",
+      display_score: 31,
+      outcomes: {
+        "1": { pick_pct: 0.5, benchmark_pct: 0, excess_pct: 0.5 },
+        "5": { pick_pct: 1, benchmark_pct: 0, excess_pct: 1 },
+        "10": null,
+        "20": null,
+      },
+    }),
+  ];
+  const stats: TrackRecordStat[] = [];
+  for (const horizon_days of [1, 5, 10, 20]) {
+    stats.push(buildTrackRecordStat({ side: "buy", horizon_days }));
+    stats.push(
+      buildTrackRecordStat({
+        side: "sell",
+        horizon_days,
+        n: 12,
+        small_sample: true,
+        hit_rate: 0.4,
+        mean_excess_pct: -0.1,
+        median_excess_pct: -0.3,
+        worst: { ticker: "XYZ", date: "2026-05-20", excess_pct: 11, recommendation_id: "rec-xyz" },
+      }),
+    );
+    stats.push(buildTrackRecordStat({ side: "buy", horizon_days, band: "Strong Buy", n: 31 }));
+    stats.push(buildTrackRecordStat({ side: "buy", horizon_days, band: "Buy", n: 119 }));
+    stats.push(buildTrackRecordStat({ side: "sell", horizon_days, band: "Sell", n: 12, small_sample: true }));
+  }
+  return {
+    benchmark: "SPY",
+    disclaimer: FIXTURE_DISCLAIMER,
+    distributions: [1, 5, 10, 20].flatMap((horizon_days) => [
+      buildDistribution({ side: "buy", horizon_days }),
+      buildDistribution({ side: "sell", horizon_days }),
+    ]),
+    filters: {},
+    limit: 25,
+    offset: 0,
+    picks,
+    picks_total: picks.length,
+    stats,
+    ...overrides,
+  };
+}
+
+export function buildBacktestList(overrides: Partial<BacktestListResponse> = {}): BacktestListResponse {
+  return {
+    hypothetical: true,
+    label: "Hypothetical: backtested, not real trading.",
+    disclaimer: FIXTURE_DISCLAIMER,
+    items: [
+      {
+        id: "01BACKTEST0000000000000001",
+        from_date: "2025-01-02",
+        to_date: "2026-11-13",
+        state: "completed",
+        tickers: 20,
+        config_hash: "sha256:abc1234567890def",
+        created_at: "2026-11-14T10:00:00Z",
+        finished_at: "2026-11-14T10:02:00Z",
+      },
+    ],
+    ...overrides,
+  };
+}
+
+export function buildBacktestDetail(overrides: Partial<BacktestDetailResponse> = {}): BacktestDetailResponse {
+  return {
+    hypothetical: true,
+    label: "Hypothetical: backtested, not real trading.",
+    disclaimer: FIXTURE_DISCLAIMER,
+    id: "01BACKTEST0000000000000001",
+    state: "completed",
+    from_date: "2025-01-02",
+    to_date: "2026-11-13",
+    picks_count: 240,
+    config: { version: 3, hash: "sha256:abc1234567890def" },
+    stats: [
+      buildTrackRecordStat({ side: "buy", horizon_days: 5, n: 240, mean_excess_pct: 0.6 }),
+      buildTrackRecordStat({ side: "sell", horizon_days: 5, n: 14, small_sample: true }),
+      buildTrackRecordStat({ side: "buy", horizon_days: 5, band: "Buy", n: 200 }),
+    ],
+    equity_curve: [
+      { date: "2025-01-02", strategy: 100, benchmark: 100 },
+      { date: "2025-06-02", strategy: 104.5, benchmark: 102 },
+      { date: "2026-11-13", strategy: 112.25, benchmark: 108.5 },
+    ],
+    ...overrides,
+  };
+}

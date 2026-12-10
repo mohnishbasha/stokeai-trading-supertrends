@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-479",
+        "object": "chat.completion",
+        "created": 1796020692,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell in EV15 on January 12, 2023. The key points from the provided evidence are the daily Supertrend down, the close below the 34/50 EMA cloud, invalidation level at 120.46, and the contributions from the Supertrend, Ripster EMA clouds, and other factors. They also mention the largest in direction and the largest opposing factor.\n\nFirst, I need to structure the justification into three parts: daily Supertrend, EMA cloud, and invalidation. Then, list the largest contributions in the direction. Next, frame the largest opposing factor as what argues against it. Finally, mention the invalidation level and next target. Make sure to use only the facts and numbers from the evidence, avoid any price or level claims beyond next_target, and stick to plain text without markdown or lists. Check for any hidden words or phrases that might be misleading, but since the user provided all evidence"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 594,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 814
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-681",
+        "object": "chat.completion",
+        "created": 1796020694,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The daily Supertrend is down, with the close below the 34/50 EMA cloud, which signals",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell in EV15 on January 12, 2023. The key points from the evidence are the daily Supertrend down, the close below the 34/50 EMA cloud, invalidation at 120.46, and the contributions from the Supertrend, Ripster EMA clouds, and other factors.\n\nFirst, I need to structure the justification in three sentences. Start with the Supertrend and close position. Then mention the contributions and the largest opposing factor. Finally, the invalidation level. Make sure to use only the facts and numbers provided, no price or advice. Also, avoid the words guaranteed, will, can't lose, and include the next target if provided. Check for markdown and no HTML, and ensure all evidence is used without adding anything. Let me put that together.\n"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 594,
+          "prompt_tokens_details": {
+            "cached_tokens": 593
+          },
+          "completion_tokens": 220,
+          "total_tokens": 814
+        }
+      }
+    }
+  ]
+}

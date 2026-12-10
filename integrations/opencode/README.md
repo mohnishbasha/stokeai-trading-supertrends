@@ -1,0 +1,46 @@
+# Super Trends for OpenCode
+
+Add Super Trends to [OpenCode](https://opencode.ai) as an MCP server. Merge the `mcp` block
+below into `opencode.json` (in the project, or `~/.config/opencode/opencode.json`). The same
+file is [`opencode.json`](opencode.json).
+
+- **`supertrends` (local).** OpenCode starts `supertrends mcp`, which serves the API in process.
+  The `supertrends` command must be on `PATH`, with the same database and scoring config settings
+  as the CLI. To use a running service, set `command` to
+  `["supertrends", "--api-url", "http://127.0.0.1:8080", "mcp"]` and add `SUPERTRENDS_API_TOKEN`
+  to `environment` for writes.
+- **`supertrends-http` (remote).** OpenCode posts to `/mcp` on a running service. The token
+  comes from `{env:SUPERTRENDS_API_TOKEN}`. Set `"disabled": false` to turn it on.
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "supertrends": {
+        "type": "local",
+        "command": ["supertrends", "mcp"],
+        "environment": {
+          "SUPERTRENDS_LOG_LEVEL": "warning"
+        }
+      },
+      "supertrends-http": {
+        "type": "remote",
+        "url": "http://127.0.0.1:8080/mcp",
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:SUPERTRENDS_API_TOKEN}"
+        },
+        "disabled": true
+      }
+    }
+  }
+}
+```
+
+Run `opencode mcp list` to check the connection. `make harness-validate` starts the local entry
+with its own command line and checks that it lists the seven tools.
+
+Config format checked against https://opencode.ai/docs/mcp-servers/ on 2026-12-01 (ADR-109).
+
+Informational market analysis only. Super Trends places no trades and gives no personalized advice.

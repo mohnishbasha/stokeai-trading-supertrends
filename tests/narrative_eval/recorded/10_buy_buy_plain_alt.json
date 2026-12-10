@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-902",
+        "object": "chat.completion",
+        "created": 1796020466,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "This stock is a bullish pick due to the daily Supertrend being up, flipped 44 bars ago, and the weekly trend also being up. The close is above the 34/50 EMA cloud, adding 30 points, and the 5/12 cloud is bullish, adding 20 points. The largest contributions in the pick's direction are the Supertrend (+22.1 points) and the Ripster EMA clouds (+11.2 points). The invalidation level is a daily close below the Supertrend line at 980.50."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 553,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 116,
+          "total_tokens": 669
+        }
+      }
+    }
+  ]
+}

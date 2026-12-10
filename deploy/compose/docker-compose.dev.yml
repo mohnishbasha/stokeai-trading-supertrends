@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# "make dev" (scripts/dev.sh): only Postgres runs in Compose, bound to localhost. The LLM mock,
+# the API with reload and the UI dev server run on the host. "make dev-down" removes it.
+name: supertrends-dev
+
+services:
+  postgres:
+    image: postgres:17-bookworm@sha256:40865bc877a289da75963d97d72b59633f639fc5af7a4e856bfa3714cae5b536
+    environment:
+      POSTGRES_USER: supertrends
+      POSTGRES_PASSWORD: supertrends  # local-only credential, never used outside development
+      POSTGRES_DB: supertrends
+    ports:
+      - "127.0.0.1:${DEV_PG_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U supertrends -d supertrends"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:

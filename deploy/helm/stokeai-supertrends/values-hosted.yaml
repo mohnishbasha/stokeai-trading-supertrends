@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Hosted profile (AWS): external Postgres (for example RDS), ALB ingress with TLS, credentials from
+# External Secrets, API autoscaling 2 to 3 with a PodDisruptionBudget. Replace every placeholder
+# (example.com host, CIDRs, store and key names) in your own overlay.
+env: prod
+
+api:
+  allowedHosts: ["supertrends.example.com"]
+
+providers:
+  market: massive
+  fundamentals: massive
+
+llm:
+  narrativeProvider: openai_compatible
+  baseUrl: https://llm.example.com/v1
+  model: REPLACE_ME
+
+secrets:
+  existingSecret: supertrends-secrets   # the ExternalSecret below writes it
+
+externalSecrets:
+  enabled: true
+  secretStoreRef: { name: aws-secrets-manager, kind: ClusterSecretStore }
+  remoteKey: supertrends/prod
+
+postgres:
+  enabled: false
+
+externalDatabase:
+  enabled: true
+  cidrs: ["10.0.0.0/16"]
+  port: 5432
+
+ingress:
+  enabled: true
+  className: alb
+  host: supertrends.example.com
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+  tls: []                    # ALB terminates TLS with an ACM certificate (certificate-arn annotation)
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 3
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  ingressFrom:
+    - ipBlock: { cidr: 10.0.0.0/16 }   # the VPC: ALB targets are pod IPs

@@ -1,0 +1,33 @@
+{
+  "model": "llama3.2:latest",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-247",
+        "object": "chat.completion",
+        "created": 1796020497,
+        "model": "llama3.2:latest",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "The stock is currently in a bearish regime, trending down for 76 bars and 1 week. The daily Supertrend is down, with a value of -23.0 points, and the Ripster EMA clouds are also bearish, subtracting 13.0 points from the close. The largest opposing factor is the presence of support and resistance levels, with nearest support 0.08 ATR below the close and nearest resistance 7.25 ATR above the close, resulting in a room above versus below of 28.99 to 1. The next level is 109.20."
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 563,
+          "prompt_tokens_details": {
+            "cached_tokens": 198
+          },
+          "completion_tokens": 126,
+          "total_tokens": 689
+        }
+      }
+    }
+  ]
+}

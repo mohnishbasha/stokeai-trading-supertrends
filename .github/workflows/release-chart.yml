@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Release chart (S8-T03, ARCHITECTURE sections 9, 10.6, 10.7, 10.16, ADR-113): helm package, helm
+# push to oci://ghcr.io/mohnishbasha/charts, then cosign keyless sign by digest.
+# Version scheme (Flux manifests rely on it):
+#   push to `staging`: chart version <VERSION>-sha-<7 char sha>, appVersion sha-<7 char sha>
+#   tag v<VERSION>:    chart version <VERSION>, appVersion <VERSION>
+# Actions are pinned by SHA.
+name: release-chart
+
+on:
+  push:
+    branches: [staging]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-chart-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CHART_REPO: oci://ghcr.io/mohnishbasha/charts
+  CHART_NAME: stokeai-supertrends
+  COSIGN_VERSION: v3.1.4
+  HELM_VERSION: v4.3.2
+
+jobs:
+  publish:
+    name: release-chart / publish
+    if: github.event_name == 'push' || github.ref == 'refs/heads/staging' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write   # helm push and the signature
+      id-token: write   # cosign keyless: OIDC token for Fulcio
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
+      version: ${{ steps.meta.outputs.chart_version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+      - name: Chart and app version
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)"
+          short="${GITHUB_SHA::7}"
+          if [[ "$REF_TYPE" == "tag" ]]; then
+            [[ "$REF_NAME" == "v${version}" ]] || { echo "tag $REF_NAME does not equal v${version} (VERSION)"; exit 1; }
+            chart_version="$version"
+            app_version="$version"
+          else
+            chart_version="${version}-sha-${short}"
+            app_version="sha-${short}"
+          fi
+          {
+            echo "chart_version=${chart_version}"
+            echo "app_version=${app_version}"
+          } >> "$GITHUB_OUTPUT"
+      - name: Install kubeconform (pinned, checksum verified)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o "$RUNNER_TEMP/kubeconform.tgz" \
+            https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  $RUNNER_TEMP/kubeconform.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/kubeconform.tgz" -C "$RUNNER_TEMP/bin" kubeconform
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Lint
+        run: make helm-lint
+      - name: Package
+        env:
+          CHART_VERSION: ${{ steps.meta.outputs.chart_version }}
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+        run: make helm-package CHART_VERSION="$CHART_VERSION" APP_VERSION="$APP_VERSION"
+      - name: Log in to GHCR
+        env:
+          ACTOR: ${{ github.actor }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
+      # cosign reads the Docker credential config, not Helm's registry config; without this the
+      # signature push fails with UNAUTHORIZED (first staging run, 2026-12-01). Same pin as
+      # release-images.yml.
+      - name: Log in to GHCR for cosign
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        id: push
+        env:
+          CHART_VERSION: ${{ steps.meta.outputs.chart_version }}
+        run: |
+          set -euo pipefail
+          make helm-push CHART_VERSION="$CHART_VERSION" CHART_REPO="$CHART_REPO"
+          digest="$(sed -n 's/^Digest: *\(sha256:[0-9a-f]\{64\}\).*/\1/p' dist/helm-push.log | head -n 1)"
+          [[ -n "$digest" ]] || { echo "no digest in helm push output"; exit 1; }
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+      - name: Sign the chart digest with cosign (keyless)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes "ghcr.io/mohnishbasha/charts/${CHART_NAME}@${DIGEST}"
+      - name: Job summary
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          CHART_VERSION: ${{ steps.meta.outputs.chart_version }}
+          APP_VERSION: ${{ steps.meta.outputs.app_version }}
+        run: |
+          {
+            echo "### Published chart"
+            echo
+            echo "Chart: \`${CHART_REPO}/${CHART_NAME}:${CHART_VERSION}\` (appVersion \`${APP_VERSION}\`)"
+            echo
+            echo "Digest: \`${DIGEST}\`"
+            echo
+            echo "Verify:"
+            echo '```'
+            echo "make image-verify SIGNER_WORKFLOW=release-chart.yml IMAGE_REF=ghcr.io/mohnishbasha/charts/${CHART_NAME}@${DIGEST}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,63 @@
+{
+  "model": "qwen3:0.6b",
+  "responses": [
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-786",
+        "object": "chat.completion",
+        "created": 1796020724,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell in EV22 on June 13, 2023. The key points are the Supertrend, the close below the EMA cloud, invalidation level, and the contributions.\n\nFirst, the Supertrend is down, and the weekly trend is also down, which aligns with the daily trend. The Supertrend line is 886.21, which is the invalidation level. Then, the contributions are the Supertrend (-23.0) and Ripster EMA clouds (-11.7), which are the largest in direction. The invalidation is 886.21, and the next target is 777.67. The largest opposing factor is the support and resistance, with points in ATR. \n\nI need to make sure I use only the facts and numbers from the evidence. No price or level claims, and no advice on size or leverage. Also, avoid the words guaranteed,"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 589,
+          "prompt_tokens_details": {
+            "cached_tokens": 189
+          },
+          "completion_tokens": 220,
+          "total_tokens": 809
+        }
+      }
+    },
+    {
+      "status": 200,
+      "body": {
+        "id": "chatcmpl-373",
+        "object": "chat.completion",
+        "created": 1796020726,
+        "model": "qwen3:0.6b",
+        "system_fingerprint": "fp_ollama",
+        "choices": [
+          {
+            "index": 0,
+            "message": {
+              "role": "assistant",
+              "content": "",
+              "reasoning": "Okay, let's break down the user's request. They want a justification for a sell position on EV22 with specific details. The user provided a lot of information, so I need to make sure I use only the facts and numbers given.\n\nFirst, the daily Supertrend is down, flipped 11 bars ago, and weekly down. The close is below the 34/50 EMA cloud, which is bearish. The invalidation level is 886.21 on a daily close above the Supertrend line. The next target is 777.67, and there are contributions from the Supertrend, Ripster, SMA, etc. The largest in direction is the Supertrend and Ripster, and the largest opposing factor is the support and resistance.\n\nI need to structure this into three sentences. Start with the Supertrend and its direction. Then mention the contributions and the opposing factors. Finally, the invalidation level. Make sure not to include any guarantees, will, can't lose, or price"
+            },
+            "finish_reason": "length"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 589,
+          "prompt_tokens_details": {
+            "cached_tokens": 588
+          },
+          "completion_tokens": 220,
+          "total_tokens": 809
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Alert rules (ARCHITECTURE section 11.4, ADR-104). Plain Prometheus rule file for
+# `promtool check rules`. The Helm chart renders the same groups into a PrometheusRule
+# (templates/prometheusrule.yaml); tests/unit/test_observability_assets.py keeps both in step.
+# Series sourced from Postgres use max(...) so several API replicas do not double count.
+groups:
+  - name: supertrends
+    rules:
+      - alert: SuperTrendsNoPublishedRun
+        # supertrends_publication_overdue is 1 when the last completed session has no published
+        # run and the America/New_York time is past SUPERTRENDS_PUBLICATION_DEADLINE (19:00).
+        expr: max(supertrends_publication_overdue) == 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: No published run for the latest completed session
+          description: The latest completed trading session has no published run past the 19:00 ET deadline.
+          runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsnopublishedrun
+      - alert: SuperTrendsDataStale
+        expr: max(supertrends_data_freshness_seconds) > 0 and max(supertrends_publication_overdue) == 1
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Benchmark bars lag the latest completed session
+          description: The stored SPY bars are older than the latest completed session and publication is overdue.
+          runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsdatastale
+      - alert: SuperTrendsProviderErrorRate
+        expr: |
+          sum(rate(supertrends_provider_requests_total{status=~"5xx|timeout|error|429"}[15m]))
+            / sum(rate(supertrends_provider_requests_total{status!="cache"}[15m])) > 0.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 20 percent of provider requests are failing
+          description: Provider error ratio (5xx, timeout, error, 429) has been above 20 percent for 15 minutes.
+          runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsprovidererrorrate
+      - alert: SuperTrendsNarrativeFallbackHigh
+        expr: max(supertrends_run_narrative_fallback_ratio) > 0.5
+        labels:
+          severity: info
+        annotations:
+          summary: Most narratives in the latest run used the template fallback
+          description: More than half of the picks in the latest published run have template narratives instead of LLM text.
+          runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsnarrativefallbackhigh
+      - alert: SuperTrendsRunFailed
+        expr: max(increase(supertrends_run_state_total{state="failed"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A daily run failed in the last hour
+          description: At least one run entered the failed state in the last hour.
+          runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsrunfailed
+      - alert: SuperTrendsMetricsCollectorErrors
+        expr: increase(supertrends_collector_errors_total[15m]) > 0
+        for: 15m
+        labels:
+          severity: info
+        annotations:
+          summary: The API cannot read run metrics from the database
+          description: The run-metrics collector failed to query Postgres; run-side series are missing from /metrics.
+          runbook_url: https://github.com/mohnishbasha/stokeai-trading-supertrends/blob/develop/docs/RUNBOOK.md#supertrendsmetricscollectorerrors
