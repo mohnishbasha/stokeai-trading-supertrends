@@ -7,13 +7,13 @@ import { mockApi } from "./api";
 const watchlist = buildWatchlist({
   count: 3,
   groups: [
-    { slug: "semis", name: "Semis", position: 1, symbols: ["NVDA", "ORCL"] },
-    { slug: "fab-7", name: "Fab 7", position: 2, symbols: ["MSFT"] },
+    { slug: "semis-datacenters", name: "Semis & Datacenters", position: 1, symbols: ["NVDA", "ORCL"] },
+    { slug: "mega-cap-ai", name: "Mega-cap & AI", position: 2, symbols: ["MSFT"] },
   ],
   items: [
-    buildWatchlistItem({ symbol: "NVDA", name: "Nvidia", groups: ["semis"] }),
-    buildWatchlistItem({ symbol: "ORCL", name: "Oracle", groups: ["semis"] }),
-    buildWatchlistItem({ symbol: "MSFT", name: "Microsoft", groups: ["fab-7"] }),
+    buildWatchlistItem({ symbol: "NVDA", name: "Nvidia", groups: ["semis-datacenters"] }),
+    buildWatchlistItem({ symbol: "ORCL", name: "Oracle", groups: ["semis-datacenters"] }),
+    buildWatchlistItem({ symbol: "MSFT", name: "Microsoft", groups: ["mega-cap-ai"] }),
   ],
 });
 
@@ -21,7 +21,7 @@ const rankings = buildRankings({
   total: 3,
   items: [
     buildRankingItem({ rank: 1, ticker: "NVDA", display_score: 84, band: "Strong Buy", ribbon: "UUUU" }),
-    buildRankingItem({ rank: 2, ticker: "ORCL", display_score: 70.2, band: "Buy", ribbon: "DUUU" }),
+    buildRankingItem({ rank: 2, ticker: "ORCL", name: "Oracle", display_score: 70.2, band: "Buy", ribbon: "DUUU" }),
     buildRankingItem({ rank: 3, ticker: "MSFT", display_score: 70.2, band: "Buy", ribbon: "UUDD", st_dir_d: -1 }),
   ],
   excluded: [{ ticker: "ABC", reason: "stale" }, { ticker: "DEF", reason: "insufficient_history" }],
@@ -50,7 +50,8 @@ test("TS-UI-020 the ranking table sorts stably and shows a ribbon per row", asyn
 test("TS-UI-021 excluded tickers are listed with their reason", async ({ page }) => {
   await mockApi(page, base);
   await page.goto("/watchlist");
-  const excluded = page.getByRole("region", { name: /Excluded/ });
+  await page.getByRole("button", { name: /^Not ranked today/ }).click();
+  const excluded = page.getByRole("region", { name: /Not ranked today/ });
   await expect(excluded).toContainText("ABC");
   await expect(excluded).toContainText("stale");
   await expect(excluded).toContainText("DEF");
@@ -66,6 +67,7 @@ test("TS-UI-022 an invalid symbol shows the API message inline next to the input
     },
   });
   await page.goto("/watchlist");
+  await page.getByRole("button", { name: "Manage lists" }).click();
   const input = page.getByLabel("Ticker symbol");
   await input.fill("N V");
   await page.getByRole("button", { name: "Add" }).click();
@@ -89,24 +91,26 @@ test("TS-UI-014 add, group and remove a ticker round trip", async ({ page }) => 
     },
     "PUT /api/v1/watchlist/items/ORCL/groups": (route) => {
       grouped.push(route.request().postDataJSON());
-      return { body: buildWatchlistItem({ symbol: "ORCL", groups: ["semis", "fab-7"] }) };
+      return { body: buildWatchlistItem({ symbol: "ORCL", groups: ["semis-datacenters", "mega-cap-ai"] }) };
     },
   });
   await page.goto("/watchlist");
+  await page.getByRole("button", { name: "Manage lists" }).click();
   await page.getByLabel("Ticker symbol").fill("amd");
-  await page.getByLabel("Add to group").selectOption("semis");
+  await page.getByLabel("Add to list").selectOption("semis-datacenters");
   await page.getByRole("button", { name: "Add" }).click();
-  await expect.poll(() => posted).toEqual([{ symbol: "AMD", groups: ["semis"] }]);
+  await expect.poll(() => posted).toEqual([{ symbol: "AMD", groups: ["semis-datacenters"] }]);
   await expect(page.getByLabel("Ticker symbol")).toHaveValue("");
   const row = page.getByRole("list", { name: "Manage tickers" }).locator("li", { hasText: "ORCL" });
-  await row.getByRole("checkbox", { name: "Fab 7" }).click();
-  await expect.poll(() => grouped).toEqual([{ groups: ["semis", "fab-7"] }]);
+  await row.getByRole("button", { name: "Edit lists for ORCL" }).click();
+  await row.getByRole("checkbox", { name: "Mega-cap & AI" }).click();
+  await expect.poll(() => grouped).toEqual([{ groups: ["semis-datacenters", "mega-cap-ai"] }]);
   await row.getByRole("button", { name: "Remove ORCL" }).click();
   await page.getByRole("dialog", { name: "Remove ORCL?" }).getByRole("button", { name: "Remove", exact: true }).click();
   await expect.poll(() => deleted).toEqual(["ORCL"]);
 });
 
-test("the group filter asks the API for that group", async ({ page }) => {
+test("TS-UI-922 a list chip asks the API for that list and keeps it in the URL", async ({ page }) => {
   const groups: Array<string | null> = [];
   await mockApi(page, {
     ...base,
@@ -116,6 +120,9 @@ test("the group filter asks the API for that group", async ({ page }) => {
     },
   });
   await page.goto("/watchlist");
-  await page.locator("label", { hasText: /^Group/ }).locator("select").selectOption("semis");
-  await expect.poll(() => groups).toContain("semis");
+  await page.getByRole("group", { name: "Filter by watchlist" }).getByRole("button", { name: "Semis & Datacenters (2)" }).click();
+  await expect.poll(() => groups).toContain("semis-datacenters");
+  await expect(page).toHaveURL(/group=semis-datacenters/);
+  await page.getByLabel("Search tickers").fill("orac");
+  await expect(page.getByRole("table", { name: /ranking/i }).getByRole("link", { name: "ORCL" })).toBeVisible();
 });

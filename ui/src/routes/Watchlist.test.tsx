@@ -13,8 +13,9 @@ import {
 import { calls, jsonResponse, mockApi, problemResponse, renderApp, type Handler } from "../test/render";
 
 const GROUPS = [
-  { slug: "semis", name: "Semis", position: 1, symbols: ["NVDA", "ORCL"] },
-  { slug: "fab-7", name: "Fab 7", position: 2, symbols: ["MSFT"] },
+  { slug: "semis-datacenters", name: "Semis & Datacenters", position: 1, symbols: ["NVDA", "ORCL"] },
+  { slug: "mega-cap-ai", name: "Mega-cap & AI", position: 2, symbols: ["MSFT"] },
+  { slug: "empty-list", name: "Empty list", position: 3, symbols: [] },
 ];
 
 const watchlist = () =>
@@ -22,15 +23,15 @@ const watchlist = () =>
     count: 3,
     groups: GROUPS,
     items: [
-      buildWatchlistItem({ symbol: "NVDA", name: "Nvidia", groups: ["semis"] }),
-      buildWatchlistItem({ symbol: "ORCL", name: "Oracle", groups: ["semis"] }),
-      buildWatchlistItem({ symbol: "MSFT", name: "Microsoft", groups: ["fab-7"] }),
+      buildWatchlistItem({ symbol: "NVDA", name: "Nvidia", groups: ["semis-datacenters"] }),
+      buildWatchlistItem({ symbol: "ORCL", name: "Oracle", groups: ["semis-datacenters"] }),
+      buildWatchlistItem({ symbol: "MSFT", name: "Microsoft", groups: ["mega-cap-ai"] }),
     ],
   });
 
 const items = () => [
   buildRankingItem({ rank: 1, ticker: "NVDA", name: "Nvidia", display_score: 84, band: "Strong Buy", confidence: 82, st_dir_d: 1, bars_since_flip: 41, regime: "trend", ribbon: "UUUU", flags: [] }),
-  buildRankingItem({ rank: 2, ticker: "ORCL", display_score: 70.2, band: "Buy", confidence: 71, st_dir_d: 1, bars_since_flip: 1, regime: "trend", ribbon: "DUUU", flags: ["low_liquidity"], data_quality: "degraded", relative_volume: 1.234 }),
+  buildRankingItem({ rank: 2, ticker: "ORCL", name: "Oracle", display_score: 70.2, band: "Buy", confidence: 71, st_dir_d: 1, bars_since_flip: 1, regime: "trend", ribbon: "DUUU", flags: ["low_liquidity"], data_quality: "degraded", relative_volume: 1.234 }),
   buildRankingItem({ rank: 3, ticker: "MSFT", display_score: 70.2, band: "Buy", confidence: 66, st_dir_d: -1, bars_since_flip: 22, regime: "range", ribbon: "UUDD", flags: [] }),
 ];
 
@@ -54,6 +55,12 @@ function tableOrder(): string[] {
     .getAllByRole("row")
     .slice(1)
     .map((r) => within(r).getAllByRole("link")[0]?.textContent ?? "");
+}
+
+async function openManage(extra: Record<string, Handler | object> = {}, route = "/watchlist") {
+  const view = await open(extra, route);
+  await view.user.click(screen.getByRole("button", { name: "Manage lists" }));
+  return view;
 }
 
 async function open(extra: Record<string, Handler | object> = {}, route = "/watchlist") {
@@ -121,17 +128,61 @@ describe("Watchlist ranking table", () => {
     expect(tableOrder()).toEqual(["NVDA", "ORCL", "MSFT"]);
   });
 
-  it("filters by group through the API", async () => {
-    const { fetchMock, user } = await open();
-    await user.selectOptions(screen.getByLabelText("Group"), "semis");
-    await waitFor(() =>
-      expect(calls(fetchMock).some(([, p]) => p.includes("/api/v1/rankings") && p.includes("group=semis"))).toBe(true),
-    );
+  it("TS-UI-921 defaults to All lists: chips with counts, All pressed, empty lists hidden, no group in the request", async () => {
+    const { fetchMock } = await open();
+    const chips = screen.getByRole("group", { name: "Filter by watchlist" });
+    expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["All (3)", "Semis & Datacenters (2)", "Mega-cap & AI (1)"]);
+    expect(within(chips).getByRole("button", { name: "All (3)" })).toHaveAttribute("aria-pressed", "true");
+    const first = calls(fetchMock).find(([m, p]) => m === "GET" && p.startsWith("/api/v1/rankings"));
+    expect(first?.[1]).not.toContain("group=");
+    expect(screen.getByText(/^3 of [\d,]+ tickers in all lists$/)).toBeInTheDocument();
   });
 
-  it("lists excluded tickers with their reason", async () => {
-    await open();
-    const excluded = screen.getByRole("region", { name: /Excluded/ });
+  it("TS-UI-922 a list chip filters through the API and is kept in the URL as ?group=", async () => {
+    const { fetchMock, user } = await open();
+    await user.click(screen.getByRole("button", { name: "Semis & Datacenters (2)" }));
+    await waitFor(() =>
+      expect(calls(fetchMock).some(([, p]) => p.includes("/api/v1/rankings") && p.includes("group=semis-datacenters"))).toBe(true),
+    );
+    expect(screen.getByRole("button", { name: "Semis & Datacenters (2)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("2 tickers in Semis & Datacenters")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "All (3)" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "All (3)" })).toHaveAttribute("aria-pressed", "true"));
+    expect(screen.getByText(/^3 of [\d,]+ tickers in all lists$/)).toBeInTheDocument();
+  });
+
+  it("TS-UI-923 the search box filters rows by symbol or name and asks for the full page", async () => {
+    const { fetchMock, user } = await open();
+    await user.type(screen.getByLabelText("Search tickers"), "orac");
+    await waitFor(() => expect(tableOrder()).toEqual(["ORCL"]));
+    expect(screen.getByText('1 match for "orac"')).toBeInTheDocument();
+    expect(calls(fetchMock).some(([, p]) => p.includes("/api/v1/rankings") && p.includes("limit=200"))).toBe(true);
+    await user.clear(screen.getByLabelText("Search tickers"));
+    await user.type(screen.getByLabelText("Search tickers"), "zzzz");
+    expect(await screen.findByText("No matching tickers")).toBeInTheDocument();
+  });
+
+  it("TS-UI-924 keeps Manage lists collapsed by default and opens it on demand", async () => {
+    const { user } = await open();
+    const toggle = screen.getByRole("button", { name: "Manage lists" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByLabelText("Ticker symbol")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Manage tickers" })).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Ticker symbol")).toBeInTheDocument();
+    expect(screen.getByText("Adding needs the API token (Settings).")).toBeInTheDocument();
+    const lists = screen.getByRole("list", { name: "Watchlists" });
+    expect(within(lists).getByText("Empty list")).toBeInTheDocument();
+  });
+
+  it("TS-UI-925 collapses tickers not ranked today and lists them with their reason on demand", async () => {
+    const { user } = await open();
+    const excluded = screen.getByRole("region", { name: "Not ranked today (2)" });
+    const toggle = within(excluded).getByRole("button", { name: "Not ranked today (2)" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(within(excluded).queryByText("ABC")).not.toBeInTheDocument();
+    await user.click(toggle);
     expect(within(excluded).getByText("ABC")).toBeInTheDocument();
     expect(within(excluded).getByText(/stale/i)).toBeInTheDocument();
     expect(within(excluded).getByText("DEF")).toBeInTheDocument();
@@ -151,14 +202,14 @@ describe("Watchlist ranking table", () => {
     });
     renderApp("/watchlist");
     expect(await screen.findByText("No published run for 2026-11-13.")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Manage tickers" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage lists" })).toBeInTheDocument();
   });
 });
 
 describe("Watchlist management", () => {
   it("adds a ticker to a group and clears the input", async () => {
     let body: unknown = null;
-    const { fetchMock, user } = await open({
+    const { fetchMock, user } = await openManage({
       "POST /api/v1/watchlist/items": async (req) => {
         body = await req.json();
         return jsonResponse(buildWatchlistItem({ symbol: "AMD" }), 201);
@@ -166,15 +217,15 @@ describe("Watchlist management", () => {
     });
     const input = screen.getByLabelText("Ticker symbol");
     await user.type(input, "amd");
-    await user.selectOptions(screen.getByLabelText("Add to group"), "semis");
+    await user.selectOptions(screen.getByLabelText("Add to list"), "semis-datacenters");
     await user.click(screen.getByRole("button", { name: "Add" }));
-    await waitFor(() => expect(body).toEqual({ symbol: "AMD", groups: ["semis"] }));
+    await waitFor(() => expect(body).toEqual({ symbol: "AMD", groups: ["semis-datacenters"] }));
     await waitFor(() => expect(input).toHaveValue(""));
     expect(calls(fetchMock).filter(([m, p]) => m === "GET" && p === "/api/v1/watchlist").length).toBeGreaterThan(1);
   });
 
   it("shows the API problem detail inline next to the input for an invalid symbol", async () => {
-    const { user } = await open({
+    const { user } = await openManage({
       "POST /api/v1/watchlist/items": () =>
         problemResponse({ status: 422, detail: "symbol 'N V' is not a valid ticker symbol" }),
     });
@@ -191,7 +242,7 @@ describe("Watchlist management", () => {
   });
 
   it("shows the API detail for a duplicate or a missing token", async () => {
-    const { user } = await open({
+    const { user } = await openManage({
       "POST /api/v1/watchlist/items": () => problemResponse(buildProblem({ status: 401, detail: "A bearer token is required." })),
     });
     await user.type(screen.getByLabelText("Ticker symbol"), "AMD");
@@ -200,7 +251,7 @@ describe("Watchlist management", () => {
   });
 
   it("does not post an empty symbol", async () => {
-    const { fetchMock, user } = await open();
+    const { fetchMock, user } = await openManage();
     await user.click(screen.getByRole("button", { name: "Add" }));
     expect(calls(fetchMock).some(([m]) => m === "POST")).toBe(false);
     expect(await screen.findByText("Enter a ticker symbol.")).toBeInTheDocument();
@@ -208,7 +259,7 @@ describe("Watchlist management", () => {
 
   it("removes a ticker", async () => {
     let removed = "";
-    const { user } = await open({
+    const { user } = await openManage({
       "DELETE /api/v1/watchlist/items/:symbol": (_r, url) => {
         removed = url.pathname.split("/").pop() ?? "";
         return new Response(null, { status: 204 });
@@ -226,20 +277,22 @@ describe("Watchlist management", () => {
 
   it("changes the groups of a ticker", async () => {
     let body: unknown = null;
-    const { user } = await open({
+    const { user } = await openManage({
       "PUT /api/v1/watchlist/items/:symbol/groups": async (req) => {
         body = await req.json();
-        return jsonResponse(buildWatchlistItem({ symbol: "ORCL", groups: ["semis", "fab-7"] }));
+        return jsonResponse(buildWatchlistItem({ symbol: "ORCL", groups: ["semis-datacenters", "mega-cap-ai"] }));
       },
     });
     const list = screen.getByRole("list", { name: "Manage tickers" });
     const row = within(list).getByText("ORCL").closest("li") as HTMLElement;
-    await user.click(within(row).getByRole("checkbox", { name: "Fab 7" }));
-    await waitFor(() => expect(body).toEqual({ groups: ["semis", "fab-7"] }));
+    expect(within(row).queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(within(row).getByRole("button", { name: "Edit lists for ORCL" }));
+    await user.click(within(row).getByRole("checkbox", { name: "Mega-cap & AI" }));
+    await waitFor(() => expect(body).toEqual({ groups: ["semis-datacenters", "mega-cap-ai"] }));
   });
 
   it("shows the API detail when a removal fails", async () => {
-    const { user } = await open({
+    const { user } = await openManage({
       "DELETE /api/v1/watchlist/items/:symbol": () => problemResponse({ status: 401, detail: "A bearer token is required." }),
     });
     const list = screen.getByRole("list", { name: "Manage tickers" });
@@ -253,29 +306,30 @@ describe("Watchlist management", () => {
 
 describe("Watchlist URL state, groups and seeding (GD-023)", () => {
   it("reads group, date and sort from the URL", async () => {
-    const { fetchMock } = await open({}, "/watchlist?group=fab-7&date=2026-11-12&sort=relvol&dir=desc");
+    const { fetchMock } = await openManage({}, "/watchlist?group=mega-cap-ai&date=2026-11-12&sort=relvol&dir=desc");
     await waitFor(() => {
       const hit = calls(fetchMock).find(([m, p]) => m === "GET" && p.startsWith("/api/v1/rankings"));
-      expect(hit?.[1]).toContain("group=fab-7");
+      expect(hit?.[1]).toContain("group=mega-cap-ai");
       expect(hit?.[1]).toContain("date=2026-11-12");
     });
     expect(screen.getByRole("columnheader", { name: /RelV/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mega-cap & AI (1)" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("creates a group with the bearer token and shows a toast", async () => {
     let body: unknown = null;
     let auth: string | null = null;
     localStorage.setItem("supertrends.token", "tok");
-    const { user } = await open({
+    const { user } = await openManage({
       "POST /api/v1/watchlist/groups": async (req) => {
         body = await req.json();
         auth = req.headers.get("authorization");
         return jsonResponse(buildWatchlist({ groups: GROUPS }), 201);
       },
     });
-    await user.type(screen.getByLabelText("Group slug"), "new-group");
-    await user.type(screen.getByLabelText("Group name"), "New group");
-    await user.click(screen.getByRole("button", { name: "Create group" }));
+    await user.type(screen.getByLabelText("List slug"), "new-group");
+    await user.type(screen.getByLabelText("List name"), "New group");
+    await user.click(screen.getByRole("button", { name: "Create list" }));
     await waitFor(() => expect(body).toMatchObject({ slug: "new-group", name: "New group" }));
     expect(auth === null || auth === "Bearer tok").toBe(true);
     localStorage.clear();
@@ -283,20 +337,20 @@ describe("Watchlist URL state, groups and seeding (GD-023)", () => {
 
   it("confirms before deleting a group", async () => {
     let deleted = "";
-    const { user } = await open({
+    const { user } = await openManage({
       "DELETE /api/v1/watchlist/groups/:slug": (_r, url) => {
         deleted = url.pathname.split("/").pop() ?? "";
         return new Response(null, { status: 204 });
       },
     });
-    await user.click(screen.getByRole("button", { name: "Delete group Fab 7" }));
+    await user.click(screen.getByRole("button", { name: "Delete list Mega-cap & AI" }));
     const dialog = await screen.findByRole("dialog");
     expect(deleted).toBe("");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(deleted).toBe("");
-    await user.click(screen.getByRole("button", { name: "Delete group Fab 7" }));
+    await user.click(screen.getByRole("button", { name: "Delete list Mega-cap & AI" }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: /^Delete/ }));
-    await waitFor(() => expect(deleted).toBe("fab-7"));
+    await waitFor(() => expect(deleted).toBe("mega-cap-ai"));
   });
 
   it("seeds the default list from the empty state", async () => {

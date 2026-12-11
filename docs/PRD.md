@@ -142,7 +142,7 @@ US-001 to US-020 are the seed set and are reproduced verbatim. US-021 onward ext
 | US-023 | As a trader, I see near-duplicate tickers that also qualified but were skipped by the correlation guard, and which selected pick each one duplicates. |
 | US-024 | As a trader, I see buy/sell volume labeled "estimated order flow" with its data quality level, so I never mistake it for real order book data. |
 | US-025 | As a trader, I see "day N on the list" for a ticker that has been picked on consecutive trading days. |
-| US-026 | As a trader, I filter the Today screen and the ranking table by watchlist group (for example semis, fab-7, country-etfs) without changing the published overall picks. |
+| US-026 | As a trader, I filter the Today screen and the ranking table by watchlist list (for example semis-datacenters, mega-cap-ai, etfs) without changing the published overall picks. |
 | US-027 | As a trader, I see which watchlist tickers were excluded or unresolved and why (stale, insufficient history, unresolved symbol, needs review). |
 | US-028 | As a trader, I see the expected one-day move (ATR) and the key support, resistance, Fibonacci, and next-target levels on every pick card. |
 | US-029 | As a trader, I see a fundamentals summary and the earnings countdown for a ticker, and whether its fundamentals data is current, stale, or missing. |
@@ -590,15 +590,15 @@ The system holds exactly one default watchlist. Tickers belong to zero or more n
 
 #### FR-004: Manage groups
 The trader can add a ticker to a group, remove it from a group, and list groups, through the API, the Watchlist screen, the CLI (`supertrends watchlist list|add|remove`), and the MCP `supertrends_watchlist` tool.
-- **Given** a ticker in group `semis`, **When** the trader adds it to group `fab-7`, **Then** it belongs to both groups and is still stored once.
+- **Given** a ticker in list `semis-datacenters`, **When** the trader adds it to list `mega-cap-ai`, **Then** it belongs to both lists and is still stored once.
 
 #### FR-005: Watchlist cap
 The watchlist has a hard cap of 300 tickers.
 - **Given** a watchlist with 300 tickers, **When** a 301st ticker is added, **Then** the response is 422 with a problem detail stating the cap, and the watchlist is unchanged.
 
 #### FR-006: Seed on first start
-On first start (empty watchlist tables), the system loads `config/watchlist.seed.yaml` (section 11): 14 groups, 200 unique equity and ETF symbols, benchmarks `[SPY, QQQ]`. The seed file is written exactly as given in section 11. Later starts do not reseed; the owner's later edits live in the database, not in git.
-- **Given** an empty database, **When** the application starts, **Then** all 14 groups exist and every seed symbol is present with its group memberships.
+On first start (empty watchlist tables), the system loads `config/watchlist.seed.yaml` (section 11): 7 themed lists, 189 unique equity and ETF symbols, benchmarks `[SPY, QQQ]` (seed version 2, 2026-12-10; version 1 had 14 groups and 200 symbols). Later starts do not reseed; the owner's later edits live in the database, not in git. An existing database moves to a new seed only through the owner-run reseed (FR-726).
+- **Given** an empty database, **When** the application starts, **Then** all 7 lists exist and every seed symbol is present with its list memberships.
 - **Given** a database where the owner removed a seed symbol, **When** the application restarts, **Then** the symbol is not re-added.
 
 #### FR-007: Unresolved seed symbols are never guessed
@@ -606,7 +606,7 @@ At first ingest every seed symbol is validated against the provider's reference 
 - **Given** a seed symbol the provider does not recognize, **When** first ingest runs, **Then** the symbol has status `unresolved` with a reason, it is not scored, and no other symbol is added in its place.
 
 #### FR-008: Needs-review symbols
-Symbols listed under `needs_review` in the seed start excluded until the owner confirms them, except those whose note says only "may be missing" or "confirm the current symbol"; those are attempted and fall back to `unresolved` if they do not resolve.
+Seed version 2 (2026-12-10) has no `needs_review` block: its 11 symbols were dropped, and the owner can add any of them back by hand. The loader still honors the block if a later seed adds one. Symbols listed under `needs_review` in the seed start excluded until the owner confirms them, except those whose note says only "may be missing" or "confirm the current symbol"; those are attempted and fall back to `unresolved` if they do not resolve.
 - **Given** `CITI` under `needs_review` with a note that it is not a US-listed ticker, **When** the seed loads, **Then** `CITI` is stored as excluded pending review and is not ingested.
 - **Given** `XIACF` with the note "may be missing from the provider", **When** first ingest runs and the provider does not resolve it, **Then** it becomes `unresolved` with the reason.
 - **Given** the owner confirms a needs-review symbol, **When** the next run starts, **Then** the symbol is ingested and scored like any other.
@@ -1178,12 +1178,12 @@ Routes: `/` (Today), `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, 
 - **Given** a browser refresh on `/ticker/ORCL`, **Then** the Ticker screen for ORCL loads.
 
 #### FR-702: Today screen loads with no interaction
-`/` shows the latest published run immediately: header with as-of date, market regime, run status, and data freshness; three buy cards on the first row and two sell cards on the second at desktop width (single column on narrow screens, buys first).
+`/` shows the latest published run immediately: header with as-of date, market regime, run status, and data freshness; buy cards then sell cards, two cards per row at desktop width (64rem and wider) and one per row on narrow screens, buys first (changed from three per row on 2026-12-10, FR-727).
 - **Given** a published run, **When** the trader opens `/`, **Then** the picks are visible without any click, and the as-of date is the run's trade date.
 
 #### FR-703: Pick card contents
-Each card shows: ticker, side label with shape (up triangle and "Buy", or down triangle and "Sell"), band, ScoreDial with the display score, confidence (with deductions on hover or focus), TrendRibbon (last 60 sessions colored by Supertrend direction, flips marked), "flipped N bars ago", top factor contributions, narrative with its source tag, invalidation level, key levels (support, resistance, Fibonacci, the 34/50 cloud, next target), `expected_1d_move`, flags (`event_risk`, estimated order flow quality), "day N on the list", watchlist groups, and any "also qualified" duplicates.
-- **Given** a fixture run, **When** a card renders, **Then** every listed element is present and matches the API payload.
+Each card shows: ticker, side label with shape (up triangle and "Buy", or down triangle and "Sell"), band, ScoreDial with the display score, confidence (with deductions on hover or focus), TrendRibbon (last 60 sessions colored by Supertrend direction, flips marked), "flipped N bars ago", top factor contributions, narrative with its source tag, invalidation level, key levels (support, resistance, Fibonacci, the 34/50 cloud, next target), `expected_1d_move`, flags (`event_risk`, estimated order flow quality), "day N on the list", watchlist groups, and any "also qualified" duplicates. Since 2026-12-10 the ScoreDial is a slim ScoreBar and the levels sit in two places (FR-727): invalidation, next target, and `expected_1d_move` in the key-levels strip, and support, resistance, Fibonacci, and the 34/50 cloud behind the "All levels" disclosure. The narrative shows three lines with "Read more". Every element stays reachable on the card.
+- **Given** a fixture run, **When** a card renders, **Then** every listed element is present or one click away, and matches the API payload.
 
 #### FR-704: Fewer cards and the empty side
 When fewer picks are published than the maximum, only those cards are shown, with a line "No more qualifying buys" (or sells); an empty side shows "No qualifying buys today" or "No qualifying sells today" with the nearest candidate and the reason it missed.
@@ -1192,7 +1192,8 @@ When fewer picks are published than the maximum, only those cards are shown, wit
 
 #### FR-705: Group filter on Today
 An optional group filter re-ranks within one watchlist group without changing the published overall picks. The filtered view is clearly labeled as a filtered ranking, not the published picks.
-- **Given** the group filter set to `semis`, **Then** the view shows the qualifying candidates within `semis` labeled as a group view, and the published picks returned by the API are unchanged.
+The filter is a row of list chips (FR-731).
+- **Given** the `semis-datacenters` chip pressed, **Then** the view shows the qualifying candidates within `semis-datacenters` labeled as a group view, and the published picks returned by the API are unchanged.
 
 #### FR-706: Ticker chart
 `/ticker/:symbol` shows a candlestick chart (`lightweight-charts`) with overlays: Supertrend line colored by direction with flip markers, SMA 20 / 50 / 200, the Ripster 5/12 and 34/50 clouds (the 8/9, 72/89 and 180/200 clouds are toggles), Fibonacci levels, support and resistance (strength by opacity). Sub-panels: MACD with histogram, RSI with divergence markers, volume with estimated buy / sell split. Only default overlays are on at first load; toggles persist per browser. The chart is keyboard reachable and has a data table alternative.
@@ -1204,7 +1205,7 @@ The right rail shows the full factor table (score, weight, contribution, reasons
 - **Given** a ticker in a ranging regime, **Then** the rail shows the regime badge and "Weights adjusted: ranging regime" with before and after weights.
 
 #### FR-708: Watchlist and ranking screen
-Group filter, sortable ranking table for the selected date (score, band, confidence, Supertrend direction and age, regime, relative volume, data quality) with a TrendRibbon per row, add, remove, and group actions, and a list of excluded and unresolved tickers with reasons.
+List chips with All as the default (FR-728), a search box (FR-729), a sortable ranking table for the selected date (score, band, confidence, Supertrend direction and age, regime, relative volume, data quality) with a TrendRibbon per row, add, remove, and list actions inside the collapsed "Manage lists" panel (FR-730), and a collapsed list of excluded and unresolved tickers with reasons (FR-732).
 - **Given** the table sorted by confidence, **Then** sorting is stable (ties keep the published rank order).
 - **Given** an invalid symbol added, **Then** the API's problem detail is shown inline.
 
@@ -1278,6 +1279,44 @@ The UI matches the StokeAI Handbook shell and the Serverless Ventures site (owne
 - **Given** a first visit with no saved theme, **Then** `<html data-theme>` is `light`.
 - **Given** any route, **Then** the header shows the logo and product name as one link to `/`, and `/favicon.svg` is served as `image/svg+xml`.
 - **Given** the light and dark palettes, **Then** every text and background pair in DESIGN 2.1 and 2.2 meets WCAG 2.2 AA.
+
+#### FR-725: Themed default lists
+The seed groups the default watchlist into 7 themed lists (owner request, 2026-12-10), replacing the 14 lists copied from TradingView: Mega-cap & AI (`mega-cap-ai`), Semis & Datacenters (`semis-datacenters`), Healthcare (`healthcare`), Financials & Fintech (`financials-fintech`), Industrials, Energy & Defense (`industrials-defense`), Speculative & Crypto-linked (`speculative-crypto`), and ETFs (index, sector, country) (`etfs`). Energy names sit in Industrials because there are too few for a list of their own. A symbol may sit in more than one list (NVDA and AVGO in Mega-cap & AI and Semis & Datacenters; IREN and APLD in Semis & Datacenters and Speculative & Crypto-linked) and is scored once. The seed carries `version: 2` and a display `name` per list.
+- **Given** an empty database, **When** the seed loads, **Then** 7 lists and 189 unique symbols exist, and NVDA belongs to `mega-cap-ai` and `semis-datacenters`.
+
+#### FR-726: Owner-run reseed
+`supertrends watchlist reseed` compares the database with the seed file and prints what would change: lists removed, added, and kept, tickers added, tickers not in the seed that `--replace` will remove (owner-added tickers included, listed by symbol), and the membership count. It changes nothing without `--replace`. With `--replace` it deletes lists not in the seed, creates or renames seed lists, sets every seed ticker's memberships to the seed, removes watchlist items not in the seed, and clears stale `unresolved` marks for seed tickers. Ticker rows and past picks are kept. It never runs on its own; the owner runs it once per environment after reading the dry run (`docs/OWNER_CHECKLIST.md`).
+- **Given** a database on seed version 1, **When** the owner runs `reseed` without `--replace`, **Then** nothing changes and the output lists every ticker `--replace` would remove.
+- **Given** the same database, **When** the owner runs `reseed --replace`, **Then** the lists and memberships equal the seed file and past picks still resolve.
+
+#### FR-727: Pick card layout
+Cards sit two per row at 64rem and wider, one per row below. Each card has a compact header (rank, ticker link, name, side badge, display score), a slim ScoreBar (sell, neutral, and buy thirds with a marker, labeled "Score X out of 100, band Y"), confidence as "Confidence N of 100" with a meter, the TrendRibbon at full card width with its caption, a key-levels strip (invalidation with its rule, next target, and "Expected 1-day move" as a plus-or-minus price with the footnote "14-day ATR, an estimate from recent volatility, not a forecast."), the top 3 factors with "Show all 12 factors", the narrative clamped to 3 lines with "Read more" when it is long, flags, day on the list, list chips, and a footer with an "All levels" disclosure (resistance, support, Fibonacci, 34/50 cloud in a 2-column grid, hidden when none is stored) and the Details link. The disclaimer stays on the screen.
+- **Given** a pick with levels, **When** the trader opens "All levels", **Then** the support, resistance, Fibonacci, and cloud values appear and the toggle reports `aria-expanded="true"`.
+
+#### FR-728: Watchlist list chips
+The Watchlist screen opens on All: every ticker from every list. A chip row shows "All (N)" and one chip per non-empty list with its ticker count; exactly one chip is pressed. The selection is kept in the URL as `?group=<slug>` and sent to the rankings API; All sends no group. Empty lists get no chip.
+- **Given** `/watchlist`, **Then** All is pressed and the rankings request has no `group`.
+- **Given** a click on the Semis & Datacenters chip, **Then** the URL has `group=semis-datacenters` and the table shows only that list.
+
+#### FR-729: Watchlist search
+A search box filters the ranking table and the Manage lists rows by symbol or name, case-insensitive. While a search is active the screen asks for the largest rankings page (200) so matches are not hidden by paging. No match shows "No matching tickers".
+- **Given** the search "orac", **Then** only ORCL (Oracle) is shown and the count reads "1 match".
+
+#### FR-730: Manage lists panel
+Adding, removing, and editing list membership sit in a "Manage lists" panel that starts collapsed under the ranking table. It holds the add form ("Add to list"), the lists (create, rename by slug, delete with confirmation), and the tickers for the selected chip and search, each with an "Edit lists" toggle for its checkboxes. The note that writes need the API token from Settings stays.
+- **Given** `/watchlist`, **Then** the panel is collapsed and its toggle reports `aria-expanded="false"`.
+
+#### FR-731: Today list chips
+The Today group filter (FR-705) uses the same chips as the Watchlist (FR-728), with "All" pressed by default and one chip per non-empty list. The Today selection is local to the screen and is not written to the URL.
+- **Given** a watchlist with an empty list, **Then** Today shows no chip for it.
+
+#### FR-732: Not ranked today
+Excluded and unresolved tickers sit in a collapsed "Not ranked today (N)" section below the ranking, each with its reason and a remove action.
+- **Given** 2 excluded tickers, **Then** the toggle reads "Not ranked today (2)" and the reasons show after one click.
+
+#### FR-733: Research links on the Ticker screen
+The Ticker screen links out to Yahoo Finance (`https://finance.yahoo.com/quote/{SYMBOL}`) and Morningstar (`https://www.morningstar.com/search?query={SYMBOL}`), with the symbol trimmed, uppercased, and URL-encoded. Links open in a new tab with `rel="noopener noreferrer"`, show an external-link glyph, announce "(opens in a new tab)" to screen readers, and sit under the note "Third-party sites. Super Trends does not control their content or data." Nothing is embedded or fetched, so the content security policy is unchanged. Pick cards do not carry these links.
+- **Given** `/ticker/NVDA`, **Then** the Yahoo Finance link is `https://finance.yahoo.com/quote/NVDA` with `target="_blank"` and `rel="noopener noreferrer"`.
 
 ### 8.9 API, CLI, and MCP (FR-8xx)
 
@@ -1453,7 +1492,7 @@ NFR-001 to NFR-012 are reproduced verbatim from the seed. NFR-013 onward extend 
 
 | ID | Requirement |
 |---|---|
-| NFR-001 | A full daily run for the 200-symbol seed watchlist completes in under 10 minutes on the Stoke cluster, excluding vendor rate-limit waits. Indicator and scoring compute for 200 tickers with 3 years of daily bars completes in under 60 seconds on 2 ARM64 cores. |
+| NFR-001 | A full daily run for the 200-symbol seed watchlist (189 symbols since seed version 2, 2026-12-10) completes in under 10 minutes on the Stoke cluster, excluding vendor rate-limit waits. Indicator and scoring compute for 200 tickers with 3 years of daily bars completes in under 60 seconds on 2 ARM64 cores. |
 | NFR-002 | Scoring is deterministic: same bars plus same config hash produces byte-identical factor scores and ranking. The LLM never influences a score. |
 | NFR-003 | The Today screen renders its first meaningful paint in under 1.5 seconds on the tailnet with a warm API. |
 | NFR-004 | API p95 latency under 200 ms for read endpoints with 200 tickers and 1 year of stored runs. |
@@ -1610,98 +1649,51 @@ Notes on the configuration:
 
 ## 11. Watchlist seed
 
-Extracted on 2026-11-14 from 15 TradingView watchlists. Totals: 229 equity and ETF entries across 14 groups, 200 unique symbols; 72 unique crypto pairs in 2 lists.
+Version 2, 2026-12-10 (FR-725). The 14 lists extracted on 2026-11-14 from TradingView (version 1: 229 entries, 200 unique symbols, plus 72 crypto pairs in 2 lists) were consolidated into 7 themed lists with 189 unique symbols. The 11 version 1 `needs_review` symbols (SQ, CITI, 000660, VIX, XIACF, KRKNF, XIC, VCX, CBRS, SPLG, CFLT) were dropped. Version 1 stays in git history.
 
 Rules for the seed:
-- Write the first block to `config/watchlist.seed.yaml` exactly. A symbol may belong to several groups; store membership many-to-many and score each symbol once.
+- `config/watchlist.seed.yaml` matches the block below. A symbol may belong to several lists; store membership many-to-many and score each symbol once.
 - At first ingest, validate every symbol against the provider's reference data. A symbol that does not resolve is never guessed or silently replaced: it is recorded as `unresolved` with the reason, excluded from scoring, shown on the Watchlist screen, and added to the owner checklist.
-- Symbols under `needs_review` start excluded until the owner confirms them, except those whose note says only "may be missing" or "confirm the current symbol", which are attempted and fall back to `unresolved`.
+- If a later seed adds a `needs_review` block, those symbols start excluded until the owner confirms them, except those whose note says only "may be missing" or "confirm the current symbol", which are attempted and fall back to `unresolved`.
 - `VIX` is not scored. Ingest it only if the provider offers the index, and expose it as evidence for the market regime.
-- The seed holds 200 unique equity and ETF symbols, so the watchlist cap is 300 to leave room.
-- Crypto pairs are extracted and kept in `config/watchlist.crypto.yaml` so nothing is lost, but they are not ingested or scored in v1 (see Out of Scope: crypto trades around the clock on a different calendar and needs a different data feed).
-- These lists are the seed only. The owner's later edits live in the database, not in git.
+- The watchlist cap is 300, leaving room above the 189 seed symbols.
+- Crypto pairs are kept in `config/watchlist.crypto.yaml` so nothing is lost, but they are not ingested or scored in v1 (see Out of Scope).
+- These lists are the seed only. The owner's later edits live in the database, not in git. An existing database moves to a new seed only through `supertrends watchlist reseed --replace` (FR-726).
 
 `config/watchlist.seed.yaml`:
 
 ```yaml
-version: 1
+version: 2
 benchmarks: [SPY, QQQ]
 groups:
-  datacenters:
-    tradingview_name: Datacenters
-    source: https://www.tradingview.com/watchlists/346453847/
-    symbols: [DELL, NBIS, CRWV]
-  adam-khoo-megatrends:
-    tradingview_name: AdamKhoo-2026-6MegaTrend-Rest5
-    source: https://www.tradingview.com/watchlists/319539679/
-    symbols: [NVO, LLY, TMO, IDXX, EW, VEEV, IQV, UNH, HCA, XLV, VHT, IHI, V, MA, AXP]
-  adam-khoo-ai-robotics:
-    tradingview_name: AdamKhoo-2026-6MegaTrends-AIRobotics
-    source: https://www.tradingview.com/watchlists/319537378/
-    symbols: [TSLA, XPEV, XIACF, NVDA, PTC, KRKNF, ISRG, SYK, MDT, ARAY, PRCT, ROK, CGNX, AMZN, SYM, MBLY,
-      OUST, INVZ, SERV, HON, TER, LECO, AVAV, KTOS, RCAT, RR, AIQ, ARTY, ROBO, BOTZ, SHLD]
-  whatsapp-group:
-    tradingview_name: AustinMarathiGappa
-    source: https://www.tradingview.com/watchlists/173086630/
-    symbols: [TSLA, APLD, BBAI, CLSK, HUT, COUR, CRNT, SOUN, CLS, SPYG, NBIS, IREN, CBRS]
-  bnpl:
-    tradingview_name: BNPL
-    source: https://www.tradingview.com/watchlists/167402637/
-    symbols: [AFRM, PYPL, SQ]
-  cnbc:
-    tradingview_name: CNBC
-    source: https://www.tradingview.com/watchlists/167396731/
-    symbols: [APO, BKR, BLK, CG, CIBR, CWEN, JPM, KBE, LYFT, TOST, UBER, WAB]
-  from-crypto-lists:
-    tradingview_name: CoinMarket50
-    source: https://www.tradingview.com/watchlists/167959926/
-    symbols: [CFLT]
-  country-etfs:
-    tradingview_name: CountryETF
-    source: https://www.tradingview.com/watchlists/330331417/
-    symbols: [SPY, EWZ, EEM, EWY, FXI, IEMG, VEA, VXUS, EWJ, VOO, EWT, INDA, MCHI, VTI, IVV, EWH, ILF,
-      EWC, EWG, EWU, EWW, EIDO, ECH, EWS, XIC, EWP, EWL, EPOL, EWQ, INDY, EPHE, EWI, EWD, EWN, TUR, EZA,
-      EIS, THD, AFK, ENOR, EWO, EDEN, EWK, EFNL, VNM]
-  fab-7:
-    tradingview_name: FAB7
-    source: https://www.tradingview.com/watchlists/167396259/
-    symbols: [META, GOOG, AAPL, AMZN, TSLA, NVDA, MSFT, PLTR]
-  index-etf:
-    tradingview_name: INDICES
-    source: https://www.tradingview.com/watchlists/167396650/
-    symbols: [VIX, SPY, SPLG, QQQ, IWR, IWN, IWM, DIA, XLB, XLC, XLE, XLF, XLI, XLK, XLP, XLRE, XLU, XLY,
-      XLV, VCX]
-  sector-etf:
-    tradingview_name: SECTOR
-    source: https://www.tradingview.com/watchlists/167399513/
-    symbols: [COPX, GLD, IBIT, SLV, SMH, TIP, TLT, UUP, XLB, XLC, XLF, XLI, XLK, XLP, XLRE, XLU, XLV,
-      XLY]
-  semis:
-    tradingview_name: SEMI
-    source: https://www.tradingview.com/watchlists/167403824/
-    symbols: [AMD, NVDA, REMX, SNDK, QCOM, ARM, INTC, '000660', GFS, MRVL, MU]
-  xlk-tech:
-    tradingview_name: Tech - XLK
-    source: https://www.tradingview.com/watchlists/345550912/
-    symbols: [MSFT, AAPL, NVDA, AVGO, ORCL, CRM, PLTR, CSCO, AMD, ACN]
-  trump-stocks:
-    tradingview_name: Trump Stock Tracker
-    source: https://www.tradingview.com/watchlists/167123620/
-    symbols: [TSLA, MARA, HUT, MSTR, RIOT, CITI, BTBT, C, JPM, KMI, LMT, COIN, WFC, EVR, DJT, CAT, MS,
-      XOM, BAC, GTLS, LHX, BKR, GS, IWO, CVX, KKR, VLO, RTX, MMM, GD, IWM, LAZ, NOC, DE, COP, CXW, BA,
-      HON, GEO]
-needs_review:
-  SQ: Block changed its ticker from SQ to XYZ in 2025; confirm and use the current symbol
-  CITI: not a US-listed ticker; Citigroup is C, which is already in this group
-  '000660': SK hynix on the Korea Exchange; not a US listing, needs a provider that covers KRX
-  VIX: an index, not a tradable security with volume; use as a market-regime input, do not score
-  XIACF: OTC (Xiaomi); may be missing from the provider or fail the liquidity floor
-  KRKNF: OTC; may be missing from the provider or fail the liquidity floor
-  XIC: Toronto-listed ETF; not a US listing
-  VCX: could not be identified; confirm what this is
-  CBRS: could not be identified; confirm what this is
-  SPLG: confirm the current symbol for this S&P 500 ETF with the provider
-  CFLT: Confluent stock, found in the crypto list; confirm it is still listed
+  mega-cap-ai:
+    name: Mega-cap & AI
+    symbols: [AAPL, MSFT, GOOG, AMZN, META, NVDA, AVGO, TSLA, ORCL, PLTR, CRM, CSCO, ACN, PTC, XPEV,
+      MBLY, OUST, INVZ, SERV, SYM, CGNX, UBER, LYFT]
+  semis-datacenters:
+    name: Semis & Datacenters
+    symbols: [NVDA, AVGO, AMD, ARM, INTC, QCOM, MU, MRVL, GFS, SNDK, TER, DELL, CLS, CRNT, NBIS, CRWV,
+      IREN, APLD]
+  healthcare:
+    name: Healthcare
+    symbols: [LLY, NVO, UNH, TMO, IDXX, EW, VEEV, IQV, HCA, ISRG, SYK, MDT, ARAY, PRCT]
+  financials-fintech:
+    name: Financials & Fintech
+    symbols: [V, MA, AXP, JPM, BAC, C, WFC, GS, MS, BLK, APO, KKR, CG, EVR, LAZ, PYPL, AFRM, TOST]
+  industrials-defense:
+    name: Industrials, Energy & Defense
+    symbols: [HON, ROK, LECO, CAT, DE, MMM, WAB, GD, LMT, NOC, RTX, LHX, BA, AVAV, KTOS, RCAT, GEO,
+      CXW, XOM, CVX, COP, VLO, KMI, BKR, GTLS, CWEN]
+  speculative-crypto:
+    name: Speculative & Crypto-linked
+    symbols: [MSTR, COIN, MARA, RIOT, HUT, CLSK, BTBT, IREN, APLD, BBAI, SOUN, RR, DJT, COUR]
+  etfs:
+    name: ETFs (index, sector, country)
+    symbols: [SPY, QQQ, VOO, IVV, VTI, DIA, IWM, IWR, IWN, IWO, SPYG, XLB, XLC, XLE, XLF, XLI, XLK, XLP,
+      XLRE, XLU, XLV, XLY, SMH, KBE, CIBR, VHT, IHI, COPX, REMX, AIQ, ARTY, ROBO, BOTZ, SHLD, GLD, SLV,
+      IBIT, TIP, TLT, UUP, EEM, IEMG, VEA, VXUS, EWZ, EWY, FXI, EWJ, EWT, INDA, MCHI, EWH, ILF, EWC,
+      EWG, EWU, EWW, EIDO, ECH, EWS, EWP, EWL, EPOL, EWQ, INDY, EPHE, EWI, EWD, EWN, TUR, EZA, EIS,
+      THD, AFK, ENOR, EWO, EDEN, EWK, EFNL, VNM]
 ```
 
 `config/watchlist.crypto.yaml`:
@@ -1947,10 +1939,10 @@ Additional v1 boundaries that follow from the list: no public sharing features o
 
 | Story | Functional requirements | NFRs |
 |---|---|---|
-| US-001 | FR-334, FR-401, FR-402, FR-404, FR-406, FR-702, FR-703, FR-802, FR-902, FR-905 | NFR-003, NFR-006 |
+| US-001 | FR-334, FR-401, FR-402, FR-404, FR-406, FR-702, FR-703, FR-727, FR-802, FR-902, FR-905 | NFR-003, NFR-006 |
 | US-002 | FR-333, FR-501, FR-502, FR-504, FR-505, FR-507, FR-703, FR-707 | NFR-012 |
-| US-003 | FR-204, FR-205, FR-206, FR-703, FR-706, FR-804 | NFR-007 |
-| US-004 | FR-001 to FR-012, FR-708, FR-810, FR-813 | |
+| US-003 | FR-204, FR-205, FR-206, FR-703, FR-706, FR-733, FR-804 | NFR-007 |
+| US-004 | FR-001 to FR-012, FR-708, FR-725, FR-726, FR-728 to FR-730, FR-732, FR-810, FR-813 | |
 | US-005 | FR-207, FR-224, FR-213, FR-214, FR-706, FR-804 | NFR-011 |
 | US-006 | FR-404, FR-708, FR-804 | NFR-004 |
 | US-007 | FR-503, FR-703 | |
@@ -1972,7 +1964,7 @@ Additional v1 boundaries that follow from the list: no public sharing features o
 | US-023 | FR-409, FR-410, FR-703 | |
 | US-024 | FR-217, FR-218, FR-313, FR-714 | |
 | US-025 | FR-411, FR-703 | |
-| US-026 | FR-001, FR-705, FR-708 | |
+| US-026 | FR-001, FR-705, FR-708, FR-728, FR-731 | |
 | US-027 | FR-007, FR-008, FR-109, FR-708 | |
 | US-028 | FR-213, FR-214, FR-311, FR-501, FR-703 | |
 | US-029 | FR-115, FR-116, FR-314, FR-315, FR-707 | |

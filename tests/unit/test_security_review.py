@@ -124,6 +124,8 @@ def test_it_security_no_third_party_telemetry_in_ui_bundle_or_api() -> None:
         "github.com",
         "supertrends.openstoke.com",
         "www.tradingview.com",  # attribution link only, never fetched
+        "finance.yahoo.com",  # Ticker research link only, never fetched (FR-733)
+        "www.morningstar.com",  # Ticker research link only, never fetched (FR-733)
         "reactrouter.com",  # text of router error messages in the built bundle, never fetched
     }
     pattern = re.compile(r"https?://([A-Za-z0-9.-]+)")

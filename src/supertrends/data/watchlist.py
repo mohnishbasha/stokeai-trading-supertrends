@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -208,13 +208,26 @@ class SeedResult:
 
 
 class SeedGroup(BaseModel):
-    """One group in the seed file."""
+    """One group in the seed file: a display `name` (or the legacy `tradingview_name`)."""
 
     model_config = ConfigDict(extra="forbid")
 
-    tradingview_name: str = Field(max_length=GROUP_NAME_MAX)
-    source: str
+    name: str | None = Field(default=None, max_length=GROUP_NAME_MAX)
+    tradingview_name: str | None = Field(default=None, max_length=GROUP_NAME_MAX)
+    source: str | None = None
     symbols: list[str]
+
+    @model_validator(mode="after")
+    def _has_a_name(self) -> SeedGroup:
+        if not (self.name or self.tradingview_name):
+            msg = "a seed group needs a name (or tradingview_name)"
+            raise ValueError(msg)
+        return self
+
+    @property
+    def display_name(self) -> str:
+        """The group name shown in the UI: `name`, else `tradingview_name`."""
+        return self.name or self.tradingview_name or ""
 
 
 class WatchlistSeed(BaseModel):
@@ -586,7 +599,7 @@ def seed_default_watchlist(
     session.flush()
     for position, (slug, group) in enumerate(document.groups.items()):
         row = WatchlistGroup(
-            watchlist_id=watchlist.id, slug=slug, name=group.tradingview_name, position=position
+            watchlist_id=watchlist.id, slug=slug, name=group.display_name, position=position
         )
         session.add(row)
         session.flush()
@@ -691,7 +704,7 @@ def reseed_empty_watchlist(
         row = existing.get(slug)
         if row is None:
             row = WatchlistGroup(
-                watchlist_id=watchlist.id, slug=slug, name=group.tradingview_name, position=position
+                watchlist_id=watchlist.id, slug=slug, name=group.display_name, position=position
             )
             session.add(row)
             session.flush()
@@ -702,6 +715,145 @@ def reseed_empty_watchlist(
                 )
     result.groups = len(document.groups)
     result.symbols = len(stored)
+    session.flush()
+    return result
+
+
+@dataclass
+class ReconcileResult:
+    """What `reconcile_to_seed` changed, or would change on a dry run (FR-726)."""
+
+    applied: bool
+    groups_removed: list[str] = field(default_factory=list)
+    groups_added: list[str] = field(default_factory=list)
+    groups_kept: list[str] = field(default_factory=list)
+    symbols_added: list[str] = field(default_factory=list)
+    symbols_removed: list[str] = field(default_factory=list)
+    memberships: int = 0
+    unresolved_cleared: list[str] = field(default_factory=list)
+
+
+def _seed_memberships(document: WatchlistSeed, stored: set[str]) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    for slug, group in document.groups.items():
+        pairs.extend((slug, s) for s in dict.fromkeys(group.symbols) if s in stored)
+    return pairs
+
+
+def reconcile_to_seed(
+    session: Session,
+    resolver: SymbolResolver | None = None,
+    seed: WatchlistSeed | None = None,
+    *,
+    apply: bool,
+) -> ReconcileResult:
+    """Bring the default watchlist in line with the seed (`supertrends watchlist reseed`).
+
+    Owner-run only, never called at start (FR-726). With `apply=False` nothing is written and
+    the result is the plan. With `apply=True`: groups not in the seed are deleted, seed groups
+    are created or renamed and reordered, memberships are reset to exactly the seed, missing
+    seed symbols are added (validated like a first seed), items not in the seed are removed,
+    and stale `watchlist_seed_unresolved` rows are cleared. Only watchlist tables change:
+    ticker rows, bars, runs, picks, narratives, and outcomes are kept, so history still renders
+    (pick groups are computed from current memberships at read time).
+    """
+    document = seed or load_seed()
+    watchlist = session.scalars(select(Watchlist).where(Watchlist.is_default.is_(True))).first()
+    valid = [s for s in document.unique_symbols() if SYMBOL_RE.fullmatch(s)]
+    if watchlist is None:
+        result = ReconcileResult(
+            applied=apply, groups_added=list(document.groups), symbols_added=valid
+        )
+        result.memberships = len(_seed_memberships(document, set(valid)))
+        if apply:
+            seed_default_watchlist(session, resolver, document)
+        return result
+    groups = {
+        g.slug: g
+        for g in session.scalars(
+            select(WatchlistGroup).where(WatchlistGroup.watchlist_id == watchlist.id)
+        )
+    }
+    items = set(
+        session.scalars(
+            select(WatchlistItem.symbol).where(WatchlistItem.watchlist_id == watchlist.id)
+        )
+    )
+    wanted = set(valid)
+    rejected_rows = set(
+        session.scalars(
+            select(WatchlistSeedUnresolved.symbol).where(
+                WatchlistSeedUnresolved.watchlist_id == watchlist.id
+            )
+        )
+    )
+    seed_symbols = set(document.unique_symbols())
+    result = ReconcileResult(
+        applied=apply,
+        groups_removed=sorted(set(groups) - set(document.groups)),
+        groups_added=[s for s in document.groups if s not in groups],
+        groups_kept=[s for s in document.groups if s in groups],
+        symbols_added=[s for s in valid if s not in items],
+        symbols_removed=sorted(items - wanted),
+        memberships=len(_seed_memberships(document, wanted)),
+        unresolved_cleared=sorted(rejected_rows - seed_symbols),
+    )
+    if not apply:
+        return result
+    session.execute(
+        delete(WatchlistGroupMember).where(WatchlistGroupMember.watchlist_id == watchlist.id)
+    )
+    for slug in result.groups_removed:
+        session.execute(delete(WatchlistGroup).where(WatchlistGroup.id == groups[slug].id))
+    for symbol in result.symbols_removed:
+        session.execute(
+            delete(WatchlistItem).where(
+                WatchlistItem.watchlist_id == watchlist.id, WatchlistItem.symbol == symbol
+            )
+        )
+    if result.unresolved_cleared:
+        session.execute(
+            delete(WatchlistSeedUnresolved).where(
+                WatchlistSeedUnresolved.watchlist_id == watchlist.id,
+                WatchlistSeedUnresolved.symbol.in_(result.unresolved_cleared),
+            )
+        )
+    session.flush()
+    for symbol in document.benchmarks:
+        bench = _upsert_ticker(session, symbol)
+        bench.is_benchmark = True
+        bench.type = "etf"
+    scratch = SeedResult()
+    for symbol in result.symbols_added:
+        _seed_symbol(session, watchlist.id, symbol, document, resolver, scratch)
+    for symbol in sorted(seed_symbols - wanted - rejected_rows):
+        session.add(
+            WatchlistSeedUnresolved(
+                watchlist_id=watchlist.id,
+                symbol=symbol,
+                resolution="unresolved",
+                reason=INVALID_SYMBOL_FORMAT,
+                detail=document.needs_review.get(
+                    symbol, "symbol does not match the required format"
+                ),
+                created_at=_now(),
+            )
+        )
+    session.flush()
+    rows: dict[str, WatchlistGroup] = {}
+    for position, (slug, group) in enumerate(document.groups.items()):
+        row = groups.get(slug)
+        if row is None:
+            row = WatchlistGroup(watchlist_id=watchlist.id, slug=slug)
+            session.add(row)
+        row.name = group.display_name
+        row.position = position
+        rows[slug] = row
+    session.flush()
+    for slug, symbol in _seed_memberships(document, wanted):
+        session.add(
+            WatchlistGroupMember(group_id=rows[slug].id, watchlist_id=watchlist.id, symbol=symbol)
+        )
     session.flush()
     return result
 

@@ -32,20 +32,64 @@ def _run(*args: str) -> tuple[int, str]:
 def test_unit_cli_watchlist_seed_list_add_remove_round_trip() -> None:
     code, out = _run("seed")
     assert code == 0
-    assert "14 groups and 199 symbols" in out
+    assert "7 groups and 189 symbols" in out
     assert _run("seed")[1].startswith("watchlist already exists")
     code, out = _run("list")
     assert code == 0
-    assert "watchlist default: 199 of 300 tickers" in out
-    assert "CITI: needs_review" in out
+    assert "watchlist default: 189 of 300 tickers" in out
+    assert "mega-cap-ai (Mega-cap & AI): " in out
+    assert "needs_review" not in out
     code, out = _run("list", "--json")
-    assert json.loads(out)["count"] == 199
-    assert _run("add", "zzco", "--group", "fab-7") == (0, "added ZZCO\n")
+    assert json.loads(out)["count"] == 189
+    assert _run("add", "zzco", "--group", "mega-cap-ai") == (0, "added ZZCO\n")
     code, out = _run("add", "zzco")
     assert code == 2
     assert "already" in out
     assert _run("remove", "zzco") == (0, "removed ZZCO\n")
     assert _run("remove", "ZZCO")[0] == 2
+
+
+@pytest.mark.usefixtures("env")
+def test_unit_cli_watchlist_reseed_dry_run_writes_nothing_and_replace_applies(
+    watchlist_engine: Engine,
+) -> None:
+    """TS-WL-955 (FR-726): `reseed` prints the plan only; `reseed --replace` applies it."""
+    from sqlalchemy.orm import Session  # noqa: PLC0415
+
+    assert _run("seed")[0] == 0
+    assert _run("add", "zzco") == (0, "added ZZCO\n")
+    with Session(watchlist_engine) as session:
+        wl.create_group(session, "fab-7", "FAB7")
+        session.commit()
+    code, out = _run("reseed")
+    assert code == 0
+    assert "plan (dry run, nothing written)" in out
+    assert "groups removed (1): fab-7" in out
+    assert "tickers not in the seed that --replace will remove (1): ZZCO" in out
+    assert "owner-added tickers are removed too" in out
+    assert "reseed --replace" in out
+    assert "watchlist default: 190 of 300 tickers" in _run("list")[1]
+    code, out = _run("reseed", "--replace")
+    assert code == 0
+    assert "watchlist reseed applied" in out
+    assert "tickers not in the seed removed (1): ZZCO" in out
+    listed = _run("list")[1]
+    assert "watchlist default: 189 of 300 tickers" in listed
+    assert "fab-7" not in listed
+    code, out = _run("reseed")
+    assert "groups removed (0): none" in out
+    assert "symbols added (0): none" in out
+
+
+@pytest.mark.usefixtures("env")
+def test_unit_cli_watchlist_reseed_before_any_seed_creates_the_list() -> None:
+    """TS-WL-955: on an empty database `reseed --replace` creates the seeded watchlist."""
+    code, out = _run("reseed")
+    assert code == 0
+    assert "groups added (7)" in out
+    assert _run("list")[0] != 0  # the dry run created nothing
+    assert _run("reseed", "--replace")[0] == 0
+    assert "watchlist default: 189 of 300 tickers" in _run("list")[1]
 
 
 @pytest.mark.usefixtures("env")
@@ -65,7 +109,7 @@ def test_unit_cli_serve_seeds_first_start_and_survives_database_errors(
     uvicorn = MagicMock()
     monkeypatch.setitem(__import__("sys").modules, "uvicorn", uvicorn)
     seen = iter(
-        [wl.SeedResult(groups=14, symbols=199), None, OperationalError("x", {}, Exception())]
+        [wl.SeedResult(groups=7, symbols=189), None, OperationalError("x", {}, Exception())]
     )
 
     def fake(_resolver: object) -> wl.SeedResult | None:

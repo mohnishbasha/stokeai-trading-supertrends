@@ -7,6 +7,7 @@ import {
   buildAnalysis,
   buildBacktestDetail,
   buildBacktestList,
+  buildPick,
   buildProblem,
   buildRankings,
   buildRecommendations,
@@ -33,8 +34,8 @@ const routes: Routes = {
   "GET /api/v1/watchlist": {
     body: buildWatchlist({
       count: 1,
-      groups: [{ slug: "semis", name: "Semis", position: 1, symbols: ["NVDA"] }],
-      items: [buildWatchlistItem({ symbol: "NVDA", name: "Nvidia", groups: ["semis"] })],
+      groups: [{ slug: "semis-datacenters", name: "Semis & Datacenters", position: 1, symbols: ["NVDA"] }],
+      items: [buildWatchlistItem({ symbol: "NVDA", name: "Nvidia", groups: ["semis-datacenters"] })],
     }),
   },
   "GET /api/v1/track-record": { body: buildTrackRecord() },
@@ -83,6 +84,28 @@ for (const [theme, id] of [["dark", "TS-A11Y-001"], ["light", "TS-A11Y-002"]] as
       expect(await seriousViolations(page)).toEqual([]);
     });
   }
+}
+
+for (const theme of ["dark", "light"] as const) {
+  test(`TS-UI-927 e2e_a11y_open_disclosures_on_today_and_watchlist_${theme}_theme`, async ({ page }) => {
+    await setTheme(page, theme);
+    const rich = buildPick({
+      ticker: "ORCL",
+      narrative: { text: "ORCL trades above its Supertrend line. ".repeat(8).trim(), source: "template", model: null },
+      levels: { next_target: 236, resistance: [229.5, 236], support: [215.1, 208.7], cloud_34_50: [206.3, 210.8], fib: { "0.618": 220.5 } },
+    });
+    await mockApi(page, { ...routes, "GET /api/v1/recommendations/latest": { body: buildRecommendations({ buys: [rich] }) } });
+    await settle(page, "/");
+    const levels = page.getByRole("button", { name: "All levels for ORCL" });
+    await levels.click();
+    await expect(levels).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("button", { name: "Read more of the ORCL narrative" }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+    await settle(page, "/watchlist");
+    await page.getByRole("button", { name: "Manage lists" }).click();
+    await page.getByRole("button", { name: "Edit lists for NVDA" }).click();
+    expect(await seriousViolations(page)).toEqual([]);
+  });
 }
 
 test("TS-A11Y-004 e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone", async ({ page }) => {

@@ -7,6 +7,7 @@ import { Disclaimer } from "../components/Disclaimer";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { EventRiskFlag } from "../components/EventRisk";
+import { Glyph } from "../components/Glyph";
 import { LevelList } from "../components/LevelList";
 import { NarrativeSource } from "../components/NarrativeSource";
 import { RegimeBadge } from "../components/RegimeBadge";
@@ -21,6 +22,7 @@ import { errorView } from "../lib/api/client";
 import { useRecommendations, useStatus, useTickerAnalysis, useTickerBars } from "../lib/api/hooks";
 import type { AnalysisResponse, BarsResponse, Pick } from "../lib/api/types";
 import { isIsoDate } from "../lib/dates";
+import { researchLinks } from "../lib/research";
 import { humanize } from "../lib/factors";
 import { formatInteger, formatScore } from "../lib/format";
 import { deriveStaleness } from "../lib/staleness";
@@ -61,6 +63,27 @@ function fibLevels(resp: BarsResponse | undefined): Record<string, number> {
     if (typeof ratio === "number" && typeof price === "number") out[String(Math.round(ratio * 1000) / 10)] = price;
   }
   return out;
+}
+
+/** PRD FR-733. Outbound links to third-party research; each opens in a new tab. */
+function ResearchLinks({ symbol }: { symbol: string }) {
+  return (
+    <section aria-label="Research elsewhere" className="card ticker-research">
+      <h2>Research elsewhere</h2>
+      <ul className="ticker-research__links">
+        {researchLinks(symbol).map((link) => (
+          <li key={link.id}>
+            <a href={link.href} target="_blank" rel="noopener noreferrer">
+              <span>{`${link.label}: ${symbol}`}</span>
+              <Glyph shape="external" />{" "}
+              <span className="sr-only">(opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="ticker-research__note">Third-party sites. Super Trends does not control their content or data.</p>
+    </section>
+  );
 }
 
 function Summary({ analysis, pick }: { analysis: AnalysisResponse; pick: Pick | undefined }) {
@@ -174,6 +197,7 @@ function TickerView({ symbol }: { symbol: string }) {
         </div>
         {rail}
       </div>
+      <ResearchLinks symbol={symbol} />
       {query.isSuccess ? <ScoreHistory symbol={symbol} /> : null}
       <Disclaimer payloadDisclaimer={analysis?.disclaimer} />
     </Page>

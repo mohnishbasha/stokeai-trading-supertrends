@@ -29,10 +29,15 @@ const full = buildRecommendations({
 
 const watchlist = buildWatchlist({
   groups: [
-    { slug: "semis", name: "Semis", position: 0, symbols: ["NVDA"] },
-    { slug: "fab-7", name: "Fab 7", position: 1, symbols: ["NVDA", "ORCL"] },
+    { slug: "mega-cap-ai", name: "Mega-cap & AI", position: 0, symbols: ["NVDA", "ORCL"] },
+    { slug: "semis-datacenters", name: "Semis & Datacenters", position: 1, symbols: ["NVDA"] },
+    { slug: "healthcare", name: "Healthcare", position: 2, symbols: [] },
   ],
-  items: [buildWatchlistItem({ symbol: "NVDA", name: "NVIDIA Corp", groups: ["semis", "fab-7"] }), buildWatchlistItem({ symbol: "ORCL", name: "Oracle Corp", groups: ["fab-7"] })],
+  count: 2,
+  items: [
+    buildWatchlistItem({ symbol: "NVDA", name: "NVIDIA Corp", groups: ["mega-cap-ai", "semis-datacenters"] }),
+    buildWatchlistItem({ symbol: "ORCL", name: "Oracle Corp", groups: ["mega-cap-ai"] }),
+  ],
 });
 
 describe("Today screen (S4-T03)", () => {
@@ -123,9 +128,17 @@ describe("Today screen (S4-T03)", () => {
     renderApp("/");
     const nvda = (await screen.findByRole("link", { name: "NVDA" })).closest("article");
     expect(nvda).not.toBeNull();
-    await waitFor(() => expect(within(nvda as HTMLElement).getByText("Semis")).toBeInTheDocument());
-    expect(within(nvda as HTMLElement).getByText("Fab 7")).toBeInTheDocument();
+    await waitFor(() => expect(within(nvda as HTMLElement).getByText("Semis & Datacenters")).toBeInTheDocument());
+    expect(within(nvda as HTMLElement).getByText("Mega-cap & AI")).toBeInTheDocument();
     expect(within(nvda as HTMLElement).getByText("NVIDIA Corp")).toBeInTheDocument();
+  });
+
+  it("TS-UI-920 shows watchlist chips with counts, All pressed, and hides empty lists", async () => {
+    mockApi({ "GET /api/v1/recommendations/latest": full, "GET /api/v1/runs": runs, "GET /api/v1/watchlist": watchlist });
+    renderApp("/");
+    const chips = await screen.findByRole("group", { name: "Filter picks by watchlist" });
+    expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["All (2)", "Mega-cap & AI (2)", "Semis & Datacenters (1)"]);
+    expect(within(chips).getByRole("button", { name: "All (2)" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("TS-UI-011 the group filter re-ranks within a group and leaves the published picks alone", async () => {
@@ -135,20 +148,19 @@ describe("Today screen (S4-T03)", () => {
       "GET /api/v1/watchlist": watchlist,
       "GET /api/v1/rankings": buildRankings({
         items: [
-          buildRankingItem({ rank: 1, ticker: "NVDA", display_score: 77, band: "Buy", picked: "buy", groups: ["semis"] }),
-          buildRankingItem({ rank: 2, ticker: "AMD", display_score: 60, band: "Neutral, leaning up", picked: null, groups: ["semis"] }),
+          buildRankingItem({ rank: 1, ticker: "NVDA", display_score: 77, band: "Buy", picked: "buy", groups: ["semis-datacenters"] }),
+          buildRankingItem({ rank: 2, ticker: "AMD", display_score: 60, band: "Neutral, leaning up", picked: null, groups: ["semis-datacenters"] }),
         ],
       }),
     });
     const { user } = renderApp("/");
-    const select = await screen.findByRole("combobox", { name: "Group" });
-    await user.selectOptions(select, "semis");
-    const view = await screen.findByRole("region", { name: "Group view: Semis" });
+    await user.click(await screen.findByRole("button", { name: "Semis & Datacenters (1)" }));
+    const view = await screen.findByRole("region", { name: "Group view: Semis & Datacenters" });
     expect(view).toHaveTextContent("Showing a group view. Published picks for all tickers are unchanged.");
     expect(within(view).getAllByRole("listitem")).toHaveLength(2);
     expect(within(view).getByText("Published buy")).toBeInTheDocument();
     const paths = calls(fetchMock).map(([, p]) => p);
-    expect(paths.some((p) => p.startsWith("/api/v1/rankings") && p.includes("group=semis") && p.includes("date=2026-11-13"))).toBe(true);
+    expect(paths.some((p) => p.startsWith("/api/v1/rankings") && p.includes("group=semis-datacenters") && p.includes("date=2026-11-13"))).toBe(true);
     await user.click(screen.getByRole("button", { name: "Show published picks" }));
     const buys = await screen.findByRole("region", { name: "Buys" });
     expect(within(buys).getAllByRole("article")).toHaveLength(3);
@@ -160,7 +172,7 @@ describe("Today screen (S4-T03)", () => {
     mockApi({ "GET /api/v1/recommendations/latest": full, "GET /api/v1/runs": runs });
     renderApp("/");
     await screen.findByRole("region", { name: "Buys" });
-    expect(screen.queryByRole("combobox", { name: "Group" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Filter picks by watchlist" })).not.toBeInTheDocument();
   });
 
   it("TS-UI-035 keeps the disclaimer visible with picks", async () => {
