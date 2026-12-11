@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation } from "react-router";
 import { LICENSE_NOTICE, PROJECT_STATEMENT } from "../App";
 import { useDemo } from "../lib/api/demo";
 import { APP_VERSION, COPYRIGHT_OWNER, COPYRIGHT_YEAR, LICENSE_URL, PRIVACY_URL, PRODUCT_NAME, TERMS_URL } from "../lib/appInfo";
+import { GUIDE_LINK_TEXT, GUIDE_NAV_LABEL, GUIDE_PATH } from "../lib/trades";
 import { nextTheme, prefersLightScheme, resolveTheme, themeToggleLabel } from "../lib/theme";
 import { useUiStore } from "../store/ui";
 import { DemoBanner } from "./DemoBanner";
@@ -12,14 +13,17 @@ import { Toasts } from "./Toast";
 import { Glyph } from "./Glyph";
 import { Logo } from "./Logo";
 
-const NAV_ITEMS: ReadonlyArray<{ to: string; label: string }> = [
+type NavItem = { to: string; label: string; ariaLabel?: string };
+const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "Today" },
   { to: "/watchlist", label: "Watchlist" },
   { to: "/track-record", label: "Track record" },
+  { to: "/trades", label: "Trades" },
   { to: "/runs", label: "Runs" },
+  { to: GUIDE_PATH, label: "Guide", ariaLabel: GUIDE_NAV_LABEL },
   { to: "/settings", label: "Settings" },
 ];
-const DEMO_NAV_ITEM = { to: "/demo", label: "Demo" } as const;
+const DEMO_NAV_ITEM: NavItem = { to: "/demo", label: "Demo" };
 
 /** Applies the chosen theme to <html data-theme>, following the OS when "system". */
 function useApplyTheme(): void {
@@ -64,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useApplyTheme();
   useRouteFocus();
   const { isDemo } = useDemo();
-  const navItems = isDemo ? [...NAV_ITEMS, DEMO_NAV_ITEM] : NAV_ITEMS;
+  const navItems: readonly NavItem[] = isDemo ? [...NAV_ITEMS, DEMO_NAV_ITEM] : NAV_ITEMS;
   return (
     <div className="shell">
       <a className="skip-link" href="#main">
@@ -78,7 +82,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav aria-label="Primary" className="shell__nav">
           {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === "/"} className="shell__navlink">
+            <NavLink key={item.to} to={item.to} end={item.to === "/"} className="shell__navlink" aria-label={item.ariaLabel}>
               {item.label}
             </NavLink>
           ))}
@@ -101,6 +105,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             ·
           </span>
           <a href={PRIVACY_URL}>Privacy Policy</a>
+          <span className="shell__sep" aria-hidden="true">
+            ·
+          </span>
+          <Link to={GUIDE_PATH}>{GUIDE_LINK_TEXT}</Link>
         </nav>
         <p>
           © {COPYRIGHT_YEAR} {COPYRIGHT_OWNER}. All rights reserved.

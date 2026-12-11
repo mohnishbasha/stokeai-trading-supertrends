@@ -230,7 +230,8 @@ deductions applied.
 
 The invalidation level is the price at which the view is wrong, by a stated rule: for a buy, a daily
 close below the Supertrend line; for a sell, a daily close above it. It is not a stop-loss order and
-Super Trends does not size positions. Support, resistance, the Fibonacci levels, the 34/50 cloud
+picks carry no position size. If the owner turns on paper trading, the paper rules use this level
+for the exit and the catastrophic stop (see "Paper trades" below). Support, resistance, the Fibonacci levels, the 34/50 cloud
 edges, and the next target are shown on the ticker page as context. The narrative never names a
 target other than the next level in the evidence.
 
@@ -281,7 +282,19 @@ the same window.
 A hit rate near 50 percent with a small positive mean excess is an ordinary result. The page is
 honest on purpose: it shows the misses and the worst pick too.
 
+## Paper trades (opt-in)
+
+Paper trading is off by default. When the owner turns it on, each published pick becomes a
+simulated paper trade on an Alpaca paper account: no real money is involved, and past paper results
+do not predict future results. The Trades screen lists every paper trade with its status, entry,
+stop, exit reason, and profit and loss, plus statistics with their sample size. It is read only:
+nothing in the UI places or closes an order, and the Alpaca keys are set on the server, never in
+the browser. The rules (sizing, stops, exits, caps, and the drawdown breaker) are in
+[How risk and paper trades work](RISK_AND_TRADING.md), also in the app under Guide.
+
 ## Where to go next
+
+- [How risk and paper trades work](RISK_AND_TRADING.md) before turning on paper trading.
 
 - `docs/RUNBOOK.md` when an alert fires.
 - `docs/DEPLOYMENT.md` to run it yourself.

@@ -60,6 +60,22 @@ class Settings(BaseSettings):
     fixture_seed: int = 20261114
     fixture_end_date: str = ""
     fixture_permissive: bool = False
+    # Opt-in Alpaca paper trading (ADR-136). Off by default; orders go only to the paper host.
+    trading_enabled: bool = False
+    alpaca_trading_key_id: SecretStr = SecretStr("")
+    alpaca_trading_secret_key: SecretStr = SecretStr("")
+    # Paper account rules (Helm `trading.*`). Internal settings of the paper account, never advice.
+    trading_sizing: Literal["risk", "notional"] = "risk"
+    trading_risk_per_trade_pct: float = Field(default=0.5, gt=0, le=5)
+    trading_max_position_pct: float = Field(default=10.0, gt=0, le=100)
+    trading_notional_per_pick_usd: float = Field(default=1000.0, gt=0, le=100_000)
+    trading_catastrophic_stop_atr: float = Field(default=1.0, ge=0, le=10)
+    trading_max_gap_atr: float = Field(default=1.5, gt=0, le=10)
+    trading_max_hold_sessions: int = Field(default=5, ge=1, le=20)
+    trading_max_open_positions: int = Field(default=10, ge=1, le=100)
+    trading_max_daily_new_positions: int = Field(default=3, ge=0, le=50)
+    trading_max_drawdown_pct: float = Field(default=15.0, gt=0, le=100)
+    trading_allow_short: bool = False
 
     @field_validator("allowed_hosts", mode="before")
     @classmethod
@@ -78,6 +94,14 @@ class Settings(BaseSettings):
             msg = "SUPERTRENDS_DEMO requires SUPERTRENDS_MARKET_PROVIDER=fixture"
             raise ValueError(msg)
         return self
+
+    @property
+    def trading_key_configured(self) -> bool:
+        """True when both halves of the Alpaca paper trading key pair are set (ADR-136)."""
+        return bool(
+            self.alpaca_trading_key_id.get_secret_value().strip()
+            and self.alpaca_trading_secret_key.get_secret_value().strip()
+        )
 
     @property
     def effective_log_level(self) -> str:

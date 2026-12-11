@@ -5,6 +5,9 @@
 Super Trends MCP tools, plus one `/supertrends` slash command. It talks to the Super Trends HTTP API.
 
 > Informational market analysis only. Super Trends places no trades and gives no personalized advice.
+>
+> The MCP tools are read only, so an agent never trades. The owner's opt-in paper trading on an Alpaca paper account (off by default, ADR-136) runs on the server only, never through these tools.
+>
 > Every pick or score the extension shows ends with the disclaimer returned by the API.
 
 ## Install

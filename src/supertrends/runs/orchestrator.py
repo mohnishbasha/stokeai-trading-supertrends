@@ -70,6 +70,7 @@ from supertrends.scoring.weights import NoScorableFactorsError
 from supertrends.selection import Exclusion, PriorPicks, select
 from supertrends.selection.ranking import Selection
 from supertrends.trackrecord.outcomes import refresh_outcomes
+from supertrends.trading.service import PaperTrader
 from supertrends.version import get_commit, get_version
 
 __all__ = [
@@ -123,6 +124,7 @@ class RunDeps:
     registry: FactorRegistry = field(default_factory=default_registry)
     queued_timeout_seconds: int = 600
     now: datetime | None = None
+    paper_trader: PaperTrader | None = None
 
 
 @dataclass(frozen=True)
@@ -446,6 +448,7 @@ def drive_run(  # noqa: PLR0913 - keyword-only run identity and callback
         _fail(engine, work, deps, ErrorCode.INTERNAL, detail)
         raise
     _measure_outcomes(engine, deps)
+    _paper_trade(engine, deps, run_id, trade_date)
     _retention(engine)
     if progress is not None:
         progress(run_id, RunState.PUBLISHED)
@@ -458,6 +461,16 @@ def _measure_outcomes(engine: Engine, deps: RunDeps) -> None:
         refresh_outcomes(engine, now=deps.now)
     except Exception:
         log.exception("outcome tracking failed; the next run retries")
+
+
+def _paper_trade(engine: Engine, deps: RunDeps, run_id: str, trade_date: date) -> None:
+    """Opt-in paper orders from the published picks (ADR-136). Never fails the run."""
+    if deps.paper_trader is None:
+        return
+    try:
+        deps.paper_trader.on_published(engine, run_id, trade_date)
+    except Exception:
+        log.exception("paper trading failed; the run stays published")
 
 
 def _retention(engine: Engine) -> None:

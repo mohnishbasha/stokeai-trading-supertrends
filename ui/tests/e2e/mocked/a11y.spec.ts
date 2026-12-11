@@ -15,6 +15,9 @@ import {
   buildRunDetail,
   buildRunList,
   buildTrackRecord,
+  buildTradeList,
+  buildTradeSummary,
+  buildTradingStatus,
   buildWatchlist,
   buildWatchlistItem,
   FIXTURE_DATE,
@@ -43,6 +46,16 @@ const routes: Routes = {
   "GET /api/v1/backtests/01BACKTEST0000000000000001": { body: buildBacktestDetail() },
   "GET /api/v1/runs": { body: buildRunList([buildRun()]) },
   "GET /api/v1/runs/run-1": { body: buildRunDetail() },
+  "GET /api/v1/trades": { body: buildTradeList() },
+  "GET /api/v1/trades/summary": { body: buildTradeSummary() },
+  "GET /api/v1/trading/status": {
+    body: buildTradingStatus({
+      gate: "on",
+      enabled: true,
+      key_configured: true,
+      breaker: { tripped: true, peak_equity: 100000, equity: 84000, drawdown_pct: 16, limit_pct: 15 },
+    }),
+  },
 };
 
 const PATHS: Record<string, string> = {
@@ -51,6 +64,8 @@ const PATHS: Record<string, string> = {
   watchlist: "/watchlist",
   "track-record": "/track-record",
   runs: "/runs",
+  trades: "/trades",
+  guide: "/guide/risk-and-trades",
   settings: "/settings",
   date: `/date/${FIXTURE_DATE}`,
 };

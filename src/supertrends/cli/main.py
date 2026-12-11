@@ -21,7 +21,7 @@ import typer
 import yaml
 from sqlalchemy.orm import Session
 
-from supertrends.cli import reads, remote
+from supertrends.cli import reads, remote, trades
 from supertrends.cli.client import Mode
 from supertrends.errors import ConfigError
 from supertrends.scoring.config import config_hash, json_schema, load_scoring_config
@@ -35,7 +35,9 @@ if TYPE_CHECKING:
 
     from supertrends.runs.dates import TradeDateError
     from supertrends.runs.orchestrator import RunDeps, RunOutcome
+    from supertrends.scoring.config import ScoringConfig
     from supertrends.settings import Settings
+    from supertrends.trading.service import PaperTrader
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
 # Touched by `supertrends worker` before each poll (ADR-075); the Compose worker healthcheck
@@ -57,6 +59,7 @@ app.add_typer(run_app, name="run")
 demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEMO=1).")
 app.add_typer(demo_app, name="demo")
 reads.register(app)
+trades.register(app)
 
 
 class HealthExit(IntEnum):
@@ -715,6 +718,7 @@ def run_daily(  # noqa: PLR0915 (inline pipeline wiring)
         config=cfg,
         narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
+        paper_trader=_paper_trader(settings, cfg),
     )
 
     def progress(run_id: str, state: RunState) -> None:
@@ -892,6 +896,7 @@ def _worker_deps(settings: "Settings") -> "RunDeps":
         config=cfg,
         narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
+        paper_trader=_paper_trader(settings, cfg),
     )
 
 
@@ -1069,3 +1074,12 @@ def demo_seed(
 def main() -> None:
     """Console script entry point."""
     app()
+
+
+def _paper_trader(settings: "Settings", cfg: "ScoringConfig") -> "PaperTrader":
+    """The opt-in paper trader (ADR-136). Off unless SUPERTRENDS_TRADING_ENABLED and a key pair."""
+    from supertrends.trading.service import build_paper_trader  # noqa: PLC0415
+
+    return build_paper_trader(
+        settings, st_atr_length=cfg.supertrend.atr_length, st_factor=cfg.supertrend.factor
+    )

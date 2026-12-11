@@ -1394,6 +1394,12 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-925 | `unit_ui_watchlist_not_ranked_today_collapsed` | Excluded tickers sit in a collapsed "Not ranked today (N)" disclosure that lists each with its reason when opened | FR-732, D§C-33 | Automated: ui/src/routes/Watchlist.test.tsx; e2e TS-UI-021 |
 | TS-UI-926 | `unit_ui_ticker_research_links` | `researchLinks` builds the Yahoo Finance and Morningstar URLs with the symbol trimmed, uppercased and URL-encoded; the Ticker screen renders them in "Research elsewhere" with `target="_blank"`, `rel="noopener noreferrer"`, names ending "(opens in a new tab)", the third-party note, and no iframe | FR-733, D§9.2 | Automated: ui/src/lib/research.test.ts, ui/src/routes/Ticker.test.tsx |
 | TS-UI-927 | `e2e_a11y_open_disclosures_on_today_and_watchlist_{light,dark}_theme` | axe finds no violation on Today with "All levels" and "Read more" open, and on the Watchlist with "Manage lists" and "Edit lists for T" open, in both themes | FR-727, FR-730, NFR a11y | Automated: ui/tests/e2e/mocked/a11y.spec.ts |
+| TS-UI-930 | `unit_ui_trades_page_loading_empty_error_populated_states` | Trades page: status banner (off, key missing, on, breaker tripped), stats with n and small-sample note, captioned trades table, Skeleton while loading, empty state explaining the opt-in, ErrorState with retry, disclaimer and paper notice; `ui/src/routes/Trades.test.tsx` | FR-1520, D§C-60 | Automated |
+| TS-UI-931 | `unit_ui_risk_guide_route_renders_the_guide_and_keeps_the_disclaimer` | `/guide/risk-and-trades` renders the in-app risk and paper-trade guide (same numbers as `docs/RISK_AND_TRADING.md`), headings in order, the disclaimer; `ui/src/routes/Guide.test.tsx` | FR-1521, D§C-61 | Automated |
+| TS-UI-932 | `unit_ui_header_nav_has_trades_then_guide_with_matching_accessible_name` | Header nav lists Trades then Guide; the Guide link shows "Guide" and its accessible name starts with the visible text (WCAG 2.5.3); active state; `ui/src/components/AppShell.test.tsx` | FR-1520, FR-1521, D§C-13 | Automated |
+| TS-UI-933 | `unit_ui_lib_trades_formats_status_reason_and_pnl` | Status, skip and exit reason labels, signed P&L through `lib/format.ts`; `ui/src/lib/trades.test.ts` | FR-1520 | Automated |
+| TS-UI-934 | `unit_ui_settings_token_naming_and_alpaca_section_without_key_inputs` | Settings names the Super Trends API token plainly, and the Alpaca section shows the gate status and how to opt in, with no input for a brokerage key; `ui/src/routes/Settings.test.tsx` | FR-1502, FR-1521, D§C-62 | Automated |
+| TS-UI-935 | `e2e_ui_trades_guide_and_settings_alpaca_in_the_mocked_browser` | Mocked Playwright: Trades page populated and empty, Guide nav entry after Trades marks active, Settings Alpaca section has no key inputs; `ui/tests/e2e/mocked/trades.spec.ts`; axe on `/trades` and `/guide/risk-and-trades` in `a11y.spec.ts` | FR-1520, FR-1521, NFR-011 | Automated |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -1911,7 +1917,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 
 | ID | Scenario name | Description | Spec ref | Status |
 |---|---|---|---|---|
-| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | Playwright mocked project, `ui/tests/e2e/mocked/a11y.spec.ts`; @axe-core/playwright, wcag2a/2aa/21a/21aa/22aa tags, one test per route, zero serious or critical (real layout, so color-contrast is checked) | NFR-011, S4 checklist | Automated |
+| TS-A11Y-001 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_dark_theme` | Playwright mocked project, `ui/tests/e2e/mocked/a11y.spec.ts`; @axe-core/playwright, wcag2a/2aa/21a/21aa/22aa tags, one test per route (including `/trades` and `/guide/risk-and-trades`), zero serious or critical (real layout, so color-contrast is checked) | NFR-011, S4 checklist | Automated |
 | TS-A11Y-002 | `e2e_a11y_axe_zero_serious_or_critical_on_every_route_light_theme` | Same spec with `supertrends.ui` theme set to light; asserts `data-theme="light"` | NFR-011 | Automated |
 | TS-A11Y-003 | `unit_a11y_contrast_tokens_meet_wcag_2_2_aa_in_both_themes` | Computed contrast on token pairs (WCAG relative luminance in `ui/src/lib/contrast.ts`, pairs from DESIGN 2.1, 2.2 and 2.5, with a negative control); `ui/src/styles/tokens.test.ts`. jsdom does not lay out or paint, so axe in vitest cannot compute contrast; the token pairs are checked here and rendered contrast is left to the Playwright axe runs (TS-A11Y-001, TS-A11Y-002) | NFR-011, S4-T01 | Automated |
 | TS-A11Y-004 | `e2e_a11y_buy_sell_distinguished_by_label_icon_or_shape_not_color_alone` | DOM check: buy and sell badges carry different words and different glyph geometry; page stays legible under `filter: grayscale(1)` | NFR-011 | Automated |
@@ -1928,7 +1934,60 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-A11Y-013 | `e2e_a11y_screen_reader_pass_on_today_and_ticker_screens` | VoiceOver or NVDA reading order and labels | NFR-011 | Skipped: automated tools cannot judge reading quality; manual: section 12 screen reader step on Today and Ticker, record the result in the release PR; manual result: 2026-12-02 the agent checked the Chromium accessibility tree that screen readers read (headings, landmarks, names of the dial, factor links and the scrollable factor region) on Today and Ticker; the human listening pass is pending owner (owner checklist #44) |
 | TS-A11Y-014 | `unit_a11y_base_components_axe_zero_serious_or_critical_in_both_themes` | axe-core on every base component state with `data-theme` dark and light; zero serious or critical violations. The color-contrast rule is disabled in jsdom (see TS-A11Y-003); `ui/src/components/a11y.test.tsx` | NFR-011, S4-T01 | Automated |
 
-### 10.19 Scenario count summary
+### 10.19 Paper trading, opt-in (TS-TRD)
+
+Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goes to an in-process fake; no test reaches a real Alpaca host.
+
+| ID | Scenario name | Description | Spec ref | Status |
+|---|---|---|---|---|
+| TS-TRD-001 | `unit_trading_base_url_is_the_paper_host_constant` | The only base URL is `https://paper-api.alpaca.markets`; no setting or env var changes it | FR-1501, ADR-136 | Automated: tests/unit/trading/test_trading_alpaca.py |
+| TS-TRD-002 | `unit_trading_non_paper_host_is_refused_before_any_request` | A live, plain-http, look-alike or other host is refused by the host assertion and by the request hook before anything is sent; redirects are never followed | FR-1501, ADR-136 | Automated: tests/unit/trading/test_trading_alpaca.py |
+| TS-TRD-003 | `unit_trading_client_sends_key_headers_and_records_calls_without_secrets` | Auth goes only in the APCA headers; recorded calls and logs never hold the key | FR-1502, ADR-136 | Automated: tests/unit/trading/test_trading_alpaca.py |
+| TS-TRD-004 | `unit_trading_order_body_is_an_oto_limit_with_a_stop_leg` | Entry body: GTC limit, `order_class: oto`, `stop_loss.stop_price`, whole shares, `client_order_id` set | FR-1506, FR-1507 | Automated: tests/unit/trading/test_trading_alpaca.py |
+| TS-TRD-005 | `unit_trading_post_is_never_retried_but_get_is` | A 503 on POST is returned once (the lookup by client order id handles recovery); GET retries | FR-1505 | Automated: tests/unit/trading/test_trading_alpaca.py |
+| TS-TRD-006 | `unit_trading_lookup_by_client_order_id_returns_none_on_404` | An unknown client order id is `None`, not an error | FR-1505 | Automated: tests/unit/trading/test_trading_alpaca.py |
+| TS-TRD-010 | `unit_trading_rules_defaults_match_settings` | The rule defaults are the Settings defaults (one source of numbers) | FR-1508, FR-1509 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-011 | `unit_trading_catastrophic_stop_sits_below_invalidation_by_atr` | Stop = invalidation minus 1.0 x ATR14 for a long (plus for a short), at least $0.01 from the base | FR-1507 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-012 | `unit_trading_gap_guard_limit_is_close_plus_max_gap_atr` | Entry limit = signal close plus 1.5 x ATR14 (minus for a short) | FR-1506 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-013 | `unit_trading_risk_sizing_and_position_cap` | Shares = floor(0.5% x equity / (entry - stop)), capped at 10% of equity; `sizing: notional` buys floor(notional / entry), still capped | FR-1508 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-014 | `unit_trading_invalidation_uses_the_daily_close_and_direction` | A daily close below the Supertrend line, or a flip to -1, invalidates a long; an intraday wick does not | FR-1511 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-015 | `unit_trading_drawdown_and_pnl` | Drawdown from peak in percent; P&L signed by side | FR-1513, FR-1518 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-016 | `unit_trading_stats_carry_sample_size_and_small_sample_flag` | Win rate, averages, expectancy and max drawdown carry n; `small_sample` when n < 20 | FR-1518 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-017 | `unit_trading_package_never_imports_narrative_or_llm_code` | AST scan: no module in `supertrends.trading` imports narrative or LLM code; orders come only from published picks | FR-1503, ADR-136 | Automated: tests/unit/trading/test_trading_rules.py |
+| TS-TRD-020 | `unit_trading_disabled_is_a_no_op` | Trading off sends nothing and writes nothing, even with a key pair set | FR-1500 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-021 | `unit_trading_enabled_without_key_records_key_missing` | Enabled without the separate paper key pair: no client, no request, one account-level `key_missing` event | FR-1500, FR-1502 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-022 | `unit_trading_entry_is_risk_sized_oto_limit` | A buy pick becomes a risk-sized GTC OTO limit with the catastrophic stop leg | FR-1503, FR-1506 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-023 | `unit_trading_rerun_is_idempotent` | Deterministic `st-{date}-{symbol}-{side}-{role}` id within 128 chars; a second pass sends no second entry; a `pending` row after a crash resolves by lookup, no re-POST | FR-1505 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-024 | `unit_trading_sell_pick_not_held_is_skipped` | Shorting off by default: a sell on a ticker not held is recorded `skipped`; with `allow_short` the stop sits above invalidation | FR-1510 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-025 | `unit_trading_caps_and_no_pyramiding` | At most 3 new positions a day, max open positions, no add to a held ticker | FR-1509 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-026 | `unit_trading_drawdown_breaker_blocks_entries_until_reset` | Equity 16% below its peak trips the breaker; no new entries until the owner reset | FR-1513 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-027 | `unit_trading_unfilled_entry_is_cancelled_next_run` | An entry not filled by the next run (the open gapped past the limit) is cancelled | FR-1506 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-028 | `unit_trading_sync_is_read_only_when_disabled` | Kill switch: sync reads but sends no cancel or order while disabled | FR-1514, FR-1515 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-029 | `unit_trading_fill_sets_stop_leg_exit_due_and_unrealized` | A fill records the stop leg id, the time-exit session and unrealized P&L | FR-1512, FR-1515 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-030 | `unit_trading_stop_fill_closes_with_reason_stop` | The stop leg filling closes the trade with `exit_reason` stop | FR-1507 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-031 | `unit_trading_daily_close_below_line_exits_invalidated` | A daily close below the line exits at the next open (`invalidated`) | FR-1511 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-032 | `unit_trading_sell_pick_on_held_long_exits_sell_signal` | A sell pick on a held long closes it (`sell_signal`) | FR-1510, FR-403 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-033 | `unit_trading_time_exit_and_exit_fill_realizes_pnl` | At `max_hold_sessions` the run exits (`time`) even if the ticker is still a buy; the exit fill realizes P&L | FR-1512 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-034 | `unit_trading_close_all_only_touches_own_orders` | `close --all` exits only app-opened positions (`manual`), even while disabled | FR-1514 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-035 | `unit_trading_api_failure_never_raises` | An Alpaca outage becomes an `error` event; the run is not failed | FR-1504 | Automated: tests/unit/trading/test_trading_service.py |
+| TS-TRD-040 | `unit_trades_api_lists_with_filters_and_disclaimer` | `GET /api/v1/trades` filters by run date, status and symbol; disclaimer and paper notice on the payload | FR-1517 | Automated: tests/unit/trading/test_trading_api.py |
+| TS-TRD-041 | `unit_trades_api_rejects_unknown_and_bad_query` | Unknown query parameters, a bad status or a bad symbol: 422 | FR-1517 | Automated: tests/unit/trading/test_trading_api.py |
+| TS-TRD-042 | `unit_trades_api_has_no_write_route` | The route table has only GET and HEAD on the trading paths; POST and DELETE are 404 or 405; no endpoint accepts a key | FR-1502, FR-1517 | Automated: tests/unit/trading/test_trading_api.py |
+| TS-TRD-043 | `unit_trades_summary_stats_exits_and_track_record` | Summary: realized and unrealized P&L, win rate, expectancy, n, small sample, exits by reason, track-record comparison | FR-1518 | Automated: tests/unit/trading/test_trading_api.py |
+| TS-TRD-044 | `unit_trading_status_gate_rules_breaker_never_leaks_key` | Status reports `off`, `key_missing` or `on`, the rules and the breaker; the key never appears | FR-1502, FR-1517 | Automated: tests/unit/trading/test_trading_api.py |
+| TS-TRD-045 | `unit_trading_run_hook_never_fails_the_run` | The post-publish hook swallows any trading failure | FR-1504 | Automated: tests/unit/trading/test_trading_api.py |
+| TS-TRD-050 | `unit_trades_cli_list_and_status` | `trades list` prints trades with the paper notice and disclaimer; `trades status` the gate | FR-1519 | Automated: tests/unit/trading/test_trading_cli.py |
+| TS-TRD-051 | `unit_trades_cli_owner_actions_need_yes` | `close` and `reset-breaker` refuse without `--yes`; `close` needs `--all` | FR-1514, FR-1519 | Automated: tests/unit/trading/test_trading_cli.py |
+| TS-TRD-052 | `unit_trades_cli_close_all_and_reset` | `close --all --yes` exits held trades; `reset-breaker --yes` records the reset | FR-1513, FR-1514 | Automated: tests/unit/trading/test_trading_cli.py |
+| TS-TRD-053 | `unit_trades_cli_sync_without_key_exits_3` | `sync` and `close` without a key pair exit 3 and make no request | FR-1519 | Automated: tests/unit/trading/test_trading_cli.py |
+| TS-TRD-060 | `unit_trading_risk_guide_numbers_match_config_and_settings` | `docs/RISK_AND_TRADING.md` numbers match `config/scoring.yaml`, the confidence code and the Settings defaults; it states off by default, the paper host and the approved choices | FR-1521 | Automated: tests/unit/trading/test_risk_guide_doc.py |
+| TS-TRD-070 | `unit_chart_trading_off_by_default_in_every_profile` | No chart profile turns paper trading on, and no pod loads a trading Secret | FR-1500, A§9 | Automated: tests/unit/test_chart_trading.py |
+| TS-TRD-071 | `unit_chart_staging_layers_keep_trading_off` | The stoke profile plus the spark layers stay disabled | FR-1500 | Automated: tests/unit/test_chart_trading.py |
+| TS-TRD-072 | `unit_chart_trading_enabled_wires_rules_and_secret_into_every_app_pod` | When enabled, every app pod gets the gate, the rules and the paper key Secret via `envFrom` | FR-1502 | Automated: tests/unit/test_chart_trading.py |
+| TS-TRD-073 | `unit_chart_trading_values_are_validated` | The values schema refuses bad rules, a base URL, an inline key and a bad Secret name | FR-1501, FR-1502 | Automated: tests/unit/test_chart_trading.py |
+| TS-TRD-080 | `it_trading_migration_0004_creates_tables_and_append_only_trigger` | Migration 0004 on real Postgres: unique client order id and (trade date, symbol, side), status and exit-reason checks, append-only `paper_order_events`, clean downgrade to 0003 | FR-1505, FR-1516 | Automated: tests/integration/test_paper_trading_schema.py |
+
+### 10.20 Scenario count summary
 
 | Area | Prefix | Scenarios |
 |---|---|---|
@@ -1943,13 +2002,14 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
 | API | TS-API | 85 |
-| UI | TS-UI | 49 |
+| UI | TS-UI | 55 |
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
 | Deployment and packaging | TS-DEP | 184 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
+| Paper trading | TS-TRD | 46 |
 | Documentation | TS-DOC | 3 |
 
 As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.

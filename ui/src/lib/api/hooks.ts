@@ -12,6 +12,7 @@ export type BarsParams = Query<"/api/v1/tickers/{symbol}/bars">;
 export type HistoryParams = Query<"/api/v1/tickers/{symbol}/history">;
 export type RunsParams = Query<"/api/v1/runs">;
 export type TrackRecordParams = Query<"/api/v1/track-record">;
+export type TradesParams = Query<"/api/v1/trades">;
 
 export const queryKeys = {
   latest: ["recommendations", "latest"] as const,
@@ -28,6 +29,9 @@ export const queryKeys = {
   trackRecord: (params: TrackRecordParams) => ["track-record", params] as const,
   backtests: ["backtests", "list"] as const,
   backtest: (id: string) => ["backtests", "detail", id] as const,
+  trades: (params: TradesParams) => ["trades", "list", params] as const,
+  tradesSummary: ["trades", "summary"] as const,
+  tradingStatus: ["trading", "status"] as const,
 };
 
 const keep = { placeholderData: keepPreviousData } as const;
@@ -180,4 +184,21 @@ export function useSetItemGroups() {
   return useWatchlistMutation(({ symbol, groups }: { symbol: string; groups: string[] }) =>
     unwrap(api.PUT("/api/v1/watchlist/items/{symbol}/groups", { params: { path: { symbol } }, body: { groups } })),
   );
+}
+
+/** Simulated paper trades (ADR-136). Read only; the UI never places an order or sees a key. */
+export function useTrades(params: TradesParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.trades(params),
+    queryFn: () => unwrap(api.GET("/api/v1/trades", { params: { query: params } })),
+    ...keep,
+  });
+}
+
+export function useTradesSummary() {
+  return useQuery({ queryKey: queryKeys.tradesSummary, queryFn: () => unwrap(api.GET("/api/v1/trades/summary")) });
+}
+
+export function useTradingStatus() {
+  return useQuery({ queryKey: queryKeys.tradingStatus, queryFn: () => unwrap(api.GET("/api/v1/trading/status")) });
 }

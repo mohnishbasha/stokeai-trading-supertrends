@@ -250,7 +250,7 @@ def test_contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surface
     assert len(pick_tools) >= 3
     for tool in pick_tools:
         assert tool["outputSchema"]["properties"]["disclaimer"]["const"] == DISCLAIMER
-    for route in ("Today", "Ticker", "Watchlist", "TrackRecord", "Runs", "Settings"):
+    for route in ("Today", "Ticker", "Watchlist", "TrackRecord", "Runs", "Settings", "Trades"):
         assert "<Disclaimer" in text_of(f"ui/src/routes/{route}.tsx"), route
 
 
@@ -315,18 +315,24 @@ def test_unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_
     """TS-SEC-014: no table or column in the schema holds holdings, account, or risk fields."""
     from supertrends.data import models  # noqa: PLC0415
 
-    columns = [
-        f"{table.name}.{col.name}"
-        for table in models.Base.metadata.sorted_tables
-        for col in table.columns
-    ]
+    # ADR-136: the opt-in paper-trading tables record simulated paper orders on Alpaca's paper
+    # host only. They hold no holdings, account size, or risk tolerance of the user, so they are
+    # the one scoped exception; every other table stays checked.
+    paper = set(models.PAPER_TRADING_TABLES)
+    assert paper == {"paper_orders", "paper_order_events"}
+    tables = [t for t in models.Base.metadata.sorted_tables if t.name not in paper]
+    columns = [f"{table.name}.{col.name}" for table in tables for col in table.columns]
     assert len(columns) > 50
     assert [c for c in columns if _FORBIDDEN_FIELDS.search(c.split(".")[1])] == []
     assert [
         t.name
-        for t in models.Base.metadata.sorted_tables
+        for t in tables
         if re.search(r"holding|account|portfolio|position|order|broker", t.name)
     ] == []
+    paper_columns = {
+        c.name for t in models.Base.metadata.sorted_tables if t.name in paper for c in t.columns
+    }
+    assert not [c for c in paper_columns if re.search(r"key|secret|token|account", c)]
 
 
 # ---- TS-SEC-015: history scan ---------------------------------------------------------------
