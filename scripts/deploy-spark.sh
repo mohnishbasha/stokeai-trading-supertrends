@@ -170,8 +170,12 @@ smoke() {
     curl -fsS -o /dev/null "http://127.0.0.1:${LOCAL_PORT}/healthz" && break
     sleep 1
   done
+  # /healthz reports the version that was installed: the release, or VERSION at REF. The
+  # checkout's own VERSION is x.y.z-dev after a release, so it is never the right answer.
+  local expected="${CHART_VERSION}"
+  [ -n "${expected}" ] || expected="$(git show "${REF}:VERSION" | tr -d '[:space:]')"
   SMOKE_BASE_URL="http://127.0.0.1:${LOCAL_PORT}" SUPERTRENDS_API_TOKEN="${token}" \
-    uv run pytest tests/smoke -q -p no:cacheprovider
+    SMOKE_EXPECTED_VERSION="${expected}" uv run pytest tests/smoke -q -p no:cacheprovider
 }
 
 step "resolve chart and image" resolve

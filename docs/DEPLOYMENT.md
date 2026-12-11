@@ -259,6 +259,7 @@ This is the pattern the other single-node apps on the clusters use (for example 
 Until the GitOps path is unblocked, production is installed the same way as Spark staging, but only from the signed release:
 
 ```bash
+make stokeai-deploy-spark CHART_VERSION=1.0.0   # first, the same signed release on staging; owner, cluster only; ci: tests/unit/test_deploy_spark.py
 make stokeai-deploy-prod CHART_VERSION=1.0.0 CONFIRM_PRODUCTION=supertrends   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
 make stokeai-deploy-prod-routes CONFIRM_PRODUCTION=supertrends   # owner, cluster only; ci: tests/unit/test_deploy_spark_routes.py
 ```
