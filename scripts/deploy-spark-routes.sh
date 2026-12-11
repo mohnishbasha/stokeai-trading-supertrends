@@ -5,7 +5,8 @@
 # `make stokeai-deploy-routes`: publish the Spark staging install on the Stoke Gateway
 # (TS-DEP-969, docs/DEPLOYMENT.md section 6). Owner, cluster only. It applies:
 #   - an HTTPRoute on GATEWAY for ROUTE_HOST, backed by svc/RELEASE:8080
-#   - a NetworkPolicy that lets the Envoy proxy namespace reach the API on 8080
+#   - a NetworkPolicy that lets the Envoy proxy namespace reach the API on 8080, on the home
+#     node and (through the ClusterMesh) on every mirror bundle
 # then waits for the route to be accepted and checks /healthz and /api/v1/status on the host.
 #
 # The tailnet entry point spreads *.openstoke.com across the stoke-gw Gateways on every bundle
@@ -19,7 +20,8 @@
 #
 # Inputs (environment):
 #   KUBE_CONTEXT       default stoke-bundle1-1
-#   NAMESPACE          default supertrends-stage; refuses supertrends (production)
+#   NAMESPACE          default supertrends-stage; supertrends (production) needs
+#                      CONFIRM_PRODUCTION=supertrends (make stokeai-deploy-prod-routes, TS-DEP-976)
 #   RELEASE            default supertrends
 #   ROUTE_HOST         default supertrends-stage.openstoke.com
 #   GATEWAY            default stoke-gw;  GATEWAY_NAMESPACE default gateway
@@ -41,7 +43,9 @@ VERIFY="${VERIFY:-1}"
 VERIFY_TRIES="${VERIFY_TRIES:-12}"
 
 die() { echo "deploy-spark-routes: $*" >&2; exit 2; }
-[ "${NAMESPACE}" != "supertrends" ] || die "refusing the production namespace; this target is for staging"
+CONFIRM_PRODUCTION="${CONFIRM_PRODUCTION:-}"
+[ "${NAMESPACE}" != "supertrends" ] || [ "${CONFIRM_PRODUCTION}" = "supertrends" ] \
+  || die "the production namespace needs CONFIRM_PRODUCTION=supertrends (make stokeai-deploy-prod-routes)"
 [ -n "${ROUTE_HOST}" ] || die "ROUTE_HOST is empty"
 for ctx in ${MIRROR_CONTEXTS}; do
   [ "${ctx}" != "${KUBE_CONTEXT}" ] || die "MIRROR_CONTEXTS must not include the home context ${KUBE_CONTEXT}"
@@ -107,6 +111,14 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: ${PROXY_NAMESPACE}
+        # The mirror gateways' Envoy pods on the other bundles (TS-DEP-974): Cilium scopes a
+        # selector without the cluster label to the local cluster.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ${PROXY_NAMESPACE}
+          podSelector:
+            matchExpressions:
+              - {key: io.cilium.k8s.policy.cluster, operator: Exists}
       ports:
         - {port: 8080, protocol: TCP}
 YAML

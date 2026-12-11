@@ -31,9 +31,13 @@ case "$name $*" in
   "kubectl "*"get secret supertrends-credentials"*) printf 'c3BhcmstdG9rZW4=' ;;
   "docker buildx imagetools inspect"*) printf '{"digest":"%s"}' "$STUB_DIGEST" ;;
   "helm "*"upgrade"*) [ -z "${STUB_HELM_FAIL:-}" ] || exit 1 ;;
+  "helm pull"*)
+    while [ $# -gt 0 ]; do [ "$1" = "--untardir" ] && dir="$2"; shift; done
+    mkdir -p "$dir" && cp -R "$STUB_CHART" "$dir/" ;;
+  "cosign verify"*) [ -z "${STUB_COSIGN_FAIL:-}" ] || exit 1 ;;
   "uv run pytest"*)
-    printf "SMOKE_BASE_URL=%s TOKEN=%s\n" "$SMOKE_BASE_URL" "$SUPERTRENDS_API_TOKEN" \
-      >> "$STUB_LOG" ;;
+    printf "SMOKE_BASE_URL=%s TOKEN=%s EXPECTED=%s\n" "$SMOKE_BASE_URL" \
+      "$SUPERTRENDS_API_TOKEN" "${SMOKE_EXPECTED_VERSION:-}" >> "$STUB_LOG" ;;
 esac
 exit 0
 """
@@ -43,7 +47,7 @@ exit 0
 def env(tmp_path: Path) -> dict[str, str]:
     bindir = tmp_path / "bin"
     bindir.mkdir()
-    for tool in ("kubectl", "helm", "docker", "curl", "uv"):
+    for tool in ("kubectl", "helm", "docker", "curl", "uv", "cosign"):
         p = bindir / tool
         p.write_text(STUB)
         p.chmod(0o755)
@@ -52,6 +56,7 @@ def env(tmp_path: Path) -> dict[str, str]:
         "PATH": f"{bindir}:{os.environ['PATH']}",
         "STUB_LOG": str(tmp_path / "calls.log"),
         "STUB_DIGEST": DIGEST,
+        "STUB_CHART": str(REPO / "deploy" / "helm" / "stokeai-supertrends"),
         "REF": "HEAD",
         "LOG_FILE": str(tmp_path / "deploy.log"),
     }
@@ -125,6 +130,11 @@ def test_deploy_installs_tests_and_smokes(env: dict[str, str]) -> None:
     assert re.search(r"helm .*test supertrends", calls)
     assert "port-forward svc/supertrends 18092:8080" in calls
     assert "SMOKE_BASE_URL=http://127.0.0.1:18092 TOKEN=spark-token" in calls
+    # smoke expects the VERSION at REF, not the local checkout's (TS-DEP-977)
+    version = subprocess.run(
+        ["git", "-C", str(REPO), "show", "HEAD:VERSION"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert f"EXPECTED={version}\n" in calls
     assert "deployed" in result.stdout
 
 
@@ -150,7 +160,14 @@ def test_fixture_provider_skips_the_alpaca_layer(env: dict[str, str]) -> None:
 @pytest.mark.parametrize(
     ("extra", "message"),
     [
-        ({"NAMESPACE": "supertrends"}, "production namespace"),
+        ({"NAMESPACE": "supertrends"}, "production needs CHART_VERSION"),
+        ({"NAMESPACE": "supertrends", "CHART_VERSION": "1.0.0"}, "CONFIRM_PRODUCTION=supertrends"),
+        (
+            {"NAMESPACE": "supertrends", "CHART_VERSION": "1.0.0", "CONFIRM_PRODUCTION": "yes"},
+            "CONFIRM_PRODUCTION=supertrends",
+        ),
+        ({"CHART_VERSION": "1.0.1-dev-sha-abc1234"}, "released chart version"),
+        ({"CHART_VERSION": "1.0.0", "VERIFY_SIGNATURES": "0"}, "signatures"),
         ({"PROVIDER": "massive"}, "fixture or alternate"),
     ],
 )
@@ -166,3 +183,91 @@ def test_failure_names_the_step_and_log(env: dict[str, str]) -> None:
     assert result.returncode == 1
     assert "install" in result.stderr
     assert env["LOG_FILE"] in result.stderr
+
+
+# ------------------------------------------------- production from the release (TS-DEP-976)
+
+PROD = {"NAMESPACE": "supertrends", "CHART_VERSION": "1.0.0", "CONFIRM_PRODUCTION": "supertrends"}
+
+
+def test_prod_make_targets_pin_the_namespace_and_pass_the_confirmation() -> None:
+    phony = re.search(r"^\.PHONY:((?:.*\\\n)*.*)$", MAKEFILE, re.MULTILINE)
+    assert phony
+    names = phony.group(1).split()
+    assert {"stokeai-deploy-prod", "stokeai-deploy-prod-routes"} <= set(names)
+    deploy = re.search(r"^stokeai-deploy-prod:.*##.*\n((?:\t.*\n)+)", MAKEFILE, re.MULTILINE)
+    assert deploy
+    body = deploy.group(1)
+    assert "scripts/deploy-spark.sh" in body
+    assert "NAMESPACE=supertrends " in body
+    assert "$(CHART_VERSION)" in body
+    assert "$(CONFIRM_PRODUCTION)" in body
+    assert "deploy-prod.log" in body
+    routes = re.search(r"^stokeai-deploy-prod-routes:.*##.*\n((?:\t.*\n)+)", MAKEFILE, re.MULTILINE)
+    assert routes
+    assert "scripts/deploy-spark-routes.sh" in routes.group(1)
+    assert "supertrends.openstoke.com" in routes.group(1)
+    assert "$(CONFIRM_PRODUCTION)" in routes.group(1)
+
+
+def test_prod_values_serve_the_production_host_only() -> None:
+    values = yaml.safe_load((REPO / "deploy" / "spark" / "values-prod.yaml").read_text())
+    hosts = values["api"]["allowedHosts"]
+    assert "supertrends.openstoke.com" in hosts
+    assert "supertrends-stage.openstoke.com" not in hosts
+
+
+def test_prod_installs_the_signed_release_chart_and_image(env: dict[str, str]) -> None:
+    result = _run(env, **PROD)
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = _calls(env)
+    assert "git " not in calls
+    assert re.search(
+        r"helm pull oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends --version 1.0.0", calls
+    )
+    assert "imagetools inspect ghcr.io/mohnishbasha/stokeai-supertrends:1.0.0" in calls
+    verifies = [line for line in calls.splitlines() if line.startswith("cosign verify")]
+    assert len(verifies) == 2
+    assert all("token.actions.githubusercontent.com" in v for v in verifies)
+    assert all("release-(images|chart)" in v and "refs/tags/v1\\.0\\.0$" in v for v in verifies)
+    assert any(v.endswith(f"ghcr.io/mohnishbasha/stokeai-supertrends@{DIGEST}") for v in verifies)
+    chart_ref = "ghcr.io/mohnishbasha/charts/stokeai-supertrends:1.0.0"
+    assert any(v.endswith(chart_ref) for v in verifies)
+    upgrade = next(line for line in calls.splitlines() if " upgrade " in line)
+    assert "-n supertrends " in upgrade
+    assert f"image.digest={DIGEST}" in upgrade
+    assert "deploy/spark/values.yaml" in upgrade
+    assert "deploy/spark/values-alpaca.yaml" in upgrade
+    assert upgrade.index("values-alpaca.yaml") < upgrade.index("deploy/spark/values-prod.yaml")
+    # every step runs only after the signatures check out
+    assert calls.index("cosign verify") < calls.index(" upgrade ")
+    assert re.search(r"helm .*test supertrends", calls)
+    assert "SMOKE_BASE_URL=http://127.0.0.1:18092" in calls
+    # smoke expects the released version, not the checkout's x.y.z-dev (TS-DEP-977)
+    assert "EXPECTED=1.0.0\n" in calls
+
+
+def test_release_mode_on_staging_smokes_the_released_version(env: dict[str, str]) -> None:
+    """TS-DEP-977: CHART_VERSION on supertrends-stage tests the release before production."""
+    result = _run(env, CHART_VERSION="1.0.0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = _calls(env)
+    upgrade = next(line for line in calls.splitlines() if " upgrade " in line)
+    assert "-n supertrends-stage" in upgrade
+    assert "values-prod.yaml" not in upgrade
+    assert calls.count("cosign verify") == 2
+    assert "EXPECTED=1.0.0\n" in calls
+
+
+def test_staging_does_not_take_the_prod_layer(env: dict[str, str]) -> None:
+    result = _run(env, SMOKE="0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "values-prod.yaml" not in _calls(env)
+    assert "cosign" not in _calls(env)
+
+
+def test_a_bad_signature_stops_before_install(env: dict[str, str]) -> None:
+    result = _run(env, STUB_COSIGN_FAIL="1", **PROD)
+    assert result.returncode == 1
+    assert "resolve" in result.stderr
+    assert " upgrade " not in _calls(env)

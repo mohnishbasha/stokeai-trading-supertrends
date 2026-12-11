@@ -250,8 +250,23 @@ make stokeai-deploy-routes   # owner, cluster only; ci: tests/unit/test_deploy_s
 **Every gateway serves the host (TS-DEP-971).** The tailnet entry point spreads `*.openstoke.com` across the `stoke-gw` Gateways on bundle1-1, bundle2-1 and bundle3-1, so a route on bundle1-1 alone answers 404 `route_not_found` on the requests that land elsewhere. The clusters share services through Cilium ClusterMesh, so the target also:
 - annotates `svc/supertrends` on bundle1-1 as a shared global service (`service.cilium.io/global: "true"`, `service.cilium.io/shared: "true"`). `deploy/spark/values.yaml` sets the same annotations through the chart's `service.annotations`, so a redeploy keeps them;
 - applies, on each context in `MIRROR_CONTEXTS` (default `stoke-bundle2-1 stoke-bundle3-1`), the `supertrends-stage` namespace, a selector-less `supertrends` Service with `shared: "false"` (it only consumes the bundle1-1 endpoints), and the same HTTPRoute.
+- lets the mirror gateways through the `supertrends-api-from-gateway` NetworkPolicy (TS-DEP-974). The clusters run Cilium with `policy-default-local-cluster`, so a bare `namespaceSelector` on `envoy-gateway-system` matches only bundle1-1's Envoy pods, and requests that land on bundle2-1 or bundle3-1 answer 503 (Hubble shows `Policy denied DROPPED`). A second peer adds a `podSelector` on the `io.cilium.k8s.policy.cluster` label (`operator: Exists`), so it matches the gateway pods of every mesh cluster.
 
-This is the pattern the other single-node apps on the clusters use (for example `mr-audio-smith`). `MIRROR_CONTEXTS=""` serves the host from the home node only. To remove a mirror, delete the `supertrends-stage` namespace on that context.
+This is the pattern the other single-node apps on the clusters use (for example `mr-audio-smith`, which has no NetworkPolicy and so needs no extra peer). `MIRROR_CONTEXTS=""` serves the host from the home node only. To remove a mirror, delete the `supertrends-stage` namespace on that context.
+
+### Production on one Spark node, with Helm (ADR-135)
+
+Until the GitOps path is unblocked, production is installed the same way as Spark staging, but only from the signed release:
+
+```bash
+make stokeai-deploy-spark CHART_VERSION=1.0.0   # first, the same signed release on staging; owner, cluster only; ci: tests/unit/test_deploy_spark.py
+make stokeai-deploy-prod CHART_VERSION=1.0.0 CONFIRM_PRODUCTION=supertrends   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
+make stokeai-deploy-prod-routes CONFIRM_PRODUCTION=supertrends   # owner, cluster only; ci: tests/unit/test_deploy_spark_routes.py
+```
+
+The first command pulls `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at `CHART_VERSION` and resolves the digest of `ghcr.io/mohnishbasha/stokeai-supertrends:<CHART_VERSION>`. It checks both with `cosign verify` against the release workflows at tag `v<CHART_VERSION>`, and stops in the resolve step if either signature is missing. Then it installs into `supertrends` on `stoke-bundle1-1` (staging's values plus `deploy/spark/values-prod.yaml`) and runs `helm test` and the smoke suite. Market data is Alpaca from OpenBao, as on staging. The log is `private/deploy-prod.log`. The second command publishes `https://supertrends.openstoke.com` on every gateway (TS-DEP-971 pattern) and checks it.
+
+Both refuse to run without `CONFIRM_PRODUCTION=supertrends`. `CHART_VERSION` must be a plain release (`1.0.0`, not `1.0.1-dev-sha-…`). To upgrade or roll back, run the first command again with the other version. After the first deploy, confirm that the first scheduled CronJob run reaches `published` on `/api/v1/runs`.
 
 ## 7. Secrets
 

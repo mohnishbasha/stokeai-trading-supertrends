@@ -36,15 +36,27 @@ for (const route of ROUTES) {
   });
 }
 
-test("e2e_ui_color_scheme_dark_default_light_available_and_persisted", async ({ page }) => {
+test("e2e_ui_color_scheme_light_default_dark_available_and_persisted", async ({ page }) => {
   await page.goto("/settings");
   const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: /^Theme: dark\./ }).click();
-  await expect(html).toHaveAttribute("data-theme", "light");
-  await page.reload();
   await expect(html).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: /^Theme: light\./ }).click();
-  await page.getByRole("button", { name: /^Theme: system\./ }).click();
   await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: /^Theme: dark\./ }).click();
+  await page.getByRole("button", { name: /^Theme: system\./ }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+});
+
+test("e2e_ui_logo_favicon_and_legal_footer_served", async ({ page, request }) => {
+  await page.goto("/");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Super Trends home" }).locator("svg.logo")).toBeVisible();
+  const legal = page.getByRole("contentinfo").getByRole("navigation", { name: "Legal" });
+  await expect(legal.getByRole("link", { name: "Terms of Use" })).toBeVisible();
+  await expect(legal.getByRole("link", { name: "Privacy Policy" })).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toContainText("© 2026 Serverless Ventures LLC. All rights reserved.");
+  const icon = await request.get("/favicon.svg");
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()["content-type"]).toContain("image/svg+xml");
 });

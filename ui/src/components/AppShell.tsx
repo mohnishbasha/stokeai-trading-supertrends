@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { useEffect, useRef, type ReactNode } from "react";
-import { NavLink, useLocation } from "react-router";
+import { Link, NavLink, useLocation } from "react-router";
 import { LICENSE_NOTICE, PROJECT_STATEMENT } from "../App";
 import { useDemo } from "../lib/api/demo";
-import { APP_VERSION, LICENSE_URL, PRODUCT_NAME } from "../lib/appInfo";
+import { APP_VERSION, COPYRIGHT_OWNER, COPYRIGHT_YEAR, LICENSE_URL, PRIVACY_URL, PRODUCT_NAME, TERMS_URL } from "../lib/appInfo";
 import { nextTheme, prefersLightScheme, resolveTheme, themeToggleLabel } from "../lib/theme";
 import { useUiStore } from "../store/ui";
 import { DemoBanner } from "./DemoBanner";
 import { Toasts } from "./Toast";
 import { Glyph } from "./Glyph";
+import { Logo } from "./Logo";
 
 const NAV_ITEMS: ReadonlyArray<{ to: string; label: string }> = [
   { to: "/", label: "Today" },
@@ -71,7 +72,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       </a>
       {isDemo ? <DemoBanner /> : null}
       <header className="shell__header">
-        <span className="shell__product">{PRODUCT_NAME}</span>
+        <Link to="/" className="shell__brand" aria-label={`${PRODUCT_NAME} home`}>
+          <Logo />
+          <span className="shell__product">{PRODUCT_NAME}</span>
+        </Link>
         <nav aria-label="Primary" className="shell__nav">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.to === "/"} className="shell__navlink">
@@ -90,6 +94,16 @@ export function AppShell({ children }: { children: ReactNode }) {
         <p>{PROJECT_STATEMENT}</p>
         <p>
           <a href={LICENSE_URL}>License</a> <span className="mono">Version {APP_VERSION}</span>
+        </p>
+        <nav aria-label="Legal" className="shell__legal">
+          <a href={TERMS_URL}>Terms of Use</a>
+          <span className="shell__sep" aria-hidden="true">
+            ·
+          </span>
+          <a href={PRIVACY_URL}>Privacy Policy</a>
+        </nav>
+        <p>
+          © {COPYRIGHT_YEAR} {COPYRIGHT_OWNER}. All rights reserved.
         </p>
       </footer>
     </div>

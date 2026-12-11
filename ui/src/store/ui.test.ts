@@ -18,9 +18,9 @@ function storedAnywhere(value: string): boolean {
 }
 
 describe("TS-UI-003 unit_ui_store_theme_selected_date_token_persistence_rules", () => {
-  it("defaults to the dark theme, no selected date, no token in memory, no overlays", () => {
+  it("defaults to the light theme, no selected date, no token in memory, no overlays", () => {
     const s = useUiStore.getState();
-    expect(s.theme).toBe("dark");
+    expect(s.theme).toBe("light");
     expect(s.selectedDate).toBeNull();
     expect(s.token).toBeNull();
     expect(s.tokenStorage).toBe("memory");

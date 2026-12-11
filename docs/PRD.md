@@ -1258,6 +1258,8 @@ No confetti, rockets, flames, "to the moon" language, or celebratory animation; 
 #### FR-720: License notice
 The UI footer shows "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license (`SUPERTRENDS_SOURCE_URL`). README, DISCLAIMER, and the UI state that the project is software for running your own analysis, provides no signals service, and that each user needs their own market data license.
 - **Given** any route, **Then** the footer notice and link are present.
+- The footer also carries a "Terms of Use" link and a "Privacy Policy" link, separated by a middle dot, in a navigation landmark named "Legal", and the line "© 2026 Serverless Ventures LLC. All rights reserved." These are added to the license notice; they never replace it, because the license requires the Required Notice line to travel with the software (added 2026-12-10, owner request). The links default to `TERMS.md` and `PRIVACY.md` in the source repository and can be pointed elsewhere at build time (`VITE_TERMS_URL`, `VITE_PRIVACY_URL`).
+- **Given** any route, **Then** the footer shows the Terms of Use and Privacy Policy links and the copyright line, and the license notice is still present.
 
 #### FR-721: Demo mode UI
 With `SUPERTRENDS_DEMO=1`, every screen shows the banner "DEMO DATA: synthetic prices, not real markets", and `/demo` lists every product function with a link to the screen that shows it and its live PASS or FAIL status. Outside demo mode the banner and route are absent.
@@ -1268,8 +1270,14 @@ The API serves `ui/dist` with hashed assets immutable and `index.html` no-cache,
 - **Given** a request for `/`, **Then** the CSP and security headers are present.
 
 #### FR-723: Accessibility
-WCAG 2.2 AA contrast in both themes (dark default, light available); all interactive elements are keyboard reachable.
+WCAG 2.2 AA contrast in both themes (light default, dark available; changed from dark default on 2026-12-10, FR-724); all interactive elements are keyboard reachable.
 - **Given** an axe scan on every route, **Then** there are zero serious or critical issues.
+
+#### FR-724: Brand look, logo, and favicon
+The UI matches the StokeAI Handbook shell and the Serverless Ventures site (owner request, 2026-12-10): light theme by default with a pale green-white ground, a moss green accent, green-gray ink, and square-cornered controls; dark theme available through the toggle (light, dark, system). Bullish uses a teal that is clearly a different hue from the moss accent, so the accent never reads as a buy. The header shows a logo (a rounded accent tile with a stepped trend line) beside the product name, and the two together link to Today. The browser tab shows an SVG favicon of the same mark that follows the operating system's light or dark setting. Exact values are in `docs/DESIGN.md` section 2 and C-13.
+- **Given** a first visit with no saved theme, **Then** `<html data-theme>` is `light`.
+- **Given** any route, **Then** the header shows the logo and product name as one link to `/`, and `/favicon.svg` is served as `image/svg+xml`.
+- **Given** the light and dark palettes, **Then** every text and background pair in DESIGN 2.1 and 2.2 meets WCAG 2.2 AA.
 
 ### 8.9 API, CLI, and MCP (FR-8xx)
 

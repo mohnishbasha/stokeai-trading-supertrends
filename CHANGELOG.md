@@ -5,6 +5,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes` (TS-DEP-976, ADR-135): production on one Spark node with Helm, from the published chart and the release image, each checked with cosign before install. Served at `supertrends.openstoke.com`. Both need `CONFIRM_PRODUCTION=supertrends`.
+
+- UI header logo and SVG favicon (TS-UI-911, TS-UI-913), and footer Terms of Use and Privacy Policy links with "© 2026 Serverless Ventures LLC. All rights reserved." (TS-UI-912). `TERMS.md` and `PRIVACY.md` added.
+
+### Changed
+
+- UI look follows the StokeAI Handbook shell and the Serverless Ventures site: light theme by default, moss green accent, teal for bullish, 4 px corners (FR-724, DESIGN section 2).
+- Development version is `1.0.1-dev` after the v1.0.0 release.
+
+### Fixed
+
+- `make stokeai-gitops-bundle` (TS-DEP-975): accepts a prerelease staging chart such as `1.0.1-dev-sha-abc1234`. It refused anything but `X.Y.Z-sha-…`, which would have blocked staging bundles once develop moved to `1.0.1-dev`.
+- `make stokeai-deploy-routes` (TS-DEP-974): the gateway NetworkPolicy now admits the Envoy pods of the bundle2-1 and bundle3-1 gateways. Cilium scopes a bare `namespaceSelector` to the local cluster, so requests that landed on a mirror gateway answered 503.
+- CI `coverage` job (TS-DEP-973): timeout raised from 25 to 35 minutes. The job usually takes about 20 minutes, and a busy runner pushed it past 25 on the 1.0.0 staging → main PR.
+
 ## [1.0.0] - 2026-12-08
 
 First release. Open owner gate items at release time are listed in `docs/GATE_DEBT.md` (GD-001, GD-016, GD-018, GD-028, GD-037, GD-041, GD-042, GD-043); merging the release PR accepts them as known gaps.
