@@ -9,8 +9,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes` (TS-DEP-976, ADR-135): production on one Spark node with Helm, from the published chart and the release image, each checked with cosign before install. Served at `supertrends.openstoke.com`. Both need `CONFIRM_PRODUCTION=supertrends`.
 
+- UI header logo and SVG favicon (TS-UI-911, TS-UI-913), and footer Terms of Use and Privacy Policy links with "© 2026 Serverless Ventures LLC. All rights reserved." (TS-UI-912). `TERMS.md` and `PRIVACY.md` added.
+
 ### Changed
 
+- UI look follows the StokeAI Handbook shell and the Serverless Ventures site: light theme by default, moss green accent, teal for bullish, 4 px corners (FR-724, DESIGN section 2).
 - Development version is `1.0.1-dev` after the v1.0.0 release.
 
 ### Fixed
