@@ -82,6 +82,11 @@ llm:
   baseUrl: ""              # empty with openai_compatible: the narrative layer falls back to templates
   model: ""
   timeoutSeconds: 8
+  # A Secret holding the gateway key (for example a LiteLLM virtual key), read into
+  # SUPERTRENDS_LLM_API_KEY. Empty name: the key comes from secrets.existingSecret, if it has one.
+  apiKeySecret:
+    name: ""
+    key: SUPERTRENDS_LLM_API_KEY
 
 # Post-install Job (kind): fixture ingest and run replay through `supertrends demo seed`.
 # Only valid with the fixture providers.

@@ -230,7 +230,7 @@ This path is an interim exception to "never `helm upgrade` by hand". Use it only
 make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
 ```
 
-`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
+`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. It passes `CHART_VERSION` to the script only when you set it on the command line or in the environment; without it the target deploys `REF` (TS-DEP-978). Full output goes to `private/deploy-spark.log`. The steps:
 
 1. **Resolve.** It exports the chart from `REF` (default `origin/staging`, fetched first). It then looks up the digest of `sha-<commit>` on GHCR unless `IMAGE_DIGEST` is given.
 2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and `supertrends-stage.openstoke.com` in `api.allowedHosts`. Metrics selectors stay off until the Stoke inventory resolves them. With `PROVIDER=alternate` (the default) it also layers `deploy/spark/values-alpaca.yaml`, so market data comes from Alpaca and fundamentals from the fixture; `PROVIDER=fixture` leaves that file out and runs on synthetic data.
@@ -267,6 +267,38 @@ make stokeai-deploy-prod-routes CONFIRM_PRODUCTION=supertrends   # owner, cluste
 The first command pulls `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` at `CHART_VERSION` and resolves the digest of `ghcr.io/mohnishbasha/stokeai-supertrends:<CHART_VERSION>`. It checks both with `cosign verify` against the release workflows at tag `v<CHART_VERSION>`, and stops in the resolve step if either signature is missing. Then it installs into `supertrends` on `stoke-bundle1-1` (staging's values plus `deploy/spark/values-prod.yaml`) and runs `helm test` and the smoke suite. Market data is Alpaca from OpenBao, as on staging. The log is `private/deploy-prod.log`. The second command publishes `https://supertrends.openstoke.com` on every gateway (TS-DEP-971 pattern) and checks it.
 
 Both refuse to run without `CONFIRM_PRODUCTION=supertrends`. `CHART_VERSION` must be a plain release (`1.0.0`, not `1.0.1-dev-sha-…`). To upgrade or roll back, run the first command again with the other version. After the first deploy, confirm that the first scheduled CronJob run reaches `published` on `/api/v1/runs`.
+
+### LiteLLM: MCP gateway and narratives (ADR-137)
+
+LiteLLM runs on the same cluster (`default` namespace, `litellm:4000`, `https://llm.openstoke.com`). Super Trends uses it two ways. Both are owner, cluster only, and off until you run them.
+
+**1. Register the MCP server with LiteLLM.** The server is already enabled: Streamable HTTP at `/mcp` on the API with the bearer token, and stdio through `supertrends mcp`.
+
+```bash
+make stokeai-register-litellm DRY_RUN=1   # ci: tests/unit/test_litellm.py (prints the plan, calls nothing)
+make stokeai-register-litellm             # owner, cluster only; ci: tests/unit/test_litellm.py
+```
+
+It reads the LiteLLM admin key (Secret `litellm-master-key` in `default`) and the Super Trends token (`supertrends-credentials`) at run time, sends them to curl on stdin only, creates or updates the server `supertrends_stage` (production: `NAMESPACE=supertrends CONFIRM_PRODUCTION=supertrends`, server `supertrends_prod`) with `POST` or `PUT /v1/mcp/server`, then lists the tools through `https://llm.openstoke.com/supertrends_stage/mcp` and expects seven. Rerun it after the API token changes. If the Secret's key is not `LITELLM_MASTER_KEY`, pass `LITELLM_KEY_FIELD=<key name>` (`kubectl -n default describe secret litellm-master-key` lists key names, not values). The upstream URL is the in-cluster Service, `http://supertrends.supertrends-stage.svc.cluster.local:8080/mcp`; the chart already allows that Host, and the NetworkPolicy must admit the LiteLLM pods, which `deploy/spark/values-litellm.yaml` does. So install with `LITELLM=1` (below) at least once, or add the same `ingressFrom` peer another way, before the check can pass.
+
+**Connect a client through LiteLLM.** Create a LiteLLM virtual key for the client (LiteLLM UI or `/key/generate`; scope it to the `supertrends_stage` MCP server). Then point the client at `https://llm.openstoke.com/supertrends_stage/mcp` with the header `x-litellm-api-key: Bearer <virtual key>`. Tool names get the server alias as a prefix, for example `supertrends_stage-supertrends_recommend`. Snippets for Claude Code, Goose and OpenCode are in `integrations/*/README.md`. The direct entries (`supertrends-http`) keep working.
+
+**2. Narratives through LiteLLM.** Without it, cards say "Template text (the language model was unavailable...)". To turn it on:
+
+1. In LiteLLM, add a model Super Trends may use and create a virtual key limited to it. Use a model registered there; this chart has no default model name.
+2. Store the key in the release namespace without putting it in argv or shell history:
+
+```bash
+read -rs LLM_KEY && printf '%s' "$LLM_KEY" | kubectl --context stoke-bundle1-1 -n supertrends-stage create secret generic supertrends-litellm --from-file=SUPERTRENDS_LLM_API_KEY=/dev/stdin; unset LLM_KEY   # owner, cluster only
+```
+
+3. Install with the layer:
+
+```bash
+make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>   # owner, cluster only; ci: tests/unit/test_litellm.py
+```
+
+`LITELLM=1` adds `deploy/spark/values-litellm.yaml` after the Alpaca layer: `llm.narrativeProvider=openai_compatible`, `llm.baseUrl=http://litellm.default.svc.cluster.local:4000/v1`, egress to the LiteLLM pods on 4000, ingress from them to the API, and the key from the Secret `supertrends-litellm` (`llm.apiKeySecret`). `LLM_MODEL` is required with `LITELLM=1` and is passed as `llm.model`. The install stops early if the Secret is missing. Omit `LITELLM=1` on the next deploy and narratives return to templates. A model failure never fails a run: the writer falls back to the template (section 11, "LLM gateway down").
 
 ## 7. Secrets
 
@@ -382,7 +414,7 @@ kubectl -n supertrends logs deploy/supertrends-worker --context <stoke-context> 
 
 - **Symptom:** narratives show source `template` instead of `llm`, `supertrends_narrative_total{source="template"}` rises, or the `SuperTrendsNarrativeFallbackHigh` alert fires.
 - **Effect:** none on the picks. Scoring, ranking, and selection never use LLM output. When the gateway fails, the writer falls back to the deterministic template narrative, and the run still publishes.
-- **Fix:** check `SUPERTRENDS_LLM_BASE_URL`, `SUPERTRENDS_LLM_MODEL`, and the `SUPERTRENDS_LLM_API_KEY` Secret, and confirm the gateway is reachable from the namespace (the NetworkPolicy egress rules). `make narrative-eval` checks a live gateway from a workstation.
+- **Fix:** with the LiteLLM layer (section 6), also check that the model named by `LLM_MODEL` exists in LiteLLM and that the key in `supertrends-litellm` may use it. Check `SUPERTRENDS_LLM_BASE_URL`, `SUPERTRENDS_LLM_MODEL`, and the `SUPERTRENDS_LLM_API_KEY` Secret, and confirm the gateway is reachable from the namespace (the NetworkPolicy egress rules). `make narrative-eval` checks a live gateway from a workstation.
 
 ### CronJob time zone
 
