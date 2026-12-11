@@ -30,6 +30,10 @@
 #   REF           default origin/staging (fetched first); the chart and image come from it
 #   IMAGE         default ghcr.io/mohnishbasha/stokeai-supertrends
 #   IMAGE_DIGEST  skips the GHCR lookup
+#   LITELLM       default 0; 1 layers deploy/spark/values-litellm.yaml: narratives through the LiteLLM
+#                 proxy on the cluster (ADR-137). Needs LLM_MODEL (a model registered in LiteLLM) and
+#                 the Secret supertrends-litellm (key SUPERTRENDS_LLM_API_KEY, a LiteLLM virtual key)
+#                 in the namespace; docs/DEPLOYMENT.md section 6 shows how to create it.
 #   PROVIDER      default alternate: Alpaca Market Data, key pair synced from OpenBao by the
 #                 chart's ExternalSecret (needs a chart at REF with providers.alternateSecret);
 #                 fixture: synthetic data, nothing to set up. massive goes through stokeai-deploy.
@@ -52,6 +56,9 @@ VERIFY_SIGNATURES="${VERIFY_SIGNATURES:-1}"
 IMAGE="${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}"
 IMAGE_DIGEST="${IMAGE_DIGEST:-}"
 PROVIDER="${PROVIDER:-alternate}"
+LITELLM="${LITELLM:-0}"
+LLM_MODEL="${LLM_MODEL:-}"
+LITELLM_KEY_SECRET="${LITELLM_KEY_SECRET:-supertrends-litellm}"
 SMOKE="${SMOKE:-1}"
 LOCAL_PORT="${LOCAL_PORT:-18092}"
 TIMEOUT="${TIMEOUT:-10m}"
@@ -72,6 +79,13 @@ case "${PROVIDER}" in
   fixture | alternate) ;;
   *) die "PROVIDER must be fixture or alternate here; use make stokeai-deploy for massive" ;;
 esac
+
+case "${LITELLM}" in
+  0) ;;
+  1) [ -n "${LLM_MODEL}" ] || die "LITELLM=1 needs LLM_MODEL=<a model registered in LiteLLM>; there is no default" ;;
+  *) die "LITELLM must be 0 or 1" ;;
+esac
+[[ "${LLM_MODEL}" =~ ^[A-Za-z0-9._:/@-]*$ ]] || die "LLM_MODEL has characters a model name does not use"
 
 mkdir -p "$(dirname "${LOG_FILE}")"
 : > "${LOG_FILE}"
@@ -149,6 +163,12 @@ install() {
   local extra=()
   [ "${PROVIDER}" = "fixture" ] || extra=(-f "${REPO}/deploy/spark/values-alpaca.yaml")
   [ "${NAMESPACE}" != "supertrends" ] || extra+=(-f "${REPO}/deploy/spark/values-prod.yaml")
+  if [ "${LITELLM}" = "1" ]; then
+    # The chart's pods wait on this Secret, so fail here with the fix instead of a stuck rollout.
+    kc get secret "${LITELLM_KEY_SECRET}" -o name > /dev/null \
+      || { echo "create the Secret ${LITELLM_KEY_SECRET} (key SUPERTRENDS_LLM_API_KEY) in ${NAMESPACE} first: docs/DEPLOYMENT.md" >&2; return 1; }
+    extra+=(-f "${REPO}/deploy/spark/values-litellm.yaml" --set "llm.model=${LLM_MODEL}")
+  fi
   hm upgrade --install "${RELEASE}" "${CHART}" --create-namespace \
     -f "${CHART}/values-stoke.yaml" -f "${REPO}/deploy/spark/values.yaml" ${extra[@]+"${extra[@]}"} \
     --set "image.repository=${IMAGE}" --set "image.digest=$(cat "${TMP}/digest")" \
