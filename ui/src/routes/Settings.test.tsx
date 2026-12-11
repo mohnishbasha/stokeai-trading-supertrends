@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { TOKEN_STORAGE_KEY, TOKEN_WARNING, useUiStore } from "../store/ui";
-import { buildConfig } from "../test/fixtures";
+import { buildConfig, buildStatus, buildTradingStatus } from "../test/fixtures";
 import { mockApi, renderApp } from "../test/render";
 
 describe("Settings API token (TS-UI-003)", () => {
@@ -50,5 +50,46 @@ describe("Settings API token (TS-UI-003)", () => {
     const { user } = renderApp("/settings");
     await user.click(screen.getByRole("radio", { name: "Light" }));
     expect(useUiStore.getState().theme).toBe("light");
+  });
+});
+
+describe("Settings token naming and Alpaca section (TS-UI-934, ADR-136)", () => {
+  it("names the Super Trends API token and says it is not the Alpaca key", async () => {
+    mockApi({ "GET /api/v1/config/scoring": buildConfig() });
+    renderApp("/settings");
+    expect(screen.getByRole("heading", { name: "Super Trends API token" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "API access" })).not.toBeInTheDocument();
+    expect(screen.getByText(/It is NOT the Alpaca key/)).toBeInTheDocument();
+  });
+
+  it("shows Alpaca market data and paper trading status, server-side key instructions, and the guide link", async () => {
+    mockApi({
+      "GET /api/v1/config/scoring": buildConfig(),
+      "GET /api/v1/status": buildStatus({
+        providers: { market: { name: "alternate", status: "ok" }, fundamentals: { name: "fixture", status: "ok" } },
+      }),
+      "GET /api/v1/trading/status": buildTradingStatus({ gate: "key_missing", enabled: true }),
+    });
+    renderApp("/settings");
+    const section = screen.getByRole("region", { name: "Alpaca" });
+    expect(await within(section).findByText(/Alpaca market data is the market data provider: healthy/)).toBeInTheDocument();
+    expect(await within(section).findByText(/the paper key pair is missing/)).toBeInTheDocument();
+    expect(section).toHaveTextContent("never entered here");
+    expect(section).toHaveTextContent("SUPERTRENDS_ALPACA_TRADING_KEY_ID");
+    expect(within(section).getByRole("link", { name: "How risk and paper trades work" })).toHaveAttribute("href", "/guide/risk-and-trades");
+    expect(within(section).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(section.querySelector("input")).toBeNull();
+  });
+
+  it("says when Alpaca market data is not in use", async () => {
+    mockApi({
+      "GET /api/v1/config/scoring": buildConfig(),
+      "GET /api/v1/status": buildStatus(),
+      "GET /api/v1/trading/status": buildTradingStatus(),
+    });
+    renderApp("/settings");
+    const section = screen.getByRole("region", { name: "Alpaca" });
+    expect(await within(section).findByText(/not in use \(the market data provider is fixture\)/)).toBeInTheDocument();
+    expect(await within(section).findByText("Paper trading is off.")).toBeInTheDocument();
   });
 });

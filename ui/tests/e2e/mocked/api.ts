@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import type { Page, Route } from "@playwright/test";
-import { buildHistory, buildProblem, buildRecommendations, buildRunList, buildStatus } from "../../../src/test/fixtures";
+import { buildHistory, buildProblem, buildRecommendations, buildRunList, buildStatus, buildTradingStatus } from "../../../src/test/fixtures";
 
 export type Reply = { status?: number; body: unknown; contentType?: string };
 export type Routes = Record<string, Reply | ((route: Route) => Reply)>;
@@ -12,6 +12,7 @@ const defaults: Routes = {
   "GET /api/v1/status": { body: buildStatus() },
   "GET /api/v1/tickers/AAPL/history": { body: buildHistory() },
   "GET /api/v1/demo": { status: 204, body: null }, // demo mode off
+  "GET /api/v1/trading/status": { body: buildTradingStatus() }, // paper trading off (ADR-136)
 };
 
 /** Answer every /api request from a "METHOD /path" table; anything else is a 404 problem. */

@@ -5,6 +5,7 @@ import { Button } from "../components/Button";
 import { Disclaimer } from "../components/Disclaimer";
 import { useScoringConfig } from "../lib/api/hooks";
 import { TOKEN_WARNING, tokenStatusText, useUiStore, type Theme } from "../store/ui";
+import { AlpacaSection } from "./AlpacaSection";
 import { ConfigSection } from "./ConfigSection";
 import { Page } from "./page";
 import { ProvidersSection } from "./ProvidersSection";
@@ -36,8 +37,12 @@ function TokenSection() {
   return (
     <section aria-labelledby={ids.heading} className="card">
       <h2 id={ids.heading} className="card__heading">
-        API access
+        Super Trends API token
       </h2>
+      <p>
+        This token lets this browser run, add, and remove in Super Trends. It is NOT the Alpaca key: Alpaca keys are set on the server
+        only (see Alpaca below).
+      </p>
       <p>{tokenStatusText({ token, tokenStorage })}</p>
       {token === null ? <p>Read-only mode: you can view everything but cannot run, add, or remove.</p> : null}
       <form onSubmit={save} className="settings__form">
@@ -109,6 +114,7 @@ export function Settings() {
       <ThemeSection />
       <ConfigSection />
       <ProvidersSection />
+      <AlpacaSection />
       <AboutSection />
     </Page>
   );

@@ -20,6 +20,10 @@ import type {
   TrackRecordPick,
   TrackRecordResponse,
   TrackRecordStat,
+  PaperTrade,
+  TradeListResponse,
+  TradeSummaryResponse,
+  TradingStatusResponse,
 } from "../lib/api/types";
 
 /**
@@ -422,6 +426,98 @@ export function buildBacktestDetail(overrides: Partial<BacktestDetailResponse> =
       { date: "2025-06-02", strategy: 104.5, benchmark: 102 },
       { date: "2026-11-13", strategy: 112.25, benchmark: 108.5 },
     ],
+    ...overrides,
+  };
+}
+
+export const FIXTURE_PAPER_NOTICE = "Simulated paper trades on an Alpaca paper account. No real money is involved.";
+
+export function buildPaperTrade(overrides: Partial<PaperTrade> = {}): PaperTrade {
+  return {
+    id: 1,
+    run_id: "run-1",
+    recommendation_id: "rec-1",
+    trade_date: FIXTURE_DATE,
+    symbol: "ABC",
+    side: "buy",
+    status: "closed",
+    alpaca_status: "filled",
+    skip_reason: null,
+    client_ref: "st-20261113-ABC-buy-entry",
+    shares: 20,
+    notional_usd: 2000,
+    reference_price: 100,
+    limit_price: 103,
+    stop_price: 94,
+    invalidation_level: 96,
+    atr: 2,
+    submitted_at: "2026-11-13T22:40:00Z",
+    filled_at: "2026-11-16T14:30:00Z",
+    filled_shares: 20,
+    filled_avg_price: 100.5,
+    exit_due_date: "2026-11-20",
+    exit_reason: "time",
+    exit_at: "2026-11-20T14:30:00Z",
+    exit_price: 104.5,
+    realized_pl: 80,
+    last_price: null,
+    unrealized_pl: null,
+    ...overrides,
+  };
+}
+
+export function buildTradeList(items: PaperTrade[] = [buildPaperTrade()], overrides: Partial<TradeListResponse> = {}): TradeListResponse {
+  return {
+    filters: { run_date: null, status: null, symbol: null },
+    items,
+    total: items.length,
+    limit: 50,
+    offset: 0,
+    paper_notice: FIXTURE_PAPER_NOTICE,
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildTradeSummary(overrides: Partial<TradeSummaryResponse> = {}): TradeSummaryResponse {
+  return {
+    stats: { n: 3, small_sample: true, realized_pl: 80, win_rate: 2 / 3, avg_win: 65, avg_loss: -50, expectancy: 26.67, max_drawdown: 50, wins: 2, losses: 1 },
+    unrealized_pl: 12.5,
+    open_positions: 1,
+    exits_by_reason: { time: 2, stop: 1 },
+    track_record: { horizon_days: 5, n: 1, hit_rate: 1, small_sample: true },
+    paper_notice: FIXTURE_PAPER_NOTICE,
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildTradingStatus(overrides: Partial<TradingStatusResponse> = {}): TradingStatusResponse {
+  return {
+    gate: "off",
+    enabled: false,
+    key_configured: false,
+    paper_only: true,
+    base_url: "https://paper-api.alpaca.markets",
+    rules: {
+      sizing: "risk",
+      risk_per_trade_pct: 0.5,
+      max_position_pct: 10,
+      notional_per_pick_usd: 1000,
+      catastrophic_stop_atr: 1,
+      max_gap_atr: 1.5,
+      max_hold_sessions: 5,
+      max_open_positions: 10,
+      max_daily_new_positions: 3,
+      max_drawdown_pct: 15,
+      allow_short: false,
+    },
+    breaker: { tripped: false, peak_equity: null, equity: null, drawdown_pct: null, limit_pct: 15 },
+    last_sync_at: null,
+    last_error: null,
+    last_error_at: null,
+    paper_notice: FIXTURE_PAPER_NOTICE,
+    disclaimer: FIXTURE_DISCLAIMER,
     ...overrides,
   };
 }

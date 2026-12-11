@@ -36,7 +36,9 @@ The same data is available as the MCP tool `supertrends_recommend` (`supertrends
 
 ## What not to do
 
-- Do not place, suggest placing, or simulate trades, and do not call any brokerage tool.
+- Do not place, suggest placing, or simulate trades, and do not call any brokerage tool. The
+  owner's opt-in paper trading (ADR-136) runs on the server only; an agent never starts,
+  changes, or closes a paper trade.
 - Do not size positions, set allocations, or suggest stop or target levels beyond the published
   invalidation level.
 - Do not tailor the picks to the user's finances, holdings, or goals, and do not call them

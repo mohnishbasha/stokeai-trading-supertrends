@@ -314,6 +314,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Simulated paper trades (opt-in)
+         * @description Paper trades, newest trade date first. Empty when paper trading was never enabled.
+         */
+        get: operations["list_trades_api_v1_trades_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trades/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paper-trade statistics with sample sizes
+         * @description Realized and unrealized P&L, win rate, averages, expectancy, max drawdown, exits by reason,
+         *     and the track-record hit rate at the same horizon. `small_sample` marks n under 20.
+         */
+        get: operations["trades_summary_api_v1_trades_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trading/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paper-trading status: off, key missing, or on
+         * @description Whether paper trading is enabled and has a key pair, the rules, and the breaker.
+         *
+         *     Reports only whether a key is configured, never the key itself.
+         */
+        get: operations["trading_status_api_v1_trading_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/watchlist": {
         parameters: {
             query?: never;
@@ -745,6 +808,22 @@ export interface components {
             to: string | null;
         };
         /**
+         * BreakerOut
+         * @description Drawdown breaker. When tripped, no new entries until the owner resets it from the CLI.
+         */
+        BreakerOut: {
+            /** Drawdown Pct */
+            drawdown_pct: number | null;
+            /** Equity */
+            equity: number | null;
+            /** Limit Pct */
+            limit_pct: number;
+            /** Peak Equity */
+            peak_equity: number | null;
+            /** Tripped */
+            tripped: boolean;
+        };
+        /**
          * ConfigRef
          * @description The scoring config a run used. `version` is null when it is not the active config.
          */
@@ -1158,6 +1237,78 @@ export interface components {
         NearestMisses: {
             buy?: components["schemas"]["NearestMiss"] | null;
             sell?: components["schemas"]["NearestMiss"] | null;
+        };
+        /**
+         * PaperTrade
+         * @description One paper trade: the entry from a published pick and, once closed, its exit.
+         */
+        PaperTrade: {
+            /** Alpaca Status */
+            alpaca_status: string | null;
+            /** Atr */
+            atr: number | null;
+            /**
+             * Client Ref
+             * @description Deterministic idempotency reference sent to Alpaca.
+             */
+            client_ref: string;
+            /** Exit At */
+            exit_at: string | null;
+            /** Exit Due Date */
+            exit_due_date: string | null;
+            /** Exit Price */
+            exit_price: number | null;
+            /** Exit Reason */
+            exit_reason: string | null;
+            /** Filled At */
+            filled_at: string | null;
+            /** Filled Avg Price */
+            filled_avg_price: number | null;
+            /** Filled Shares */
+            filled_shares: number | null;
+            /** Id */
+            id: number;
+            /** Invalidation Level */
+            invalidation_level: number | null;
+            /** Last Price */
+            last_price: number | null;
+            /** Limit Price */
+            limit_price: number | null;
+            /** Notional Usd */
+            notional_usd: number;
+            /** Realized Pl */
+            realized_pl: number | null;
+            /** Recommendation Id */
+            recommendation_id: string | null;
+            /** Reference Price */
+            reference_price: number | null;
+            /** Run Id */
+            run_id: string;
+            /** Shares */
+            shares: number;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "buy" | "sell";
+            /** Skip Reason */
+            skip_reason: string | null;
+            /** Status */
+            status: string;
+            /** Stop Price */
+            stop_price: number | null;
+            /** Submitted At */
+            submitted_at: string | null;
+            /** Symbol */
+            symbol: string;
+            /**
+             * Trade Date
+             * Format: date
+             * @description Trade date of the run whose pick this follows.
+             */
+            trade_date: string;
+            /** Unrealized Pl */
+            unrealized_pl: number | null;
         };
         /**
          * Pick
@@ -1682,6 +1833,20 @@ export interface components {
             id: string;
         };
         /**
+         * TrackRecordCompare
+         * @description Hit rate of buy picks at the same horizon, for comparison (positive excess return).
+         */
+        TrackRecordCompare: {
+            /** Hit Rate */
+            hit_rate: number | null;
+            /** Horizon Days */
+            horizon_days: number;
+            /** N */
+            n: number;
+            /** Small Sample */
+            small_sample: boolean;
+        };
+        /**
          * TrackRecordFilters
          * @description The filters the response was computed with (null means not filtered).
          */
@@ -1814,6 +1979,148 @@ export interface components {
             recommendation_id: string;
             /** Ticker */
             ticker: string;
+        };
+        /** TradeListFilters */
+        TradeListFilters: {
+            /** Run Date */
+            run_date: string | null;
+            /** Status */
+            status: string | null;
+            /** Symbol */
+            symbol: string | null;
+        };
+        /** TradeListResponse */
+        TradeListResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            filters: components["schemas"]["TradeListFilters"];
+            /** Items */
+            items: components["schemas"]["PaperTrade"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Paper Notice
+             * @default Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.
+             */
+            paper_notice: string;
+            /** Total */
+            total: number;
+        };
+        /**
+         * TradeStatsOut
+         * @description Closed-trade statistics. `small_sample` is true when `n` is under 20.
+         */
+        TradeStatsOut: {
+            /** Avg Loss */
+            avg_loss: number | null;
+            /** Avg Win */
+            avg_win: number | null;
+            /** Expectancy */
+            expectancy: number | null;
+            /** Losses */
+            losses: number;
+            /** Max Drawdown */
+            max_drawdown: number;
+            /** N */
+            n: number;
+            /** Realized Pl */
+            realized_pl: number;
+            /** Small Sample */
+            small_sample: boolean;
+            /** Win Rate */
+            win_rate: number | null;
+            /** Wins */
+            wins: number;
+        };
+        /** TradeSummaryResponse */
+        TradeSummaryResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            /** Exits By Reason */
+            exits_by_reason: {
+                [key: string]: number;
+            };
+            /** Open Positions */
+            open_positions: number;
+            /**
+             * Paper Notice
+             * @default Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.
+             */
+            paper_notice: string;
+            stats: components["schemas"]["TradeStatsOut"];
+            track_record: components["schemas"]["TrackRecordCompare"];
+            /** Unrealized Pl */
+            unrealized_pl: number;
+        };
+        /**
+         * TradingRulesOut
+         * @description The configured paper-trading rules (Helm `trading.*`). Percent values are percents.
+         */
+        TradingRulesOut: {
+            /** Allow Short */
+            allow_short: boolean;
+            /** Catastrophic Stop Atr */
+            catastrophic_stop_atr: number;
+            /** Max Daily New Positions */
+            max_daily_new_positions: number;
+            /** Max Drawdown Pct */
+            max_drawdown_pct: number;
+            /** Max Gap Atr */
+            max_gap_atr: number;
+            /** Max Hold Sessions */
+            max_hold_sessions: number;
+            /** Max Open Positions */
+            max_open_positions: number;
+            /** Max Position Pct */
+            max_position_pct: number;
+            /** Notional Per Pick Usd */
+            notional_per_pick_usd: number;
+            /** Risk Per Trade Pct */
+            risk_per_trade_pct: number;
+            /**
+             * Sizing
+             * @enum {string}
+             */
+            sizing: "risk" | "notional";
+        };
+        /**
+         * TradingStatusResponse
+         * @description `gate` is `off` (disabled), `key_missing` (enabled without a key pair), or `on`.
+         */
+        TradingStatusResponse: {
+            /** Base Url */
+            base_url: string;
+            breaker: components["schemas"]["BreakerOut"];
+            /** Disclaimer */
+            disclaimer: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Gate
+             * @enum {string}
+             */
+            gate: "off" | "key_missing" | "on";
+            /** Key Configured */
+            key_configured: boolean;
+            /** Last Error */
+            last_error: string | null;
+            /** Last Error At */
+            last_error_at: string | null;
+            /** Last Sync At */
+            last_sync_at: string | null;
+            /**
+             * Paper Notice
+             * @default Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.
+             */
+            paper_notice: string;
+            /**
+             * Paper Only
+             * @default true
+             */
+            paper_only: boolean;
+            rules: components["schemas"]["TradingRulesOut"];
         };
         /**
          * TransitionOut
@@ -2367,6 +2674,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trades_api_v1_trades_get: {
+        parameters: {
+            query?: {
+                /** @description Trade date of the run. */
+                run_date?: string | null;
+                status?: ("skipped" | "pending" | "submitted" | "filled" | "closing" | "closed" | "canceled" | "rejected" | "error") | null;
+                symbol?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trades_summary_api_v1_trades_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeSummaryResponse"];
+                };
+            };
+        };
+    };
+    trading_status_api_v1_trading_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradingStatusResponse"];
                 };
             };
         };

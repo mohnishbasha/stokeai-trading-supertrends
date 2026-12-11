@@ -660,6 +660,61 @@
         "title": "BarsResponse",
         "type": "object"
       },
+      "BreakerOut": {
+        "description": "Drawdown breaker. When tripped, no new entries until the owner resets it from the CLI.",
+        "properties": {
+          "drawdown_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drawdown Pct"
+          },
+          "equity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equity"
+          },
+          "limit_pct": {
+            "title": "Limit Pct",
+            "type": "number"
+          },
+          "peak_equity": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Equity"
+          },
+          "tripped": {
+            "title": "Tripped",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tripped",
+          "peak_equity",
+          "equity",
+          "drawdown_pct",
+          "limit_pct"
+        ],
+        "title": "BreakerOut",
+        "type": "object"
+      },
       "ConfigRef": {
         "description": "The scoring config a run used. `version` is null when it is not the active config.",
         "properties": {
@@ -1614,6 +1669,299 @@
           }
         },
         "title": "NearestMisses",
+        "type": "object"
+      },
+      "PaperTrade": {
+        "description": "One paper trade: the entry from a published pick and, once closed, its exit.",
+        "properties": {
+          "alpaca_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alpaca Status"
+          },
+          "atr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Atr"
+          },
+          "client_ref": {
+            "description": "Deterministic idempotency reference sent to Alpaca.",
+            "title": "Client Ref",
+            "type": "string"
+          },
+          "exit_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit At"
+          },
+          "exit_due_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Due Date"
+          },
+          "exit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Price"
+          },
+          "exit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Reason"
+          },
+          "filled_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filled At"
+          },
+          "filled_avg_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filled Avg Price"
+          },
+          "filled_shares": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filled Shares"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "invalidation_level": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalidation Level"
+          },
+          "last_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Price"
+          },
+          "limit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Price"
+          },
+          "notional_usd": {
+            "title": "Notional Usd",
+            "type": "number"
+          },
+          "realized_pl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Realized Pl"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "reference_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Price"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "shares": {
+            "title": "Shares",
+            "type": "number"
+          },
+          "side": {
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "stop_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Price"
+          },
+          "submitted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submitted At"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trade_date": {
+            "description": "Trade date of the run whose pick this follows.",
+            "format": "date",
+            "title": "Trade Date",
+            "type": "string"
+          },
+          "unrealized_pl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unrealized Pl"
+          }
+        },
+        "required": [
+          "id",
+          "run_id",
+          "recommendation_id",
+          "trade_date",
+          "symbol",
+          "side",
+          "status",
+          "alpaca_status",
+          "skip_reason",
+          "client_ref",
+          "shares",
+          "notional_usd",
+          "reference_price",
+          "limit_price",
+          "stop_price",
+          "invalidation_level",
+          "atr",
+          "submitted_at",
+          "filled_at",
+          "filled_shares",
+          "filled_avg_price",
+          "exit_due_date",
+          "exit_reason",
+          "exit_at",
+          "exit_price",
+          "realized_pl",
+          "last_price",
+          "unrealized_pl"
+        ],
+        "title": "PaperTrade",
         "type": "object"
       },
       "Pick": {
@@ -3098,6 +3446,42 @@
         "title": "TopFactor",
         "type": "object"
       },
+      "TrackRecordCompare": {
+        "description": "Hit rate of buy picks at the same horizon, for comparison (positive excess return).",
+        "properties": {
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "horizon_days": {
+            "title": "Horizon Days",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "small_sample": {
+            "title": "Small Sample",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "horizon_days",
+          "n",
+          "hit_rate",
+          "small_sample"
+        ],
+        "title": "TrackRecordCompare",
+        "type": "object"
+      },
       "TrackRecordFilters": {
         "description": "The filters the response was computed with (null means not filtered).",
         "properties": {
@@ -3446,6 +3830,390 @@
           "recommendation_id"
         ],
         "title": "TrackRecordWorst",
+        "type": "object"
+      },
+      "TradeListFilters": {
+        "properties": {
+          "run_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Date"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "run_date",
+          "status",
+          "symbol"
+        ],
+        "title": "TradeListFilters",
+        "type": "object"
+      },
+      "TradeListResponse": {
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/TradeListFilters"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PaperTrade"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "paper_notice": {
+            "default": "Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.",
+            "title": "Paper Notice",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filters",
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "disclaimer"
+        ],
+        "title": "TradeListResponse",
+        "type": "object"
+      },
+      "TradeStatsOut": {
+        "description": "Closed-trade statistics. `small_sample` is true when `n` is under 20.",
+        "properties": {
+          "avg_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Loss"
+          },
+          "avg_win": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Win"
+          },
+          "expectancy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectancy"
+          },
+          "losses": {
+            "title": "Losses",
+            "type": "integer"
+          },
+          "max_drawdown": {
+            "title": "Max Drawdown",
+            "type": "number"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "realized_pl": {
+            "title": "Realized Pl",
+            "type": "number"
+          },
+          "small_sample": {
+            "title": "Small Sample",
+            "type": "boolean"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          },
+          "wins": {
+            "title": "Wins",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "n",
+          "small_sample",
+          "realized_pl",
+          "win_rate",
+          "avg_win",
+          "avg_loss",
+          "expectancy",
+          "max_drawdown",
+          "wins",
+          "losses"
+        ],
+        "title": "TradeStatsOut",
+        "type": "object"
+      },
+      "TradeSummaryResponse": {
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "exits_by_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Exits By Reason",
+            "type": "object"
+          },
+          "open_positions": {
+            "title": "Open Positions",
+            "type": "integer"
+          },
+          "paper_notice": {
+            "default": "Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.",
+            "title": "Paper Notice",
+            "type": "string"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/TradeStatsOut"
+          },
+          "track_record": {
+            "$ref": "#/components/schemas/TrackRecordCompare"
+          },
+          "unrealized_pl": {
+            "title": "Unrealized Pl",
+            "type": "number"
+          }
+        },
+        "required": [
+          "stats",
+          "unrealized_pl",
+          "open_positions",
+          "exits_by_reason",
+          "track_record",
+          "disclaimer"
+        ],
+        "title": "TradeSummaryResponse",
+        "type": "object"
+      },
+      "TradingRulesOut": {
+        "description": "The configured paper-trading rules (Helm `trading.*`). Percent values are percents.",
+        "properties": {
+          "allow_short": {
+            "title": "Allow Short",
+            "type": "boolean"
+          },
+          "catastrophic_stop_atr": {
+            "title": "Catastrophic Stop Atr",
+            "type": "number"
+          },
+          "max_daily_new_positions": {
+            "title": "Max Daily New Positions",
+            "type": "integer"
+          },
+          "max_drawdown_pct": {
+            "title": "Max Drawdown Pct",
+            "type": "number"
+          },
+          "max_gap_atr": {
+            "title": "Max Gap Atr",
+            "type": "number"
+          },
+          "max_hold_sessions": {
+            "title": "Max Hold Sessions",
+            "type": "integer"
+          },
+          "max_open_positions": {
+            "title": "Max Open Positions",
+            "type": "integer"
+          },
+          "max_position_pct": {
+            "title": "Max Position Pct",
+            "type": "number"
+          },
+          "notional_per_pick_usd": {
+            "title": "Notional Per Pick Usd",
+            "type": "number"
+          },
+          "risk_per_trade_pct": {
+            "title": "Risk Per Trade Pct",
+            "type": "number"
+          },
+          "sizing": {
+            "enum": [
+              "risk",
+              "notional"
+            ],
+            "title": "Sizing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sizing",
+          "risk_per_trade_pct",
+          "max_position_pct",
+          "notional_per_pick_usd",
+          "catastrophic_stop_atr",
+          "max_gap_atr",
+          "max_hold_sessions",
+          "max_open_positions",
+          "max_daily_new_positions",
+          "max_drawdown_pct",
+          "allow_short"
+        ],
+        "title": "TradingRulesOut",
+        "type": "object"
+      },
+      "TradingStatusResponse": {
+        "description": "`gate` is `off` (disabled), `key_missing` (enabled without a key pair), or `on`.",
+        "properties": {
+          "base_url": {
+            "title": "Base Url",
+            "type": "string"
+          },
+          "breaker": {
+            "$ref": "#/components/schemas/BreakerOut"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "gate": {
+            "enum": [
+              "off",
+              "key_missing",
+              "on"
+            ],
+            "title": "Gate",
+            "type": "string"
+          },
+          "key_configured": {
+            "title": "Key Configured",
+            "type": "boolean"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_error_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error At"
+          },
+          "last_sync_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sync At"
+          },
+          "paper_notice": {
+            "default": "Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.",
+            "title": "Paper Notice",
+            "type": "string"
+          },
+          "paper_only": {
+            "default": true,
+            "title": "Paper Only",
+            "type": "boolean"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/TradingRulesOut"
+          }
+        },
+        "required": [
+          "gate",
+          "enabled",
+          "key_configured",
+          "base_url",
+          "rules",
+          "breaker",
+          "last_sync_at",
+          "last_error",
+          "last_error_at",
+          "disclaimer"
+        ],
+        "title": "TradingStatusResponse",
         "type": "object"
       },
       "TransitionOut": {
@@ -4485,6 +5253,171 @@
           }
         },
         "summary": "Track record: statistics and every past pick"
+      }
+    },
+    "/api/v1/trades": {
+      "get": {
+        "description": "Paper trades, newest trade date first. Empty when paper trading was never enabled.",
+        "operationId": "list_trades_api_v1_trades_get",
+        "parameters": [
+          {
+            "description": "Trade date of the run.",
+            "in": "query",
+            "name": "run_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Trade date of the run.",
+              "title": "Run Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "skipped",
+                    "pending",
+                    "submitted",
+                    "filled",
+                    "closing",
+                    "closed",
+                    "canceled",
+                    "rejected",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z][A-Z0-9.\\-]{0,9}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulated paper trades (opt-in)",
+        "tags": [
+          "trades"
+        ]
+      }
+    },
+    "/api/v1/trades/summary": {
+      "get": {
+        "description": "Realized and unrealized P&L, win rate, averages, expectancy, max drawdown, exits by reason,\nand the track-record hit rate at the same horizon. `small_sample` marks n under 20.",
+        "operationId": "trades_summary_api_v1_trades_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Paper-trade statistics with sample sizes",
+        "tags": [
+          "trades"
+        ]
+      }
+    },
+    "/api/v1/trading/status": {
+      "get": {
+        "description": "Whether paper trading is enabled and has a key pair, the rules, and the breaker.\n\nReports only whether a key is configured, never the key itself.",
+        "operationId": "trading_status_api_v1_trading_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Paper-trading status: off, key missing, or on",
+        "tags": [
+          "trades"
+        ]
       }
     },
     "/api/v1/watchlist": {

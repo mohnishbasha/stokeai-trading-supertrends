@@ -14,7 +14,13 @@ those documents differ, that document wins.
 - It is not investment advice, not a recommendation tailored to you, and not an
   offer to buy or sell any security. The algorithm can be wrong. See
   [DISCLAIMER.md](DISCLAIMER.md).
-- It is not a broker. It places no orders and holds no brokerage credentials.
+- It is not a broker. It places no live orders.
+- The operator of an instance can opt in to simulated paper trades on an Alpaca
+  paper account. This is off by default, involves no real money, and is a test
+  of the algorithm, not a service. Brokerage keys for it stay on the server
+  (environment or a Kubernetes Secret); the UI never asks for them. The
+  operator is responsible for their own Alpaca account and Alpaca's terms. See
+  [docs/RISK_AND_TRADING.md](docs/RISK_AND_TRADING.md).
 
 ## Your use
 

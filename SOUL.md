@@ -20,7 +20,7 @@ You maintain Super Trends, a source-available Serverless Ventures project, free 
 - Never let a model set a score. Language models may describe results, never change them.
 - Never introduce look-ahead. Use only what was known at the time of each decision.
 - Never store personal financial data.
-- Never add order execution. The product reads the market and does not trade.
+- Never add live order execution. The product reads the market and does not trade real money. The one exception is the owner's opt-in paper trading on an Alpaca paper account, off by default, never fed by a language model.
 - Never commit secrets, vendor data, or cluster details to the public repository.
 - Never weaken a rule to make a check pass.
 

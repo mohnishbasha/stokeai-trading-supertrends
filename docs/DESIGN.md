@@ -210,7 +210,7 @@ Rules:
 
 ### 4.5 Phone behavior
 
-- Navigation: a fixed bottom tab bar with 5 items (Today, Watchlist, Track record, Runs, Settings). Ticker is reached from cards and rows, with a Back control in the header.
+- Navigation: a fixed bottom tab bar with the primary items (Today, Watchlist, Track record, Runs, Trades, Guide, Settings; the bar scrolls sideways when they do not fit). Ticker is reached from cards and rows, with a Back control in the header.
 - Touch targets are at least 44 by 44 CSS px (above the 24 px WCAG 2.2 minimum).
 - Tables (Watchlist, Runs, Track Record outcomes) render each row as a stacked card: ticker and band on the first line, score and confidence on the second, the ribbon on the third, and secondary fields behind a "Details" disclosure inside the row.
 - The ticker chart takes the full width at a fixed 4:3 aspect ratio; sub-panels (MACD, RSI, volume) are collapsed by default and opened with toggles. Pinch zoom on the page is never disabled.
@@ -444,7 +444,7 @@ Global state rules:
 **C-13 AppShell**
 - Purpose: header, primary navigation, content region, footer.
 - Props: `route`, `theme`, `demo` (boolean).
-- Layout: header on `--bg-0` with a 1 px `--line` rule, starting with the wordmark: the Logo (26 px) and the product name in `--fw-600`, together one link to `/` with the accessible name "Super Trends home". Then the primary navigation (Today, Watchlist, Track record, Runs, Settings) as links (desktop: top bar; phone: bottom tab bar), the ThemeToggle, and the AsOfStamp. A "Skip to main content" link is the first focusable element. Footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license (`SUPERTRENDS_SOURCE_URL`), the app version, and the text "Software for running your own analysis. No signals service. Each user needs their own market data license." Below that, a navigation landmark named "Legal" with "Terms of Use" · "Privacy Policy", then "© 2026 Serverless Ventures LLC. All rights reserved." (C-48).
+- Layout: header on `--bg-0` with a 1 px `--line` rule, starting with the wordmark: the Logo (26 px) and the product name in `--fw-600`, together one link to `/` with the accessible name "Super Trends home". Then the primary navigation (Today, Watchlist, Track record, Runs, Trades, Guide, Settings) as links. The Guide link shows "Guide" and its accessible name is "Guide: How risk and paper trades work", which starts with the visible text (WCAG 2.5.3, ADR-136) (desktop: top bar; phone: bottom tab bar), the ThemeToggle, and the AsOfStamp. A "Skip to main content" link is the first focusable element. Footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license (`SUPERTRENDS_SOURCE_URL`), the app version, and the text "Software for running your own analysis. No signals service. Each user needs their own market data license." Below that, a navigation landmark named "Legal" with "Terms of Use" · "Privacy Policy", then "© 2026 Serverless Ventures LLC. All rights reserved." (C-48).
 - Logo: `ui/src/components/Logo.tsx`, an inline SVG on a 32 viewBox: a rounded tile (`rx` 7) in `--accent` with a stepped trend line and end dot in `--on-accent`, `aria-hidden` because the name beside it is the label. It follows the theme through the tokens, so it needs no colors of its own.
 - Favicon: `ui/public/favicon.svg`, the same mark with fixed colors (tile `#417226`, mark `#FFFFFF`; under `prefers-color-scheme: dark`, tile `#B4DD93`, mark `#171D15`), linked from `ui/index.html` as `<link rel="icon" type="image/svg+xml" href="/favicon.svg">` and served by the API from the shell root (no-cache).
 - States: D; H nav items surface step; F focus ring; the current page link has `aria-current="page"` plus a 2 px `--accent` underline; X n/a; L the shell renders immediately and never waits on data; E n/a; R n/a; S n/a (the StaleBanner is a child of the page).
@@ -668,7 +668,22 @@ Total components in this inventory: 48 (12 base, 36 additional).
 
 ---
 
-## 9. Screens
+
+
+**C-60 TradesView (ADR-136)**
+- Purpose: show the opt-in Alpaca paper trades, read only (FR-1520). `ui/src/routes/Trades.tsx`.
+- Layout: page title "Paper trades", then the paper notice ("Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.") with a link to the guide; a status banner for the gate (off, key missing, on) and for a tripped drawdown breaker; StatTiles for closed paper trades (realized and unrealized P&L, win rate, average win and loss, expectancy, max drawdown), each with its n and "Small sample" under 20; an "Exits by reason" table; a run-date filter; the trades table (date, ticker with BuySellMark, status in words, shares, entry, stop, exit and reason, P&L), then the full disclaimer.
+- Behavior: no button places, changes or closes an order. Owner actions are CLI only (`supertrends trades close --all --yes`). Numbers go through `lib/format.ts`; profit and loss carry a sign and a word, never color alone.
+- States: D; H rows surface step; F focus ring on links; X n/a; L Skeleton rows; E "No paper trades yet" with how to opt in (off by default, owner sets it on the server); R ErrorState with Retry; S n/a.
+
+**C-61 RiskGuide (ADR-136)**
+- Purpose: the in-app copy of `docs/RISK_AND_TRADING.md` at `/guide/risk-and-trades` (FR-1521): risk in the daily picks, the paper-trading rules, why there is no promise of profit, and the disclaimer. `ui/src/routes/Guide.tsx`.
+- Behavior: static text, headings in order (h1, then numbered h2), no data fetch. Links to it: the header "Guide" entry after Trades, the footer link "How risk and paper trades work", the Trades page, and the Settings Alpaca section.
+
+**C-62 AlpacaSection (ADR-136)**
+- Purpose: on Settings, say where Alpaca is used (market data, and paper trading if the owner turned it on) and show the trading gate and rules from `GET /api/v1/trading/status`. `ui/src/routes/AlpacaSection.tsx`.
+- Behavior: read only. It has no input for any brokerage key and says keys are set on the server only (env or a Kubernetes Secret). The Super Trends API token field above it is labeled "Super Trends API token" in its section heading so the two are not confused.
+- States: D; L Skeleton line; R "Status unavailable" with Retry.## 9. Screens
 
 Routes: `/` (Today), `/date/:yyyy-mm-dd` (Today for a past date), `/ticker/:symbol`, `/watchlist`, `/track-record`, `/runs`, `/settings`, plus `/demo` when `SUPERTRENDS_DEMO=1`. Unknown routes render an ErrorState with the title "Page not found", the sentence "That address does not match a Super Trends screen.", and a link to Today.
 
@@ -1192,6 +1207,14 @@ The `/demo` route lists every product function with a link to the screen that sh
 
 As built (S4-T09): a "Demo" link follows the five primary nav links, only in demo mode; outside demo mode `/demo` is the not-found screen. The page (h1 "Demo tour") shows a count line ("11 functions: 6 PASS, 0 FAIL, 5 SKIP.") and the check time, then a table named "Demo matrix" with Function, Status, Shown on, Detail, and Sprint. Status is a word plus a Glyph shape (PASS circle, FAIL warn, SKIP bar) so it never relies on color; `ui/src/styles/demo.css` only colors those marks with existing tokens. Rows checked by later sprints show SKIP; the screens row shows SKIP here because Playwright checks it in `make demo-verify`. States: L skeleton row, X ErrorState with Retry, D table; the short disclaimer closes the page.
 
+### 9.8 Trades (opt-in paper trades, ADR-136)
+
+Route `/trades`, C-60. When trading is off (the default) the page shows the off banner and the empty state; it never hides that the feature exists, and it never offers a control to turn it on, because the switch and the keys belong to the server.
+
+### 9.9 Risk and paper trades guide
+
+Route `/guide/risk-and-trades`, C-61. The same numbers as `docs/RISK_AND_TRADING.md`; a test keeps both in step with `config/scoring.yaml` and the Settings defaults (TS-TRD-060, TS-UI-931).
+
 ---
 
 ## 10. Copy and disclaimer placement
@@ -1215,11 +1238,13 @@ Short form (used only on Runs, Settings, and as the phone sticky reminder; alway
 | Runs | Short form above the footer. |
 | Settings | Short form in the About section. |
 | Demo | Full text on any demo view that shows a pick. |
+| Trades | Paper notice at the top and the full text under the trades table, above the footer. |
+| Guide | Full text as the guide's last section. |
 
 Rules:
 - Any view that shows a pick, a score, a band, or a backtest carries the full disclaimer on that same page.
 - The disclaimer uses 12 px `--text-1` on `--bg-0` or `--bg-1` (at least 8:1 in dark and 7.5:1 in light). It is not styled to look de-emphasized below that contrast.
-- Super Trends never asks for or stores holdings, account size, risk tolerance, or goals. No UI element asks for them. No UI element shows position sizes, option strikes or expiries, leverage, or order instructions. There is no brokerage connection and no "trade" button.
+- Super Trends never asks for or stores holdings, account size, risk tolerance, or goals. No UI element asks for them. No UI element shows option strikes or expiries, leverage, or order instructions next to a pick, and picks carry no position size. There is no "trade" button and no live brokerage connection. The only exception is the opt-in paper trading record (ADR-136): the Trades page shows, read only, the share counts and stops the server already sent to an Alpaca paper account, always labeled as simulated paper trades.
 - The footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license, and the statement that the software is for running your own analysis, provides no signals service, and requires each user's own market data license. Below it come the Terms of Use and Privacy Policy links and "© 2026 Serverless Ventures LLC. All rights reserved." (C-48).
 
 ### 10.3 Required labels and exact wording
@@ -1362,7 +1387,7 @@ Honesty and compliance:
 - Showing a statistic without its sample size, or a sample under 20 without "Small sample".
 - Showing backtest numbers without the "Hypothetical" label.
 - Showing a probability of profit, a price target beyond the evidence's next target, a "conviction" meter, star ratings, or a "win rate" headline without the horizon, benchmark, and sample size.
-- Any "Buy now", "Trade", "Place order", or brokerage button; any position size, options strike or expiry, leverage, stop size, or account field.
+- Any "Buy now", "Trade", "Place order", or brokerage button; any position size, options strike or expiry, leverage, stop size, or account field on a pick or in any form. The read-only Trades page (C-60) may show paper share counts and stops, labeled as simulated paper trades; it never has an input or a button that acts on an order.
 - Asking for holdings, account size, risk tolerance, or goals.
 - Editing, deleting, re-sorting by default away from, or re-ranking published picks. The group filter re-ranks a view, never the published picks.
 - Showing a narrative as authoritative when it is template text, or hiding which source wrote it.

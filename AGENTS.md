@@ -168,7 +168,7 @@ stokeai-trading-supertrends/
 - Never weaken a formula, weight, or threshold to make a test pass.
 - Never pad picks to reach a count.
 - Never call the network in tests.
-- Never add trade execution or order placement.
+- Never add live trade execution or order placement. The only exception is the opt-in Alpaca paper trading in `src/supertrends/trading` (ADR-136): paper host fixed in code, off by default, orders only from published picks, never from LLM output. Never add a setting that points it at a live host.
 - Never store personal financial data.
 - Never commit, log, or echo a secret, and never place a secret value in a values file, manifest, test, or comment.
 - Never commit vendor market data.
@@ -194,5 +194,5 @@ stokeai-trading-supertrends/
 - Never change a scoring rule without a spec update and a `scoring.version` bump.
 - Never let the LLM affect scores. Removing the narrative layer must change no score and no pick.
 - Never call the network in tests.
-- Never add trade execution.
+- Never add live trade execution (paper trading is the ADR-136 exception), and never give an MCP tool or agent skill a way to trade.
 - Deploy to the cluster only through Flux and the owner's GitOps repository.
