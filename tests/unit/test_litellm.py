@@ -30,6 +30,7 @@ from tests.unit.test_deploy_spark import env as _spark_env_fixture
 SCRIPT = REPO / "scripts" / "register-litellm.sh"
 MAKEFILE = (REPO / "Makefile").read_text()
 LAYER = REPO / "deploy" / "spark" / "values-litellm.yaml"
+MCP_LAYER = REPO / "deploy" / "spark" / "values-litellm-mcp.yaml"
 ADMIN = "sk-admin-SECRET-VALUE"
 TOKEN = "st-token-SECRET-VALUE"  # noqa: S105
 SERVER_ID = "srv-123"
@@ -349,7 +350,7 @@ def test_deploy_spark_layers_litellm_with_the_model_last(spark_env: dict[str, st
     ("extra", "message"),
     [
         ({"LITELLM": "1"}, "LLM_MODEL"),
-        ({"LITELLM": "yes", "LLM_MODEL": "m"}, "LITELLM must be 0 or 1"),
+        ({"LITELLM": "yes", "LLM_MODEL": "m"}, "LITELLM must be 0, 1 or mcp"),
         ({"LITELLM": "1", "LLM_MODEL": "a b"}, "LLM_MODEL"),
     ],
 )
@@ -359,3 +360,40 @@ def test_deploy_spark_litellm_refuses_unsafe_inputs(
     r = spark_run(spark_env, **extra)
     assert r.returncode == 2
     assert message in r.stderr
+
+
+# ---- LITELLM=mcp: admit LiteLLM to /mcp only --------------------------------------------------
+
+
+def test_mcp_layer_only_admits_the_litellm_pods() -> None:
+    v = yaml.safe_load(MCP_LAYER.read_text())
+    assert set(v) == {"networkPolicy"}
+    assert set(v["networkPolicy"]) == {"ingressFrom"}
+    full = yaml.safe_load(LAYER.read_text())
+    assert v["networkPolicy"]["ingressFrom"] == full["networkPolicy"]["ingressFrom"]
+
+
+@needs_helm
+def test_spark_mcp_layer_renders_ingress_and_keeps_template_narratives() -> None:
+    docs = _render_files(CHART / "values-stoke.yaml", REPO / "deploy/spark/values.yaml", MCP_LAYER)
+    nps = {d["metadata"]["name"]: d for d in of_kind(docs, "NetworkPolicy")}
+    ingress = nps["supertrends-api-ingress"]["spec"]["ingress"][0]["from"]
+    assert any(p.get("podSelector", {}).get("matchLabels") == {"app": "litellm"} for p in ingress)
+    envs = _env_of(docs)
+    assert all(e["SUPERTRENDS_NARRATIVE_PROVIDER"]["value"] != "openai_compatible" for e in envs)
+    assert all("SUPERTRENDS_LLM_API_KEY" not in e for e in envs)
+
+
+def test_deploy_spark_mcp_mode_needs_no_model_or_key_secret(spark_env: dict[str, str]) -> None:
+    r = spark_run(spark_env, LITELLM="mcp")
+    assert r.returncode == 0, r.stderr
+    calls = spark_calls(spark_env)
+    assert "get secret supertrends-litellm" not in calls
+    install = next(ln for ln in calls.splitlines() if "upgrade --install" in ln)
+    assert "values-litellm-mcp.yaml" in install
+    assert "values-litellm.yaml" not in install
+    assert "llm.model" not in install
+
+
+def test_register_defaults_to_the_master_key_field() -> None:
+    assert 'LITELLM_KEY_FIELD="${LITELLM_KEY_FIELD:-master-key}"' in SCRIPT.read_text()

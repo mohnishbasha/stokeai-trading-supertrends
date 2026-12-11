@@ -24,7 +24,7 @@
 #   RELEASE             default supertrends
 #   LITELLM_URL         default https://llm.openstoke.com
 #   LITELLM_NAMESPACE   default default; LITELLM_KEY_SECRET default litellm-master-key;
-#                       LITELLM_KEY_FIELD default LITELLM_MASTER_KEY (the key inside that Secret)
+#                       LITELLM_KEY_FIELD default master-key (the key inside that Secret)
 #   SERVER_NAME         default supertrends_stage (supertrends_prod in production); it is also the
 #                       LiteLLM alias, the path /<alias>/mcp, and the prefix of every tool name
 #   MCP_URL             default the in-cluster Service URL above
@@ -40,7 +40,7 @@ LITELLM_URL="${LITELLM_URL:-https://llm.openstoke.com}"
 LITELLM_URL="${LITELLM_URL%/}"
 LITELLM_NAMESPACE="${LITELLM_NAMESPACE:-default}"
 LITELLM_KEY_SECRET="${LITELLM_KEY_SECRET:-litellm-master-key}"
-LITELLM_KEY_FIELD="${LITELLM_KEY_FIELD:-LITELLM_MASTER_KEY}"
+LITELLM_KEY_FIELD="${LITELLM_KEY_FIELD:-master-key}"
 CONFIRM_PRODUCTION="${CONFIRM_PRODUCTION:-}"
 EXPECTED_TOOLS="${EXPECTED_TOOLS:-7}"
 VERIFY="${VERIFY:-1}"
