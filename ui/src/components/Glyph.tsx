@@ -17,7 +17,8 @@ export type Shape =
   | "triangle"
   | "square"
   | "check"
-  | "cross";
+  | "cross"
+  | "external";
 
 const PATHS: Record<Shape, string> = {
   up: "M6 2 L11 10 L1 10 Z",
@@ -32,9 +33,10 @@ const PATHS: Record<Shape, string> = {
   square: "M2.5 2.5 H9.5 V9.5 H2.5 Z",
   check: "M2 6.5 L5 9.5 L10 3",
   cross: "M2.5 2.5 L9.5 9.5 M9.5 2.5 L2.5 9.5",
+  external: "M5 2.5 H2.5 V9.5 H9.5 V7 M7 2 H10 V5 M10 2 L5.5 6.5",
 };
 
-const STROKED: ReadonlySet<Shape> = new Set(["chevron-up", "chevron-down", "check", "cross"]);
+const STROKED: ReadonlySet<Shape> = new Set(["chevron-up", "chevron-down", "check", "cross", "external"]);
 
 export function Glyph({ shape, size = 12, className }: { shape: Shape; size?: number; className?: string }) {
   const stroked = STROKED.has(shape);

@@ -748,3 +748,97 @@ a {
   gap: var(--s-2);
   justify-content: flex-end;
 }
+
+/* C-24 GroupChips: single-select segmented chips for watchlists. */
+.group-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-block: var(--s-3);
+}
+
+.group-chips p {
+  margin: 0;
+}
+
+.group-chips__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  background: var(--bg-1);
+  color: var(--text-0);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: inherit;
+  font-size: var(--fs-13);
+  cursor: pointer;
+}
+
+.group-chips__chip:hover {
+  background: var(--bg-2);
+}
+
+/* The pressed chip changes fill, text weight and border, not only color. */
+.group-chips__chip[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: var(--fw-600);
+}
+
+.group-chips__count {
+  color: var(--text-1);
+}
+
+/* C-04 ScoreBar: the slim score track on the pick card. */
+.score-bar {
+  display: grid;
+  gap: var(--s-1);
+}
+
+.score-bar__track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2px;
+  height: 0.5rem;
+}
+
+.score-bar__third {
+  border-radius: 2px;
+}
+
+.score-bar__third--sell {
+  background: var(--down-soft);
+}
+
+.score-bar__third--mid {
+  background: var(--bg-3);
+}
+
+.score-bar__third--buy {
+  background: var(--up-soft);
+}
+
+.score-bar__marker {
+  position: absolute;
+  top: -0.25rem;
+  width: 3px;
+  height: 1rem;
+  margin-inline-start: -1.5px;
+  background: var(--text-0);
+  border-radius: 2px;
+}
+
+.score-bar__ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--fs-12);
+  color: var(--text-1);
+}
+
+.score-bar__ends > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}

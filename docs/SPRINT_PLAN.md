@@ -1555,6 +1555,7 @@ These were not in the original plan. The owner asked for them to get staging run
 | S9-T07b deploy-prod | this PR | `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes`: production on one Spark node with Helm from the signed v1.0.0 chart and image, at `supertrends.openstoke.com` (ADR-135). The owner chose this over the GitOps path for now (2026-12-10) | TS-DEP-976 |
 
 | S10-T01 handbook theme | next PR | Light default and the StokeAI Handbook / Serverless Ventures palette (moss accent, teal bullish), the header logo, the SVG favicon, and the footer Terms of Use, Privacy Policy and copyright line (FR-720, FR-724; owner request 2026-12-10) | TS-UI-002, TS-UI-048, TS-A11Y-003, TS-UI-911 to TS-UI-913 |
+| S10-T02 today cards and watchlists | next PR | Seed v2 with seven themed lists and 189 symbols, `supertrends watchlist reseed [--replace]`, redesigned Today pick cards (two per row, score bar, key-levels strip, All levels, Read more), watchlist chips on Today and the Watchlist, Watchlist search, `?group=`, collapsed Manage lists and Not ranked today, and Ticker research links to Yahoo Finance and Morningstar (FR-006, FR-725 to FR-733; owner request 2026-12-10) | TS-WL-950 to TS-WL-957, TS-UI-914 to TS-UI-927 |
 
 Status on 2026-12-08: staging runs on bundle1-1 with Alpaca data. The first real-provider run, `01M9C0N9N93EF5NYNHJZETCM4R`, published (owner checklist #9). Owner checklist #51 is to run `make stokeai-deploy-routes` once.
 

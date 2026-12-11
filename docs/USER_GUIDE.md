@@ -25,10 +25,14 @@ Each card shows, from top to bottom:
   (65 to 79.9), Neutral leaning up (50 to 64.9), Neutral leaning down (35.1 to 49.9), Sell (20.1
   to 35), Strong Sell (0 to 20).
 - **Display score (0 to 100).** The weighted average of the 12 factor scores, moved from the range
-  -100 to +100 onto 0 to 100. 50 is neutral.
+  -100 to +100 onto 0 to 100. 50 is neutral. The bar under it runs from Sell on the left to Buy on
+  the right, with a marker at the score.
 - **Confidence (0 to 100).** See [Confidence](#confidence).
 - **Trend ribbon and caption.** The daily and weekly Supertrend direction and how many bars ago the
   daily trend last flipped.
+- **Key levels.** The invalidation level and its rule, the next target, and the expected 1-day move
+  (plus or minus the 14-day ATR, an estimate from recent volatility, not a forecast). "All levels"
+  opens resistance, support, Fibonacci, and the 34/50 cloud.
 - **Day N on the list.** How many consecutive days the ticker has been picked on this side. Each day
   stands alone; there is no stickiness.
 - **Why.** The three factors that mattered most: the two largest that support the pick plus the
@@ -38,7 +42,8 @@ Each card shows, from top to bottom:
   Supertrend state and the Ripster 34/50 cloud bias, then the two biggest supporting factors, then
   what argues against the pick, then the invalidation level. The text is either from an LLM (only
   if you configured one, and only after every number passed the numeric guard) or from the
-  deterministic template. It never changes a score, a rank, or a selection.
+  deterministic template. It never changes a score, a rank, or a selection. A long narrative shows
+  three lines first; "Read more" opens the rest.
 - **Flags and chips.** `event_risk` (earnings within 5 trading days), the regime (trending,
   ranging, transitional), the order-flow data quality, and the watchlist groups of the ticker.
 - **Disclaimer.** Shown with every pick on every screen.
@@ -46,6 +51,12 @@ Each card shows, from top to bottom:
 Below the cards, "also qualified" lists tickers that passed every rule but were skipped because
 their 60-day return correlation with an already selected pick on the same side was above 0.9, and
 the "nearest miss" per side shows the best candidate that failed a rule and which rule it failed.
+
+The watchlist chips above the cards ("All", then one per list with its ticker count) re-rank the
+view within one list. The published picks for all tickers do not change. On the Watchlist screen
+the same chips filter the full ranking, a search box finds a ticker by symbol or name, and "Manage
+lists" holds adding, removing, and list editing. The Ticker screen links out to Yahoo Finance and
+Morningstar for further research.
 
 ### Weights adjusted
 

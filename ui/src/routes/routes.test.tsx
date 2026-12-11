@@ -144,10 +144,11 @@ describe("Ticker (/ticker/:symbol)", () => {
 describe("Watchlist", () => {
   it("lists the items with the count and the disclaimer", async () => {
     mockApi({ "GET /api/v1/watchlist": buildWatchlist() });
-    renderApp("/watchlist");
+    const { user } = renderApp("/watchlist");
     expect(screen.getByRole("heading", { level: 1, name: "Watchlist" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Manage lists" }));
     expect(await screen.findByRole("link", { name: "AAPL" })).toHaveAttribute("href", "/ticker/AAPL");
-    expect(screen.getByText(`${formatInteger(2)} of ${formatInteger(100)} tickers`)).toBeInTheDocument();
+    expect(screen.getByText(`${formatInteger(2)} of ${formatInteger(100)} tickers in all lists`)).toBeInTheDocument();
     expect(disclaimer()).toBeInTheDocument();
   });
 

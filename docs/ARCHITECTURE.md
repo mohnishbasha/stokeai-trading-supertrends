@@ -267,7 +267,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Decision:** `watchlist_items` holds one row per (watchlist, symbol). `watchlist_groups` holds groups; `watchlist_group_members` links groups to items. Add group endpoints (ADR-025).
 - **Alternatives rejected:** A `group_name` column with one row per membership (duplicates and makes the 300 cap ambiguous); a text array column (no referential integrity).
 - **Consequences:** The 300-ticker cap counts `watchlist_items` rows. A symbol in three groups is stored once with three memberships (S1-T07 acceptance).
-- **Status:** Accepted.
+- **Status:** Accepted. Note (S10-T02, 2026-12-10): seed version 2 has seven themed groups and 189 unique symbols (PRD FR-725); four symbols sit in two groups. The model is unchanged. `supertrends watchlist reseed [--replace]` (`watchlist.reconcile_to_seed`, PRD FR-726) reconciles an existing list to the seed: it rewrites only `watchlist_items`, `watchlist_groups` and `watchlist_group_members`, keeps `tickers` rows, and without `--replace` prints the plan and writes nothing.
 
 ### ADR-020: Manual runs are executed by a worker process, not the API
 - **Context:** `POST /api/v1/runs` and the MCP `supertrends_run` tool trigger runs. The API pod has a 512 MiB ceiling and a run needs up to 1.5 GiB (NFR-010). The API pod has no Kubernetes API access (`automountServiceAccountToken: false`), so it cannot create Jobs. ADR-005 rejects tying run lifetime to API pods.
