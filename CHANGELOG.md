@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- LiteLLM (ADR-137, TS-DEP-980 to TS-DEP-984): `make stokeai-register-litellm` registers the Super Trends MCP server with the LiteLLM gateway (create or update, in-cluster URL, token as a static upstream header, tools checked through LiteLLM; keys only on stdin), and `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>` layers `deploy/spark/values-litellm.yaml` so narratives go through LiteLLM. The chart gains `llm.apiKeySecret`. Off by default.
 - `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes` (TS-DEP-976, ADR-135): production on one Spark node with Helm, from the published chart and the release image, each checked with cosign before install. Served at `supertrends.openstoke.com`. Both need `CONFIRM_PRODUCTION=supertrends`.
 
 - Opt-in Alpaca paper trading (FR-1500 to FR-1521, ADR-136, TS-TRD-001 to TS-TRD-080). Off by default. When the owner sets `SUPERTRENDS_TRADING_ENABLED=true` and a separate paper key pair (env or a Kubernetes Secret, never the UI or the database), each published pick becomes a simulated paper trade on an Alpaca paper account. The host is fixed to `paper-api.alpaca.markets` and any other host is refused. Rules: risk-based sizing (0.5 percent of equity at risk, 10 percent cap), a GTC OTO limit entry with a catastrophic stop, exits on invalidation, a sell signal or after 5 sessions, at most 3 new positions a day and 10 open, a 15 percent drawdown breaker, and idempotent client order ids with an append-only audit trail (migration 0004). No live trading, no LLM input to orders, and MCP tools still place no trades.
@@ -24,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- `make stokeai-deploy-spark` (TS-DEP-978): plain `make stokeai-deploy-spark` deploys `REF` again. The Makefile forwarded its Chart.yaml default (`1.0.1-dev`) as `CHART_VERSION`, which the script read as release mode and refused. `CHART_VERSION` now reaches the script, here and in `stokeai-deploy-prod`, only when the caller sets it.
 - `make stokeai-gitops-bundle` (TS-DEP-975): accepts a prerelease staging chart such as `1.0.1-dev-sha-abc1234`. It refused anything but `X.Y.Z-sha-…`, which would have blocked staging bundles once develop moved to `1.0.1-dev`.
 - `make stokeai-deploy-routes` (TS-DEP-974): the gateway NetworkPolicy now admits the Envoy pods of the bundle2-1 and bundle3-1 gateways. Cilium scopes a bare `namespaceSelector` to the local cluster, so requests that landed on a mirror gateway answered 503.
 - CI `coverage` job (TS-DEP-973): timeout raised from 25 to 35 minutes. The job usually takes about 20 minutes, and a busy runner pushed it past 25 on the 1.0.0 staging → main PR.

@@ -113,7 +113,7 @@ stokeai-trading-supertrends/
     systemd/   supertrends.service  supertrends-daily.timer
     dashboards/ supertrends.json
   scripts/
-    check-prereqs.sh  check-versions.sh  version-sync.sh  extract-changelog.sh
+    check-prereqs.sh  check-versions.sh  version-sync.sh  register-litellm.sh  extract-changelog.sh
     check_coverage.py  gen-third-party-licenses.sh  stoke-inventory.sh  validate-fixtures.sh  install.sh
   tests/
     unit/  integration/  smoke/  regression/  golden/  narrative_eval/  fixtures/

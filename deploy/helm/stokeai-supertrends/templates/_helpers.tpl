@@ -79,6 +79,13 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - name: SUPERTRENDS_LLM_MODEL
   value: {{ .Values.llm.model | quote }}
 {{- end }}
+{{- if .Values.llm.apiKeySecret.name }}
+- name: SUPERTRENDS_LLM_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.llm.apiKeySecret.name | quote }}
+      key: {{ .Values.llm.apiKeySecret.key | quote }}
+{{- end }}
 {{- if .Values.scoring.config }}
 - name: SUPERTRENDS_SCORING_CONFIG
   value: /etc/supertrends/scoring.yaml

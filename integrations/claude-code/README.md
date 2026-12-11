@@ -40,10 +40,23 @@ claude mcp add --scope project --transport http supertrends-http http://127.0.0.
   --header "Authorization: Bearer ${SUPERTRENDS_API_TOKEN}"
 ```
 
+## Through LiteLLM
+
+On a cluster where `make stokeai-register-litellm` has registered the server (docs/DEPLOYMENT.md
+section 6, ADR-137), connect through the LiteLLM MCP gateway instead of the service. Use a LiteLLM
+virtual key, not the Super Trends token. The server alias (`supertrends_stage` on staging) is in the
+path and prefixes every tool name, for example `supertrends_stage-supertrends_recommend`. This
+entry is not part of the validated example file above because it uses LiteLLM's key header.
+
+```bash
+claude mcp add --scope project --transport http supertrends-litellm https://llm.openstoke.com/supertrends_stage/mcp \
+  --header "x-litellm-api-key: Bearer ${LITELLM_API_KEY}"
+```
+
 Run `claude mcp list` to check the connection. `make harness-validate` starts the stdio entry with
 its own command line and checks that it lists the seven tools.
 
-Config format checked against https://code.claude.com/docs/en/mcp on 2026-12-01 (ADR-109).
+Config format checked against https://code.claude.com/docs/en/mcp on 2026-12-01 (ADR-109). The LiteLLM path and header follow https://docs.litellm.ai/docs/mcp, checked on 2026-12-10 (ADR-137).
 
 Informational market analysis only. Super Trends places no trades and gives no personalized advice.
 
