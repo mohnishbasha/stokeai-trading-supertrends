@@ -4,37 +4,37 @@
 /*
  * Design tokens (docs/DESIGN.md sections 2 to 4). Color values are copied verbatim from
  * DESIGN.md section 2.3, including the recorded AA adjustments in section 2.4; the unit test
- * src/styles/tokens.test.ts fails when they drift. Dark is the default theme: it also applies
+ * src/styles/tokens.test.ts fails when they drift. Light is the default theme: it also applies
  * when <html> has no data-theme attribute.
  */
 
 :root,
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg-0: #0B0E13;  --bg-1: #121722;  --bg-2: #1A2130;  --bg-3: #242D40;
-  --line: #2A3347;
-  --text-0: #E8ECF3;  --text-1: #A9B3C6;  --text-2: #818CA2;
-  --up: #2FBF8F;    --up-soft: #153A30;
-  --down: #F16773;  --down-soft: #45202A;
-  --neutral: #8A94A8;
-  --accent: #E0A93B;  --accent-soft: #3D3118;
-  --warn: #E0A93B;  --info: #5B9BF0;  --focus: #E0A93B;
-  /* Primary button label on --accent (DESIGN C-01): --bg-0 in dark. */
-  --on-accent: #0B0E13;
-}
-
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg-0: #F6F7F9;  --bg-1: #FFFFFF;  --bg-2: #EEF1F5;  --bg-3: #E3E8EF;
-  --line: #D5DBE5;
-  --text-0: #121722;  --text-1: #45506A;  --text-2: #5E687B;
-  --up: #0C7755;    --up-soft: #DDF3EB;
-  --down: #BF3242;  --down-soft: #FBE3E6;
-  --neutral: #5E687B;
-  --accent: #8B5F0C;  --accent-soft: #F6EBD3;
-  --warn: #8B5F0C;  --info: #2A64C2;  --focus: #8B5F0C;
+  --bg-0: #F8FBF5;  --bg-1: #FFFFFF;  --bg-2: #EFF6E9;  --bg-3: #E6EFDE;
+  --line: #E3ECDB;
+  --text-0: #1B231B;  --text-1: #55614F;  --text-2: #5F6B59;
+  --up: #0E7468;    --up-soft: #DDF2EE;
+  --down: #A33B2E;  --down-soft: #FBE6E2;
+  --neutral: #5F6B59;
+  --accent: #417226;  --accent-soft: #EBF8DC;
+  --warn: #875C1F;  --info: #2A6895;  --focus: #417226;
   /* Primary button label on --accent (DESIGN C-01): #FFFFFF in light. */
   --on-accent: #FFFFFF;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-0: #171D15;  --bg-1: #1F271D;  --bg-2: #263024;  --bg-3: #2D382A;
+  --line: #2F392C;
+  --text-0: #ECF2E8;  --text-1: #A7B2A0;  --text-2: #8D9886;
+  --up: #6CCFC0;    --up-soft: #173A35;
+  --down: #EDA595;  --down-soft: #3A231E;
+  --neutral: #98A391;
+  --accent: #B4DD93;  --accent-soft: #2A3A1C;
+  --warn: #E0B782;  --info: #9CCBE8;  --focus: #B4DD93;
+  /* Primary button label on --accent (DESIGN C-01): --bg-0 in dark. */
+  --on-accent: #171D15;
 }
 
 /* Typography (DESIGN section 3). Sizes in rem at the default 16 px root. */
@@ -70,9 +70,9 @@
   --s-7: 3rem;
 
   /* Surfaces (DESIGN section 4.2). */
-  --radius-card: 10px;
-  --radius-chip: 6px;
-  --radius-button: 8px;
+  --radius-card: 6px;
+  --radius-chip: 4px;
+  --radius-button: 4px;
   --content-max: 1440px;
   --narrative-max: 72ch;
   --focus-ring: 2px solid var(--focus);

@@ -37,8 +37,9 @@ describe("TS-UI-002 unit_ui_tokens_light_and_dark_themes_define_all_css_custom_p
     expect(Object.keys(ours.light).sort()).toEqual(Object.keys(ours.dark).sort());
   });
 
-  it("dark is the default: it also applies to :root without data-theme", () => {
-    expect(tokensCss).toMatch(/:root,\s*:root\[data-theme="dark"\]\s*\{/);
+  it("light is the default: it also applies to :root without data-theme", () => {
+    expect(tokensCss).toMatch(/:root,\s*:root\[data-theme="light"\]\s*\{/);
+    expect(tokensCss).not.toMatch(/:root,\s*:root\[data-theme="dark"\]/);
   });
 
   it("defines the typography scale, weights and both faces (DESIGN section 3)", () => {

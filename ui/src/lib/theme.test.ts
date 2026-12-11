@@ -3,10 +3,10 @@
 import { nextTheme, resolveTheme, themeToggleLabel } from "./theme";
 
 describe("theme helpers", () => {
-  it("cycles dark, light, system", () => {
-    expect(nextTheme("dark")).toBe("light");
-    expect(nextTheme("light")).toBe("system");
-    expect(nextTheme("system")).toBe("dark");
+  it("cycles light, dark, system", () => {
+    expect(nextTheme("light")).toBe("dark");
+    expect(nextTheme("dark")).toBe("system");
+    expect(nextTheme("system")).toBe("light");
   });
 
   it("resolves system from the color scheme preference", () => {
@@ -17,7 +17,7 @@ describe("theme helpers", () => {
   });
 
   it("labels the toggle with the current and next theme", () => {
-    expect(themeToggleLabel("dark")).toBe("Theme: dark. Activate to switch to light.");
-    expect(themeToggleLabel("system")).toBe("Theme: system. Activate to switch to dark.");
+    expect(themeToggleLabel("light")).toBe("Theme: light. Activate to switch to dark.");
+    expect(themeToggleLabel("system")).toBe("Theme: system. Activate to switch to light.");
   });
 });

@@ -31,12 +31,27 @@
   gap: var(--s-5);
   padding: var(--s-3) var(--s-5);
   border-bottom: 1px solid var(--line);
-  background: var(--bg-1);
+  background: var(--bg-0);
+}
+
+/* Wordmark: the logo tile and the product name, linking home (Handbook shell). */
+.shell__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text-0);
+  text-decoration: none;
+}
+
+.shell__brand .logo {
+  display: block;
+  flex: none;
 }
 
 .shell__product {
   font-weight: var(--fw-600);
   font-size: var(--fs-16);
+  letter-spacing: -0.01em;
 }
 
 .shell__nav {
@@ -83,6 +98,17 @@
 
 .shell__footer a {
   color: var(--text-1);
+}
+
+.shell__legal {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 var(--s-1);
+}
+
+.shell__sep {
+  color: var(--text-2);
 }
 
 .page {

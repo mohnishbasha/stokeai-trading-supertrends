@@ -52,7 +52,7 @@ function readStoredToken(): string | null {
 export function initialUiState(): UiData {
   const stored = readStoredToken();
   return {
-    theme: "dark",
+    theme: "light",
     selectedDate: null,
     token: stored,
     tokenStorage: stored === null ? "memory" : "local",

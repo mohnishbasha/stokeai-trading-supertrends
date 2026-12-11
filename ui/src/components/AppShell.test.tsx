@@ -4,7 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { useUiStore } from "../store/ui";
 import { buildRecommendations, buildRunList } from "../test/fixtures";
 import { mockApi, renderApp } from "../test/render";
-import { APP_VERSION, LICENSE_URL } from "../lib/appInfo";
+import { APP_VERSION, COPYRIGHT_YEAR, LICENSE_URL, PRIVACY_URL, TERMS_URL } from "../lib/appInfo";
 
 function okApi() {
   return mockApi({
@@ -38,16 +38,16 @@ describe("AppShell (DESIGN C-13)", () => {
     expect(within(nav).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
 
-  it("toggles the theme dark, light, system, applies it to the document and persists it (TS-UI-048)", async () => {
+  it("toggles the theme light, dark, system, applies it to the document and persists it (TS-UI-048)", async () => {
     okApi();
     const { user } = renderApp("/");
-    const toggle = screen.getByRole("button", { name: "Theme: dark. Activate to switch to light." });
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    await user.click(toggle);
+    const toggle = screen.getByRole("button", { name: "Theme: light. Activate to switch to dark." });
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(useUiStore.getState().theme).toBe("light");
-    expect(screen.getByRole("button", { name: "Theme: light. Activate to switch to system." })).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /^Theme: light/ }));
+    await user.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(useUiStore.getState().theme).toBe("dark");
+    expect(screen.getByRole("button", { name: "Theme: dark. Activate to switch to system." })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^Theme: dark/ }));
     expect(useUiStore.getState().theme).toBe("system");
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("supertrends.ui") ?? "").toContain('"theme":"system"');
@@ -63,6 +63,29 @@ describe("AppShell (DESIGN C-13)", () => {
     );
     expect(within(footer).getByRole("link", { name: "License" })).toHaveAttribute("href", LICENSE_URL);
     expect(footer).toHaveTextContent(`Version ${APP_VERSION}`);
+  });
+
+  it("shows the Terms of Use and Privacy Policy links and the copyright line in the footer (TS-UI-912)", () => {
+    okApi();
+    renderApp("/");
+    const footer = screen.getByRole("contentinfo");
+    const legal = within(footer).getByRole("navigation", { name: "Legal" });
+    expect(within(legal).getByRole("link", { name: "Terms of Use" })).toHaveAttribute("href", TERMS_URL);
+    expect(within(legal).getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", PRIVACY_URL);
+    expect(footer).toHaveTextContent(`© ${COPYRIGHT_YEAR} Serverless Ventures LLC. All rights reserved.`);
+    // The license's Required Notice stays: the copyright line adds to it, never replaces it.
+    expect(footer).toHaveTextContent("Copyright Serverless Ventures LLC. Noncommercial use only.");
+  });
+
+  it("shows the logo beside the product name in the header (TS-UI-911)", () => {
+    okApi();
+    renderApp("/");
+    const banner = screen.getByRole("banner");
+    const home = within(banner).getByRole("link", { name: "Super Trends home" });
+    expect(home).toHaveAttribute("href", "/");
+    const logo = home.querySelector("svg.logo");
+    expect(logo).not.toBeNull();
+    expect(logo).toHaveAttribute("aria-hidden", "true");
   });
 
   it("moves focus to the page h1 and updates the document title on route change", async () => {

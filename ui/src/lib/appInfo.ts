@@ -15,3 +15,10 @@ export function documentTitle(title: string, date?: string | null): string {
   const lead = date !== null && date !== undefined && date !== "" ? `${title}, ${date}` : title;
   return `${lead} | ${PRODUCT_NAME}`;
 }
+
+/** Footer legal links (DESIGN C-13). Override at build time with VITE_TERMS_URL and VITE_PRIVACY_URL. */
+export const TERMS_URL: string = (import.meta.env["VITE_TERMS_URL"] as string | undefined) ?? `${SOURCE_URL}/blob/main/TERMS.md`;
+export const PRIVACY_URL: string =
+  (import.meta.env["VITE_PRIVACY_URL"] as string | undefined) ?? `${SOURCE_URL}/blob/main/PRIVACY.md`;
+export const COPYRIGHT_OWNER = "Serverless Ventures LLC";
+export const COPYRIGHT_YEAR = "2026";

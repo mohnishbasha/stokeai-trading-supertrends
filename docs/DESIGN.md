@@ -10,7 +10,7 @@ Super Trends is source-available software, free for noncommercial use. Copyright
 
 ## 1. Principles
 
-The feel is a calm trading terminal. Dense where data is dense, quiet everywhere else. The dark theme is the default.
+The feel is a calm trading terminal. Dense where data is dense, quiet everywhere else. The look follows the StokeAI Handbook shell and the Serverless Ventures site: a light, paper-like ground, a moss green accent, and square corners. The light theme is the default; dark is one toggle away (changed 2026-12-10, S10-T01).
 
 1. **End of day, not live.** Super Trends is an end-of-day product. Every number carries its as-of date. Nothing pulses, ticks, or pretends to stream.
 2. **The Today screen is the product.** Three buy cards and two sell cards, readable in under 30 seconds (US-002). Every other screen supports it.
@@ -27,111 +27,109 @@ The feel is a calm trading terminal. Dense where data is dense, quiet everywhere
 
 ## 2. Color tokens
 
-Both themes are defined as CSS custom properties on `:root[data-theme="dark"]` and `:root[data-theme="light"]`. Dark is the default. The theme choice is stored in UI state (Zustand) and persisted per browser. If the user has not chosen, the theme follows `prefers-color-scheme`, falling back to dark.
+Both themes are defined as CSS custom properties on `:root[data-theme="light"]` and `:root[data-theme="dark"]`. Light is the default. The theme choice is stored in UI state (Zustand) and persisted per browser. The toggle cycles light, dark, system; "system" follows `prefers-color-scheme`.
 
-### 2.1 Dark theme (default)
+The palette follows the StokeAI Handbook shell and the Serverless Ventures site (adopted 2026-12-10, S10-T01): a pale green-white ground, a moss green accent, green-gray ink, and 4 px radii. Bullish is a teal that is visibly different from the moss accent, so the accent never reads as "buy". See 2.4.
 
-Contrast is computed against the stated background. "Text AA" requires 4.5:1 for body text, "UI AA" requires 3:1 for non-text components and large text (WCAG 1.4.11, 1.4.3).
+### 2.1 Light theme (default)
 
-| Token | Value | Usage | Contrast vs --bg-0 / --bg-1 / --bg-2 / --bg-3 | Result |
-|---|---|---|---|---|
-| `--bg-0` | `#0B0E13` | App background | n/a | n/a |
-| `--bg-1` | `#121722` | Cards | 1.1 vs --bg-0 (surface step only) | decorative |
-| `--bg-2` | `#1A2130` | Raised, hover | surface step | decorative |
-| `--bg-3` | `#242D40` | Inputs, selected | 1.3 vs --bg-1 (surface step) | decorative |
-| `--line` | `#2A3347` | Borders, grid | 1.53 vs --bg-0 | decorative only, see 2.5 |
-| `--text-0` | `#E8ECF3` | Primary text | 16.31 / 15.13 / 13.59 / 11.63 | Text AA pass (AAA) |
-| `--text-1` | `#A9B3C6` | Secondary text | 9.16 / 8.49 / 7.63 / 6.53 | Text AA pass (AAA at most) |
-| `--text-2` | `#818CA2` (seed `#6E7A91`) | Tertiary text, axis labels | 5.71 / 5.30 / 4.76 / 4.07 | Text AA pass on bg-0, bg-1, bg-2. Not allowed on --bg-3 |
-| `--up` | `#2FBF8F` | Bullish text, ribbon, candles | 8.26 / 7.66 / 6.88 / 5.88 | Text AA pass on all |
-| `--up-soft` | `#153A30` | Bullish tint (dial third, badge fill) | `--up` on it: 5.34; `--text-0` on it: 10.55 | Text AA pass |
-| `--down` | `#F16773` (seed `#F0616D`) | Bearish text, ribbon, candles | 6.38 / 5.91 / 5.31 / 4.54 | Text AA pass on all |
-| `--down-soft` | `#45202A` | Bearish tint | `--down` on it: 4.64; `--text-0` on it: 11.87 | Text AA pass |
-| `--neutral` | `#8A94A8` | Neutral state, S/R lines | 6.33 / 5.88 / 5.28 / 4.51 | Text AA pass on all |
-| `--accent` | `#E0A93B` | Saffron: direction needle, focus, links, SMA 200 | 9.12 / 8.46 / 7.60 / 6.50 | Text AA pass |
-| `--accent-soft` | `#3D3118` | Accent tint (event risk chip fill) | `--accent` on it: 6.00; `--text-0` on it: 10.74 | Text AA pass |
-| `--warn` | `#E0A93B` | Warnings, stale banner border | same as --accent | Text AA pass |
-| `--info` | `#5B9BF0` | Informational, SMA 20 | 6.80 / 6.31 / 5.67 / 4.85 | Text AA pass |
-| `--focus` | `#E0A93B` | Focus ring | 9.12 vs --bg-0, 8.46 vs --bg-1, 7.60 vs --bg-2 | UI AA pass (3:1 needed) |
-
-### 2.2 Light theme
+Contrast is computed against the stated background and truncated to two decimals. "Text AA" requires 4.5:1 for body text, "UI AA" requires 3:1 for non-text components and large text (WCAG 1.4.11, 1.4.3).
 
 | Token | Value | Usage | Contrast vs --bg-0 / --bg-1 / --bg-2 / --bg-3 | Result |
 |---|---|---|---|---|
-| `--bg-0` | `#F6F7F9` | App background | n/a | n/a |
-| `--bg-1` | `#FFFFFF` | Cards | surface step | decorative |
-| `--bg-2` | `#EEF1F5` | Raised, hover | surface step | decorative |
-| `--bg-3` | `#E3E8EF` | Inputs, selected | surface step | decorative |
-| `--line` | `#D5DBE5` | Borders, grid | 1.30 vs --bg-0 | decorative only, see 2.5 |
-| `--text-0` | `#121722` | Primary text | 16.72 / 17.93 / 15.82 / 14.56 | Text AA pass (AAA) |
-| `--text-1` | `#45506A` | Secondary text | 7.51 / 8.05 / 7.11 / 6.54 | Text AA pass (AAA at most) |
-| `--text-2` | `#5E687B` (seed `#6E7A91`) | Tertiary text, axis labels | 5.24 / 5.61 / 4.95 / 4.56 | Text AA pass on all |
-| `--up` | `#0C7755` (seed `#0E8A63`) | Bullish text, ribbon, candles | 5.18 / 5.55 / 4.90 / 4.51 | Text AA pass on all |
-| `--up-soft` | `#DDF3EB` | Bullish tint | `--up` on it: 4.78; `--text-0` on it: 15.45 | Text AA pass |
-| `--down` | `#BF3242` (seed `#C93545`) | Bearish text, ribbon, candles | 5.22 / 5.60 / 4.94 / 4.55 | Text AA pass on all |
-| `--down-soft` | `#FBE3E6` | Bearish tint | `--down` on it: 4.60; `--text-0` on it: 14.71 | Text AA pass |
-| `--neutral` | `#5E687B` (seed `#6E7A91`) | Neutral state, S/R lines | 5.24 / 5.61 / 4.95 / 4.56 | Text AA pass on all |
-| `--accent` | `#8B5F0C` (seed `#A8730F`) | Saffron: direction needle, focus, links, SMA 200 | 5.24 / 5.61 / 4.96 / 4.56 | Text AA pass |
-| `--accent-soft` | `#F6EBD3` | Accent tint | `--accent` on it: 4.74; `--text-0` on it: 15.15 | Text AA pass |
-| `--warn` | `#8B5F0C` (seed `#A8730F`) | Warnings | same as --accent | Text AA pass |
-| `--info` | `#2A64C2` (seed `#2D6CD1`) | Informational, SMA 20 | 5.29 / 5.68 / 5.01 / 4.61 | Text AA pass |
-| `--focus` | `#8B5F0C` (seed `#A8730F`) | Focus ring | 5.24 vs --bg-0, 5.61 vs --bg-1, 4.96 vs --bg-2 | UI AA pass (3:1 needed) |
+| `--bg-0` | `#F8FBF5` | App background | n/a | n/a |
+| `--bg-1` | `#FFFFFF` | Cards | 1.04 vs --bg-0 (surface step) | decorative |
+| `--bg-2` | `#EFF6E9` | Raised, hover | 1.05 vs --bg-0 (surface step) | decorative |
+| `--bg-3` | `#E6EFDE` | Inputs, selected | 1.13 vs --bg-0 (surface step) | decorative |
+| `--line` | `#E3ECDB` | Borders, grid | 1.16 vs --bg-0 | decorative only, see 2.5 |
+| `--text-0` | `#1B231B` | Primary text | 15.43 / 16.11 / 14.60 / 13.63 | Text AA pass on all |
+| `--text-1` | `#55614F` | Secondary text | 6.26 / 6.54 / 5.92 / 5.53 | Text AA pass on all |
+| `--text-2` | `#5F6B59` | Tertiary text, axis labels | 5.38 / 5.62 / 5.09 / 4.75 | Text AA pass on all |
+| `--up` | `#0E7468` | Bullish text, ribbon, candles (teal) | 5.41 / 5.65 / 5.11 / 4.78 | Text AA pass on all |
+| `--up-soft` | `#DDF2EE` | Bullish tint (dial third, badge fill) | `--up` on it: 4.84; `--text-0` on it: 13.82 | Text AA pass |
+| `--down` | `#A33B2E` | Bearish text, ribbon, candles | 6.24 / 6.51 / 5.90 / 5.51 | Text AA pass on all |
+| `--down-soft` | `#FBE6E2` | Bearish tint | `--down` on it: 5.43; `--text-0` on it: 13.44 | Text AA pass |
+| `--neutral` | `#5F6B59` | Neutral state, S/R lines | 5.38 / 5.62 / 5.09 / 4.75 | Text AA pass on all |
+| `--accent` | `#417226` | Moss: logo tile, direction needle, focus, links, active tab, SMA 200 | 5.49 / 5.73 / 5.19 / 4.85 | Text AA pass on all |
+| `--accent-soft` | `#EBF8DC` | Accent tint (event risk chip fill) | `--accent` on it: 5.18; `--text-0` on it: 14.57 | Text AA pass |
+| `--warn` | `#875C1F` | Warnings, stale banner border (amber) | 5.61 / 5.86 / 5.31 / 4.96 | Text AA pass on all |
+| `--info` | `#2A6895` | Informational, SMA 20 | 5.72 / 5.97 / 5.41 / 5.05 | Text AA pass on all |
+| `--focus` | `#417226` | Focus ring | 5.49 vs --bg-0 , 5.73 vs --bg-1 , 5.19 vs --bg-2 | UI AA pass (3:1 needed) |
+
+### 2.2 Dark theme
+
+| Token | Value | Usage | Contrast vs --bg-0 / --bg-1 / --bg-2 / --bg-3 | Result |
+|---|---|---|---|---|
+| `--bg-0` | `#171D15` | App background | n/a | n/a |
+| `--bg-1` | `#1F271D` | Cards | 1.11 vs --bg-0 (surface step) | decorative |
+| `--bg-2` | `#263024` | Raised, hover | 1.25 vs --bg-0 (surface step) | decorative |
+| `--bg-3` | `#2D382A` | Inputs, selected | 1.39 vs --bg-0 (surface step) | decorative |
+| `--line` | `#2F392C` | Borders, grid | 1.42 vs --bg-0 | decorative only, see 2.5 |
+| `--text-0` | `#ECF2E8` | Primary text | 15.07 / 13.49 / 12.04 / 10.77 | Text AA pass on all |
+| `--text-1` | `#A7B2A0` | Secondary text | 7.78 / 6.96 / 6.21 / 5.56 | Text AA pass on all |
+| `--text-2` | `#8D9886` | Tertiary text, axis labels | 5.69 / 5.10 / 4.55 / 4.07 | Text AA pass on bg-0, bg-1, bg-2. Not allowed on --bg-3 |
+| `--up` | `#6CCFC0` | Bullish text, ribbon, candles (teal) | 9.25 / 8.28 / 7.39 / 6.61 | Text AA pass on all |
+| `--up-soft` | `#173A35` | Bullish tint (dial third, badge fill) | `--up` on it: 6.68; `--text-0` on it: 10.88 | Text AA pass |
+| `--down` | `#EDA595` | Bearish text, ribbon, candles | 8.51 / 7.62 / 6.80 / 6.08 | Text AA pass on all |
+| `--down-soft` | `#3A231E` | Bearish tint | `--down` on it: 7.23; `--text-0` on it: 12.80 | Text AA pass |
+| `--neutral` | `#98A391` | Neutral state, S/R lines | 6.52 / 5.84 / 5.21 / 4.66 | Text AA pass on all |
+| `--accent` | `#B4DD93` | Moss: logo tile, direction needle, focus, links, active tab, SMA 200 | 11.20 / 10.03 / 8.95 / 8.01 | Text AA pass on all |
+| `--accent-soft` | `#2A3A1C` | Accent tint (event risk chip fill) | `--accent` on it: 7.96; `--text-0` on it: 10.71 | Text AA pass |
+| `--warn` | `#E0B782` | Warnings, stale banner border (amber) | 9.21 / 8.24 / 7.35 / 6.58 | Text AA pass on all |
+| `--info` | `#9CCBE8` | Informational, SMA 20 | 9.91 / 8.87 / 7.91 / 7.08 | Text AA pass on all |
+| `--focus` | `#B4DD93` | Focus ring | 11.20 vs --bg-0 , 10.03 vs --bg-1 , 8.95 vs --bg-2 | UI AA pass (3:1 needed) |
 
 ### 2.3 Token reference as CSS
 
 ```css
-:root[data-theme="dark"] {
-  --bg-0: #0B0E13;  --bg-1: #121722;  --bg-2: #1A2130;  --bg-3: #242D40;
-  --line: #2A3347;
-  --text-0: #E8ECF3;  --text-1: #A9B3C6;  --text-2: #818CA2;
-  --up: #2FBF8F;    --up-soft: #153A30;
-  --down: #F16773;  --down-soft: #45202A;
-  --neutral: #8A94A8;
-  --accent: #E0A93B;  --accent-soft: #3D3118;
-  --warn: #E0A93B;  --info: #5B9BF0;  --focus: #E0A93B;
-  --on-accent: #0B0E13;
-}
 :root[data-theme="light"] {
-  --bg-0: #F6F7F9;  --bg-1: #FFFFFF;  --bg-2: #EEF1F5;  --bg-3: #E3E8EF;
-  --line: #D5DBE5;
-  --text-0: #121722;  --text-1: #45506A;  --text-2: #5E687B;
-  --up: #0C7755;    --up-soft: #DDF3EB;
-  --down: #BF3242;  --down-soft: #FBE3E6;
-  --neutral: #5E687B;
-  --accent: #8B5F0C;  --accent-soft: #F6EBD3;
-  --warn: #8B5F0C;  --info: #2A64C2;  --focus: #8B5F0C;
+  --bg-0: #F8FBF5;  --bg-1: #FFFFFF;  --bg-2: #EFF6E9;  --bg-3: #E6EFDE;
+  --line: #E3ECDB;
+  --text-0: #1B231B;  --text-1: #55614F;  --text-2: #5F6B59;
+  --up: #0E7468;    --up-soft: #DDF2EE;
+  --down: #A33B2E;  --down-soft: #FBE6E2;
+  --neutral: #5F6B59;
+  --accent: #417226;  --accent-soft: #EBF8DC;
+  --warn: #875C1F;  --info: #2A6895;  --focus: #417226;
   --on-accent: #FFFFFF;
+}
+:root[data-theme="dark"] {
+  --bg-0: #171D15;  --bg-1: #1F271D;  --bg-2: #263024;  --bg-3: #2D382A;
+  --line: #2F392C;
+  --text-0: #ECF2E8;  --text-1: #A7B2A0;  --text-2: #8D9886;
+  --up: #6CCFC0;    --up-soft: #173A35;
+  --down: #EDA595;  --down-soft: #3A231E;
+  --neutral: #98A391;
+  --accent: #B4DD93;  --accent-soft: #2A3A1C;
+  --warn: #E0B782;  --info: #9CCBE8;  --focus: #B4DD93;
+  --on-accent: #171D15;
 }
 ```
 
-`--on-accent` is the label color on an `--accent` fill (the primary Button, C-01): `--bg-0` in dark (9.12:1 on `--accent`) and white in light (5.61:1). It was added in S4-T01 so the primary label has a named, contrast-tested token. Dark is the default theme: `tokens.css` applies the dark block to `:root` with no `data-theme` attribute as well.
+`--on-accent` is the label color on an `--accent` fill (the primary Button, C-01, and the logo mark): white in light (5.73:1 on `--accent`) and `--bg-0` in dark (11.20:1). Light is the default theme: `tokens.css` applies the light block to `:root` with no `data-theme` attribute as well.
 
-### 2.4 Recorded adjustments to the seed values
+### 2.4 Recorded adjustments
 
-The seed required every text and background pair to meet AA and any failing value to be adjusted and recorded. Pairs that failed in the seed, and the change made. Each change is the smallest shift (toward white in dark, toward black in light) that clears 4.5:1 on every surface the token is allowed on.
+**Handbook palette, 2026-12-10 (S10-T01).** The original dark-default palette (navy grounds, saffron accent `#E0A93B` / `#8B5F0C`, green `--up` `#2FBF8F` / `#0C7755`) was replaced so Super Trends matches the StokeAI Handbook shell and the Serverless Ventures site. Light became the default. The grounds, ink and rules come from the Handbook (`#F8FBF5`, `#FFFFFF`, `#EFF6E9`, `#1B231B`, `#55614F`, `#E3ECDB`; dark `#171D15`, `#1F271D`, `#ECF2E8`). Changes made so every pair in 2.1 and 2.2 passes:
 
-| Theme | Token | Seed | Adopted | Seed failure | Result after change |
+| Theme | Token | Handbook value | Adopted | Reason | Result |
 |---|---|---|---|---|---|
-| dark | `--text-2` | `#6E7A91` | `#818CA2` | 4.47 on --bg-0, 4.15 on --bg-1, 3.72 on --bg-2 | 5.71 / 5.30 / 4.76 |
-| dark | `--down` | `#F0616D` | `#F16773` | 4.35 on --bg-3; 4.44 on --down-soft | 4.54 on --bg-3; 4.64 on --down-soft |
-| light | `--text-2` | `#6E7A91` | `#5E687B` | 4.03 on --bg-0, 4.32 on --bg-1, 3.82 on --bg-2 | 5.24 / 5.61 / 4.95 |
-| light | `--neutral` | `#6E7A91` | `#5E687B` | same as --text-2 | same as --text-2 |
-| light | `--up` | `#0E8A63` | `#0C7755` | 4.05 on --bg-0, 4.34 on --bg-1, 3.74 on --up-soft | 5.18 / 5.55 / 4.78 |
-| light | `--down` | `#C93545` | `#BF3242` | 4.18 on --bg-3 | 4.55 on --bg-3 |
-| light | `--accent`, `--warn`, `--focus` | `#A8730F` | `#8B5F0C` | 3.82 on --bg-0, 4.10 on --bg-1, 3.46 on --accent-soft | 5.24 / 5.61 / 4.74 |
-| light | `--info` | `#2D6CD1` | `#2A64C2` | 4.08 on --bg-3 | 4.61 on --bg-3 |
+| light | `--accent`, `--focus` | `#68B03A` (accent), `#45782A` (accent ink) | `#417226` | `#68B03A` is 2.6:1 on white; `#45782A` is 4.47 on --bg-3 | 5.49 / 5.73 / 5.19 / 4.85 |
+| light | `--text-2` | `#55614F` is text-1 | `#5F6B59` | a lighter tertiary step that still clears 4.5 on --bg-3 | 5.38 / 5.62 / 5.09 / 4.75 |
+| light | `--up` | n/a (Handbook has no market colors) | `#0E7468` teal | distinct in hue from the moss accent | 5.41 / 5.65 / 5.11 / 4.78 |
+| light | `--warn` | n/a | `#875C1F` amber | no longer shares the accent value | 5.61 / 5.86 / 5.31 / 4.96 |
+| dark | `--neutral` | n/a | `#98A391` | `#8D9886` gave 4.07 on --bg-3 | 6.52 / 5.84 / 5.21 / 4.66 |
+| dark | `--up` | n/a | `#6CCFC0` teal | distinct in hue from the moss accent `#B4DD93` | 9.25 / 8.28 / 7.39 / 6.61 |
 
-Unchanged seed values that already pass: dark `--up`, `--neutral`, `--accent`, `--info`; all `--text-0` and `--text-1` in both themes.
-
-The automated axe check (S4-T01) must keep passing in both themes. If a future token change fails any pair in sections 2.1 or 2.2, the change is recorded in this table.
+The ui unit test TS-A11Y-003 (`ui/src/styles/tokens.test.ts`) checks every pair, and the automated axe check (S4-T01) must keep passing in both themes. If a future token change fails any pair in sections 2.1 or 2.2, the change is recorded in this table.
 
 ### 2.5 Color rules
 
-- `--line` is decorative (card borders, grid lines). It does not meet 3:1 and must never be the only boundary of an interactive control. Inputs, selects, and toggles use a 1 px border in `--text-2` (at least 4.07:1 in dark on --bg-3, 4.56:1 in light on --bg-3) so the control boundary meets WCAG 1.4.11.
+- `--line` is decorative (card borders, grid lines). It does not meet 3:1 and must never be the only boundary of an interactive control. Inputs, selects, and toggles use a 1 px border in `--text-2` (at least 4.07:1 in dark on --bg-3, 4.75:1 in light on --bg-3) so the control boundary meets WCAG 1.4.11.
 - `--text-2` is not allowed on `--bg-3` in the dark theme (4.07:1). Placeholder and helper text inside inputs uses `--text-1`.
-- `--up` and `--down` differ from each other by hue only (about 1.3:1 in dark, about 1.0:1 in light). They are never the sole carrier of meaning. See section 7.
-- `--accent` (saffron) is reserved for: the direction needle, focus rings, links, trend flip ticks, and the SMA 200 line. It is the only saffron shape on a pick card (the needle). Flip ticks on the ribbon and the focus ring are allowed because they are 1 px marks, not shapes.
-- `--warn` shares the saffron value. A warning is always accompanied by an icon and a word, so it is not confused with the needle.
+- `--up` and `--down` differ from each other by hue. They are never the sole carrier of meaning. See section 7.
+- `--accent` (moss) is reserved for: the logo tile, the direction needle, focus rings, links, the active navigation tab underline, trend flip ticks, and the SMA 200 line. It is the only accent-colored shape on a pick card (the needle). Flip ticks on the ribbon and the focus ring are allowed because they are 1 px marks, not shapes. The moss accent and the teal `--up` are different hues so the accent never reads as bullish.
+- `--warn` is amber, separate from the accent. A warning is always accompanied by an icon and a word.
 - Soft tints (`--up-soft`, `--down-soft`, `--accent-soft`) are fills only. Text on a soft fill uses `--text-0`, or the matching strong token where the table above shows 4.5:1 or better.
 - No gradients on data (see section 12). Gradients are not used anywhere in the UI.
 
@@ -186,9 +184,9 @@ Rules:
 
 ### 4.2 Surfaces
 
-- Card padding 16. Card radius 10. Border 1 px `--line`. Card background `--bg-1`.
+- Card padding 16. Card radius 6. Border 1 px `--line`. Card background `--bg-1`.
 - Raised or hover surface `--bg-2`. Selected row and inputs `--bg-3`.
-- Chips and badges radius 6. Buttons radius 8. The ribbon cells have radius 0 so they read as a continuous strip.
+- Chips and badges radius 4. Buttons radius 4 (the Handbook's square-cornered controls, 2026-12-10). The ribbon cells have radius 0 so they read as a continuous strip.
 - Shadows: none. Elevation is expressed with background steps and borders.
 
 ### 4.3 Grid and breakpoints
@@ -266,7 +264,7 @@ The visible caption under the ribbon on cards reads "Supertrend up, flipped 3 ba
 - Small band tick marks at 20, 35, 50, 65, 80 (the band boundaries) drawn in `--text-2` as 4 px ticks, with no labels except "0", "50", "100" in 12 px `--text-2`.
 - The numeric score sits below the needle pivot, centered, in the mono face at 40 px, weight 600, `--text-0`, with one decimal (for example "78.4").
 - Beneath the number, the band name in 13 px weight 500 `--text-1` (for example "Buy").
-- The needle is a 2 px line from the pivot to 4 px inside the arc, `--accent`, with a 6 px `--accent` circular hub. **The needle is the only saffron shape on a card.**
+- The needle is a 2 px line from the pivot to 4 px inside the arc, `--accent`, with a 6 px `--accent` circular hub. **The needle is the only accent-colored shape on a card.**
 
 **Non-color encoding.** The left third carries a small down-pointing triangle glyph and the text "Sell" at its outer edge; the right third carries an up-pointing triangle and "Buy". The tints are reinforcement only.
 
@@ -376,7 +374,7 @@ Global state rules:
 **C-02 Card**
 - Purpose: grouping container for a pick, tile, or panel.
 - Props: `as` (section, article, li), `heading`, `headingLevel`, `children`, `padding`.
-- States: D `--bg-1`, 1 px `--line`, radius 10, padding 16; H n/a unless the card is a link, then `--bg-2`; F focus ring on the card when it is a link; X n/a; L skeleton variant of the same size; E renders EmptyState inside; R renders ErrorState inside; S shows StaleBanner strip at the top of the card.
+- States: D `--bg-1`, 1 px `--line`, radius 6, padding 16; H n/a unless the card is a link, then `--bg-2`; F focus ring on the card when it is a link; X n/a; L skeleton variant of the same size; E renders EmptyState inside; R renders ErrorState inside; S shows StaleBanner strip at the top of the card.
 
 **C-03 Badge**
 - Purpose: short status text with a shape (band, side, regime, state).
@@ -443,7 +441,9 @@ Global state rules:
 **C-13 AppShell**
 - Purpose: header, primary navigation, content region, footer.
 - Props: `route`, `theme`, `demo` (boolean).
-- Layout: header with the product name, primary navigation (Today, Watchlist, Track record, Runs, Settings) as links (desktop: top bar; phone: bottom tab bar), the ThemeToggle, and the AsOfStamp. A "Skip to main content" link is the first focusable element. Footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license (`SUPERTRENDS_SOURCE_URL`), the app version, and the text "Software for running your own analysis. No signals service. Each user needs their own market data license."
+- Layout: header on `--bg-0` with a 1 px `--line` rule, starting with the wordmark: the Logo (26 px) and the product name in `--fw-600`, together one link to `/` with the accessible name "Super Trends home". Then the primary navigation (Today, Watchlist, Track record, Runs, Settings) as links (desktop: top bar; phone: bottom tab bar), the ThemeToggle, and the AsOfStamp. A "Skip to main content" link is the first focusable element. Footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license (`SUPERTRENDS_SOURCE_URL`), the app version, and the text "Software for running your own analysis. No signals service. Each user needs their own market data license." Below that, a navigation landmark named "Legal" with "Terms of Use" · "Privacy Policy", then "© 2026 Serverless Ventures LLC. All rights reserved." (C-48).
+- Logo: `ui/src/components/Logo.tsx`, an inline SVG on a 32 viewBox: a rounded tile (`rx` 7) in `--accent` with a stepped trend line and end dot in `--on-accent`, `aria-hidden` because the name beside it is the label. It follows the theme through the tokens, so it needs no colors of its own.
+- Favicon: `ui/public/favicon.svg`, the same mark with fixed colors (tile `#417226`, mark `#FFFFFF`; under `prefers-color-scheme: dark`, tile `#B4DD93`, mark `#171D15`), linked from `ui/index.html` as `<link rel="icon" type="image/svg+xml" href="/favicon.svg">` and served by the API from the shell root (no-cache).
 - States: D; H nav items surface step; F focus ring; the current page link has `aria-current="page"` plus a 2 px `--accent` underline; X n/a; L the shell renders immediately and never waits on data; E n/a; R n/a; S n/a (the StaleBanner is a child of the page).
 
 **C-14 AsOfStamp**
@@ -652,8 +652,8 @@ Global state rules:
 - As built Sprint 9: `ui/src/components/Toast.tsx` with `ui/src/store/toast.ts`, mounted in the AppShell in flow and sticky below `main`, so it never covers the disclaimer; errors stay until dismissed, success messages last 6 seconds. ConfirmDialog (C-46) is `ui/src/components/ConfirmDialog.tsx` with a focus trap, Escape to cancel and focus returned to the opener (GD-023).
 
 **C-48 Footer**
-- Purpose: license notice and project statement.
-- Copy: "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license; "Super Trends is software for running your own analysis. It provides no signals service. Each user needs their own market data license."; app version and commit. The project is described only as source-available and free for noncommercial use.
+- Purpose: license notice, project statement, and legal links.
+- Copy: "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license; "Super Trends is software for running your own analysis. It provides no signals service. Each user needs their own market data license."; app version and commit; then "Terms of Use" · "Privacy Policy" (links, the dot is `aria-hidden`) and "© 2026 Serverless Ventures LLC. All rights reserved." The links default to `TERMS.md` and `PRIVACY.md` in the source repository (`VITE_TERMS_URL`, `VITE_PRIVACY_URL` override them). The license notice stays first and is never removed. The project is described only as source-available and free for noncommercial use.
 - States: D; H link underline; F; others n/a.
 
 Total components in this inventory: 48 (12 base, 36 additional).
@@ -743,6 +743,8 @@ Data layer rules common to all screens:
 | |     (full disclaimer text, section 10.1)                                                   | |
 | +--------------------------------------------------------------------------------------------+ |
 | Copyright Serverless Ventures LLC. Noncommercial use only. License | v1.0.0                     |
+| Terms of Use · Privacy Policy                                                                  |
+| © 2026 Serverless Ventures LLC. All rights reserved.                                           |
 +------------------------------------------------------------------------------------------------+
 ```
 
@@ -1206,7 +1208,7 @@ Rules:
 - Any view that shows a pick, a score, a band, or a backtest carries the full disclaimer on that same page.
 - The disclaimer uses 12 px `--text-1` on `--bg-0` or `--bg-1` (at least 8:1 in dark and 7.5:1 in light). It is not styled to look de-emphasized below that contrast.
 - Super Trends never asks for or stores holdings, account size, risk tolerance, or goals. No UI element asks for them. No UI element shows position sizes, option strikes or expiries, leverage, or order instructions. There is no brokerage connection and no "trade" button.
-- The footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license, and the statement that the software is for running your own analysis, provides no signals service, and requires each user's own market data license.
+- The footer carries the license notice "Copyright Serverless Ventures LLC. Noncommercial use only." with a link to the license, and the statement that the software is for running your own analysis, provides no signals service, and requires each user's own market data license. Below it come the Terms of Use and Privacy Policy links and "© 2026 Serverless Ventures LLC. All rights reserved." (C-48).
 
 ### 10.3 Required labels and exact wording
 
@@ -1357,7 +1359,7 @@ Honesty and compliance:
 - Calling the project anything other than source-available and free for noncommercial use.
 
 Visual and interaction:
-- A second saffron shape on a pick card besides the needle (focus rings and 1 px flip ticks excepted).
+- A second accent-colored shape on a pick card besides the needle (focus rings and 1 px flip ticks excepted).
 - Red-to-green gradients, heat-map fills on score tables, glow, drop shadows, or neon.
 - Flashing, ticking, or blinking values; countdown timers; "last updated 2 seconds ago".
 - Skeletons or spinners that differ in size from the final content; content jumping when data arrives.
