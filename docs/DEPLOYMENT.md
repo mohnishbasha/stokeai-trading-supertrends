@@ -230,7 +230,7 @@ This path is an interim exception to "never `helm upgrade` by hand". Use it only
 make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
 ```
 
-`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
+`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. It passes `CHART_VERSION` to the script only when you set it on the command line or in the environment; without it the target deploys `REF` (TS-DEP-978). Full output goes to `private/deploy-spark.log`. The steps:
 
 1. **Resolve.** It exports the chart from `REF` (default `origin/staging`, fetched first). It then looks up the digest of `sha-<commit>` on GHCR unless `IMAGE_DIGEST` is given.
 2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and `supertrends-stage.openstoke.com` in `api.allowedHosts`. Metrics selectors stay off until the Stoke inventory resolves them. With `PROVIDER=alternate` (the default) it also layers `deploy/spark/values-alpaca.yaml`, so market data comes from Alpaca and fundamentals from the fixture; `PROVIDER=fixture` leaves that file out and runs on synthetic data.

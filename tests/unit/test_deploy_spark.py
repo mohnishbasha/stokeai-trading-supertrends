@@ -84,6 +84,23 @@ def test_make_target_wraps_the_script() -> None:
     assert "$(NAMESPACE)" not in target.group(1)
 
 
+@pytest.mark.parametrize("target", ["stokeai-deploy-spark", "stokeai-deploy-prod"])
+def test_make_targets_pass_chart_version_only_when_given(target: str) -> None:
+    """TS-DEP-978: the Makefile's Chart.yaml default (x.y.z-dev) never reaches the script.
+
+    Found 2026-12-10: plain `make stokeai-deploy-spark` failed with "CHART_VERSION must be a
+    released chart version" because the global default was forwarded, so REF mode was unreachable.
+    """
+    env = {k: v for k, v in os.environ.items() if k != "CHART_VERSION"}
+
+    def dry(*args: str) -> str:
+        cmd = ["make", "-n", "-C", str(REPO), target, *args]
+        return subprocess.run(cmd, env=env, capture_output=True, text=True, check=True).stdout
+
+    assert 'CHART_VERSION=""' in dry()
+    assert 'CHART_VERSION="1.0.0"' in dry("CHART_VERSION=1.0.0")
+
+
 def test_spark_values_are_fixture_with_bundled_postgres() -> None:
     values = yaml.safe_load((REPO / "deploy" / "spark" / "values.yaml").read_text())
     assert values["providers"] == {"market": "fixture", "fundamentals": "fixture"}
@@ -200,7 +217,7 @@ def test_prod_make_targets_pin_the_namespace_and_pass_the_confirmation() -> None
     body = deploy.group(1)
     assert "scripts/deploy-spark.sh" in body
     assert "NAMESPACE=supertrends " in body
-    assert "$(CHART_VERSION)" in body
+    assert "$(GIVEN_CHART_VERSION)" in body
     assert "$(CONFIRM_PRODUCTION)" in body
     assert "deploy-prod.log" in body
     routes = re.search(r"^stokeai-deploy-prod-routes:.*##.*\n((?:\t.*\n)+)", MAKEFILE, re.MULTILINE)
