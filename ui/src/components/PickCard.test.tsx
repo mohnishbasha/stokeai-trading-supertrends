@@ -3,7 +3,7 @@
 import { screen, within } from "@testing-library/react";
 import { buildAnalysis, buildPick } from "../test/fixtures";
 import { mockApi, renderWithProviders } from "../test/render";
-import { GroupFilter } from "./GroupFilter";
+import { GroupChips } from "./GroupChips";
 import { NearestMissLine } from "./NearestMissLine";
 import { PickCard } from "./PickCard";
 
@@ -28,7 +28,7 @@ const rich = buildPick({
   supertrend: { dir_d: 1, dir_w: -1, bars_since_flip: 3, line: 212.4, distance_atr: 1 },
 });
 
-function renderCard(pick = rich, groups: string[] = ["semis", "fab-7"], name: string | null = "Oracle Corp") {
+function renderCard(pick = rich, groups: string[] = ["Semis & Datacenters", "Mega-cap & AI"], name: string | null = "Oracle Corp") {
   mockApi({});
   return renderWithProviders(
     <ul>
@@ -92,11 +92,57 @@ describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
     expect(screen.getByText("No narrative stored for this pick")).toBeInTheDocument();
   });
 
-  it("shows invalidation first, the expected move and key levels", () => {
+  it("TS-UI-914 shows the key-levels strip: invalidation with its rule, next target and the ATR move", () => {
     renderCard();
-    expect(screen.getByText(/212\.40: daily close below the Supertrend line/)).toBeInTheDocument();
-    expect(screen.getByText(/plus or minus 4\.10/)).toBeInTheDocument();
-    expect(screen.getByText("236.00")).toBeInTheDocument();
+    const strip = screen.getByLabelText("Key levels for ORCL");
+    const terms = within(strip).getAllByRole("term").map((t) => t.textContent);
+    expect(terms).toEqual(["Invalidation", "Next target", "Expected 1-day move*"]);
+    expect(within(strip).getByText("212.40")).toBeInTheDocument();
+    expect(within(strip).getByText("daily close below the Supertrend line")).toBeInTheDocument();
+    expect(within(strip).getByText("236.00")).toBeInTheDocument();
+    expect(within(strip).getByText("\u00b14.10")).toHaveAttribute("aria-hidden", "true");
+    expect(within(strip).getByText("plus or minus 4.10")).toHaveClass("sr-only");
+    expect(screen.getByText(/14-day ATR, an estimate from recent volatility, not a forecast/)).toBeInTheDocument();
+  });
+
+  it("TS-UI-915 keeps resistance, support, Fib and the 34/50 cloud in a collapsed All levels disclosure", async () => {
+    const { user } = renderCard();
+    const toggle = screen.getByRole("button", { name: "All levels for ORCL" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("Resistance")).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(toggle.getAttribute("aria-controls") ?? "") as HTMLElement;
+    expect(within(panel).getByText("Resistance")).toBeInTheDocument();
+    expect(within(panel).getByText("229.50, 236.00")).toBeInTheDocument();
+    expect(within(panel).getByText("215.10, 208.70")).toBeInTheDocument();
+    expect(within(panel).getByText("206.30 to 210.80")).toBeInTheDocument();
+    expect(within(panel).getByText("220.50")).toBeInTheDocument();
+    expect(within(panel).queryByText("Invalidation")).not.toBeInTheDocument();
+  });
+
+  it("TS-UI-916 hides the All levels toggle when no extra level is stored", () => {
+    renderCard(buildPick({ levels: { next_target: 120 } }));
+    expect(screen.queryByRole("button", { name: /^All levels/ })).not.toBeInTheDocument();
+    expect(screen.getByText("120.00")).toBeInTheDocument();
+  });
+
+  it("TS-UI-917 clamps a long narrative to three lines with a Read more toggle", async () => {
+    const long = "ORCL trades above its Supertrend line. ".repeat(8).trim();
+    const { user } = renderCard({ ...rich, narrative: { text: long, source: "template", model: null } });
+    const text = screen.getByText(long);
+    expect(text).toHaveClass("narrative__text--clamped");
+    const more = screen.getByRole("button", { name: "Read more of the ORCL narrative" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    await user.click(more);
+    expect(text).not.toHaveClass("narrative__text--clamped");
+    expect(screen.getByRole("button", { name: "Show less of the ORCL narrative" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("TS-UI-918 shows no Read more toggle for a short narrative", () => {
+    renderCard();
+    expect(screen.queryByRole("button", { name: /Read more/ })).not.toBeInTheDocument();
+    expect(screen.getByText("ORCL trades above its Supertrend line.")).not.toHaveClass("narrative__text--clamped");
   });
 
   it("shows event risk, estimated order flow, regime, other flags and group chips", () => {
@@ -105,8 +151,8 @@ describe("PickCard (TS-UI-009, 010, 012, 023)", () => {
     expect(screen.getByText("Estimated order flow: daily estimate")).toBeInTheDocument();
     expect(screen.getByText("Trending")).toBeInTheDocument();
     expect(screen.getByText("low liquidity")).toBeInTheDocument();
-    expect(screen.getByText("semis")).toBeInTheDocument();
-    expect(screen.getByText("fab-7")).toBeInTheDocument();
+    expect(screen.getByText("Semis & Datacenters")).toBeInTheDocument();
+    expect(screen.getByText("Mega-cap & AI")).toBeInTheDocument();
   });
 
   it("shows no flags row content for a clean pick", () => {
@@ -179,23 +225,38 @@ describe("NearestMissLine (C-22)", () => {
   });
 });
 
-describe("GroupFilter (C-24)", () => {
-  it("lists All plus the groups and reports changes", async () => {
+describe("GroupChips (C-24)", () => {
+  const groups = [
+    { slug: "semis-datacenters", name: "Semis & Datacenters", count: 18 },
+    { slug: "healthcare", name: "Healthcare", count: 14 },
+    { slug: "empty", name: "Empty list", count: 0 },
+  ];
+
+  it("TS-UI-919 shows All with the total, one chip per non-empty list with its count, and reports changes", async () => {
     const onChange = vi.fn();
-    const { user } = renderWithProviders(
-      <GroupFilter groups={[{ slug: "semis", name: "Semis" }]} selected={null} onChange={onChange} />,
-    );
-    const select = screen.getByRole("combobox", { name: "Group" });
-    expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual(["All", "Semis"]);
-    await user.selectOptions(select, "semis");
-    expect(onChange).toHaveBeenCalledWith("semis");
-    await user.selectOptions(select, "All");
+    const { user } = renderWithProviders(<GroupChips label="Filter by watchlist" groups={groups} total={189} selected={null} onChange={onChange} />);
+    const set = screen.getByRole("group", { name: "Filter by watchlist" });
+    const chips = within(set).getAllByRole("button");
+    expect(chips.map((c) => c.textContent)).toEqual(["All (189)", "Semis & Datacenters (18)", "Healthcare (14)"]);
+    expect(chips[0]).toHaveAttribute("aria-pressed", "true");
+    expect(chips[1]).toHaveAttribute("aria-pressed", "false");
+    await user.click(chips[1] as HTMLElement);
+    expect(onChange).toHaveBeenCalledWith("semis-datacenters");
+    await user.click(chips[0] as HTMLElement);
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
-  it("points to the Watchlist when there are no groups", () => {
-    renderWithProviders(<GroupFilter groups={[]} selected={null} onChange={() => undefined} />);
-    expect(screen.getByText("No groups yet.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add a group on the Watchlist screen." })).toHaveAttribute("href", "/watchlist");
+  it("marks the selected list as pressed", () => {
+    renderWithProviders(<GroupChips label="Filter" groups={groups} total={189} selected="healthcare" onChange={() => undefined} />);
+    expect(screen.getByRole("button", { name: "Healthcare (14)" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "All (189)" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("shows the empty hint when no list has a ticker", () => {
+    renderWithProviders(
+      <GroupChips label="Filter" groups={[]} total={0} selected={null} onChange={() => undefined} emptyHint={<p>No watchlists yet.</p>} />,
+    );
+    expect(screen.getByText("No watchlists yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("group")).not.toBeInTheDocument();
   });
 });

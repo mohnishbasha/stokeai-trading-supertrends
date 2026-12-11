@@ -17,8 +17,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - UI header logo and SVG favicon (TS-UI-911, TS-UI-913), and footer Terms of Use and Privacy Policy links with "© 2026 Serverless Ventures LLC. All rights reserved." (TS-UI-912). `TERMS.md` and `PRIVACY.md` added.
 
+- `supertrends watchlist reseed [--replace]` (FR-726, TS-WL-952 to TS-WL-957): reconciles an existing watchlist to the seed file. Without `--replace` it prints the plan only, including the tickers not in the seed (owner-added ones too) that `--replace` would remove. Ticker rows, bars and picks are kept.
+- Ticker screen "Research elsewhere" links to Yahoo Finance and Morningstar, opening in a new tab (FR-733, TS-UI-926).
+
 ### Changed
 
+- Watchlist seed version 2 (FR-006, FR-725, TS-WL-950, TS-WL-951): seven themed lists (Mega-cap & AI, Semis & Datacenters, Healthcare, Financials & Fintech, Industrials, Energy & Defense, Speculative & Crypto-linked, ETFs) with 189 unique symbols replace the 14 source groups. The 11 needs_review symbols are dropped. Existing installs keep their list until `supertrends watchlist reseed --replace` is run.
+- Today pick cards (FR-727, TS-UI-914 to TS-UI-918): two per row on wide screens, a score bar, a key-levels strip with the expected 1-day move, an "All levels" disclosure, and a clamped narrative with "Read more".
+- Watchlist filters (FR-728 to FR-732, TS-UI-919 to TS-UI-925): watchlist chips with counts replace the group select on Today and the Watchlist; the Watchlist adds ticker search, keeps the list in `?group=`, and collapses "Manage lists" and "Not ranked today".
 - UI look follows the StokeAI Handbook shell and the Serverless Ventures site: light theme by default, moss green accent, teal for bullish, 4 px corners (FR-724, DESIGN section 2).
 - Development version is `1.0.1-dev` after the v1.0.0 release.
 - Settings names the Super Trends API token plainly and adds an Alpaca paper trading section that shows the status and how to opt in, with no field for a brokerage key (TS-UI-934). DISCLAIMER, TERMS and PRIVACY describe the paper-trade opt-in and say brokerage keys stay on the server.

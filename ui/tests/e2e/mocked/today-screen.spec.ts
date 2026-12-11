@@ -62,19 +62,19 @@ test("TS-UI-011 the group filter shows a group view and restores the published p
     "GET /api/v1/watchlist": {
       body: {
         id: 1, name: "Default", count: 1, max: 100, benchmarks: [], items: [],
-        groups: [{ slug: "semis", name: "Semis", position: 0, symbols: ["NVDA"] }],
+        groups: [{ slug: "semis-datacenters", name: "Semis & Datacenters", position: 0, symbols: ["NVDA"] }],
       },
     },
     "GET /api/v1/rankings": {
       body: {
         date: "2026-11-13", run_id: "run-1", total: 1, limit: 50, offset: 0, excluded: [], disclaimer: "x",
-        items: [{ rank: 1, ticker: "NVDA", display_score: 77, band: "Buy", confidence: 70, composite: 0.5, regime: "trending", st_dir_d: 1, st_dir_w: 1, bars_since_flip: 3, candidate: "buy", flags: [], groups: ["semis"], picked: "buy", ribbon: "UUU" }],
+        items: [{ rank: 1, ticker: "NVDA", display_score: 77, band: "Buy", confidence: 70, composite: 0.5, regime: "trending", st_dir_d: 1, st_dir_w: 1, bars_since_flip: 3, candidate: "buy", flags: [], groups: ["semis-datacenters"], picked: "buy", ribbon: "UUU" }],
       },
     },
   });
   await page.goto("/");
-  await page.getByRole("combobox", { name: "Group" }).selectOption("semis");
-  const view = page.getByRole("region", { name: "Group view: Semis" });
+  await page.getByRole("group", { name: "Filter picks by watchlist" }).getByRole("button", { name: "Semis & Datacenters (1)" }).click();
+  const view = page.getByRole("region", { name: "Group view: Semis & Datacenters" });
   await expect(view).toContainText("Published picks for all tickers are unchanged.");
   await page.getByRole("button", { name: "Show published picks" }).click();
   await expect(page.getByRole("region", { name: "Buys" }).getByRole("article")).toHaveCount(2);

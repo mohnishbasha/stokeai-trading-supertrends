@@ -128,6 +128,23 @@ describe("Ticker header and chart (TS-UI-013, TS-UI-015, TS-UI-016)", () => {
   });
 });
 
+describe("research links (TS-UI-926)", () => {
+  it("links out to Yahoo Finance and Morningstar in a new tab with a third-party note", async () => {
+    setup("/ticker/NVDA");
+    const region = await screen.findByRole("region", { name: "Research elsewhere" });
+    const yahoo = within(region).getByRole("link", { name: "Yahoo Finance: NVDA (opens in a new tab)" });
+    expect(yahoo).toHaveAttribute("href", "https://finance.yahoo.com/quote/NVDA");
+    expect(yahoo).toHaveAttribute("target", "_blank");
+    expect(yahoo).toHaveAttribute("rel", "noopener noreferrer");
+    const morningstar = within(region).getByRole("link", { name: "Morningstar: NVDA (opens in a new tab)" });
+    expect(morningstar).toHaveAttribute("href", "https://www.morningstar.com/search?query=NVDA");
+    expect(morningstar).toHaveAttribute("target", "_blank");
+    expect(morningstar).toHaveAttribute("rel", "noopener noreferrer");
+    expect(within(region).getByText("Third-party sites. Super Trends does not control their content or data.")).toBeInTheDocument();
+    expect(region.querySelector("iframe, embed, object")).toBeNull();
+  });
+});
+
 describe("overlay toggles (TS-UI-017)", () => {
   it("shows the defaults pressed and persists a toggle per browser", async () => {
     const { user } = setup();

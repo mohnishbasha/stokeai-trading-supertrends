@@ -9,7 +9,7 @@ import { Disclaimer } from "../components/Disclaimer";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { Glyph, type Shape } from "../components/Glyph";
-import { GroupFilter } from "../components/GroupFilter";
+import { GroupChips } from "../components/GroupChips";
 import { NearestMissLine } from "../components/NearestMissLine";
 import { PickCard } from "../components/PickCard";
 import { Skeleton } from "../components/Skeleton";
@@ -203,7 +203,18 @@ function TodayView({ query, historical }: ViewProps) {
       {data !== undefined ? <p className="asof mono">As of {data.date} close.</p> : null}
       {data !== undefined ? <HeaderBand data={data} /> : null}
       {data !== undefined && watchlist.data !== undefined ? (
-        <GroupFilter groups={groups} selected={selected?.slug ?? null} onChange={setGroup} />
+        <GroupChips
+          label="Filter picks by watchlist"
+          groups={groups.map((g) => ({ slug: g.slug, name: g.name, count: g.symbols.length }))}
+          total={watchlist.data.count}
+          selected={selected?.slug ?? null}
+          onChange={setGroup}
+          emptyHint={
+            <p>
+              <span>No watchlists yet.</span> <Link to="/watchlist">Add a list on the Watchlist screen.</Link>
+            </p>
+          }
+        />
       ) : null}
       {historical && data !== undefined ? (
         <p className="historical">
