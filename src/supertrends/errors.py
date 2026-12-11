@@ -49,3 +49,19 @@ class IngestError(SuperTrendsError):
     def __init__(self, message: str, *, code: str = "ingest_failed") -> None:
         super().__init__(message)
         self.code = code
+
+
+class TradingError(SuperTrendsError):
+    """Base class for opt-in Alpaca paper trading errors (ADR-136)."""
+
+
+class LiveEndpointRefused(TradingError):  # noqa: N818 (reads as the event it reports)
+    """A trading request was about to leave the Alpaca paper host. Never retried."""
+
+
+class TradingRequestError(TradingError):
+    """The paper trading API answered with an error, or could not be reached."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status

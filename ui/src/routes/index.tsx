@@ -4,13 +4,16 @@ import { Route, Routes } from "react-router";
 import { AppErrorBoundary } from "../components/AppErrorBoundary";
 import { AppShell } from "../components/AppShell";
 import { Demo } from "./Demo";
+import { Guide } from "./Guide";
 import { NotFound } from "./NotFound";
 import { Runs } from "./Runs";
 import { Settings } from "./Settings";
 import { Ticker } from "./Ticker";
 import { Today, TodayForDate } from "./Today";
 import { TrackRecord } from "./TrackRecord";
+import { Trades } from "./Trades";
 import { Watchlist } from "./Watchlist";
+import { GUIDE_PATH } from "../lib/trades";
 
 export function AppRoutes() {
   return (
@@ -22,7 +25,9 @@ export function AppRoutes() {
           <Route path="/ticker/:symbol" element={<Ticker />} />
           <Route path="/watchlist" element={<Watchlist />} />
           <Route path="/track-record" element={<TrackRecord />} />
+          <Route path="/trades" element={<Trades />} />
           <Route path="/runs" element={<Runs />} />
+          <Route path={GUIDE_PATH} element={<Guide />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/demo" element={<Demo />} />
           <Route path="*" element={<NotFound />} />

@@ -28,3 +28,7 @@ export type BacktestListResponse = Schemas["BacktestListResponse"];
 export type BacktestListItem = Schemas["BacktestListItem"];
 export type BacktestDetailResponse = Schemas["BacktestDetailResponse"];
 export type StatusResponse = Schemas["StatusResponse"];
+export type PaperTrade = Schemas["PaperTrade"];
+export type TradeListResponse = Schemas["TradeListResponse"];
+export type TradeSummaryResponse = Schemas["TradeSummaryResponse"];
+export type TradingStatusResponse = Schemas["TradingStatusResponse"];

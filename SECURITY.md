@@ -19,7 +19,12 @@ The project is pre-1.0. Only the latest commit on `develop` is supported.
 
 ## Scope notes
 
-- The project holds no brokerage credentials and has no brokerage integration.
+- The project has no live brokerage integration. The only brokerage call is the
+  opt-in, off-by-default paper trading (ADR-136): a host fixed in code to the
+  Alpaca paper API, with a separate paper key pair from the environment or a
+  Kubernetes Secret, never from the UI or the database. A way to send an order
+  to a live account, or to make the key leak through logs or the API, is in
+  scope.
 - Deployments are private by default (no public load balancer in any default
   profile). Reports that depend on exposing an instance publicly describe a
   configuration change, though we still want to hear about hardening gaps.

@@ -239,7 +239,7 @@ make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_sp
 
 The default node is `KUBE_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another `KUBE_CONTEXT` to pick a different node, or `NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `alternate` or `fixture`.
 
-**Alpaca market data (TS-DEP-970).** The Alpaca paper key pair is in OpenBao at `stoke/applications/supertrends`, under the properties `ALPACA_PAPER_API_KEY` and `ALPACA_PAPER_API_SECRET`. The chart value `providers.alternateSecret` renders an ExternalSecret against the `openbao` ClusterSecretStore. That ExternalSecret joins the two properties into `SUPERTRENDS_ALTERNATE_API_KEY` (`KEY_ID:SECRET`) in the Secret `supertrends-alternate`, which every app pod loads. Pods wait for that Secret, so if the store refuses the key the rollout fails instead of starting unconfigured. The adapter calls the Market Data host, `https://data.alpaca.markets`. A paper trading key pair authenticates there. The trading hosts (`paper-api.`, `api.`) serve no bars, and Super Trends has no brokerage integration (FR-918), so the secret's `ALPACA_PAPER_API_ENDPOINT` is not used. The chart at `REF` must include `providers.alternateSecret`; the script stops in the resolve step if it does not. Use a newer `REF`, or `PROVIDER=fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`, or publish it on the Stoke Gateway:
+**Alpaca market data (TS-DEP-970).** The Alpaca paper key pair is in OpenBao at `stoke/applications/supertrends`, under the properties `ALPACA_PAPER_API_KEY` and `ALPACA_PAPER_API_SECRET`. The chart value `providers.alternateSecret` renders an ExternalSecret against the `openbao` ClusterSecretStore. That ExternalSecret joins the two properties into `SUPERTRENDS_ALTERNATE_API_KEY` (`KEY_ID:SECRET`) in the Secret `supertrends-alternate`, which every app pod loads. Pods wait for that Secret, so if the store refuses the key the rollout fails instead of starting unconfigured. The adapter calls the Market Data host, `https://data.alpaca.markets`. A paper trading key pair authenticates there. The trading hosts (`paper-api.`, `api.`) serve no bars, so the secret's `ALPACA_PAPER_API_ENDPOINT` is not used. Paper trading (ADR-136, section 7) stays off on staging; if the owner turns it on, it uses its own paper key pair and a host fixed in code, never this endpoint value. The chart at `REF` must include `providers.alternateSecret`; the script stops in the resolve step if it does not. Use a newer `REF`, or `PROVIDER=fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`, or publish it on the Stoke Gateway:
 
 ```bash
 make stokeai-deploy-routes   # owner, cluster only; ci: tests/unit/test_deploy_spark_routes.py
@@ -286,6 +286,26 @@ kubectl -n supertrends-stage get secret supertrends-secrets -o jsonpath='{.data}
 ```
 
 To rotate the API token, update the Secret and restart the API Deployment. To rotate the database password, change it in Postgres first, then update both Secrets.
+
+### Paper trading on Alpaca (opt-in, ADR-136)
+
+Paper trading is off in every profile. Turn it on only after reading `docs/RISK_AND_TRADING.md`. Orders go only to the Alpaca paper host `paper-api.alpaca.markets`, which is fixed in code; no value, env var or Secret can point them at a live account. The trades are simulated, and no real money is involved.
+
+1. In the Alpaca dashboard, switch to the paper account and create a key pair for trading. Keep it separate from the market-data key (`SUPERTRENDS_ALTERNATE_API_KEY`), so either can be revoked alone.
+2. Store the pair in its own Secret. The keys never go in values files, the UI or the database:
+
+```bash
+kubectl -n supertrends-stage create secret generic supertrends-paper-trading --from-literal=SUPERTRENDS_ALPACA_TRADING_KEY_ID="<paper key id>" --from-literal=SUPERTRENDS_ALPACA_TRADING_SECRET_KEY="<paper secret key>"   # owner, cluster only
+```
+
+3. Set `trading.enabled: true` and `trading.existingSecret: supertrends-paper-trading` in the environment's values, then upgrade the release. The other `trading.*` values are the rules; their defaults match `docs/RISK_AND_TRADING.md`, and the values schema refuses a base URL or an inline key.
+4. Check the gate. The Trades page and `GET /api/v1/trading/status` report `off`, `key_missing` or `on`:
+
+```bash
+kubectl -n supertrends-stage exec deploy/supertrends --context <stoke-context> -- supertrends trades status   # owner, cluster only
+```
+
+To stop new orders (the kill switch), set `trading.enabled: false` and upgrade. Open paper positions stay as they are; to close them, run `supertrends trades close --all --yes` with the key pair still set. After the drawdown breaker trips, `supertrends trades reset-breaker --yes` lets new entries through again. For local use, set the same variables in `.env` (see `.env.example`).
 
 ## 8. Upgrades
 

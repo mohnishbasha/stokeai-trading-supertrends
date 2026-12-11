@@ -43,6 +43,36 @@ APPEND_ONLY_TABLES = (
     "outcomes",
 )
 WATCHLIST_ITEM_CAP = 300
+# Opt-in Alpaca paper trading (ADR-136, migration 0004). Kept apart from the pick tables.
+PAPER_ORDER_STATUSES = (
+    "skipped",
+    "pending",
+    "submitted",
+    "filled",
+    "closing",
+    "closed",
+    "canceled",
+    "rejected",
+    "error",
+)
+PAPER_EXIT_REASONS = ("invalidated", "stop", "sell_signal", "time", "manual")
+PAPER_EVENT_KINDS = (
+    "intent",
+    "skipped",
+    "submitted",
+    "status",
+    "fill",
+    "stop_submitted",
+    "exit_submitted",
+    "closed",
+    "error",
+    "sync",
+    "equity",
+    "breaker_tripped",
+    "breaker_reset",
+)
+PAPER_APPEND_ONLY_TABLES = ("paper_order_events",)
+PAPER_TRADING_TABLES = ("paper_orders", "paper_order_events")
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -503,6 +533,86 @@ class MetricCounter(Base):
     )
     value: Mapped[float] = mapped_column(sa.Float, server_default="0")
     updated_at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
+
+
+_JSON = JSONB().with_variant(sa.JSON(), "sqlite")
+_BIGID = sa.BigInteger().with_variant(sa.Integer(), "sqlite")
+
+
+class PaperOrder(Base):
+    """One paper trade for one published pick: entry, protective stop, and exit (ADR-136).
+
+    Mutable while the trade is open; every change is also appended to `paper_order_events`.
+    `client_order_id` is deterministic, so a retried run never submits the same entry twice.
+    """
+
+    __tablename__ = "paper_orders"
+    __table_args__ = (
+        sa.UniqueConstraint("client_order_id"),
+        sa.UniqueConstraint(
+            "trade_date", "symbol", "side", name="uq_paper_orders_date_symbol_side"
+        ),
+        sa.CheckConstraint(_in("side", ("buy", "sell")), name="side"),
+        sa.CheckConstraint(_in("status", PAPER_ORDER_STATUSES), name="status"),
+        sa.CheckConstraint(
+            f"exit_reason IS NULL OR {_in('exit_reason', PAPER_EXIT_REASONS)}", name="exit_reason"
+        ),
+        sa.CheckConstraint("notional_usd > 0", name="notional_positive"),
+        Index("ix_paper_orders_trade_date", "trade_date"),
+        Index("ix_paper_orders_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(_BIGID, sa.Identity(), primary_key=True)
+    run_id: Mapped[str] = mapped_column(sa.ForeignKey("runs.id"))
+    recommendation_id: Mapped[str | None] = mapped_column(sa.ForeignKey("recommendations.id"))
+    trade_date: Mapped[dt.date] = mapped_column(sa.Date)
+    symbol: Mapped[str] = mapped_column(sa.Text)
+    side: Mapped[str] = mapped_column(sa.Text)
+    notional_usd: Mapped[float] = mapped_column(sa.Float)
+    shares: Mapped[int] = mapped_column(sa.Integer, server_default="0")
+    reference_price: Mapped[float | None] = mapped_column(sa.Float)
+    limit_price: Mapped[float | None] = mapped_column(sa.Float)
+    invalidation_level: Mapped[float | None] = mapped_column(sa.Float)
+    atr: Mapped[float | None] = mapped_column(sa.Float)
+    client_order_id: Mapped[str] = mapped_column(sa.Text)
+    alpaca_order_id: Mapped[str | None] = mapped_column(sa.Text)
+    status: Mapped[str] = mapped_column(sa.Text)
+    alpaca_status: Mapped[str | None] = mapped_column(sa.Text)
+    skip_reason: Mapped[str | None] = mapped_column(sa.Text)
+    submitted_at: Mapped[dt.datetime | None]
+    filled_at: Mapped[dt.datetime | None]
+    filled_shares: Mapped[float | None] = mapped_column(sa.Float)
+    filled_avg_price: Mapped[float | None] = mapped_column(sa.Float)
+    stop_price: Mapped[float | None] = mapped_column(sa.Float)
+    stop_alpaca_id: Mapped[str | None] = mapped_column(sa.Text)
+    exit_due_date: Mapped[dt.date | None] = mapped_column(sa.Date)
+    exit_reason: Mapped[str | None] = mapped_column(sa.Text)
+    exit_alpaca_id: Mapped[str | None] = mapped_column(sa.Text)
+    exit_at: Mapped[dt.datetime | None]
+    exit_price: Mapped[float | None] = mapped_column(sa.Float)
+    realized_pl: Mapped[float | None] = mapped_column(sa.Float)
+    last_price: Mapped[float | None] = mapped_column(sa.Float)
+    unrealized_pl: Mapped[float | None] = mapped_column(sa.Float)
+    error: Mapped[str | None] = mapped_column(sa.Text)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
+    updated_at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
+
+
+class PaperOrderEvent(Base):
+    """One event of a paper trade, or of a whole sync (`paper_order_id` NULL). Append-only."""
+
+    __tablename__ = "paper_order_events"
+    __table_args__ = (
+        sa.CheckConstraint(_in("kind", PAPER_EVENT_KINDS), name="kind"),
+        Index("ix_paper_order_events_order_at", "paper_order_id", "at"),
+        Index("ix_paper_order_events_kind_at", "kind", "at"),
+    )
+
+    id: Mapped[int] = mapped_column(_BIGID, sa.Identity(), primary_key=True)
+    paper_order_id: Mapped[int | None] = mapped_column(sa.ForeignKey("paper_orders.id"))
+    kind: Mapped[str] = mapped_column(sa.Text)
+    at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
+    detail: Mapped[dict[str, Any]] = mapped_column(_JSON, server_default=sa.text("'{}'"))
 
 
 class BacktestRun(Base):

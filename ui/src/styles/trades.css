@@ -1,0 +1,87 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+
+/* Trades page (DESIGN C-60) and the risk guide page (DESIGN C-61). Tokens only. */
+
+.trades__lead {
+  color: var(--text-1);
+  font-size: var(--fs-14);
+  line-height: var(--lh-22);
+  max-width: var(--narrative-max);
+  margin: 0 0 var(--s-4);
+}
+
+.trades__banner {
+  display: flex;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-3) var(--s-4);
+  margin: 0 0 var(--s-5);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--neutral);
+  border-radius: var(--radius-card);
+  background: var(--bg-1);
+  color: var(--text-0);
+  font-size: var(--fs-14);
+  line-height: var(--lh-22);
+}
+
+.trades__banner p {
+  margin: 0 0 var(--s-1);
+}
+
+.trades__banner--on {
+  border-left-color: var(--info);
+}
+
+.trades__banner--key_missing {
+  border-left-color: var(--warn);
+}
+
+.trades__banner--off {
+  border-left-color: var(--neutral);
+}
+
+.trades__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  margin: var(--s-5) 0 var(--s-4);
+}
+
+.trades__reasons {
+  max-width: 40rem;
+  margin-top: var(--s-4);
+}
+
+.trades__empty p {
+  margin: var(--s-3) 0 0;
+  font-size: var(--fs-14);
+}
+
+.guide {
+  max-width: var(--narrative-max);
+  color: var(--text-0);
+  font-size: var(--fs-16);
+  line-height: var(--lh-24);
+}
+
+.guide h2 {
+  font-size: var(--fs-20);
+  line-height: var(--lh-28);
+  font-weight: var(--fw-600);
+  margin: var(--s-6) 0 var(--s-3);
+}
+
+.guide ul,
+.guide ol {
+  padding-left: var(--s-5);
+}
+
+.guide li {
+  margin: 0 0 var(--s-2);
+}
+
+.guide table {
+  margin: var(--s-3) 0;
+}

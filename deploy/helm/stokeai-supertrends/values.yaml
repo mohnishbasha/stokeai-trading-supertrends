@@ -77,6 +77,26 @@ providers:
     keyIdProperty: ALPACA_API_KEY
     secretProperty: ALPACA_API_SECRET
 
+# Opt-in Alpaca PAPER trading (ADR-136, FR-1500..FR-1549). Off by default and in every profile.
+# Orders go only to https://paper-api.alpaca.markets, a code constant with no setting. The paper key
+# pair comes only from an existing Secret named here, holding SUPERTRENDS_ALPACA_TRADING_KEY_ID and
+# SUPERTRENDS_ALPACA_TRADING_SECRET_KEY (a separate pair from the market data key). Never put a key in
+# a values file. The rules below are the paper account's internal rules, not advice.
+trading:
+  enabled: false
+  existingSecret: ""       # Secret name; loaded by app pods only while enabled
+  sizing: risk             # risk | notional
+  riskPerTradePct: 0.5     # equity risked to the catastrophic stop per trade
+  maxPositionPct: 10       # cap on one position, percent of equity
+  notionalPerPickUsd: 1000 # used when sizing is notional
+  catastrophicStopAtr: 1.0 # stop = invalidation - this x ATR14
+  maxGapAtr: 1.5           # entry limit = last close + this x ATR14
+  maxHoldSessions: 5       # time exit, even while the pick is still a buy
+  maxOpenPositions: 10
+  maxDailyNewPositions: 3
+  maxDrawdownPct: 15       # breaker; reset only with `supertrends trades reset-breaker --yes`
+  allowShort: false
+
 llm:
   narrativeProvider: template   # template | openai_compatible
   baseUrl: ""              # empty with openai_compatible: the narrative layer falls back to templates

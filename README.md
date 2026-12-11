@@ -21,6 +21,9 @@ the evidence and a plain-language justification.
 - Explains each pick: factor contributions, key levels, the level that invalidates the view
 - Keeps an honest track record of every past pick against SPY
 - Serves a web UI, an HTTP API, a CLI, and an MCP server for agents
+- Optional, off by default: the owner can send each published pick to an Alpaca paper account as
+  a simulated paper trade (no real money; paper host only; keys stay on the server) and track the
+  results on the Trades page. Agents and MCP tools never trade. See docs/RISK_AND_TRADING.md
 
 ## Requirements
 
@@ -52,6 +55,7 @@ the evidence and a plain-language justification.
     supertrends analyze ORCL
     supertrends rank --top 10
     supertrends backtest --from 2025-01-01 --to 2026-06-30
+    supertrends trades list     # opt-in paper trades, read only
 
 ## Agents
 
@@ -61,6 +65,7 @@ OpenCode, and Claude Code are in `integrations/`.
 ## Documentation
 
 - docs/USER_GUIDE.md: how to read a card, the 12 factors, confidence, tuning, the track record
+- docs/RISK_AND_TRADING.md: How risk and paper trades work (also in the app at /guide/risk-and-trades)
 - docs/RUNBOOK.md: every alert rule and what to do
 - docs/DEPLOYMENT.md: build, deploy, upgrade, rollback, backup
 - docs/PRD.md, docs/ARCHITECTURE.md, docs/DESIGN.md: product, structure and decisions, UI design

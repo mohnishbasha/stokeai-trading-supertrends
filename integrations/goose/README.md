@@ -59,3 +59,5 @@ checks the tool list.
 Field names were checked against the Goose extension docs and source on 2026-12-01 (ADR-109).
 
 Informational market analysis only. Super Trends places no trades and gives no personalized advice.
+
+The MCP tools are read only, so an agent never trades. The owner's opt-in paper trading on an Alpaca paper account (off by default, ADR-136) runs on the server only, never through these tools.

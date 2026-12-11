@@ -42,7 +42,7 @@ Scenario IDs refer to `docs/TEST_PLAN.md` section 10.17.
 |---|---|
 | Disclaimer on every screen, API payload, CLI output, MCP result with a pick | TS-SEC-010 `unit_security_disclaimer_text_identical_to_disclaimer_md_everywhere`; TS-SEC-011 `contract_security_disclaimer_present_on_api_cli_mcp_and_ui_pick_surfaces` (API routes, CLI reads, MCP output schemas, every UI route renders `<Disclaimer`) |
 | No holdings, account size, risk tolerance, goals stored; no position sizes, strikes, leverage, order instructions output | TS-SEC-012 `unit_security_no_output_field_for_position_size_options_leverage_or_orders` (OpenAPI, MCP schemas, pydantic models); TS-SEC-014 `unit_security_app_never_stores_holdings_account_size_or_risk_tolerance_fields` (every table and column) |
-| No brokerage integration or credentials | TS-SEC-013 `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` (uv.lock, both npm lock files, Settings fields, `.env.example`) |
+| No live brokerage integration; paper trading only, opt-in (ADR-136) | TS-SEC-013 `unit_security_no_brokerage_dependency_or_credential_setting_in_codebase` (uv.lock, both npm lock files, Settings fields, `.env.example`) |
 | Source public, instance and picks private; default deployment private | Default Service is ClusterIP and no public LoadBalancer (TS-SEC-028); owner checklist item 10 (securities lawyer before sharing) and item 1 (DNS and access path) |
 | Market data vendor terms | Owner checklist (vendor plan permits intended use); data shown only to the owner by default (no auth-free public route, section 3 of `docs/ARCHITECTURE.md`) |
 

@@ -380,6 +380,73 @@
         }
       }
     },
+    "trading": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "existingSecret": {
+          "type": "string",
+          "pattern": "^$|^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+        },
+        "sizing": {
+          "enum": [
+            "risk",
+            "notional"
+          ]
+        },
+        "riskPerTradePct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 5
+        },
+        "maxPositionPct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "notionalPerPickUsd": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100000
+        },
+        "catastrophicStopAtr": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "maxGapAtr": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 10
+        },
+        "maxHoldSessions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "maxOpenPositions": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "maxDailyNewPositions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "maxDrawdownPct": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "allowShort": {
+          "type": "boolean"
+        }
+      }
+    },
     "llm": {
       "type": "object",
       "additionalProperties": false,
