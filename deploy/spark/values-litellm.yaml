@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Narratives and the MCP server through the LiteLLM proxy on the same cluster (ADR-137), layered
+# over values.yaml by scripts/deploy-spark.sh when LITELLM=1 (with LLM_MODEL=<model>). Off by
+# default: without it Spark staging keeps template narratives.
+#
+# - llm: the writer calls LiteLLM's OpenAI-compatible endpoint in the `default` namespace. The
+#   model is not set here; the owner picks one registered in LiteLLM (deploy-spark.sh passes
+#   --set llm.model=$LLM_MODEL). The key is a LiteLLM virtual key in the Secret
+#   supertrends-litellm (key SUPERTRENDS_LLM_API_KEY), never the master key. LLM output is only
+#   narrative text behind the guard; it never reaches scoring, ranking or selection.
+# - networkPolicy.llmEgress: lets the app pods reach LiteLLM on 4000.
+# - networkPolicy.ingressFrom: lets the LiteLLM pods call /mcp on the API
+#   (make stokeai-register-litellm registers http://supertrends.<ns>.svc.cluster.local:8080/mcp).
+llm:
+  narrativeProvider: openai_compatible
+  baseUrl: http://litellm.default.svc.cluster.local:4000/v1
+  apiKeySecret:
+    name: supertrends-litellm
+    key: SUPERTRENDS_LLM_API_KEY
+networkPolicy:
+  llmEgress:
+    - namespaceSelector:
+        matchLabels: { kubernetes.io/metadata.name: default }
+      podSelector:
+        matchLabels: { app: litellm }
+  llmEgressPorts: [4000]
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels: { kubernetes.io/metadata.name: default }
+      podSelector:
+        matchLabels: { app: litellm }

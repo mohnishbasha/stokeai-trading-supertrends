@@ -56,7 +56,7 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
-        stokeai-deploy stokeai-deploy-spark stokeai-deploy-routes stokeai-deploy-prod stokeai-deploy-prod-routes stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
+        stokeai-deploy stokeai-deploy-spark stokeai-deploy-routes stokeai-deploy-prod stokeai-deploy-prod-routes stokeai-register-litellm stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
         deploy-stoke deploy-spark stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
@@ -278,9 +278,10 @@ stokeai-deploy: ## Stoke staging through GitOps: inventory, Secrets, bundle, Git
 	  PROVIDER=$(or $(PROVIDER),fixture) IMAGE=$(IMAGE) RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) \
 	  scripts/deploy-stoke.sh
 
-stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [REF=origin/staging] [CHART_VERSION=<x.y.z> stages the signed release] [SMOKE=0])
+stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [REF=origin/staging] [CHART_VERSION=<x.y.z> stages the signed release] [SMOKE=0] [LITELLM=1 LLM_MODEL=<model> narratives through LiteLLM])
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
 	  REF="$(or $(REF),origin/staging)" CHART_VERSION="$(GIVEN_CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
+	  LITELLM=$(or $(LITELLM),0) LLM_MODEL="$(LLM_MODEL)" \
 	  scripts/deploy-spark.sh
 
 stokeai-deploy-routes: ## Publish Spark staging on every Stoke Gateway: HTTPRoute, Gateway NetworkPolicy, ClusterMesh mirrors, then check the host ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [ROUTE_HOST=supertrends-stage.openstoke.com] [MIRROR_CONTEXTS="stoke-bundle2-1 stoke-bundle3-1"] [VERIFY=0])
@@ -298,6 +299,11 @@ stokeai-deploy-prod-routes: ## Publish production on every Stoke Gateway at supe
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE=supertrends \
 	  ROUTE_HOST="$(or $(ROUTE_HOST),supertrends.openstoke.com)" CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" \
 	  VERIFY=$(or $(VERIFY),1) scripts/deploy-spark-routes.sh
+
+stokeai-register-litellm: ## Register the Super Trends MCP server with LiteLLM (create or update) and list its tools through LiteLLM ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [LITELLM_URL=https://llm.openstoke.com] [DRY_RUN=1])
+	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
+	  LITELLM_URL="$(or $(LITELLM_URL),https://llm.openstoke.com)" DRY_RUN=$(or $(DRY_RUN),0) \
+	  CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" scripts/register-litellm.sh
 
 stokeai-gitops-bundle: ## Write the stage overlay for the Stoke GitOps repo, no cluster: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
 	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \
