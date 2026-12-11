@@ -21,12 +21,15 @@ the evidence and a plain-language justification.
 - Explains each pick: factor contributions, key levels, the level that invalidates the view
 - Keeps an honest track record of every past pick against SPY
 - Serves a web UI, an HTTP API, a CLI, and an MCP server for agents
+- Optional, off by default: the owner can send each published pick to an Alpaca paper account as
+  a simulated paper trade (no real money; paper host only; keys stay on the server) and track the
+  results on the Trades page. Agents and MCP tools never trade. See docs/RISK_AND_TRADING.md
 
 ## Requirements
 
 - Python 3.12, Node.js 22, Docker with buildx, make
 - Your own market data API key (Massive, formerly Polygon.io) for real data. The fixture provider needs none
-- Optional: an OpenAI-compatible LLM endpoint for narratives
+- Optional: an OpenAI-compatible LLM endpoint for narratives (a LiteLLM proxy works; `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>`)
 
 ## Quick start (demo mode, synthetic data, no keys)
 
@@ -44,6 +47,7 @@ the evidence and a plain-language justification.
 - Local cluster: `make kind-up image kind-load helm-install helm-test`
 - StokeAI (k3s on DGX Spark) through Flux: see docs/DEPLOYMENT.md
 - Spark staging with Helm, outside GitOps: `make stokeai-deploy-spark`, then `make stokeai-deploy-routes` (tailnet host `supertrends-stage.openstoke.com`; docs/DEPLOYMENT.md section 6)
+- LiteLLM on the cluster: `make stokeai-register-litellm` (MCP gateway) and `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>` (narratives); docs/DEPLOYMENT.md section 6
 - Image: `ghcr.io/mohnishbasha/stokeai-supertrends` (multi-arch, signed with cosign)
 
 ## CLI
@@ -52,15 +56,17 @@ the evidence and a plain-language justification.
     supertrends analyze ORCL
     supertrends rank --top 10
     supertrends backtest --from 2025-01-01 --to 2026-06-30
+    supertrends trades list     # opt-in paper trades, read only
 
 ## Agents
 
 MCP server over stdio (`supertrends mcp`) or HTTP (`/mcp`). Integration files for Pi, Goose,
-OpenCode, and Claude Code are in `integrations/`.
+OpenCode, and Claude Code are in `integrations/`. On a cluster with LiteLLM, `make stokeai-register-litellm` registers the server with its MCP gateway, so clients can connect through LiteLLM (docs/DEPLOYMENT.md section 6).
 
 ## Documentation
 
 - docs/USER_GUIDE.md: how to read a card, the 12 factors, confidence, tuning, the track record
+- docs/RISK_AND_TRADING.md: How risk and paper trades work (also in the app at /guide/risk-and-trades)
 - docs/RUNBOOK.md: every alert rule and what to do
 - docs/DEPLOYMENT.md: build, deploy, upgrade, rollback, backup
 - docs/PRD.md, docs/ARCHITECTURE.md, docs/DESIGN.md: product, structure and decisions, UI design

@@ -36,6 +36,8 @@ LIVE_TABLES = {
     "provider_calls",
     "metric_counters",
     "watchlist_seed_unresolved",
+    "paper_orders",  # ADR-136, migration 0004
+    "paper_order_events",
 }
 BACKTEST_TABLES = {
     "backtests.backtest_runs",

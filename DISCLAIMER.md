@@ -9,8 +9,13 @@
 - Each user needs their own market data license. The project distributes no
   market data, and a vendor's terms for display and redistribution depend on
   the plan you hold.
-- It is not a broker. It has no brokerage integration, holds no brokerage
-  credentials, and places no orders.
+- It is not a broker. It has no live brokerage integration and places no live
+  orders.
+- The owner of an instance can opt in to simulated paper trades on an Alpaca
+  paper account (off by default). These use no real money, and past paper
+  results do not predict future results. The paper key pair is set on the
+  server only (environment or a Kubernetes Secret); the UI never asks for it,
+  and the database never stores it. See docs/RISK_AND_TRADING.md.
 - It does not ask for or store your holdings, account size, risk tolerance, or
   goals.
 

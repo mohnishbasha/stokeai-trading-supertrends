@@ -7,17 +7,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- LiteLLM (ADR-137, TS-DEP-980 to TS-DEP-984): `make stokeai-register-litellm` registers the Super Trends MCP server with the LiteLLM gateway (create or update, in-cluster URL, token as a static upstream header, tools checked through LiteLLM; keys only on stdin), and `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>` layers `deploy/spark/values-litellm.yaml` so narratives go through LiteLLM. The chart gains `llm.apiKeySecret`. Off by default. `LITELLM=mcp` (TS-DEP-985) only admits the LiteLLM pods to `/mcp`, with no model or key Secret; the admin key field defaults to `master-key`.
 - `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes` (TS-DEP-976, ADR-135): production on one Spark node with Helm, from the published chart and the release image, each checked with cosign before install. Served at `supertrends.openstoke.com`. Both need `CONFIRM_PRODUCTION=supertrends`.
+
+- Opt-in Alpaca paper trading (FR-1500 to FR-1521, ADR-136, TS-TRD-001 to TS-TRD-080). Off by default. When the owner sets `SUPERTRENDS_TRADING_ENABLED=true` and a separate paper key pair (env or a Kubernetes Secret, never the UI or the database), each published pick becomes a simulated paper trade on an Alpaca paper account. The host is fixed to `paper-api.alpaca.markets` and any other host is refused. Rules: risk-based sizing (0.5 percent of equity at risk, 10 percent cap), a GTC OTO limit entry with a catastrophic stop, exits on invalidation, a sell signal or after 5 sessions, at most 3 new positions a day and 10 open, a 15 percent drawdown breaker, and idempotent client order ids with an append-only audit trail (migration 0004). No live trading, no LLM input to orders, and MCP tools still place no trades.
+- Trades page (`/trades`, TS-UI-930), read-only `GET /api/v1/trades`, `/trades/summary` and `/trading/status`, and `supertrends trades list|status|sync|close --all|reset-breaker` (TS-TRD-040 to TS-TRD-053). Every surface says these are simulated paper trades and carries the disclaimer.
+- Risk and paper trades guide: `docs/RISK_AND_TRADING.md` and the in-app `/guide/risk-and-trades`, linked as "Guide" in the header after Trades (TS-TRD-060, TS-UI-931, TS-UI-932). A test keeps its numbers in step with `config/scoring.yaml` and the Settings defaults.
+- Helm `trading` values, disabled in every profile, with a schema that refuses a base URL or an inline key (TS-TRD-070 to TS-TRD-073).
 
 - UI header logo and SVG favicon (TS-UI-911, TS-UI-913), and footer Terms of Use and Privacy Policy links with "© 2026 Serverless Ventures LLC. All rights reserved." (TS-UI-912). `TERMS.md` and `PRIVACY.md` added.
 
+- `supertrends watchlist reseed [--replace]` (FR-726, TS-WL-952 to TS-WL-957): reconciles an existing watchlist to the seed file. Without `--replace` it prints the plan only, including the tickers not in the seed (owner-added ones too) that `--replace` would remove. Ticker rows, bars and picks are kept.
+- Ticker screen "Research elsewhere" links to Yahoo Finance and Morningstar, opening in a new tab (FR-733, TS-UI-926).
+
 ### Changed
 
+- Watchlist seed version 2 (FR-006, FR-725, TS-WL-950, TS-WL-951): seven themed lists (Mega-cap & AI, Semis & Datacenters, Healthcare, Financials & Fintech, Industrials, Energy & Defense, Speculative & Crypto-linked, ETFs) with 189 unique symbols replace the 14 source groups. The 11 needs_review symbols are dropped. Existing installs keep their list until `supertrends watchlist reseed --replace` is run.
+- Today pick cards (FR-727, TS-UI-914 to TS-UI-918): two per row on wide screens, a score bar, a key-levels strip with the expected 1-day move, an "All levels" disclosure, and a clamped narrative with "Read more".
+- Watchlist filters (FR-728 to FR-732, TS-UI-919 to TS-UI-925): watchlist chips with counts replace the group select on Today and the Watchlist; the Watchlist adds ticker search, keeps the list in `?group=`, and collapses "Manage lists" and "Not ranked today".
 - UI look follows the StokeAI Handbook shell and the Serverless Ventures site: light theme by default, moss green accent, teal for bullish, 4 px corners (FR-724, DESIGN section 2).
 - Development version is `1.0.1-dev` after the v1.0.0 release.
+- Settings names the Super Trends API token plainly and adds an Alpaca paper trading section that shows the status and how to opt in, with no field for a brokerage key (TS-UI-934). DISCLAIMER, TERMS and PRIVACY describe the paper-trade opt-in and say brokerage keys stay on the server.
 
 ### Fixed
 
+- `make stokeai-deploy-spark` (TS-DEP-978): plain `make stokeai-deploy-spark` deploys `REF` again. The Makefile forwarded its Chart.yaml default (`1.0.1-dev`) as `CHART_VERSION`, which the script read as release mode and refused. `CHART_VERSION` now reaches the script, here and in `stokeai-deploy-prod`, only when the caller sets it.
 - `make stokeai-gitops-bundle` (TS-DEP-975): accepts a prerelease staging chart such as `1.0.1-dev-sha-abc1234`. It refused anything but `X.Y.Z-sha-…`, which would have blocked staging bundles once develop moved to `1.0.1-dev`.
 - `make stokeai-deploy-routes` (TS-DEP-974): the gateway NetworkPolicy now admits the Envoy pods of the bundle2-1 and bundle3-1 gateways. Cilium scopes a bare `namespaceSelector` to the local cluster, so requests that landed on a mirror gateway answered 503.
 - CI `coverage` job (TS-DEP-973): timeout raised from 25 to 35 minutes. The job usually takes about 20 minutes, and a busy runner pushed it past 25 on the 1.0.0 staging → main PR.

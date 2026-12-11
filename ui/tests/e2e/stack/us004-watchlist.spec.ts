@@ -17,7 +17,7 @@ interface Rankings {
 // the navigation, never a reload.
 async function signIn(page: Page): Promise<void> {
   await page.goto("/settings");
-  await page.getByLabel("API token").fill(token());
+  await page.getByLabel("API token", { exact: true }).fill(token());
   await page.getByRole("button", { name: "Save token" }).click();
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Watchlist" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Watchlist" })).toBeVisible();

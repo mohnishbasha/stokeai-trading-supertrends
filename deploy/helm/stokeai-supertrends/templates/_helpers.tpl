@@ -79,12 +79,47 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - name: SUPERTRENDS_LLM_MODEL
   value: {{ .Values.llm.model | quote }}
 {{- end }}
+{{- if .Values.llm.apiKeySecret.name }}
+- name: SUPERTRENDS_LLM_API_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.llm.apiKeySecret.name | quote }}
+      key: {{ .Values.llm.apiKeySecret.key | quote }}
+{{- end }}
 {{- if .Values.scoring.config }}
 - name: SUPERTRENDS_SCORING_CONFIG
   value: /etc/supertrends/scoring.yaml
 {{- end }}
 - name: SUPERTRENDS_ALLOWED_HOSTS
   value: {{ include "st.allowedHosts" . | quote }}
+- name: SUPERTRENDS_TRADING_ENABLED
+  value: {{ .Values.trading.enabled | quote }}
+{{- with .Values.trading }}
+{{- if .enabled }}
+- name: SUPERTRENDS_TRADING_SIZING
+  value: {{ .sizing | quote }}
+- name: SUPERTRENDS_TRADING_RISK_PER_TRADE_PCT
+  value: {{ .riskPerTradePct | quote }}
+- name: SUPERTRENDS_TRADING_MAX_POSITION_PCT
+  value: {{ .maxPositionPct | quote }}
+- name: SUPERTRENDS_TRADING_NOTIONAL_PER_PICK_USD
+  value: {{ .notionalPerPickUsd | quote }}
+- name: SUPERTRENDS_TRADING_CATASTROPHIC_STOP_ATR
+  value: {{ .catastrophicStopAtr | quote }}
+- name: SUPERTRENDS_TRADING_MAX_GAP_ATR
+  value: {{ .maxGapAtr | quote }}
+- name: SUPERTRENDS_TRADING_MAX_HOLD_SESSIONS
+  value: {{ .maxHoldSessions | quote }}
+- name: SUPERTRENDS_TRADING_MAX_OPEN_POSITIONS
+  value: {{ .maxOpenPositions | quote }}
+- name: SUPERTRENDS_TRADING_MAX_DAILY_NEW_POSITIONS
+  value: {{ .maxDailyNewPositions | quote }}
+- name: SUPERTRENDS_TRADING_MAX_DRAWDOWN_PCT
+  value: {{ .maxDrawdownPct | quote }}
+- name: SUPERTRENDS_TRADING_ALLOW_SHORT
+  value: {{ .allowShort | quote }}
+{{- end }}
+{{- end }}
 {{- if .Values.watchlist.seed }}
 - name: SUPERTRENDS_WATCHLIST_SEED
   value: {{ .Values.watchlist.seed | quote }}
@@ -97,6 +132,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if .Values.providers.alternateSecret.enabled }}
 - secretRef:
     name: {{ include "st.fullname" . }}-alternate
+{{- end }}
+{{- if and .Values.trading.enabled .Values.trading.existingSecret }}
+- secretRef:
+    name: {{ .Values.trading.existingSecret }}
 {{- end }}
 {{- end -}}
 

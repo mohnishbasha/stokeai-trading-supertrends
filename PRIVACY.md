@@ -18,8 +18,15 @@ Ventures LLC or anyone else.
 - A watchlist of ticker symbols, if you keep one.
 - Logs of requests and runs, kept by the operator's settings.
 
-It never asks for or stores your holdings, account size, risk tolerance, goals,
-or brokerage credentials.
+It never asks for or stores your holdings, account size, risk tolerance, or
+goals.
+
+If the operator opts in to simulated paper trades on an Alpaca paper account
+(off by default), the instance also stores the paper orders it sent, their
+status and profit and loss, and an audit trail of order events. The paper key
+pair is set on the server only, from the environment or a Kubernetes Secret.
+It is never entered in the UI, never stored in the database, and never logged.
+Orders go only to Alpaca's paper host, under Alpaca's own privacy terms.
 
 ## What your browser stores
 

@@ -21,7 +21,7 @@ import typer
 import yaml
 from sqlalchemy.orm import Session
 
-from supertrends.cli import reads, remote
+from supertrends.cli import reads, remote, trades
 from supertrends.cli.client import Mode
 from supertrends.errors import ConfigError
 from supertrends.scoring.config import config_hash, json_schema, load_scoring_config
@@ -35,7 +35,9 @@ if TYPE_CHECKING:
 
     from supertrends.runs.dates import TradeDateError
     from supertrends.runs.orchestrator import RunDeps, RunOutcome
+    from supertrends.scoring.config import ScoringConfig
     from supertrends.settings import Settings
+    from supertrends.trading.service import PaperTrader
 
 DEFAULT_HEALTHCHECK_TIMEOUT_SECONDS = 3.0
 # Touched by `supertrends worker` before each poll (ADR-075); the Compose worker healthcheck
@@ -57,6 +59,7 @@ app.add_typer(run_app, name="run")
 demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEMO=1).")
 app.add_typer(demo_app, name="demo")
 reads.register(app)
+trades.register(app)
 
 
 class HealthExit(IntEnum):
@@ -378,6 +381,53 @@ def watchlist_seed() -> None:
     )
 
 
+@watchlist_app.command("reseed")
+def watchlist_reseed(
+    replace: Annotated[
+        bool,
+        typer.Option("--replace", help="Apply the plan; without it nothing is written."),
+    ] = False,
+) -> None:
+    """Reconcile the default watchlist to the seed file (owner-run, local mode only).
+
+    Without --replace this prints the plan and writes nothing. With --replace it deletes
+    groups that are not in the seed, resets every membership to the seed, adds missing seed
+    symbols, and removes tickers that are not in the seed. Ticker rows, bars, runs, picks,
+    and outcomes are never touched. Never runs on its own (FR-726).
+    """
+    from supertrends.data import watchlist as wl  # noqa: PLC0415
+
+    result = _watchlist_call(
+        lambda s: wl.reconcile_to_seed(s, wl.PermissiveResolver(), apply=replace)
+    )
+
+    def names(values: list[str]) -> str:
+        return " ".join(values) if values else "none"
+
+    verb = "applied" if result.applied else "plan (dry run, nothing written)"
+    typer.echo(f"watchlist reseed {verb}")
+    typer.echo(f"groups removed ({len(result.groups_removed)}): {names(result.groups_removed)}")
+    typer.echo(f"groups added ({len(result.groups_added)}): {names(result.groups_added)}")
+    typer.echo(f"groups kept ({len(result.groups_kept)}): {names(result.groups_kept)}")
+    typer.echo(f"symbols added ({len(result.symbols_added)}): {names(result.symbols_added)}")
+    removed = result.symbols_removed
+    if result.applied:
+        typer.echo(f"tickers not in the seed removed ({len(removed)}): {names(removed)}")
+    else:
+        typer.echo(
+            f"tickers not in the seed that --replace will remove ({len(removed)}): {names(removed)}"
+        )
+        if removed:
+            typer.echo(
+                "owner-added tickers are removed too; re-add any you want to keep after --replace"
+            )
+    typer.echo(f"memberships after reseed: {result.memberships}")
+    if result.unresolved_cleared:
+        typer.echo(f"seed unresolved rows cleared: {names(result.unresolved_cleared)}")
+    if not result.applied:
+        typer.echo("run `supertrends watchlist reseed --replace` to apply")
+
+
 @watchlist_app.command("list")
 def watchlist_list(
     ctx: typer.Context,
@@ -668,6 +718,7 @@ def run_daily(  # noqa: PLR0915 (inline pipeline wiring)
         config=cfg,
         narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
+        paper_trader=_paper_trader(settings, cfg),
     )
 
     def progress(run_id: str, state: RunState) -> None:
@@ -845,6 +896,7 @@ def _worker_deps(settings: "Settings") -> "RunDeps":
         config=cfg,
         narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
+        paper_trader=_paper_trader(settings, cfg),
     )
 
 
@@ -1022,3 +1074,12 @@ def demo_seed(
 def main() -> None:
     """Console script entry point."""
     app()
+
+
+def _paper_trader(settings: "Settings", cfg: "ScoringConfig") -> "PaperTrader":
+    """The opt-in paper trader (ADR-136). Off unless SUPERTRENDS_TRADING_ENABLED and a key pair."""
+    from supertrends.trading.service import build_paper_trader  # noqa: PLC0415
+
+    return build_paper_trader(
+        settings, st_atr_length=cfg.supertrend.atr_length, st_factor=cfg.supertrend.factor
+    )

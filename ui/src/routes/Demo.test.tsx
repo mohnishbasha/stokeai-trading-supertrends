@@ -50,13 +50,13 @@ describe("DemoBanner on every route (TS-UI-040)", () => {
 });
 
 describe("Demo nav link", () => {
-  it("adds Demo after the five primary links in demo mode", async () => {
+  it("adds Demo after the seven primary links in demo mode", async () => {
     demoApi();
     renderApp("/");
     const nav = screen.getByRole("navigation", { name: "Primary" });
     await within(nav).findByRole("link", { name: "Demo" });
     const names = within(nav).getAllByRole("link").map((a) => a.textContent);
-    expect(names).toEqual(["Today", "Watchlist", "Track record", "Runs", "Settings", "Demo"]);
+    expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Runs", "Guide", "Settings", "Demo"]);
     expect(within(nav).getByRole("link", { name: "Demo" })).toHaveAttribute("href", "/demo");
   });
 

@@ -230,7 +230,7 @@ This path is an interim exception to "never `helm upgrade` by hand". Use it only
 make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_spark.py
 ```
 
-`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. Full output goes to `private/deploy-spark.log`. The steps:
+`stokeai-deploy-spark` (`scripts/deploy-spark.sh`) prints one line per step. It passes `CHART_VERSION` to the script only when you set it on the command line or in the environment; without it the target deploys `REF` (TS-DEP-978). Full output goes to `private/deploy-spark.log`. The steps:
 
 1. **Resolve.** It exports the chart from `REF` (default `origin/staging`, fetched first). It then looks up the digest of `sha-<commit>` on GHCR unless `IMAGE_DIGEST` is given.
 2. **Install.** It runs `helm upgrade --install` into `supertrends-stage`. The values are the chart's `values-stoke.yaml` with `deploy/spark/values.yaml` on top: template narratives, the bundled Postgres, a chart-generated `supertrends-credentials`, and `supertrends-stage.openstoke.com` in `api.allowedHosts`. Metrics selectors stay off until the Stoke inventory resolves them. With `PROVIDER=alternate` (the default) it also layers `deploy/spark/values-alpaca.yaml`, so market data comes from Alpaca and fundamentals from the fixture; `PROVIDER=fixture` leaves that file out and runs on synthetic data.
@@ -239,7 +239,7 @@ make stokeai-deploy-spark   # owner, cluster only; ci: tests/unit/test_deploy_sp
 
 The default node is `KUBE_CONTEXT=stoke-bundle1-1`, the platform node with the most free memory. Pass another `KUBE_CONTEXT` to pick a different node, or `NAMESPACE` to pick a different namespace. It refuses the production namespace and any provider other than `alternate` or `fixture`.
 
-**Alpaca market data (TS-DEP-970).** The Alpaca paper key pair is in OpenBao at `stoke/applications/supertrends`, under the properties `ALPACA_PAPER_API_KEY` and `ALPACA_PAPER_API_SECRET`. The chart value `providers.alternateSecret` renders an ExternalSecret against the `openbao` ClusterSecretStore. That ExternalSecret joins the two properties into `SUPERTRENDS_ALTERNATE_API_KEY` (`KEY_ID:SECRET`) in the Secret `supertrends-alternate`, which every app pod loads. Pods wait for that Secret, so if the store refuses the key the rollout fails instead of starting unconfigured. The adapter calls the Market Data host, `https://data.alpaca.markets`. A paper trading key pair authenticates there. The trading hosts (`paper-api.`, `api.`) serve no bars, and Super Trends has no brokerage integration (FR-918), so the secret's `ALPACA_PAPER_API_ENDPOINT` is not used. The chart at `REF` must include `providers.alternateSecret`; the script stops in the resolve step if it does not. Use a newer `REF`, or `PROVIDER=fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`, or publish it on the Stoke Gateway:
+**Alpaca market data (TS-DEP-970).** The Alpaca paper key pair is in OpenBao at `stoke/applications/supertrends`, under the properties `ALPACA_PAPER_API_KEY` and `ALPACA_PAPER_API_SECRET`. The chart value `providers.alternateSecret` renders an ExternalSecret against the `openbao` ClusterSecretStore. That ExternalSecret joins the two properties into `SUPERTRENDS_ALTERNATE_API_KEY` (`KEY_ID:SECRET`) in the Secret `supertrends-alternate`, which every app pod loads. Pods wait for that Secret, so if the store refuses the key the rollout fails instead of starting unconfigured. The adapter calls the Market Data host, `https://data.alpaca.markets`. A paper trading key pair authenticates there. The trading hosts (`paper-api.`, `api.`) serve no bars, so the secret's `ALPACA_PAPER_API_ENDPOINT` is not used. Paper trading (ADR-136, section 7) stays off on staging; if the owner turns it on, it uses its own paper key pair and a host fixed in code, never this endpoint value. The chart at `REF` must include `providers.alternateSecret`; the script stops in the resolve step if it does not. Use a newer `REF`, or `PROVIDER=fixture`. Reach the API with `kubectl --context stoke-bundle1-1 -n supertrends-stage port-forward svc/supertrends 18092:8080`, or publish it on the Stoke Gateway:
 
 ```bash
 make stokeai-deploy-routes   # owner, cluster only; ci: tests/unit/test_deploy_spark_routes.py
@@ -268,6 +268,45 @@ The first command pulls `oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends` 
 
 Both refuse to run without `CONFIRM_PRODUCTION=supertrends`. `CHART_VERSION` must be a plain release (`1.0.0`, not `1.0.1-dev-sha-…`). To upgrade or roll back, run the first command again with the other version. After the first deploy, confirm that the first scheduled CronJob run reaches `published` on `/api/v1/runs`.
 
+### LiteLLM: MCP gateway and narratives (ADR-137)
+
+LiteLLM runs on the same cluster (`default` namespace, `litellm:4000`, `https://llm.openstoke.com`). Super Trends uses it two ways. Both are owner, cluster only, and off until you run them.
+
+**1. Register the MCP server with LiteLLM.** The server is already enabled: Streamable HTTP at `/mcp` on the API with the bearer token, and stdio through `supertrends mcp`.
+
+```bash
+make stokeai-register-litellm DRY_RUN=1   # ci: tests/unit/test_litellm.py (prints the plan, calls nothing)
+make stokeai-register-litellm             # owner, cluster only; ci: tests/unit/test_litellm.py
+```
+
+It reads the LiteLLM admin key (Secret `litellm-master-key` in `default`) and the Super Trends token (`supertrends-credentials`) at run time, sends them to curl on stdin only, creates or updates the server `supertrends_stage` (production: `NAMESPACE=supertrends CONFIRM_PRODUCTION=supertrends`, server `supertrends_prod`) with `POST` or `PUT /v1/mcp/server`, then lists the tools through `https://llm.openstoke.com/supertrends_stage/mcp` and expects seven. Rerun it after the API token changes. The admin key is read from the Secret's `master-key` field; if yours differs, pass `LITELLM_KEY_FIELD=<key name>` (`kubectl -n default describe secret litellm-master-key` lists key names, not values). The upstream URL is the in-cluster Service, `http://supertrends.supertrends-stage.svc.cluster.local:8080/mcp`; the chart already allows that Host, and the NetworkPolicy must admit the LiteLLM pods, which `deploy/spark/values-litellm.yaml` does. So install with `LITELLM=mcp` (MCP only: no model, no key Secret, narratives stay on templates) or `LITELLM=1` (below) before the check can pass:
+
+```bash
+make stokeai-deploy-spark LITELLM=mcp                  # owner, cluster only; ci: tests/unit/test_litellm.py
+make stokeai-register-litellm                          # owner, cluster only
+```
+
+Keep passing `LITELLM=mcp` (or `LITELLM=1`) on later deploys; a deploy without it removes the peer.
+
+**Connect a client through LiteLLM.** Create a LiteLLM virtual key for the client (LiteLLM UI or `/key/generate`; scope it to the `supertrends_stage` MCP server). Then point the client at `https://llm.openstoke.com/supertrends_stage/mcp` with the header `x-litellm-api-key: Bearer <virtual key>`. Tool names get the server alias as a prefix, for example `supertrends_stage-supertrends_recommend`. Snippets for Claude Code, Goose and OpenCode are in `integrations/*/README.md`. The direct entries (`supertrends-http`) keep working.
+
+**2. Narratives through LiteLLM.** Without it, cards say "Template text (the language model was unavailable...)". To turn it on:
+
+1. In LiteLLM, add a model Super Trends may use and create a virtual key limited to it. Use a model registered there; this chart has no default model name.
+2. Store the key in the release namespace without putting it in argv or shell history:
+
+```bash
+read -rs LLM_KEY && printf '%s' "$LLM_KEY" | kubectl --context stoke-bundle1-1 -n supertrends-stage create secret generic supertrends-litellm --from-file=SUPERTRENDS_LLM_API_KEY=/dev/stdin; unset LLM_KEY   # owner, cluster only
+```
+
+3. Install with the layer:
+
+```bash
+make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>   # owner, cluster only; ci: tests/unit/test_litellm.py
+```
+
+`LITELLM=1` adds `deploy/spark/values-litellm.yaml` after the Alpaca layer: `llm.narrativeProvider=openai_compatible`, `llm.baseUrl=http://litellm.default.svc.cluster.local:4000/v1`, egress to the LiteLLM pods on 4000, ingress from them to the API, and the key from the Secret `supertrends-litellm` (`llm.apiKeySecret`). `LLM_MODEL` is required with `LITELLM=1` and is passed as `llm.model`. The install stops early if the Secret is missing. Omit `LITELLM=1` on the next deploy and narratives return to templates. A model failure never fails a run: the writer falls back to the template (section 11, "LLM gateway down").
+
 ## 7. Secrets
 
 No secret value ever goes into git, values files, logs, or this repository. On kind, the chart generates the Postgres password and the API token (`supertrends-credentials`), so there is nothing to create.
@@ -286,6 +325,26 @@ kubectl -n supertrends-stage get secret supertrends-secrets -o jsonpath='{.data}
 ```
 
 To rotate the API token, update the Secret and restart the API Deployment. To rotate the database password, change it in Postgres first, then update both Secrets.
+
+### Paper trading on Alpaca (opt-in, ADR-136)
+
+Paper trading is off in every profile. Turn it on only after reading `docs/RISK_AND_TRADING.md`. Orders go only to the Alpaca paper host `paper-api.alpaca.markets`, which is fixed in code; no value, env var or Secret can point them at a live account. The trades are simulated, and no real money is involved.
+
+1. In the Alpaca dashboard, switch to the paper account and create a key pair for trading. Keep it separate from the market-data key (`SUPERTRENDS_ALTERNATE_API_KEY`), so either can be revoked alone.
+2. Store the pair in its own Secret. The keys never go in values files, the UI or the database:
+
+```bash
+kubectl -n supertrends-stage create secret generic supertrends-paper-trading --from-literal=SUPERTRENDS_ALPACA_TRADING_KEY_ID="<paper key id>" --from-literal=SUPERTRENDS_ALPACA_TRADING_SECRET_KEY="<paper secret key>"   # owner, cluster only
+```
+
+3. Set `trading.enabled: true` and `trading.existingSecret: supertrends-paper-trading` in the environment's values, then upgrade the release. The other `trading.*` values are the rules; their defaults match `docs/RISK_AND_TRADING.md`, and the values schema refuses a base URL or an inline key.
+4. Check the gate. The Trades page and `GET /api/v1/trading/status` report `off`, `key_missing` or `on`:
+
+```bash
+kubectl -n supertrends-stage exec deploy/supertrends --context <stoke-context> -- supertrends trades status   # owner, cluster only
+```
+
+To stop new orders (the kill switch), set `trading.enabled: false` and upgrade. Open paper positions stay as they are; to close them, run `supertrends trades close --all --yes` with the key pair still set. After the drawdown breaker trips, `supertrends trades reset-breaker --yes` lets new entries through again. For local use, set the same variables in `.env` (see `.env.example`).
 
 ## 8. Upgrades
 
@@ -382,7 +441,7 @@ kubectl -n supertrends logs deploy/supertrends-worker --context <stoke-context> 
 
 - **Symptom:** narratives show source `template` instead of `llm`, `supertrends_narrative_total{source="template"}` rises, or the `SuperTrendsNarrativeFallbackHigh` alert fires.
 - **Effect:** none on the picks. Scoring, ranking, and selection never use LLM output. When the gateway fails, the writer falls back to the deterministic template narrative, and the run still publishes.
-- **Fix:** check `SUPERTRENDS_LLM_BASE_URL`, `SUPERTRENDS_LLM_MODEL`, and the `SUPERTRENDS_LLM_API_KEY` Secret, and confirm the gateway is reachable from the namespace (the NetworkPolicy egress rules). `make narrative-eval` checks a live gateway from a workstation.
+- **Fix:** with the LiteLLM layer (section 6), also check that the model named by `LLM_MODEL` exists in LiteLLM and that the key in `supertrends-litellm` may use it. Check `SUPERTRENDS_LLM_BASE_URL`, `SUPERTRENDS_LLM_MODEL`, and the `SUPERTRENDS_LLM_API_KEY` Secret, and confirm the gateway is reachable from the namespace (the NetworkPolicy egress rules). `make narrative-eval` checks a live gateway from a workstation.
 
 ### CronJob time zone
 

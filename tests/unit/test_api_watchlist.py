@@ -63,9 +63,9 @@ def test_contract_api_watchlist_read_without_token_returns_200(client: TestClien
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"id", "name", "count", "max", "groups", "items", "benchmarks"}
-    assert (body["name"], body["count"], body["max"]) == ("default", 199, 300)
+    assert (body["name"], body["count"], body["max"]) == ("default", 189, 300)
     assert body["benchmarks"] == ["SPY", "QQQ"]
-    assert len(body["groups"]) == 14
+    assert len(body["groups"]) == 7
     assert set(body["groups"][0]) == {"slug", "name", "position", "symbols"}
     assert set(body["items"][0]) == {
         "symbol", "name", "type", "scored", "resolution", "resolution_reason", "added_at", "groups"
@@ -84,7 +84,7 @@ def test_contract_api_watchlist_unknown_query_parameter_returns_422(client: Test
         ("delete", "/api/v1/watchlist/items/NVDA", None),
         ("put", "/api/v1/watchlist/items/NVDA/groups", {"groups": []}),
         ("post", "/api/v1/watchlist/groups", {"slug": "g", "name": "G"}),
-        ("delete", "/api/v1/watchlist/groups/semis", None),
+        ("delete", "/api/v1/watchlist/groups/semis-datacenters", None),
         ("post", "/api/v1/watchlist/seed", None),
     ],
 )
@@ -95,26 +95,26 @@ def test_contract_api_watchlist_write_without_token_returns_401(
         response = client.request(method, path, json=payload, headers=headers)
         _problem(response, 401, "unauthorized")
         assert response.headers["www-authenticate"] == "Bearer"
-    assert client.get("/api/v1/watchlist").json()["count"] == 199  # nothing changed
+    assert client.get("/api/v1/watchlist").json()["count"] == 189  # nothing changed
 
 
 def test_contract_api_watchlist_add_item_returns_201_with_location(client: TestClient) -> None:
     response = client.post(
-        "/api/v1/watchlist/items", json={"symbol": "zzco", "groups": ["fab-7"]}, headers=AUTH
+        "/api/v1/watchlist/items", json={"symbol": "zzco", "groups": ["mega-cap-ai"]}, headers=AUTH
     )
     assert response.status_code == 201
     assert response.headers["location"] == "/api/v1/watchlist"
     body = response.json()
     assert body["symbol"] == "ZZCO"
     assert (body["name"], body["scored"], body["resolution"]) == ("ZZCO Inc", True, "resolved")
-    assert body["groups"] == ["fab-7"]
+    assert body["groups"] == ["mega-cap-ai"]
     listed = client.get("/api/v1/watchlist").json()
-    assert listed["count"] == 200
-    assert "ZZCO" in next(g for g in listed["groups"] if g["slug"] == "fab-7")["symbols"]
+    assert listed["count"] == 190
+    assert "ZZCO" in next(g for g in listed["groups"] if g["slug"] == "mega-cap-ai")["symbols"]
 
 
 def test_contract_api_watchlist_add_ticker_301_returns_422(client: TestClient) -> None:
-    for n in range(WATCHLIST_ITEM_CAP - 199):
+    for n in range(WATCHLIST_ITEM_CAP - 189):
         r = client.post("/api/v1/watchlist/items", json={"symbol": f"Z{n}"}, headers=AUTH)
         assert r.status_code == 201
     response = client.post("/api/v1/watchlist/items", json={"symbol": "ONEMORE"}, headers=AUTH)
@@ -142,7 +142,7 @@ def test_contract_api_watchlist_add_item_errors(client: TestClient) -> None:
         headers={**AUTH, "Content-Type": "application/json"},
     )
     _problem(malformed, 400, "bad-request")
-    assert client.get("/api/v1/watchlist").json()["count"] == 199
+    assert client.get("/api/v1/watchlist").json()["count"] == 189
 
 
 def test_contract_api_watchlist_delete_item_204_then_404(client: TestClient) -> None:
@@ -156,10 +156,12 @@ def test_contract_api_watchlist_delete_item_204_then_404(client: TestClient) -> 
 
 def test_contract_api_watchlist_put_groups_replaces_memberships(client: TestClient) -> None:
     ok = client.put(
-        "/api/v1/watchlist/items/NVDA/groups", json={"groups": ["fab-7", "semis"]}, headers=AUTH
+        "/api/v1/watchlist/items/NVDA/groups",
+        json={"groups": ["mega-cap-ai", "semis-datacenters"]},
+        headers=AUTH,
     )
     assert ok.status_code == 200
-    assert ok.json()["groups"] == ["fab-7", "semis"]
+    assert ok.json()["groups"] == ["mega-cap-ai", "semis-datacenters"]
     cleared = client.put("/api/v1/watchlist/items/NVDA/groups", json={"groups": []}, headers=AUTH)
     assert cleared.json()["groups"] == []
     _problem(
@@ -224,7 +226,9 @@ def test_contract_api_watchlist_seed_fills_an_empty_list_and_refuses_a_non_empty
     """TS-WL-650 (GD-023, DESIGN Watchlist empty state "Seed default list")."""
     _problem(client.post("/api/v1/watchlist/seed", headers=AUTH), 409, "already-exists")
     seeded = client.get("/api/v1/watchlist").json()
-    assert client.delete("/api/v1/watchlist/groups/semis", headers=AUTH).status_code == 204
+    assert (
+        client.delete("/api/v1/watchlist/groups/semis-datacenters", headers=AUTH).status_code == 204
+    )
     for item in seeded["items"]:
         assert (
             client.delete(f"/api/v1/watchlist/items/{item['symbol']}", headers=AUTH).status_code
@@ -255,7 +259,7 @@ def test_contract_api_watchlist_seed_creates_the_default_watchlist_when_missing(
         "/api/v1/watchlist/seed", headers=AUTH
     )
     assert response.status_code == 200
-    assert response.json()["count"] == 199
+    assert response.json()["count"] == 189
 
 
 def test_unit_api_default_symbol_resolver_is_permissive() -> None:

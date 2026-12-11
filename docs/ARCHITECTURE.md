@@ -78,9 +78,9 @@ Surfaces and who uses them:
 | Prometheus | `/metrics` scrape | operator | none |
 
 Hard boundaries that the architecture enforces:
-- No brokerage integration, no order placement, no brokerage credentials, no personal financial data.
+- No live brokerage integration, no real-money order placement, no live brokerage credentials, no personal financial data. The one exception is opt-in simulated paper trading on Alpaca's paper host, off by default, with keys server-side (ADR-136).
 - No GPU requests, no model deployment, no cluster-wide components installed on Stoke.
-- No outbound traffic except the configured market data provider, fundamentals provider, and LLM endpoint. No telemetry.
+- No outbound traffic except the configured market data provider, fundamentals provider, and LLM endpoint, plus `paper-api.alpaca.markets` only while paper trading is enabled (ADR-136). No telemetry.
 - The LLM never influences a score, a rank, or a selection.
 - Published picks are never edited or deleted.
 
@@ -113,7 +113,7 @@ Module paths are relative to `src/supertrends/` unless stated otherwise. The imp
 | Worker | Helm `deployment-worker.yaml`, Compose `worker` service | Executes manual runs queued by `POST /api/v1/runs` or `supertrends_run` (ADR-020) | `runs` rows in state `queued` | runs | Single replica; uses the same orchestrator and lock as the CronJob. |
 | Migration Job | Helm `job-migrate.yaml` | `supertrends db migrate` as a `pre-install,pre-upgrade` hook | Alembic revisions | schema at head | Migrations are backward compatible for one version so rollback works. |
 | PostgreSQL | Helm `statefulset-postgres.yaml` or external | System of record | SQL | rows | Append-only triggers on published history (section 5). |
-| LLM gateway | external to Super Trends | Serves an OpenAI-compatible chat completions endpoint | rendered prompt | completion | Optional. On Stoke it is in-cluster so evidence never leaves the cluster. |
+| LLM gateway | external to Super Trends | Serves an OpenAI-compatible chat completions endpoint | rendered prompt | completion | Optional. On Stoke it is in-cluster so evidence never leaves the cluster; on Spark it can be the LiteLLM proxy (ADR-137), which also fronts the MCP server as a gateway. |
 | Integrations | `integrations/` | Pi extension (`@stokeai-supertrends/pi-extension`), Goose toolkit, OpenCode and Claude Code config snippets | API or MCP | agent tools and slash commands | Call the HTTP API or the MCP server only. |
 
 Service functions shared by all surfaces (in `api/` service layer imported by `cli/` and `mcp/`; the names are normative):
@@ -267,7 +267,7 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Decision:** `watchlist_items` holds one row per (watchlist, symbol). `watchlist_groups` holds groups; `watchlist_group_members` links groups to items. Add group endpoints (ADR-025).
 - **Alternatives rejected:** A `group_name` column with one row per membership (duplicates and makes the 300 cap ambiguous); a text array column (no referential integrity).
 - **Consequences:** The 300-ticker cap counts `watchlist_items` rows. A symbol in three groups is stored once with three memberships (S1-T07 acceptance).
-- **Status:** Accepted.
+- **Status:** Accepted. Note (S10-T02, 2026-12-10): seed version 2 has seven themed groups and 189 unique symbols (PRD FR-725); four symbols sit in two groups. The model is unchanged. `supertrends watchlist reseed [--replace]` (`watchlist.reconcile_to_seed`, PRD FR-726) reconciles an existing list to the seed: it rewrites only `watchlist_items`, `watchlist_groups` and `watchlist_group_members`, keeps `tickers` rows, and without `--replace` prints the plan and writes nothing.
 
 ### ADR-020: Manual runs are executed by a worker process, not the API
 - **Context:** `POST /api/v1/runs` and the MCP `supertrends_run` tool trigger runs. The API pod has a 512 MiB ceiling and a run needs up to 1.5 GiB (NFR-010). The API pod has no Kubernetes API access (`automountServiceAccountToken: false`), so it cannot create Jobs. ADR-005 rejects tying run lifetime to API pods.
@@ -961,6 +961,39 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Staging and production share bundle1-1, and each has its own Postgres. Promoting is `make stokeai-deploy-prod CHART_VERSION=<next>`, and rolling back is the same command with the previous version (the expand and contract rule, ADR-133, keeps that safe). When the GitOps path opens, `deploy/flux/overlays/prod` takes over and this target retires. Test TS-DEP-976.
 - **Status:** Accepted.
 
+### ADR-136: Opt-in Alpaca paper trading, Trades page, and risk guide (2026-12-10)
+- **Context:** On 2026-12-10 the owner asked three things: make the Settings "API access" section clearly not about Alpaca, show the Alpaca setup, and track trades. The owner chose "paper orders, opt-in" over a read-only tracker. Super Trends had a hard boundary of no brokerage integration (PRD FR-918). The Alpaca market data provider (`alternate`, ADR-032) already reads bars from `data.alpaca.markets` with a paper account key, but never calls a trading host.
+- **Vendor shapes verified 2026-12-10** against the official docs: `POST /v2/orders` with `order_class: "oto"` and `stop_loss.stop_price` (https://docs.alpaca.markets/reference/postorder); OTO and bracket rules: `time_in_force` must be `day` or `gtc`, advanced orders need whole shares, and the stop must be at least $0.01 from the base price (https://docs.alpaca.markets/docs/orders-at-alpaca); `GET /v2/orders/{id}?nested=true` and `GET /v2/orders:by_client_order_id` (https://docs.alpaca.markets/reference/getorderbyclientorderid); `DELETE /v2/orders/{id}` returns 204, or 422 when no longer cancelable; `GET /v2/positions` (https://docs.alpaca.markets/reference/getallopenpositions) and `GET /v2/account` (https://docs.alpaca.markets/us/reference/getaccount-1.md) return numbers as strings; GTC orders auto-cancel after 90 days; the paper host is `https://paper-api.alpaca.markets` (https://docs.alpaca.markets/docs/paper-trading, https://docs.alpaca.markets/us/llms.txt).
+- **Decision:**
+  - **Paper only, by construction.** `supertrends.trading.alpaca.PAPER_BASE_URL = "https://paper-api.alpaca.markets"` is a constant with no setting. The client is plain httpx through `AdapterRuntime` (no alpaca-py), `follow_redirects=False`, and an event hook that raises `LiveEndpointRefused` before any request to another host. Tests prove `api.alpaca.markets` and any other host are refused.
+  - **Off by default.** Nothing is sent unless `SUPERTRENDS_TRADING_ENABLED=true` and a separate paper key pair (`SUPERTRENDS_ALPACA_TRADING_KEY_ID`, `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`, both `SecretStr`) is set. Keys come only from env or a Kubernetes Secret (Helm `trading.existingSecret`, loaded by app pods only while enabled). They never pass through the UI, the API, the database, or logs. Staging stays disabled.
+  - **Orders come only from published picks.** `PaperTrader.on_published` runs as a post-publication step of the daily run, after outcome tracking and before retention. It reads `recommendations` rows and their deterministic evidence (`evidence.invalidation.level`) plus the latest daily bar (close, ATR14). It never reads narratives or any LLM output, and a test checks the trading package imports no narrative or LLM module. A trading failure is recorded as an event and never fails the run.
+  - **Idempotent.** `client_order_id = st-{YYYYMMDD}-{SYMBOL}-{side}-{role}`, unique in `paper_orders` together with (trade date, symbol, side). Before submitting, the trader looks the id up at Alpaca and adopts an existing order. The API exposes it as `client_ref`.
+  - **Entry.** One GTC OTO order: a limit buy at last close + `max_gap_atr` (1.5) × ATR14 (the gap guard) with a stop-loss leg at the catastrophic stop, invalidation − `catastrophic_stop_atr` (1.0) × ATR14. An entry still unfilled at the next run is cancelled. Sizing defaults to risk: floor(0.5 % of equity ÷ (entry − stop)), capped at 10 % of equity; `notional` sizing is the alternative. Caps: 10 open positions, 3 new buys per run, no pyramiding. Short entries are off (`allow_short: false`).
+  - **Exits, checked each daily run after the close.** `invalidated` (a daily close through the Supertrend line, or a direction flip; market exit at the next open; intraday wicks do not count), `stop` (the OTO stop leg filled), `sell_signal` (a published sell pick on a held long), `time` (5 held sessions), `manual` (`supertrends trades close --all --yes`).
+  - **Drawdown breaker.** Equity is recorded each run; a drop of more than 15 % from the peak since the last reset blocks new entries until `supertrends trades reset-breaker --yes`. Exits still run.
+  - **Kill switch.** Turning trading off stops all new orders, exits, and cancels; positions are left alone until the owner runs the close command. Sync stays a read.
+  - **Approved choices and limits** (owner, 2026-12-10): trading rules live in settings and Helm `trading.*`, not in `config/scoring.yaml`, because they are paper account rules, not scoring rules, and must not change the scoring hash; the entry is GTC OTO and cancelled at the next run if unfilled (a day entry would make the stop leg a day order too); the time exit applies even when the ticker is still a buy; and **gaps fill at the open**, so a stop does not protect against an overnight gap.
+  - **Storage.** Migration `0004_paper_trading` adds `paper_orders` (one row per paper trade, mutable status) and `paper_order_events` (append-only with `supertrends_reject_mutation()`). TS-SEC-014's "no account or position columns" rule is scoped to exclude these two tables, because the paper account's sizing and P&L are records of simulated trades, not the user's personal financial data (FR-918).
+  - **Surfaces.** Read-only `GET /api/v1/trades`, `/trades/summary`, `/trading/status` (gate, breaker, rules, `key_configured`; never a key). CLI `supertrends trades list|status|sync|close --all --yes|reset-breaker --yes` (local only). No MCP tool: the tool count stays seven and agents never trade. UI: a Trades page after Track record; Settings renames its credential to "Super Trends API token" and adds an Alpaca section with no inputs; a risk guide `docs/RISK_AND_TRADING.md` is mirrored at `/guide/risk-and-trades` and linked as "How risk and paper trades work". The header nav link is labelled "Guide" with the accessible name "Guide: How risk and paper trades work": the visible text must start the accessible name (WCAG 2.5.3, axe `label-content-name-mismatch`).
+- **Alternatives rejected:** a read-only trade tracker fed by manual entry (asks the user for holdings, which FR-918 forbids); alpaca-py (a large dependency that can reach the live host); a configurable base URL (one typo away from live trading); keys entered in Settings (would put brokerage keys in the browser and the database); trading rules in `scoring.yaml` (would change the scoring hash and mix account policy with signal policy); bracket orders with a take-profit (the product has no profit target; exits are rule-based).
+- **Consequences:** The "no brokerage" boundary becomes "no live brokerage, opt-in paper only"; PRD sections 1, 5, 8.11, 12, and 14, DISCLAIMER, TERMS, PRIVACY, and SECURITY say so. Outbound traffic gains `paper-api.alpaca.markets`, only when enabled. Paper fills are simulated and ignore real slippage and liquidity; the summary always shows n and "small sample" below 20 and compares the paper win rate with the track record. Tests TS-TRD-001 to TS-TRD-073, TS-UI-930 to TS-UI-935.
+### ADR-137: LiteLLM as the MCP gateway and narrative gateway on Spark (2026-12-10)
+- **Context:** The owner asked to enable the MCP server and, when LiteLLM is available, to register the server with LiteLLM's MCP gateway and use LiteLLM's endpoint. The MCP server already runs: Streamable HTTP at `POST /mcp` on the API behind the bearer token (ADR-109), and stdio through `supertrends mcp`. LiteLLM 1.100.0 runs on the same cluster (namespace `default`, Service `litellm:4000`, hosts `llm.openstoke.com` and `llm.tail8a84f6.ts.net`) and keeps its models and MCP servers in its database (`store_model_in_db`). Narratives use an OpenAI-compatible client (ADR-008) and run on templates on staging.
+- **Decision:**
+  - **Registration.** `make stokeai-register-litellm` (`scripts/register-litellm.sh`) lists `GET /v1/mcp/server` on the proxy and creates (`POST /v1/mcp/server`) or updates (`PUT /v1/mcp/server`, with the `server_id`) one server: `server_name` and `alias` `supertrends_stage` (`supertrends_prod` in production), `transport` `http`, `url` the in-cluster Service URL `http://supertrends.<ns>.svc.cluster.local:8080/mcp`, and `static_headers` `{"Authorization": "Bearer <Super Trends API token>"}`, so LiteLLM presents the token upstream and its clients never see it. It then calls `tools/list` at `<LiteLLM>/<alias>/mcp` and expects the seven tools, each prefixed `<alias>-`. Both secrets (the LiteLLM admin key from `litellm-master-key`, the API token from `supertrends-credentials`) are read at run time and go to curl on stdin as a config file: never argv, log or output. `DRY_RUN=1` prints the plan.
+  - **MCP URL.** In-cluster, not the public host. The chart already adds `supertrends.<ns>.svc.cluster.local` (and shorter forms) to the API's allowed Hosts (`st.allowedHosts`), so the Host header LiteLLM sends passes the 421 check. LiteLLM and the API are on the same node and cluster, so no tailnet hop or gateway is involved. `https://supertrends-stage.openstoke.com/mcp` is not used because the host is tailnet-only and a LiteLLM pod may not resolve or reach it. The namespace NetworkPolicy would drop LiteLLM's traffic, so `deploy/spark/values-litellm.yaml` adds the `app=litellm` pods in `default` to `networkPolicy.ingressFrom`. `MCP_URL` overrides the URL.
+  - **Narratives.** `deploy/spark/values-litellm.yaml` (layered by `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>`) sets `llm.narrativeProvider=openai_compatible`, `llm.baseUrl=http://litellm.default.svc.cluster.local:4000/v1`, allows egress to the LiteLLM pods on 4000 (`networkPolicy.llmEgress`), and reads the key from the Secret `supertrends-litellm` through a new chart value `llm.apiKeySecret` (a `secretKeyRef` on `SUPERTRENDS_LLM_API_KEY`, on every app pod). There is no default model: the owner picks one registered in LiteLLM. The key is a LiteLLM virtual key, never the master key. The layer is off unless `LITELLM=1`, so default staging keeps template narratives. LLM output remains narrative text behind the numeric guard and never reaches scoring, ranking or selection.
+  - **MCP only (2026-12-11).** `make stokeai-deploy-spark LITELLM=mcp` layers `deploy/spark/values-litellm-mcp.yaml`, which carries only the `networkPolicy.ingressFrom` peer for the LiteLLM pods. The MCP gateway works without choosing a model or creating the narrative key Secret, and narratives stay on templates. The admin key's Secret field defaults to `master-key`, the field the cluster's `litellm-master-key` Secret uses.
+- **Verified against official docs on 2026-12-10** (LiteLLM 1.100 line):
+  - https://docs.litellm.ai/docs/mcp: management API `POST /v1/mcp/server` (add), `PUT /v1/mcp/server` (update), `GET /v1/mcp/server` (list); the transport defaults to `sse` there, so `transport` is set explicitly to `http`; `config.yaml` fields `url`, `transport`, `auth_type`, `auth_value`, `static_headers`, `extra_headers`; clients reach one server at `<proxy>/<alias>/mcp` (or `<proxy>/mcp/` with an `x-mcp-servers` header), with the LiteLLM key in `x-litellm-api-key: Bearer <key>` and per-server upstream credentials in `x-mcp-<alias>-<header>`; `tools/list` is the JSON-RPC body `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`; tool names are prefixed `<server>-`.
+  - https://docs.litellm.ai/docs/mcp_public_internet: example `POST /v1/mcp/server` body with `server_name`, `url`, `transport: "http"`.
+  - LiteLLM source (`litellm/proxy/_types.py` `NewMCPServerRequest` and `UpdateMCPServerRequest`, `litellm/types/mcp.py`, main branch, read 2026-12-10): fields `server_id`, `server_name`, `alias`, `url`, `transport` (`sse`, `http`, `stdio`), `auth_type`, `credentials` (`auth_value`), `static_headers`, `extra_headers`, `mcp_access_groups`, `allow_all_keys`, `available_on_public_internet`. `static_headers` is used here rather than `auth_type` plus `credentials.auth_value`, so the body does not depend on the `auth_type` enum. The API reference page (litellm-api.up.railway.app) did not answer, so the exact response shape of the create call is not relied on: the script reads only `server_id`, `server_name` and `alias` from the list and checks the result through `tools/list`.
+  - **Not verified live:** the target was not run (the agent does not call the LiteLLM admin API). If `tools/list` through LiteLLM fails, the script says so with the likely causes; an `Accept` header and the `x-litellm-api-key` header are sent, and an SSE-framed reply is parsed.
+- **Alternatives rejected:** the public host as the MCP URL (tailnet only, and one more hop); a chart-managed Job that registers the server (it needs the admin key in the release namespace); putting the API token in `auth_type` plus `credentials` (more enum dependence); a LiteLLM master key as the narrative key (too much power for a narrative call); a default model (a guess that may not exist in LiteLLM).
+- **Consequences:** Clients can use one LiteLLM URL and virtual key (access controlled and logged by LiteLLM) instead of the Super Trends token; the Super Trends token is stored inside LiteLLM's database, so rotate it by rerunning the target after changing the Secret. Harness examples keep the direct entries (the validator requires an API-token placeholder); the LiteLLM connection is documented beside them. Tests TS-DEP-980 to TS-DEP-984.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows
@@ -1009,6 +1042,7 @@ publish (one transaction, section 8)
                                    runs.superseded_by on the prior published run, metric_counters
 post-publication (failures logged, never fail the run)
   outcome tracking (4.5) --------> recommendations.entry_price (once), outcomes
+  paper trading (opt-in, ADR-136) -> paper_orders, paper_order_events ----> paper-api.alpaca.markets
   retention (ADR-031) -----------> DELETE old bars_intraday, provider_calls
 release advisory lock, exit 0
 ```
@@ -1361,6 +1395,43 @@ Index on (`ts`), on (`provider`, `ts`). 30-day retention.
 
 PK (`name`, `labels`). Updated with `INSERT ... ON CONFLICT DO UPDATE SET value = value + EXCLUDED.value`. Never pruned (ADR-023).
 
+#### `paper_orders` (ADR-136, migration 0004)
+One row per paper trade: the entry from a published pick and, once closed, its exit. Mutable status; every change is also an event.
+
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | `bigint` identity | no | | PK |
+| `run_id` | `text` | no | | FK `runs` |
+| `recommendation_id` | `text` | yes | | FK `recommendations` |
+| `trade_date` | `date` | no | | trade date of the run |
+| `symbol` | `text` | no | | |
+| `side` | `text` | no | | `buy`, `sell` |
+| `status` | `text` | no | | `skipped`, `pending`, `submitted`, `filled`, `closing`, `closed`, `canceled`, `rejected`, `error` |
+| `skip_reason` | `text` | yes | | for example `already_held`, `max_open_positions`, `drawdown_breaker` |
+| `shares`, `notional_usd` | `integer`, `double precision` | no | | `notional_usd > 0` |
+| `reference_price`, `limit_price`, `stop_price`, `invalidation_level`, `atr` | `double precision` | yes | | entry inputs from the pick evidence and the latest daily bar |
+| `client_order_id` | `text` | no | | unique; `st-{YYYYMMDD}-{SYMBOL}-{side}-{role}` |
+| `alpaca_order_id`, `alpaca_status`, `stop_alpaca_id`, `exit_alpaca_id` | `text` | yes | | Alpaca references |
+| `submitted_at`, `filled_at`, `exit_at` | `timestamptz` | yes | | |
+| `filled_shares`, `filled_avg_price`, `exit_price`, `realized_pl`, `last_price`, `unrealized_pl` | `double precision` | yes | | from sync |
+| `exit_due_date` | `date` | yes | | time exit date |
+| `exit_reason` | `text` | yes | | `invalidated`, `stop`, `sell_signal`, `time`, `manual` |
+| `error` | `text` | yes | | short code, never a key |
+| `created_at`, `updated_at` | `timestamptz` | no | `now()` | |
+
+Unique (`client_order_id`), unique (`trade_date`, `symbol`, `side`). Index on (`trade_date`).
+
+#### `paper_order_events` (ADR-136, migration 0004)
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | `bigint` identity | no | | PK |
+| `paper_order_id` | `bigint` | yes | | FK `paper_orders`; NULL for account-wide events (equity, breaker, sync errors) |
+| `kind` | `text` | no | | `intent`, `skipped`, `submitted`, `status`, `fill`, `stop_submitted`, `exit_submitted`, `closed`, `error`, `sync`, `equity`, `breaker_tripped`, `breaker_reset` |
+| `detail` | `jsonb` | no | `'{}'` | numbers and enumerated labels only |
+| `at` | `timestamptz` | no | `now()` | |
+
+Append-only (5.3). Index on (`paper_order_id`, `at`) and (`kind`, `at`).
+
 ### 5.2 `backtests` schema
 
 | Table | Columns (type, null) | Keys and notes |
@@ -1374,7 +1445,7 @@ Backtest tables are deletable with `supertrends backtest --delete ID` (they are 
 
 ### 5.3 Append-only rules
 
-A single trigger function `supertrends_reject_mutation()` raises `append_only_violation` (SQLSTATE `P0001`, message names the table) on `UPDATE` or `DELETE`. It is attached `BEFORE UPDATE OR DELETE` to: `config_versions`, `run_transitions`, `indicator_snapshots`, `ticker_scores`, `factor_scores`, `narratives`, `outcomes`.
+A single trigger function `supertrends_reject_mutation()` raises `append_only_violation` (SQLSTATE `P0001`, message names the table) on `UPDATE` or `DELETE`. It is attached `BEFORE UPDATE OR DELETE` to: `config_versions`, `run_transitions`, `indicator_snapshots`, `ticker_scores`, `factor_scores`, `narratives`, `outcomes`, `paper_order_events` (ADR-136).
 
 `recommendations` uses `supertrends_recommendations_guard()`: DELETE always rejected; UPDATE allowed only when every column other than `entry_price` and `entry_date` is unchanged and `OLD.entry_price IS NULL AND NEW.entry_price IS NOT NULL`.
 
@@ -1763,6 +1834,15 @@ Provider and LLM `status` values: `ok`, `degraded`, `unconfigured`, `unreachable
 
 As built (S7-T01, `supertrends.api.routes.status`): health is derived from stored facts only, so no request reaches a vendor or the LLM and no cache is needed. Market and fundamentals: `fixture` is `ok`; a vendor without its key is `unconfigured`; a vendor whose most recent `provider_calls` row is not 2xx is `degraded`; otherwise `ok`. `last_success_at` is the newest 2xx `provider_calls.ts` of that provider. `capabilities` is null. LLM: `template` is `unconfigured` (`model` null); `openai_compatible` is `degraded` when `template_fallback_last_run` is at least 0.5, otherwise `ok`; `last_success_at` is the latest published run's `published_at` when it used the LLM at least once. `unreachable` is reserved for a future live probe and is not produced. `next_scheduled_run` is the next firing of `SUPERTRENDS_RUN_CRON` in America/New_York. `PgStore.status_facts()` supplies the facts.
 
+#### GET `/api/v1/trades?run_date=&status=&symbol=&limit=&offset=` (ADR-136)
+Auth: none. Response 200 `{"filters": {"run_date", "status", "symbol"}, "items": [PaperTrade], "total", "limit", "offset", "paper_notice", "disclaimer"}`. `PaperTrade` carries the pick link (`run_id`, `recommendation_id`, `trade_date`, `symbol`, `side`), `status`, `skip_reason`, `client_ref` (the deterministic `client_order_id`), shares, entry inputs (`reference_price`, `limit_price`, `stop_price`, `invalidation_level`, `atr`), fills, `exit_reason`, `exit_price`, `realized_pl`, `last_price`, `unrealized_pl`. `limit` 1 to 200 (default 50). Newest trade date first.
+
+#### GET `/api/v1/trades/summary` (ADR-136)
+Auth: none. Response 200 `{"stats": {"n", "small_sample", "realized_pl", "win_rate", "avg_win", "avg_loss", "expectancy", "max_drawdown", "wins", "losses"}, "unrealized_pl", "open_positions", "exits_by_reason": {"time": 2}, "track_record": {"horizon_days": 5, "n", "hit_rate", "small_sample"}, "paper_notice", "disclaimer"}`. `small_sample` is n below the track record's `small_sample_n` (20).
+
+#### GET `/api/v1/trading/status` (ADR-136)
+Auth: none. Response 200 `{"gate": "off"|"key_missing"|"on", "enabled", "key_configured", "paper_only": true, "base_url": "https://paper-api.alpaca.markets", "rules": {...}, "breaker": {"tripped", "peak_equity", "equity", "drawdown_pct", "limit_pct"}, "last_sync_at", "last_error", "last_error_at", "paper_notice", "disclaimer"}`. Never returns a key. No trading path has a write method: orders are placed only by the daily run and closed only by the CLI.
+
 #### GET `/api/v1/demo` (S4-T09)
 Auth: none. Only in demo mode (`SUPERTRENDS_DEMO=1`); otherwise 204 No Content (not a 404, which the browser would log as a console error on every page). Response 200:
 ```json
@@ -1779,7 +1859,7 @@ Auth: token for every request on HTTP (read and write tools alike, per the secur
 - GET `/{path}` (any path whose first segment is not `api`, `mcp`, `assets`, `healthz`, `readyz`, `metrics`, `docs`, `redoc`, or `openapi.json`, and whose last segment has no file extension, or which lies under the client route prefix `/ticker/`, where symbols such as `BRK.B` contain a dot): a file from `ui/dist` when one matches, else `index.html` with 200 (SPA fallback, so `/ticker/NVDA`, `/date/2026-11-27`, and `/watchlist` survive a refresh). `index.html` and other non-asset files carry `Cache-Control: no-cache`. Outside `/ticker/`, a missing file with an extension (`/missing.png`) is a 404 problem, not `index.html`. Non-GET methods are 405. Implemented by `supertrends.api.ui.SpaStaticFiles` mounted last, so every API route wins.
 - Security headers on every response, including probe, error, and 421 responses (`supertrends.api.security_headers.SecurityHeadersMiddleware`, outermost): `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`. UI constraints that follow: no inline script, no inline `<style>`, no `style=` attributes in markup (styles set through the CSSOM are allowed), no external fonts, images, or APIs. HSTS is added by the ingress where TLS terminates.
 
-Endpoint count: 19 from Appendix C, 6 added by ADR-025, 1 added by S4-T09 (`GET /api/v1/demo`), 2 static routes: 28 operations. `/mcp` (6.3, S7-T02) sits outside `/api/v1`, is excluded from the OpenAPI document, and is not counted here.
+Endpoint count: 19 from Appendix C, 6 added by ADR-025, 1 added by S4-T09 (`GET /api/v1/demo`), 3 added by ADR-136 (trades, trades summary, trading status), 2 static routes: 31 operations. `/mcp` (6.3, S7-T02) sits outside `/api/v1`, is excluded from the OpenAPI document, and is not counted here.
 
 ### 6.2 CLI commands
 
@@ -1824,8 +1904,13 @@ API errors map to exit codes in one place (`supertrends.cli.client.exit_code_for
 | `config validate` | `[PATH]` | n/a | `valid sha256:...` or errors | exit 2 on invalid (weights not summing to 100, unknown factor ID, missing factor) |
 | `config export-openapi` | `[--out PATH]` | n/a | OpenAPI 3.1 JSON to stdout or file | used by `make openapi` |
 | `config export-schema` | `[--out DIR]` | n/a | JSON schemas: evidence document, scoring config, MCP tool schemas | committed under `docs/schemas/` and diffed in CI |
+| `trades list` | `[--run-date D] [--status S] [--limit N] [--json]` | local only | paper trades table, paper notice, disclaimer | ADR-136 |
+| `trades status` | `[--json]` | local only | gate, key configured (yes or no, never the key), breaker, rules | ADR-136 |
+| `trades sync` | | local only | orders and positions read from the Alpaca paper account | sends no order while disabled; exit 3 when no paper key pair is set |
+| `trades close --all` | `--yes` | local only | every Super Trends paper position closed and its open orders cancelled | exit 2 without `--yes`; exit reason `manual` |
+| `trades reset-breaker` | `--yes` | local only | breaker cleared; current equity becomes the new peak | exit 2 without `--yes` |
 
-CLI command count: 23 (counting each subcommand of `watchlist`, `db`, and `config` separately).
+CLI command count: 28 (counting each subcommand of `watchlist`, `db`, `config`, and `trades` separately).
 
 Text output for picks always ends with the disclaimer paragraph. Colors are optional (`NO_COLOR` respected); buy and sell are labeled with words and arrows, never color alone.
 
@@ -2930,7 +3015,7 @@ Air-gapped install (self-host profile): mirror the image and chart into a privat
 
 Deployment to Stoke is pull-based through Flux. CI never holds cluster credentials.
 
-As built (Spark, ADR-134): `make stokeai-deploy-spark` installs staging on one Spark node with Helm and Alpaca market data, and `make stokeai-deploy-routes` publishes it at `https://supertrends-stage.openstoke.com` on every Stoke gateway (tailnet only).
+As built (Spark, ADR-134): `make stokeai-deploy-spark` installs staging on one Spark node with Helm and Alpaca market data, and `make stokeai-deploy-routes` publishes it at `https://supertrends-stage.openstoke.com` on every Stoke gateway (tailnet only). LiteLLM (ADR-137): `make stokeai-register-litellm` registers the MCP server with the LiteLLM gateway on the cluster, and `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>` sends narratives through the same proxy (`LITELLM=mcp` only admits LiteLLM to `/mcp`).
 
 As built (S8-T05, ADR-118): `make stokeai-gitops-bundle` writes the ready-to-copy `supertrends-stage` overlay to git-ignored `private/gitops/supertrends-stage/`, and the owner opens the GitOps pull request from it. After Flux reconciles, `make stokeai-stage-verify KUBE_CONTEXT=<context> STAGE_URL=https://<stage host>` runs health, `helm test`, smoke and a run, and `ROLLBACK=1` adds the suspend, rollback, smoke, resume drill. Both are owner, cluster only.
 

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# MCP through LiteLLM without LLM narratives (ADR-137), layered over values.yaml by
+# scripts/deploy-spark.sh when LITELLM=mcp. It only lets the LiteLLM pods in `default` call /mcp
+# on the API, so the server registered by make stokeai-register-litellm can list its tools.
+# Narratives stay on templates; no model and no key Secret are needed. LITELLM=1
+# (values-litellm.yaml) includes the same peer.
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels: { kubernetes.io/metadata.name: default }
+      podSelector:
+        matchLabels: { app: litellm }

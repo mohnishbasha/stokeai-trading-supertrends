@@ -9,6 +9,7 @@ import { Disclaimer } from "../components/Disclaimer";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { Glyph } from "../components/Glyph";
+import { GroupChips } from "../components/GroupChips";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { DataQualityTag } from "../components/DataQualityTag";
 import { Skeleton } from "../components/Skeleton";
@@ -89,43 +90,60 @@ export function Watchlist() {
   );
 }
 
+/** Case-insensitive match on the symbol or the company name. */
+function matches(term: string, symbol: string, name: string | null | undefined): boolean {
+  if (term === "") return true;
+  const t = term.toLowerCase();
+  return symbol.toLowerCase().includes(t) || (name ?? "").toLowerCase().includes(t);
+}
+
 function WatchlistView({ watchlist }: { watchlist: WatchlistResponse }) {
-  // Group, date and sort live in the URL so a view can be shared and reloaded.
+  // List, date and sort live in the URL so a view can be shared and reloaded (DESIGN 9.3).
   const [searchParams, setSearchParams] = useSearchParams();
   const group = searchParams.get("group") ?? "";
   const dateParam = searchParams.get("date");
   const dateInput = dateParam !== null && isIsoDate(dateParam) ? dateParam : null;
   const [limit, setLimit] = useState(PAGE_SIZE);
+  const [search, setSearch] = useState("");
+  const [manageOpen, setManageOpen] = useState(false);
+  const manageId = useId();
   // A date being typed stays in the field until it is a complete date; then it moves to the URL.
   const [draft, setDraft] = useState<string | null>(null);
-  const params: RankingsParams = { limit };
+  const term = search.trim();
+  // A search filters the loaded rows, so it asks for the largest page the API serves.
+  const params: RankingsParams = { limit: term === "" ? limit : MAX_LIMIT };
   if (group !== "") params.group = group;
   if (dateInput !== null) params.date = dateInput;
   const rankings = useRankings(params);
   const date = dateInput ?? rankings.data?.date ?? "";
   const status = useStatus();
   const staleness = deriveStaleness({ showing: rankings.data?.date ?? null, status: status.data, failed: status.isError });
+  const selected = watchlist.groups.find((g) => g.slug === group);
 
   return (
     <>
       <StaleBanner staleness={staleness} />
+      <GroupChips
+        label="Filter by watchlist"
+        groups={watchlist.groups.map((g) => ({ slug: g.slug, name: g.name, count: g.symbols.length }))}
+        total={watchlist.count}
+        selected={group === "" ? null : group}
+        onChange={(slug) => {
+          setSearchParams(withParam(searchParams, "group", slug), { replace: true });
+          setLimit(PAGE_SIZE);
+        }}
+      />
       <div className="wl__toolbar">
-        <label className="wl__field">
-          <span>Group</span>
-          <select
-            value={group}
-            onChange={(event) => {
-              setSearchParams(withParam(searchParams, "group", event.target.value), { replace: true });
-              setLimit(PAGE_SIZE);
-            }}
-          >
-            <option value="">All</option>
-            {watchlist.groups.map((g) => (
-              <option key={g.slug} value={g.slug}>
-                {g.name}
-              </option>
-            ))}
-          </select>
+        <label className="wl__field wl__field--search">
+          <span>Search tickers</span>
+          <input
+            type="search"
+            value={search}
+            placeholder="Symbol or name"
+            autoComplete="off"
+            spellCheck={false}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         </label>
         <label className="wl__field">
           <span>Date</span>
@@ -142,30 +160,50 @@ function WatchlistView({ watchlist }: { watchlist: WatchlistResponse }) {
           />
         </label>
         <p className="mono wl__count">
-          {formatInteger(watchlist.count)} of {formatInteger(watchlist.max)} tickers
+          {selected === undefined
+            ? `${formatInteger(watchlist.count)} of ${formatInteger(watchlist.max)} tickers in all lists`
+            : `${formatInteger(selected.symbols.length)} tickers in ${selected.name}`}
         </p>
       </div>
-      <AddForm groups={watchlist.groups} />
-      <ManageGroups groups={watchlist.groups} />
       {watchlist.items.length === 0 ? (
         <SeedEmpty />
       ) : (
         <>
           <Ranking
             group={group}
+            search={term}
             sort={parseSort(searchParams.get("sort"), searchParams.get("dir"))}
             onSort={(next) => {
               const params = withParam(searchParams, "sort", next.key === DEFAULT_SORT.key && next.dir === DEFAULT_SORT.dir ? null : next.key);
               setSearchParams(withParam(params, "dir", params.has("sort") ? next.dir : null), { replace: true });
             }}
             query={rankings}
-            canLoadMore={limit < MAX_LIMIT}
+            canLoadMore={term === "" && limit < MAX_LIMIT}
             onLoadMore={() => setLimit((n) => Math.min(MAX_LIMIT, n + PAGE_SIZE))}
           />
           <Excluded rankings={rankings.data} />
-          <ManageList watchlist={watchlist} />
         </>
       )}
+      <section aria-label="Manage lists" className="wl__manage-panel">
+        <button
+          type="button"
+          className="wl__disclosure"
+          aria-expanded={manageOpen}
+          aria-controls={manageId}
+          onClick={() => setManageOpen((v) => !v)}
+        >
+          <Glyph shape={manageOpen ? "chevron-up" : "chevron-down"} />
+          <span>Manage lists</span>
+        </button>
+        {manageOpen ? (
+          <div id={manageId} className="wl__manage-body">
+            <p className="wl__hint">Add tickers, create or delete lists, and change which lists a ticker is in.</p>
+            <AddForm groups={watchlist.groups} />
+            <ManageGroups groups={watchlist.groups} />
+            {watchlist.items.length === 0 ? null : <ManageList watchlist={watchlist} group={group} search={term} />}
+          </div>
+        ) : null}
+      </section>
     </>
   );
 }
@@ -216,9 +254,9 @@ function AddForm({ groups }: { groups: GroupResponse[] }) {
         />
       </label>
       <label className="wl__field">
-        <span>Add to group</span>
+        <span>Add to list</span>
         <select value={groupSlug} onChange={(event) => setGroupSlug(event.target.value)}>
-          <option value="">No group</option>
+          <option value="">No list</option>
           {groups.map((g) => (
             <option key={g.slug} value={g.slug}>
               {g.name}
@@ -279,7 +317,7 @@ function ManageGroups({ groups }: { groups: GroupResponse[] }) {
       return;
     }
     if (cleanName === "") {
-      setMessage("Enter a group name.");
+      setMessage("Enter a list name.");
       return;
     }
     setMessage(null);
@@ -289,18 +327,18 @@ function ManageGroups({ groups }: { groups: GroupResponse[] }) {
         onSuccess: () => {
           setSlug("");
           setName("");
-          toast(`Created the group ${cleanName}`);
+          toast(`Created the list ${cleanName}`);
         },
-        onError: (error) => setMessage(problemText(error, "Could not create the group.")),
+        onError: (error) => setMessage(problemText(error, "Could not create the list.")),
       },
     );
   };
 
   return (
-    <section aria-label="Manage groups" className="wl__groups-admin">
+    <section aria-label="Manage watchlists" className="wl__groups-admin">
       <form className="wl__add" onSubmit={submit} noValidate>
         <label className="wl__field">
-          <span>Group slug</span>
+          <span>List slug</span>
           <input
             type="text"
             value={slug}
@@ -315,10 +353,10 @@ function ManageGroups({ groups }: { groups: GroupResponse[] }) {
           />
         </label>
         <label className="wl__field">
-          <span>Group name</span>
+          <span>List name</span>
           <input type="text" value={name} autoComplete="off" onChange={(event) => setName(event.target.value)} />
         </label>
-        <Button label="Create group" type="submit" variant="secondary" loading={create.isPending} loadingLabel="Creating" />
+        <Button label="Create list" type="submit" variant="secondary" loading={create.isPending} loadingLabel="Creating" />
         {message === null ? null : (
           <p id={messageId} role="alert" className="wl__error">
             {message}
@@ -326,12 +364,13 @@ function ManageGroups({ groups }: { groups: GroupResponse[] }) {
         )}
       </form>
       {groups.length === 0 ? null : (
-        <ul aria-label="Groups" className="wl__list">
+        <ul aria-label="Watchlists" className="wl__list">
           {groups.map((g) => (
             <li key={g.slug}>
-              <span>{g.name}</span> <span className="wl__name mono">{g.slug}</span>
-              <button type="button" className="btn btn--quiet" aria-label={`Delete group ${g.name}`} onClick={() => setDeleting(g)}>
-                Delete group
+              <span>{g.name}</span> <span className="wl__name mono">{g.slug}</span>{" "}
+              <span className="wl__name">{pluralize(g.symbols.length, "ticker")}</span>
+              <button type="button" className="btn btn--quiet" aria-label={`Delete list ${g.name}`} onClick={() => setDeleting(g)}>
+                Delete list
               </button>
             </li>
           ))}
@@ -339,12 +378,12 @@ function ManageGroups({ groups }: { groups: GroupResponse[] }) {
       )}
       {deleting === null ? null : (
         <ConfirmDialog
-          title={`Delete the group ${deleting.name}?`}
-          body="Tickers in the group stay on the watchlist; only the group is removed."
-          confirmLabel="Delete group"
+          title={`Delete the list ${deleting.name}?`}
+          body="Tickers in the list stay on the watchlist; only the list is removed."
+          confirmLabel="Delete list"
           destructive
           pending={del.isPending}
-          error={del.error === null ? null : problemText(del.error, "Could not delete the group.")}
+          error={del.error === null ? null : problemText(del.error, "Could not delete the list.")}
           onCancel={() => {
             del.reset();
             setDeleting(null);
@@ -352,7 +391,7 @@ function ManageGroups({ groups }: { groups: GroupResponse[] }) {
           onConfirm={() =>
             del.mutate(deleting.slug, {
               onSuccess: () => {
-                toast(`Deleted the group ${deleting.name}`);
+                toast(`Deleted the list ${deleting.name}`);
                 setDeleting(null);
               },
             })
@@ -377,12 +416,14 @@ const COLUMNS: Array<{ key: SortKey; label: string; srLabel?: string }> = [
 function Ranking({
   query,
   group,
+  search,
   sort,
   onSort,
   canLoadMore,
   onLoadMore,
 }: {
   group: string;
+  search: string;
   sort: Sort;
   onSort: (sort: Sort) => void;
   query: ReturnType<typeof useRankings>;
@@ -403,11 +444,15 @@ function Ranking({
   }
   if (data === undefined) return null;
   if (data.items.length === 0) {
-    if (group !== "") return <EmptyState title="No tickers in this group" body="Move a ticker into the group, or choose another group." />;
+    if (group !== "") return <EmptyState title="No ranked tickers in this list" body="Add a ticker to the list under Manage lists, or choose another list." />;
     return <EmptyState title="No ranked tickers" body={`No ranked tickers for ${data.date}.`} />;
   }
-  const rows = sortRankings(data.items, sort);
+  const rows = sortRankings(
+    data.items.filter((row) => matches(search, row.ticker, row.name)),
+    sort,
+  );
   const shown = data.offset + data.items.length;
+  if (rows.length === 0) return <EmptyState title="No matching tickers" body={`No ranked ticker matches "${search}".`} />;
   return (
     <section aria-label="Ranking" className="wl__ranking">
       <div className="wl__scroll">
@@ -441,7 +486,9 @@ function Ranking({
         </table>
       </div>
       <p className="wl__rows mono">
-        Rows {formatInteger(data.offset + 1)} to {formatInteger(shown)} of {formatInteger(data.total)}
+        {search === ""
+          ? `Rows ${formatInteger(data.offset + 1)} to ${formatInteger(shown)} of ${formatInteger(data.total)}`
+          : `${formatInteger(rows.length)} ${rows.length === 1 ? "match" : "matches"} for "${search}"`}
       </p>
       {shown < data.total && canLoadMore ? <Button label="Load more" onClick={onLoadMore} loading={query.isFetching} /> : null}
     </section>
@@ -490,24 +537,28 @@ function RankingRow({ row }: { row: RankingItem }) {
 
 function Excluded({ rankings }: { rankings: RankingsResponse | undefined }) {
   const remove = useRemove();
-  const headingId = useId();
+  const [open, setOpen] = useState(false);
+  const listId = useId();
   const excluded = rankings?.excluded ?? [];
   if (excluded.length === 0) return null;
   return (
-    <section aria-labelledby={headingId} className="wl__excluded">
-      <h2 id={headingId} className="wl__h2">
-        Excluded ({formatInteger(excluded.length)})
-      </h2>
-      <ul>
-        {excluded.map((e) => (
-          <li key={e.ticker}>
-            <Link to={`/ticker/${e.ticker}`} className="mono">
-              {e.ticker}
-            </Link>
-            : <span>{humanize(e.reason)}</span> <RemoveButton symbol={e.ticker} onRemove={remove.request} />
-          </li>
-        ))}
-      </ul>
+    <section aria-label={`Not ranked today (${formatInteger(excluded.length)})`} className="wl__excluded">
+      <button type="button" className="wl__disclosure" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((v) => !v)}>
+        <Glyph shape={open ? "chevron-up" : "chevron-down"} />
+        <span>Not ranked today ({formatInteger(excluded.length)})</span>
+      </button>
+      {open ? (
+        <ul id={listId}>
+          {excluded.map((e) => (
+            <li key={e.ticker}>
+              <Link to={`/ticker/${e.ticker}`} className="mono">
+                {e.ticker}
+              </Link>
+              : <span>{humanize(e.reason)}</span> <RemoveButton symbol={e.ticker} onRemove={remove.request} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {remove.dialog}
     </section>
   );
@@ -554,51 +605,72 @@ function useRemove() {
   return { request: setSymbol, dialog };
 }
 
-function ManageList({ watchlist }: { watchlist: WatchlistResponse }) {
+function ManageList({ watchlist, group, search }: { watchlist: WatchlistResponse; group: string; search: string }) {
   const remove = useRemove();
   const setGroups = useSetItemGroups();
+  const [editing, setEditing] = useState<string | null>(null);
   const headingId = useId();
   const failure = setGroups.error;
+  const nameOf = new Map(watchlist.groups.map((g) => [g.slug, g.name] as const));
+  const items = watchlist.items.filter((i) => (group === "" || i.groups.includes(group)) && matches(search, i.symbol, i.name));
   return (
     <section aria-labelledby={headingId} className="wl__manage">
       <h2 id={headingId} className="wl__h2">
-        Manage tickers
+        Tickers ({formatInteger(items.length)})
       </h2>
+      <p className="wl__hint">Follows the list chips and the search above.</p>
       {failure === null ? null : <p role="alert" className="wl__error">{problemText(failure, "Could not save the change.")}</p>}
       {remove.dialog}
       <ul aria-label="Manage tickers" className="wl__list">
-        {watchlist.items.map((item) => (
-          <li key={item.symbol}>
-            <Link to={`/ticker/${item.symbol}`} className="mono">
-              {item.symbol}
-            </Link>{" "}
-            <span className="wl__name">{item.name}</span>
-            <span className="wl__groups">
-              {watchlist.groups.map((g) => {
-                const checked = item.groups.includes(g.slug);
-                return (
-                  <label key={g.slug}>
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setGroups.mutate(
-                          {
-                            symbol: item.symbol,
-                            groups: checked ? item.groups.filter((s) => s !== g.slug) : [...item.groups, g.slug],
-                          },
-                          { onSuccess: () => toast(`Updated the groups of ${item.symbol}`) },
-                        )
-                      }
-                    />{" "}
-                    {g.name}
-                  </label>
-                );
-              })}
-            </span>
-            <RemoveButton symbol={item.symbol} onRemove={remove.request} />
-          </li>
-        ))}
+        {items.map((item) => {
+          const open = editing === item.symbol;
+          return (
+            <li key={item.symbol}>
+              <Link to={`/ticker/${item.symbol}`} className="mono">
+                {item.symbol}
+              </Link>{" "}
+              <span className="wl__name">{item.name}</span>
+              <span className="wl__member-of">
+                {item.groups.length === 0 ? "No list" : item.groups.map((slug) => nameOf.get(slug) ?? slug).join(", ")}
+              </span>
+              <button
+                type="button"
+                className="btn btn--quiet"
+                aria-expanded={open}
+                aria-label={`Edit lists for ${item.symbol}`}
+                onClick={() => setEditing(open ? null : item.symbol)}
+              >
+                Edit lists
+              </button>
+              <RemoveButton symbol={item.symbol} onRemove={remove.request} />
+              {open ? (
+                <span className="wl__groups">
+                  {watchlist.groups.map((g) => {
+                    const checked = item.groups.includes(g.slug);
+                    return (
+                      <label key={g.slug}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setGroups.mutate(
+                              {
+                                symbol: item.symbol,
+                                groups: checked ? item.groups.filter((s) => s !== g.slug) : [...item.groups, g.slug],
+                              },
+                              { onSuccess: () => toast(`Updated the lists of ${item.symbol}`) },
+                            )
+                          }
+                        />{" "}
+                        {g.name}
+                      </label>
+                    );
+                  })}
+                </span>
+              ) : null}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

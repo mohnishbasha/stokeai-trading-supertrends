@@ -27,6 +27,22 @@ from supertrends.settings import Settings
 URL = os.environ.get("SUPERTRENDS_IT_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not URL, reason="set SUPERTRENDS_IT_DATABASE_URL to run")
 
+# The review and resolution mechanism (FR-008, GD-005) runs on this seed; the shipped seed
+# (seven themed lists, FR-725) carries no needs_review symbols.
+REVIEW_SEED = wl.WatchlistSeed(
+    version=1,
+    benchmarks=["SPY", "QQQ"],
+    groups={
+        "alpha": wl.SeedGroup(name="Alpha", symbols=["NVDA", "SQ", "XIACF", "CITI", "000660"]),
+        "beta": wl.SeedGroup(name="Beta", symbols=["NVDA", "SPY", "QQQ"]),
+    },
+    needs_review={
+        "SQ": "confirm and use the current symbol",
+        "XIACF": "OTC; may be missing from the provider",
+        "CITI": "not a US-listed ticker",
+        "000660": "not a US listing",
+    },
+)
 TOKEN = "it-token"  # noqa: S105
 AUTH = {"Authorization": f"Bearer {TOKEN}"}
 
@@ -88,7 +104,7 @@ def test_it_watchlist_seed_unresolvable_symbol_marked_unresolved_with_reason(
 ) -> None:
     ticker = session.get(Ticker, "SQ")
     assert ticker is None  # nothing seeded yet
-    result = wl.seed_default_watchlist(session, Provider())
+    result = wl.seed_default_watchlist(session, Provider(), REVIEW_SEED)
     assert result is not None
     session.commit()
     assert set(result.unresolved) == {"SQ", "XIACF", "000660"}
@@ -112,28 +128,28 @@ def test_it_watchlist_seed_second_start_does_not_reseed_or_duplicate(session: Se
     assert wl.seed_default_watchlist(session, Provider()) is None
     assert session.get(WatchlistItem, (1, "NVDA")) is None
     count = session.scalar(select(func.count()).select_from(WatchlistItem))
-    assert count == 198
+    assert count == 188
 
 
-def test_it_watchlist_seed_symbol_in_three_groups_stored_once(session: Session) -> None:
+def test_it_watchlist_seed_symbol_in_two_groups_stored_once(session: Session) -> None:
     wl.seed_default_watchlist(session, Provider())
     session.commit()
     tickers = session.scalar(
-        select(func.count()).select_from(Ticker).where(Ticker.symbol == "TSLA")
+        select(func.count()).select_from(Ticker).where(Ticker.symbol == "NVDA")
     )
     members = session.scalar(
         select(func.count())
         .select_from(WatchlistGroupMember)
-        .where(WatchlistGroupMember.symbol == "TSLA")
+        .where(WatchlistGroupMember.symbol == "NVDA")
     )
     assert tickers == 1
-    assert members == 4  # adam-khoo-ai-robotics, whatsapp-group, fab-7, trump-stocks
+    assert members == 2  # mega-cap-ai and semis-datacenters
 
 
 def test_it_watchlist_api_end_to_end_against_postgres(client: TestClient) -> None:
     listed = client.get("/api/v1/watchlist")
     assert listed.status_code == 200
-    assert (listed.json()["count"], len(listed.json()["groups"])) == (199, 14)
+    assert (listed.json()["count"], len(listed.json()["groups"])) == (189, 7)
 
     assert client.post("/api/v1/watchlist/items", json={"symbol": "ABC"}).status_code == 401
     unresolved = client.post("/api/v1/watchlist/items", json={"symbol": "ZZUNKNOWN"}, headers=AUTH)
@@ -154,17 +170,17 @@ def test_it_watchlist_api_end_to_end_against_postgres(client: TestClient) -> Non
         == 409
     )
     put = client.put(
-        "/api/v1/watchlist/items/ABC/groups", json={"groups": ["mine", "fab-7"]}, headers=AUTH
+        "/api/v1/watchlist/items/ABC/groups", json={"groups": ["mine", "mega-cap-ai"]}, headers=AUTH
     )
-    assert put.json()["groups"] == ["mine", "fab-7"]
+    assert put.json()["groups"] == ["mega-cap-ai", "mine"]  # ordered by position, then slug
     assert client.delete("/api/v1/watchlist/groups/mine", headers=AUTH).status_code == 204
     assert client.delete("/api/v1/watchlist/items/ABC", headers=AUTH).status_code == 204
     assert client.delete("/api/v1/watchlist/items/ABC", headers=AUTH).status_code == 404
-    assert client.get("/api/v1/watchlist").json()["count"] == 199
+    assert client.get("/api/v1/watchlist").json()["count"] == 189
 
 
 def test_it_watchlist_add_ticker_301_returns_422_against_postgres(client: TestClient) -> None:
-    for n in range(101):
+    for n in range(111):
         r = client.post("/api/v1/watchlist/items", json={"symbol": f"Q{n}"}, headers=AUTH)
         assert r.status_code == 201
     response = client.post("/api/v1/watchlist/items", json={"symbol": "QOVER"}, headers=AUTH)
@@ -179,7 +195,7 @@ def test_it_watchlist_add_unknown_symbol_provider_validation_returns_422_with_me
     response = client.post("/api/v1/watchlist/items", json={"symbol": "ZZUNKNOWN"}, headers=AUTH)
     assert response.status_code == 422
     assert "ZZUNKNOWN" in response.json()["detail"]
-    assert client.get("/api/v1/watchlist").json()["count"] == 199
+    assert client.get("/api/v1/watchlist").json()["count"] == 189
 
 
 def test_it_watchlist_benchmarks_spy_qqq_ingested_even_if_removed(
@@ -190,6 +206,19 @@ def test_it_watchlist_benchmarks_spy_qqq_ingested_even_if_removed(
     session.expire_all()
     ingest = wl.symbols_to_ingest(session)
     assert {"SPY", "QQQ"} <= set(ingest)
-    assert "CITI" not in ingest
-    assert "VIX" in ingest
-    assert "SQ" not in ingest
+    assert "NVDA" in ingest
+
+
+def test_it_watchlist_reseed_replace_against_postgres_keeps_tickers(session: Session) -> None:
+    """TS-WL-957 (FR-726): reconciling an older seed on Postgres leaves the seven themed lists
+    and keeps every ticker row for history."""
+    assert wl.seed_default_watchlist(session, Provider(), REVIEW_SEED) is not None
+    session.commit()
+    result = wl.reconcile_to_seed(session, Provider(), apply=True)
+    session.commit()
+    view = wl.read_watchlist(session)
+    assert (view.count, len(view.groups)) == (189, 7)
+    assert result.groups_removed == ["alpha", "beta"]
+    assert wl.seed_unresolved(session) == {}
+    for symbol in ("SQ", "XIACF", "CITI"):
+        assert session.get(Ticker, symbol) is not None

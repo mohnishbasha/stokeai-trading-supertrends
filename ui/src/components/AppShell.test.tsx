@@ -33,7 +33,7 @@ describe("AppShell (DESIGN C-13)", () => {
     expect(within(banner).getByText("Super Trends")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const names = within(nav).getAllByRole("link").map((a) => a.textContent);
-    expect(names).toEqual(["Today", "Watchlist", "Track record", "Runs", "Settings"]);
+    expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Runs", "Guide", "Settings"]);
     expect(within(nav).getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
@@ -102,5 +102,26 @@ describe("AppShell (DESIGN C-13)", () => {
     okApi();
     renderApp("/");
     expect(screen.getByRole("heading", { level: 1 })).not.toHaveFocus();
+  });
+});
+
+describe("Guide and Trades nav (TS-UI-932, ADR-136)", () => {
+  it("puts Trades after Track record and Guide after Runs, before Settings, with an accessible name that starts with the visible word (WCAG 2.5.3)", () => {
+    okApi();
+    renderApp("/guide/risk-and-trades");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const guide = within(nav).getByRole("link", { name: "Guide: How risk and paper trades work" });
+    expect(guide).toHaveTextContent("Guide");
+    expect(guide).toHaveAttribute("href", "/guide/risk-and-trades");
+    expect(guide).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trades");
+    expect(within(nav).getByRole("link", { name: "Trades" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("links the guide from the footer", () => {
+    okApi();
+    renderApp("/");
+    const footer = screen.getByRole("contentinfo");
+    expect(within(footer).getByRole("link", { name: "How risk and paper trades work" })).toHaveAttribute("href", "/guide/risk-and-trades");
   });
 });

@@ -339,3 +339,34 @@
   white-space: normal;
   min-width: 7rem;
 }
+
+/* Research elsewhere (PRD FR-733): plain outbound links, no embeds. */
+.ticker-research {
+  margin-top: var(--s-4);
+}
+
+.ticker-research h2 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-16);
+}
+
+.ticker-research__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticker-research__links a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.ticker-research__note {
+  margin: var(--s-2) 0 0;
+  font-size: var(--fs-13);
+  color: var(--text-1);
+}
