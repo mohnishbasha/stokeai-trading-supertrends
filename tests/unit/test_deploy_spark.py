@@ -36,8 +36,8 @@ case "$name $*" in
     mkdir -p "$dir" && cp -R "$STUB_CHART" "$dir/" ;;
   "cosign verify"*) [ -z "${STUB_COSIGN_FAIL:-}" ] || exit 1 ;;
   "uv run pytest"*)
-    printf "SMOKE_BASE_URL=%s TOKEN=%s\n" "$SMOKE_BASE_URL" "$SUPERTRENDS_API_TOKEN" \
-      >> "$STUB_LOG" ;;
+    printf "SMOKE_BASE_URL=%s TOKEN=%s EXPECTED=%s\n" "$SMOKE_BASE_URL" \
+      "$SUPERTRENDS_API_TOKEN" "${SMOKE_EXPECTED_VERSION:-}" >> "$STUB_LOG" ;;
 esac
 exit 0
 """
@@ -130,6 +130,11 @@ def test_deploy_installs_tests_and_smokes(env: dict[str, str]) -> None:
     assert re.search(r"helm .*test supertrends", calls)
     assert "port-forward svc/supertrends 18092:8080" in calls
     assert "SMOKE_BASE_URL=http://127.0.0.1:18092 TOKEN=spark-token" in calls
+    # smoke expects the VERSION at REF, not the local checkout's (TS-DEP-977)
+    version = subprocess.run(
+        ["git", "-C", str(REPO), "show", "HEAD:VERSION"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert f"EXPECTED={version}\n" in calls
     assert "deployed" in result.stdout
 
 
@@ -238,6 +243,20 @@ def test_prod_installs_the_signed_release_chart_and_image(env: dict[str, str]) -
     assert calls.index("cosign verify") < calls.index(" upgrade ")
     assert re.search(r"helm .*test supertrends", calls)
     assert "SMOKE_BASE_URL=http://127.0.0.1:18092" in calls
+    # smoke expects the released version, not the checkout's x.y.z-dev (TS-DEP-977)
+    assert "EXPECTED=1.0.0\n" in calls
+
+
+def test_release_mode_on_staging_smokes_the_released_version(env: dict[str, str]) -> None:
+    """TS-DEP-977: CHART_VERSION on supertrends-stage tests the release before production."""
+    result = _run(env, CHART_VERSION="1.0.0")
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = _calls(env)
+    upgrade = next(line for line in calls.splitlines() if " upgrade " in line)
+    assert "-n supertrends-stage" in upgrade
+    assert "values-prod.yaml" not in upgrade
+    assert calls.count("cosign verify") == 2
+    assert "EXPECTED=1.0.0\n" in calls
 
 
 def test_staging_does_not_take_the_prod_layer(env: dict[str, str]) -> None:
