@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
-- LiteLLM (ADR-137, TS-DEP-980 to TS-DEP-984): `make stokeai-register-litellm` registers the Super Trends MCP server with the LiteLLM gateway (create or update, in-cluster URL, token as a static upstream header, tools checked through LiteLLM; keys only on stdin), and `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>` layers `deploy/spark/values-litellm.yaml` so narratives go through LiteLLM. The chart gains `llm.apiKeySecret`. Off by default.
+- LiteLLM (ADR-137, TS-DEP-980 to TS-DEP-984): `make stokeai-register-litellm` registers the Super Trends MCP server with the LiteLLM gateway (create or update, in-cluster URL, token as a static upstream header, tools checked through LiteLLM; keys only on stdin), and `make stokeai-deploy-spark LITELLM=1 LLM_MODEL=<model>` layers `deploy/spark/values-litellm.yaml` so narratives go through LiteLLM. The chart gains `llm.apiKeySecret`. Off by default. `LITELLM=mcp` (TS-DEP-985) only admits the LiteLLM pods to `/mcp`, with no model or key Secret; the admin key field defaults to `master-key`.
 - `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes` (TS-DEP-976, ADR-135): production on one Spark node with Helm, from the published chart and the release image, each checked with cosign before install. Served at `supertrends.openstoke.com`. Both need `CONFIRM_PRODUCTION=supertrends`.
 
 - UI header logo and SVG favicon (TS-UI-911, TS-UI-913), and footer Terms of Use and Privacy Policy links with "© 2026 Serverless Ventures LLC. All rights reserved." (TS-UI-912). `TERMS.md` and `PRIVACY.md` added.

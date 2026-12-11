@@ -279,7 +279,14 @@ make stokeai-register-litellm DRY_RUN=1   # ci: tests/unit/test_litellm.py (prin
 make stokeai-register-litellm             # owner, cluster only; ci: tests/unit/test_litellm.py
 ```
 
-It reads the LiteLLM admin key (Secret `litellm-master-key` in `default`) and the Super Trends token (`supertrends-credentials`) at run time, sends them to curl on stdin only, creates or updates the server `supertrends_stage` (production: `NAMESPACE=supertrends CONFIRM_PRODUCTION=supertrends`, server `supertrends_prod`) with `POST` or `PUT /v1/mcp/server`, then lists the tools through `https://llm.openstoke.com/supertrends_stage/mcp` and expects seven. Rerun it after the API token changes. If the Secret's key is not `LITELLM_MASTER_KEY`, pass `LITELLM_KEY_FIELD=<key name>` (`kubectl -n default describe secret litellm-master-key` lists key names, not values). The upstream URL is the in-cluster Service, `http://supertrends.supertrends-stage.svc.cluster.local:8080/mcp`; the chart already allows that Host, and the NetworkPolicy must admit the LiteLLM pods, which `deploy/spark/values-litellm.yaml` does. So install with `LITELLM=1` (below) at least once, or add the same `ingressFrom` peer another way, before the check can pass.
+It reads the LiteLLM admin key (Secret `litellm-master-key` in `default`) and the Super Trends token (`supertrends-credentials`) at run time, sends them to curl on stdin only, creates or updates the server `supertrends_stage` (production: `NAMESPACE=supertrends CONFIRM_PRODUCTION=supertrends`, server `supertrends_prod`) with `POST` or `PUT /v1/mcp/server`, then lists the tools through `https://llm.openstoke.com/supertrends_stage/mcp` and expects seven. Rerun it after the API token changes. The admin key is read from the Secret's `master-key` field; if yours differs, pass `LITELLM_KEY_FIELD=<key name>` (`kubectl -n default describe secret litellm-master-key` lists key names, not values). The upstream URL is the in-cluster Service, `http://supertrends.supertrends-stage.svc.cluster.local:8080/mcp`; the chart already allows that Host, and the NetworkPolicy must admit the LiteLLM pods, which `deploy/spark/values-litellm.yaml` does. So install with `LITELLM=mcp` (MCP only: no model, no key Secret, narratives stay on templates) or `LITELLM=1` (below) before the check can pass:
+
+```bash
+make stokeai-deploy-spark LITELLM=mcp                  # owner, cluster only; ci: tests/unit/test_litellm.py
+make stokeai-register-litellm                          # owner, cluster only
+```
+
+Keep passing `LITELLM=mcp` (or `LITELLM=1`) on later deploys; a deploy without it removes the peer.
 
 **Connect a client through LiteLLM.** Create a LiteLLM virtual key for the client (LiteLLM UI or `/key/generate`; scope it to the `supertrends_stage` MCP server). Then point the client at `https://llm.openstoke.com/supertrends_stage/mcp` with the header `x-litellm-api-key: Bearer <virtual key>`. Tool names get the server alias as a prefix, for example `supertrends_stage-supertrends_recommend`. Snippets for Claude Code, Goose and OpenCode are in `integrations/*/README.md`. The direct entries (`supertrends-http`) keep working.
 

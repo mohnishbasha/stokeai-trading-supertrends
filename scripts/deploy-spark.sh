@@ -34,6 +34,8 @@
 #                 proxy on the cluster (ADR-137). Needs LLM_MODEL (a model registered in LiteLLM) and
 #                 the Secret supertrends-litellm (key SUPERTRENDS_LLM_API_KEY, a LiteLLM virtual key)
 #                 in the namespace; docs/DEPLOYMENT.md section 6 shows how to create it.
+#                 mcp layers deploy/spark/values-litellm-mcp.yaml instead: only lets the LiteLLM
+#                 pods call /mcp (make stokeai-register-litellm); narratives stay on templates.
 #   PROVIDER      default alternate: Alpaca Market Data, key pair synced from OpenBao by the
 #                 chart's ExternalSecret (needs a chart at REF with providers.alternateSecret);
 #                 fixture: synthetic data, nothing to set up. massive goes through stokeai-deploy.
@@ -83,7 +85,8 @@ esac
 case "${LITELLM}" in
   0) ;;
   1) [ -n "${LLM_MODEL}" ] || die "LITELLM=1 needs LLM_MODEL=<a model registered in LiteLLM>; there is no default" ;;
-  *) die "LITELLM must be 0 or 1" ;;
+  mcp) ;;
+  *) die "LITELLM must be 0, 1 or mcp" ;;
 esac
 [[ "${LLM_MODEL}" =~ ^[A-Za-z0-9._:/@-]*$ ]] || die "LLM_MODEL has characters a model name does not use"
 
@@ -168,6 +171,8 @@ install() {
     kc get secret "${LITELLM_KEY_SECRET}" -o name > /dev/null \
       || { echo "create the Secret ${LITELLM_KEY_SECRET} (key SUPERTRENDS_LLM_API_KEY) in ${NAMESPACE} first: docs/DEPLOYMENT.md" >&2; return 1; }
     extra+=(-f "${REPO}/deploy/spark/values-litellm.yaml" --set "llm.model=${LLM_MODEL}")
+  elif [ "${LITELLM}" = "mcp" ]; then
+    extra+=(-f "${REPO}/deploy/spark/values-litellm-mcp.yaml")
   fi
   hm upgrade --install "${RELEASE}" "${CHART}" --create-namespace \
     -f "${CHART}/values-stoke.yaml" -f "${REPO}/deploy/spark/values.yaml" ${extra[@]+"${extra[@]}"} \
