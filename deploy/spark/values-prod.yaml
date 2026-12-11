@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Super Trends production on one Spark node with Helm (`make stokeai-deploy-prod`, TS-DEP-976,
+# ADR-135). Layered last, over values-stoke.yaml, values.yaml and values-alpaca.yaml, in the
+# `supertrends` namespace. Only what differs from staging lives here.
+api:
+  # The route host from `make stokeai-deploy-prod-routes`; the API answers 421 to any other Host.
+  allowedHosts: ["localhost", "127.0.0.1", "supertrends.openstoke.com"]
+postgres:
+  storage: { size: 20Gi, storageClass: "" }

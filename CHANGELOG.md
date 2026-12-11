@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- `make stokeai-deploy-prod` and `make stokeai-deploy-prod-routes` (TS-DEP-976, ADR-135): production on one Spark node with Helm, from the published chart and the release image, each checked with cosign before install. Served at `supertrends.openstoke.com`. Both need `CONFIRM_PRODUCTION=supertrends`.
+
 ### Changed
 
 - Development version is `1.0.1-dev` after the v1.0.0 release.

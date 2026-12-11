@@ -951,6 +951,16 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 - **Consequences:** Removing staging means deleting the namespace on every bundle. The cross-cluster hop adds a little latency, well inside NFR-004. GitOps staging (ADR-118) and production (S9-T07) are unchanged.
 - **Status:** Accepted.
 
+### ADR-135: Production on one Spark node with Helm, from the signed release (2026-12-10)
+- **Context:** v1.0.0 is published and signed (chart `1.0.0`, image index `sha256:d5c91041…20e8ae`). S9-T07 planned production through the Stoke GitOps repository (ADR-118), which still waits on owner items 4, 5, 7 and 38. The owner asked to use a make target for now, like Spark staging (ADR-134).
+- **Decision:**
+  - `make stokeai-deploy-prod CHART_VERSION=<x.y.z> CONFIRM_PRODUCTION=supertrends` runs `scripts/deploy-spark.sh` in release mode, in namespace `supertrends` on one node (default `stoke-bundle1-1`). In release mode the chart comes from `helm pull` of the published OCI chart, and the image is the digest of the release tag. Both pass `cosign verify` against the `release-images.yml` / `release-chart.yml` identity at `refs/tags/v<x.y.z>` before anything is installed. Production never takes a git ref or an unsigned artifact. The values are the staging stack (`values-stoke.yaml`, `deploy/spark/values.yaml`, `values-alpaca.yaml`) plus `deploy/spark/values-prod.yaml`, which sets the production host and a larger Postgres volume. Helm test and smoke run as on staging.
+  - `make stokeai-deploy-prod-routes CONFIRM_PRODUCTION=supertrends` publishes `supertrends.openstoke.com` on every Stoke gateway with the ADR-134 pattern.
+  - Without `CONFIRM_PRODUCTION=supertrends`, or with a version that is not a plain release (`x.y.z`), both scripts refuse the production namespace.
+- **Alternatives rejected:** waiting for the GitOps path (owner-blocked, with no date); reusing staging's REF mode for production (a git ref is not the signed artifact the release published); a second cluster for production (no other cluster has the platform services).
+- **Consequences:** Staging and production share bundle1-1, and each has its own Postgres. Promoting is `make stokeai-deploy-prod CHART_VERSION=<next>`, and rolling back is the same command with the previous version (the expand and contract rule, ADR-133, keeps that safe). When the GitOps path opens, `deploy/flux/overlays/prod` takes over and this target retires. Test TS-DEP-976.
+- **Status:** Accepted.
+
 ---
 
 ## 4. Data Flows

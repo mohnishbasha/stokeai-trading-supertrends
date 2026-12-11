@@ -225,3 +225,20 @@ def test_chart_service_takes_annotations_and_spark_values_share_it() -> None:
     assert ".Values.service.annotations" in template
     values = yaml.safe_load((REPO / "deploy" / "spark" / "values.yaml").read_text())
     assert values["service"]["annotations"] == {GLOBAL: "true", SHARED: "true"}
+
+
+def test_production_needs_the_confirmation(env: dict[str, str]) -> None:
+    """TS-DEP-976: the routes target serves production only with CONFIRM_PRODUCTION."""
+    refused = _run(env, NAMESPACE="supertrends", ROUTE_HOST="supertrends.openstoke.com")
+    assert refused.returncode == 2
+    assert "CONFIRM_PRODUCTION=supertrends" in refused.stderr
+    ok = _run(
+        env,
+        NAMESPACE="supertrends",
+        ROUTE_HOST="supertrends.openstoke.com",
+        CONFIRM_PRODUCTION="supertrends",
+    )
+    assert ok.returncode == 0, ok.stdout + ok.stderr
+    route = _docs(env)["HTTPRoute"]
+    assert route["metadata"]["namespace"] == "supertrends"
+    assert route["spec"]["hostnames"] == ["supertrends.openstoke.com"]

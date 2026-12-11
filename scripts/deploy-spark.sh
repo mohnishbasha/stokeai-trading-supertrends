@@ -5,17 +5,27 @@
 # `make stokeai-deploy-spark`: Super Trends staging on one Spark node with Helm, outside GitOps
 # (TS-DEP-967). Use it until the Stoke GitOps repository renders a supertrends-stage layer;
 # `make stokeai-deploy` stays the GitOps path.
+# `make stokeai-deploy-prod` (TS-DEP-976, ADR-135) runs the same steps in release mode: with
+# CHART_VERSION set, the chart is the published OCI chart and the image is the release tag, both
+# checked with cosign against the release workflows before anything is installed.
 #
 # Steps, one terminal line each (full output in LOG_FILE):
-#   1. resolve  chart from REF (git archive), image digest of sha-<REF short> on GHCR
+#   1. resolve  chart from REF (git archive), image digest of sha-<REF short> on GHCR; or, with
+#               CHART_VERSION, helm pull of CHART_OCI and the digest of IMAGE:CHART_VERSION, then
+#               cosign verify of both
 #   2. install  helm upgrade --install with values-stoke.yaml and deploy/spark/values.yaml, plus
-#               deploy/spark/values-alpaca.yaml for PROVIDER=alternate
+#               deploy/spark/values-alpaca.yaml for PROVIDER=alternate, plus
+#               deploy/spark/values-prod.yaml in the production namespace
 #   3. test     helm test
 #   4. smoke    tests/smoke through kubectl port-forward (SMOKE=0 skips it)
 #
 # Inputs (environment), all optional:
 #   KUBE_CONTEXT  default stoke-bundle1-1 (the platform node with the most free memory)
-#   NAMESPACE     default supertrends-stage; the production namespace is refused
+#   NAMESPACE     default supertrends-stage; the production namespace (supertrends) needs
+#                 CHART_VERSION and CONFIRM_PRODUCTION=supertrends
+#   CHART_VERSION a released chart version (x.y.z): release mode, REF is not used
+#   CHART_OCI     default oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends
+#   SIGNER_REPO   default mohnishbasha/stokeai-trading-supertrends (the release workflows' repo)
 #   RELEASE       default supertrends
 #   REF           default origin/staging (fetched first); the chart and image come from it
 #   IMAGE         default ghcr.io/mohnishbasha/stokeai-supertrends
@@ -34,6 +44,11 @@ KUBE_CONTEXT="${KUBE_CONTEXT:-stoke-bundle1-1}"
 NAMESPACE="${NAMESPACE:-supertrends-stage}"
 RELEASE="${RELEASE:-supertrends}"
 REF="${REF:-origin/staging}"
+CHART_VERSION="${CHART_VERSION:-}"
+CHART_OCI="${CHART_OCI:-oci://ghcr.io/mohnishbasha/charts/stokeai-supertrends}"
+SIGNER_REPO="${SIGNER_REPO:-mohnishbasha/stokeai-trading-supertrends}"
+CONFIRM_PRODUCTION="${CONFIRM_PRODUCTION:-}"
+VERIFY_SIGNATURES="${VERIFY_SIGNATURES:-1}"
 IMAGE="${IMAGE:-ghcr.io/mohnishbasha/stokeai-supertrends}"
 IMAGE_DIGEST="${IMAGE_DIGEST:-}"
 PROVIDER="${PROVIDER:-alternate}"
@@ -43,7 +58,16 @@ TIMEOUT="${TIMEOUT:-10m}"
 LOG_FILE="${LOG_FILE:-${REPO}/private/deploy-spark.log}"
 
 die() { echo "deploy-spark: $*" >&2; exit 2; }
-[ "${NAMESPACE}" != "supertrends" ] || die "refusing the production namespace; this target is for staging"
+if [ -n "${CHART_VERSION}" ]; then
+  [[ "${CHART_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+    || die "CHART_VERSION must be a released chart version like 1.0.0, got '${CHART_VERSION}'"
+  [ "${VERIFY_SIGNATURES}" = "1" ] || die "release mode always verifies signatures; VERIFY_SIGNATURES must stay 1"
+fi
+if [ "${NAMESPACE}" = "supertrends" ]; then
+  [ -n "${CHART_VERSION}" ] || die "production needs CHART_VERSION=<released version>; it never deploys a git ref"
+  [ "${CONFIRM_PRODUCTION}" = "supertrends" ] \
+    || die "deploying to the production namespace needs CONFIRM_PRODUCTION=supertrends"
+fi
 case "${PROVIDER}" in
   fixture | alternate) ;;
   *) die "PROVIDER must be fixture or alternate here; use make stokeai-deploy for massive" ;;
@@ -81,27 +105,50 @@ kc() { kubectl --context "${KUBE_CONTEXT}" -n "${NAMESPACE}" "$@"; }
 hm() { helm --kube-context "${KUBE_CONTEXT}" -n "${NAMESPACE}" "$@"; }
 CHART="${TMP}/deploy/helm/stokeai-supertrends"
 
+# cosign verify REF: signed keyless by release-images.yml or release-chart.yml at tag vCHART_VERSION.
+verify_signature() {
+  cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    --certificate-identity-regexp \
+    "^https://github.com/${SIGNER_REPO}/\.github/workflows/release-(images|chart)\.yml@refs/tags/v${CHART_VERSION//./\\.}\$" \
+    "$1" > /dev/null
+}
+
 resolve() {
-  local sha digest="${IMAGE_DIGEST}"
-  case "${REF}" in origin/*) git fetch -q origin "${REF#origin/}" ;; esac
-  sha="$(git rev-parse --short=7 "${REF}")"
-  git archive "${REF}" deploy/helm | tar -x -C "${TMP}"
+  local sha tag source digest="${IMAGE_DIGEST}"
+  if [ -n "${CHART_VERSION}" ]; then
+    source="${CHART_OCI} ${CHART_VERSION}"
+    tag="${CHART_VERSION}"
+    mkdir -p "${TMP}/deploy/helm"
+    helm pull "${CHART_OCI}" --version "${CHART_VERSION}" --untar --untardir "${TMP}/deploy/helm"
+  else
+    case "${REF}" in origin/*) git fetch -q origin "${REF#origin/}" ;; esac
+    sha="$(git rev-parse --short=7 "${REF}")"
+    source="${REF} (${sha})"
+    tag="sha-${sha}"
+    git archive "${REF}" deploy/helm | tar -x -C "${TMP}"
+  fi
   if [ "${PROVIDER}" = "alternate" ] && ! grep -q '^  alternateSecret:' "${CHART}/values.yaml"; then
-    echo "the chart at ${REF} has no providers.alternateSecret; use a newer REF or PROVIDER=fixture" >&2
+    echo "the chart from ${source} has no providers.alternateSecret; use a newer one or PROVIDER=fixture" >&2
     return 1
   fi
   if [ -z "${digest}" ]; then
-    digest="$(docker buildx imagetools inspect "${IMAGE}:sha-${sha}" --format '{{json .Manifest}}' \
+    digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{json .Manifest}}' \
       | grep -o '"digest": *"sha256:[0-9a-f]*"' | head -1 | grep -o 'sha256:[0-9a-f]*')"
   fi
-  [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no image digest for ${IMAGE}:sha-${sha}" >&2; return 1; }
+  [[ "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no image digest for ${IMAGE}:${tag}" >&2; return 1; }
+  if [ -n "${CHART_VERSION}" ]; then
+    verify_signature "${IMAGE}@${digest}"
+    verify_signature "${CHART_OCI#oci://}:${CHART_VERSION}"
+    echo "signatures verified: image and chart from the v${CHART_VERSION} release workflows"
+  fi
   printf '%s\n' "${digest}" > "${TMP}/digest"
-  echo "chart from ${REF} (${sha}), image ${IMAGE}@${digest}"
+  echo "chart from ${source}, image ${IMAGE}@${digest}"
 }
 
 install() {
   local extra=()
   [ "${PROVIDER}" = "fixture" ] || extra=(-f "${REPO}/deploy/spark/values-alpaca.yaml")
+  [ "${NAMESPACE}" != "supertrends" ] || extra+=(-f "${REPO}/deploy/spark/values-prod.yaml")
   hm upgrade --install "${RELEASE}" "${CHART}" --create-namespace \
     -f "${CHART}/values-stoke.yaml" -f "${REPO}/deploy/spark/values.yaml" ${extra[@]+"${extra[@]}"} \
     --set "image.repository=${IMAGE}" --set "image.digest=$(cat "${TMP}/digest")" \
