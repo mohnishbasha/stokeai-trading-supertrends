@@ -17,6 +17,9 @@ CHART    := deploy/helm/stokeai-supertrends
 CHART_REPO ?= oci://$(REGISTRY)/$(GH_OWNER)/charts
 # Chart and app version for helm-package and helm-push; default to Chart.yaml (ADR-113).
 CHART_VERSION ?= $(shell sed -n 's/^version: *//p' $(CHART)/Chart.yaml | tr -d '"')
+# CHART_VERSION only when the caller set it (command line or environment), never the Chart.yaml
+# default: deploy-spark.sh treats any value as release mode (TS-DEP-978).
+GIVEN_CHART_VERSION = $(if $(filter command line environment environment override,$(origin CHART_VERSION)),$(CHART_VERSION))
 APP_VERSION   ?=
 DIST     ?= dist
 # Reference to scan or verify (tag or, preferably, digest), and the workflow that signed it.
@@ -277,7 +280,7 @@ stokeai-deploy: ## Stoke staging through GitOps: inventory, Secrets, bundle, Git
 
 stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [REF=origin/staging] [CHART_VERSION=<x.y.z> stages the signed release] [SMOKE=0] [LITELLM=1 LLM_MODEL=<model> narratives through LiteLLM])
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
-	  REF="$(or $(REF),origin/staging)" CHART_VERSION="$(CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
+	  REF="$(or $(REF),origin/staging)" CHART_VERSION="$(GIVEN_CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
 	  LITELLM=$(or $(LITELLM),0) LLM_MODEL="$(LLM_MODEL)" \
 	  scripts/deploy-spark.sh
 
@@ -288,7 +291,7 @@ stokeai-deploy-routes: ## Publish Spark staging on every Stoke Gateway: HTTPRout
 
 stokeai-deploy-prod: ## Production on one Spark node with Helm from the signed release (cosign-checked): CHART_VERSION=<x.y.z> CONFIRM_PRODUCTION=supertrends [KUBE_CONTEXT=stoke-bundle1-1] [SMOKE=0]
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE=supertrends \
-	  CHART_VERSION="$(CHART_VERSION)" CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" \
+	  CHART_VERSION="$(GIVEN_CHART_VERSION)" CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" \
 	  IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) LOG_FILE="$(CURDIR)/private/deploy-prod.log" \
 	  scripts/deploy-spark.sh
 
