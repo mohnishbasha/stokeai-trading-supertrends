@@ -36,10 +36,11 @@
 #                 in the namespace; docs/DEPLOYMENT.md section 6 shows how to create it.
 #                 mcp layers deploy/spark/values-litellm-mcp.yaml instead: only lets the LiteLLM
 #                 pods call /mcp (make stokeai-register-litellm); narratives stay on templates.
-#   TRADING       default 0; 1 turns on Alpaca PAPER trading (ADR-136): --set trading.enabled=true and
-#                 trading.existingSecret=TRADING_SECRET (default supertrends-paper-trading, keys
-#                 SUPERTRENDS_ALPACA_TRADING_KEY_ID and SUPERTRENDS_ALPACA_TRADING_SECRET_KEY), checked
-#                 first. 0 leaves trading as the values set it (off). docs/DEPLOYMENT.md section 7.
+#   TRADING       default 0; 1 turns on Alpaca PAPER trading (ADR-136) with deploy/spark/values-trading.yaml:
+#                 the paper pair synced from OpenBao (the market-data pair). TRADING_SECRET=<name>
+#                 uses that existing Secret instead (keys SUPERTRENDS_ALPACA_TRADING_KEY_ID and
+#                 SUPERTRENDS_ALPACA_TRADING_SECRET_KEY), checked first. 0 leaves trading off.
+#                 docs/DEPLOYMENT.md section 7.
 #   PROVIDER      default alternate: Alpaca Market Data, key pair synced from OpenBao by the
 #                 chart's ExternalSecret (needs a chart at REF with providers.alternateSecret);
 #                 fixture: synthetic data, nothing to set up. massive goes through stokeai-deploy.
@@ -66,7 +67,7 @@ LITELLM="${LITELLM:-0}"
 LLM_MODEL="${LLM_MODEL:-}"
 LITELLM_KEY_SECRET="${LITELLM_KEY_SECRET:-supertrends-litellm}"
 TRADING="${TRADING:-0}"
-TRADING_SECRET="${TRADING_SECRET:-supertrends-paper-trading}"
+TRADING_SECRET="${TRADING_SECRET:-}"
 SMOKE="${SMOKE:-1}"
 LOCAL_PORT="${LOCAL_PORT:-18092}"
 TIMEOUT="${TIMEOUT:-10m}"
@@ -99,7 +100,7 @@ case "${TRADING}" in
   0 | 1) ;;
   *) die "TRADING must be 0 or 1" ;;
 esac
-[[ "${TRADING_SECRET}" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] \
+[[ -z "${TRADING_SECRET}" || "${TRADING_SECRET}" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] \
   || die "TRADING_SECRET must be a Secret name (lowercase letters, digits, dashes), got '${TRADING_SECRET}'"
 
 mkdir -p "$(dirname "${LOG_FILE}")"
@@ -186,7 +187,9 @@ install() {
   elif [ "${LITELLM}" = "mcp" ]; then
     extra+=(-f "${REPO}/deploy/spark/values-litellm-mcp.yaml")
   fi
-  if [ "${TRADING}" = "1" ]; then
+  if [ "${TRADING}" = "1" ] && [ -z "${TRADING_SECRET}" ]; then
+    extra+=(-f "${REPO}/deploy/spark/values-trading.yaml")
+  elif [ "${TRADING}" = "1" ]; then
     # Without the key pair the gate reports key_missing and no order is sent; fail here instead.
     kc get secret "${TRADING_SECRET}" -o name > /dev/null \
       || { echo "create the Secret ${TRADING_SECRET} (keys SUPERTRENDS_ALPACA_TRADING_KEY_ID, SUPERTRENDS_ALPACA_TRADING_SECRET_KEY) in ${NAMESPACE} first: docs/DEPLOYMENT.md section 7" >&2; return 1; }

@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Alpaca PAPER trading on Spark (ADR-136), layered by scripts/deploy-spark.sh when TRADING=1.
+# Off unless passed: a deploy without TRADING=1 turns trading off again (the kill switch).
+# The key pair is the paper pair in OpenBao that also feeds market data (values-alpaca.yaml),
+# synced into supertrends-paper-trading. Orders go only to the paper host fixed in code. The
+# rules (sizing, stops, caps, breaker) keep the chart defaults in docs/RISK_AND_TRADING.md.
+trading:
+  enabled: true
+  externalSecret:
+    enabled: true
+    remoteKey: stoke/applications/supertrends
+    keyIdProperty: ALPACA_PAPER_API_KEY
+    secretProperty: ALPACA_PAPER_API_SECRET

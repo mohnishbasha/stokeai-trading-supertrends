@@ -85,6 +85,15 @@ providers:
 trading:
   enabled: false
   existingSecret: ""       # Secret name; loaded by app pods only while enabled
+  # Or sync the pair from a secret manager (External Secrets Operator) into <release>-paper-trading,
+  # mapped onto the two keys above. Used instead of existingSecret when enabled.
+  externalSecret:
+    enabled: false
+    refreshInterval: 1h
+    secretStoreRef: { name: openbao, kind: ClusterSecretStore }
+    remoteKey: ""
+    keyIdProperty: ALPACA_PAPER_API_KEY
+    secretProperty: ALPACA_PAPER_API_SECRET
   sizing: risk             # risk | notional
   riskPerTradePct: 0.5     # equity risked to the catastrophic stop per trade
   maxPositionPct: 10       # cap on one position, percent of equity
