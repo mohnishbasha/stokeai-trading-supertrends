@@ -2,8 +2,8 @@
 # Copyright 2026 Serverless Ventures LLC
 """TS-TRD-074: `make stokeai-deploy-spark TRADING=1` turns on paper trading (ADR-136).
 
-The switch only sets `trading.enabled` and `trading.existingSecret`; the Secret is the owner's and
-is checked before install, so a missing key fails early instead of leaving the gate at key_missing.
+By default it layers deploy/spark/values-trading.yaml, which syncs the paper pair from OpenBao.
+With TRADING_SECRET=<name> it uses that existing Secret instead, checked before install.
 """
 
 from __future__ import annotations
@@ -34,28 +34,34 @@ def test_deploy_spark_default_leaves_trading_alone(spark_env: dict[str, str]) ->
     r = spark_run(spark_env)
     assert r.returncode == 0, r.stderr
     assert "trading." not in _install(spark_env)
-    assert "supertrends-paper-trading" not in spark_calls(spark_env)
+    assert "values-trading.yaml" not in _install(spark_env)
 
 
-def test_deploy_spark_trading_checks_the_secret_then_enables(spark_env: dict[str, str]) -> None:
+def test_deploy_spark_trading_layers_the_openbao_pair(spark_env: dict[str, str]) -> None:
     r = spark_run(spark_env, TRADING="1")
     assert r.returncode == 0, r.stderr
-    assert "get secret supertrends-paper-trading -o name" in spark_calls(spark_env)
+    # The ExternalSecret creates the Secret during the install, so there is nothing to check first.
+    assert "get secret supertrends-paper-trading" not in spark_calls(spark_env)
     install = _install(spark_env)
-    assert "--set trading.enabled=true" in install
-    assert "--set trading.existingSecret=supertrends-paper-trading" in install
+    assert install.index("values-alpaca.yaml") < install.index("values-trading.yaml")
+    assert "trading.existingSecret" not in install
 
 
 def test_deploy_spark_trading_zero_changes_nothing(spark_env: dict[str, str]) -> None:
     r = spark_run(spark_env, TRADING="0")
     assert r.returncode == 0, r.stderr
     assert "trading." not in _install(spark_env)
+    assert "values-trading.yaml" not in _install(spark_env)
 
 
 def test_deploy_spark_trading_takes_another_secret_name(spark_env: dict[str, str]) -> None:
     r = spark_run(spark_env, TRADING="1", TRADING_SECRET="my-paper-keys")  # noqa: S106 (a Secret name)
     assert r.returncode == 0, r.stderr
-    assert "--set trading.existingSecret=my-paper-keys" in _install(spark_env)
+    assert "get secret my-paper-keys -o name" in spark_calls(spark_env)
+    install = _install(spark_env)
+    assert "values-trading.yaml" not in install
+    assert "--set trading.enabled=true" in install
+    assert "--set trading.existingSecret=my-paper-keys" in install
 
 
 @pytest.mark.parametrize(

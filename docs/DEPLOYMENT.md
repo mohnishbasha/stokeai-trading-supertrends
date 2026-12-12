@@ -337,7 +337,9 @@ Paper trading is off in every profile. Turn it on only after reading `docs/RISK_
 kubectl -n supertrends-stage create secret generic supertrends-paper-trading --from-literal=SUPERTRENDS_ALPACA_TRADING_KEY_ID="<paper key id>" --from-literal=SUPERTRENDS_ALPACA_TRADING_SECRET_KEY="<paper secret key>"   # owner, cluster only
 ```
 
-3. Set `trading.enabled: true` and `trading.existingSecret: supertrends-paper-trading` in the environment's values, then upgrade the release. On Spark, `make stokeai-deploy-spark TRADING=1` does this (`TRADING_SECRET=<name>` for another Secret name). It checks the Secret first and stops if it is missing. Pass `TRADING=1` on every later deploy, or trading goes back off. The other `trading.*` values are the rules; their defaults match `docs/RISK_AND_TRADING.md`, and the values schema refuses a base URL or an inline key.
+3. Set `trading.enabled: true` and `trading.existingSecret: supertrends-paper-trading` in the environment's values, then upgrade the release. Instead of steps 1 to 3 the chart can sync the pair from a secret manager with `trading.externalSecret` (`remoteKey`, `keyIdProperty`, `secretProperty`).
+
+On Spark, `make stokeai-deploy-spark TRADING=1` layers `deploy/spark/values-trading.yaml`: the paper pair already in OpenBao at `stoke/applications/supertrends` (`ALPACA_PAPER_API_KEY`, `ALPACA_PAPER_API_SECRET`, the same pair as market data) is synced into `supertrends-paper-trading`, so steps 1 and 2 are not needed. `TRADING_SECRET=<name>` uses a separate Secret made by hand instead, checked before install. Pass `TRADING=1` on every later deploy, or trading goes back off. The other `trading.*` values are the rules; their defaults match `docs/RISK_AND_TRADING.md`, and the values schema refuses a base URL or an inline key.
 4. Check the gate. The Trades page and `GET /api/v1/trading/status` report `off`, `key_missing` or `on`:
 
 ```bash

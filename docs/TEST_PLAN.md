@@ -1986,7 +1986,8 @@ Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goe
 | TS-TRD-071 | `unit_chart_staging_layers_keep_trading_off` | The stoke profile plus the spark layers stay disabled | FR-1500 | Automated: tests/unit/test_chart_trading.py |
 | TS-TRD-072 | `unit_chart_trading_enabled_wires_rules_and_secret_into_every_app_pod` | When enabled, every app pod gets the gate, the rules and the paper key Secret via `envFrom` | FR-1502 | Automated: tests/unit/test_chart_trading.py |
 | TS-TRD-073 | `unit_chart_trading_values_are_validated` | The values schema refuses bad rules, a base URL, an inline key and a bad Secret name | FR-1501, FR-1502 | Automated: tests/unit/test_chart_trading.py |
-| TS-TRD-074 | `deploy_spark_trading.default_leaves_trading_alone`, `trading_checks_the_secret_then_enables`, `trading_zero_changes_nothing`, `trading_takes_another_secret_name`, `trading_refuses_unsafe_inputs`, `make_target_passes_the_trading_switch` | `make stokeai-deploy-spark TRADING=1` checks the trading Secret (default `supertrends-paper-trading`), then sets `trading.enabled=true` and `trading.existingSecret`; the default deploy sets no trading values; a bad switch or Secret name is refused before any call | FR-1501, ADR-136 | Automated: tests/unit/test_deploy_spark_trading.py |
+| TS-TRD-074 | `deploy_spark_trading.default_leaves_trading_alone`, `trading_layers_the_openbao_pair`, `trading_zero_changes_nothing`, `trading_takes_another_secret_name`, `trading_refuses_unsafe_inputs`, `make_target_passes_the_trading_switch` | `make stokeai-deploy-spark TRADING=1` layers `deploy/spark/values-trading.yaml` after the Alpaca layer; with `TRADING_SECRET=<name>` it checks that Secret, then sets `trading.enabled=true` and `trading.existingSecret` instead; the default deploy sets no trading values; a bad switch or Secret name is refused before any call | FR-1501, ADR-136 | Automated: tests/unit/test_deploy_spark_trading.py |
+| TS-TRD-075 | `chart_trading_secret.no_external_secret_by_default_or_while_trading_is_off`, `renders_the_trading_keys_and_every_app_pod_loads_them`, `external_secret_needs_a_remote_key`, `external_secret_values_are_validated`, `spark_trading_layer_reads_the_paper_pair_from_openbao` | `trading.externalSecret` renders an ExternalSecret (pre-install hook, Orphan target `<release>-paper-trading`) mapping the two remote properties onto `SUPERTRENDS_ALPACA_TRADING_KEY_ID` and `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`, only while trading is enabled; every app pod loads it; a missing remote key or bad value is refused; the Spark layer reads the OpenBao paper pair | FR-1501, ADR-136 | Automated: tests/unit/test_chart_trading_secret.py |
 | TS-TRD-080 | `it_trading_migration_0004_creates_tables_and_append_only_trigger` | Migration 0004 on real Postgres: unique client order id and (trade date, symbol, side), status and exit-reason checks, append-only `paper_order_events`, clean downgrade to 0003 | FR-1505, FR-1516 | Automated: tests/integration/test_paper_trading_schema.py |
 
 ### 10.20 Scenario count summary
@@ -2011,7 +2012,7 @@ Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goe
 | Deployment and packaging | TS-DEP | 184 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
-| Paper trading | TS-TRD | 46 |
+| Paper trading | TS-TRD | 48 |
 | Documentation | TS-DOC | 3 |
 
 As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
