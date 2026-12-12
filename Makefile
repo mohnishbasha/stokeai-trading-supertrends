@@ -278,10 +278,11 @@ stokeai-deploy: ## Stoke staging through GitOps: inventory, Secrets, bundle, Git
 	  PROVIDER=$(or $(PROVIDER),fixture) IMAGE=$(IMAGE) RUN=$(or $(RUN),1) ROLLBACK=$(or $(ROLLBACK),0) \
 	  scripts/deploy-stoke.sh
 
-stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [REF=origin/staging] [CHART_VERSION=<x.y.z> stages the signed release] [SMOKE=0] [LITELLM=1 LLM_MODEL=<model> narratives through LiteLLM] [LITELLM=mcp only admits LiteLLM to /mcp])
+stokeai-deploy-spark: ## Staging on one Spark node with Helm, no GitOps: resolve, install, helm test, smoke ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [REF=origin/staging] [CHART_VERSION=<x.y.z> stages the signed release] [SMOKE=0] [LITELLM=1 LLM_MODEL=<model> narratives through LiteLLM] [LITELLM=mcp only admits LiteLLM to /mcp] [TRADING=1 Alpaca paper trading on])
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
 	  REF="$(or $(REF),origin/staging)" CHART_VERSION="$(GIVEN_CHART_VERSION)" IMAGE_DIGEST="$(IMAGE_DIGEST)" SMOKE=$(or $(SMOKE),1) \
 	  LITELLM=$(or $(LITELLM),0) LLM_MODEL="$(LLM_MODEL)" \
+	  TRADING=$(or $(TRADING),0) TRADING_SECRET="$(TRADING_SECRET)" \
 	  scripts/deploy-spark.sh
 
 stokeai-deploy-routes: ## Publish Spark staging on every Stoke Gateway: HTTPRoute, Gateway NetworkPolicy, ClusterMesh mirrors, then check the host ([KUBE_CONTEXT=stoke-bundle1-1] [NAMESPACE=supertrends-stage] [ROUTE_HOST=supertrends-stage.openstoke.com] [MIRROR_CONTEXTS="stoke-bundle2-1 stoke-bundle3-1"] [VERIFY=0])

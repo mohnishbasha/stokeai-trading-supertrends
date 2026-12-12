@@ -337,14 +337,14 @@ Paper trading is off in every profile. Turn it on only after reading `docs/RISK_
 kubectl -n supertrends-stage create secret generic supertrends-paper-trading --from-literal=SUPERTRENDS_ALPACA_TRADING_KEY_ID="<paper key id>" --from-literal=SUPERTRENDS_ALPACA_TRADING_SECRET_KEY="<paper secret key>"   # owner, cluster only
 ```
 
-3. Set `trading.enabled: true` and `trading.existingSecret: supertrends-paper-trading` in the environment's values, then upgrade the release. The other `trading.*` values are the rules; their defaults match `docs/RISK_AND_TRADING.md`, and the values schema refuses a base URL or an inline key.
+3. Set `trading.enabled: true` and `trading.existingSecret: supertrends-paper-trading` in the environment's values, then upgrade the release. On Spark, `make stokeai-deploy-spark TRADING=1` does this (`TRADING_SECRET=<name>` for another Secret name). It checks the Secret first and stops if it is missing. Pass `TRADING=1` on every later deploy, or trading goes back off. The other `trading.*` values are the rules; their defaults match `docs/RISK_AND_TRADING.md`, and the values schema refuses a base URL or an inline key.
 4. Check the gate. The Trades page and `GET /api/v1/trading/status` report `off`, `key_missing` or `on`:
 
 ```bash
 kubectl -n supertrends-stage exec deploy/supertrends --context <stoke-context> -- supertrends trades status   # owner, cluster only
 ```
 
-To stop new orders (the kill switch), set `trading.enabled: false` and upgrade. Open paper positions stay as they are; to close them, run `supertrends trades close --all --yes` with the key pair still set. After the drawdown breaker trips, `supertrends trades reset-breaker --yes` lets new entries through again. For local use, set the same variables in `.env` (see `.env.example`).
+To stop new orders (the kill switch), set `trading.enabled: false` and upgrade (on Spark, deploy without `TRADING=1`). Open paper positions stay as they are; to close them, run `supertrends trades close --all --yes` with the key pair still set. After the drawdown breaker trips, `supertrends trades reset-breaker --yes` lets new entries through again. For local use, set the same variables in `.env` (see `.env.example`).
 
 ## 8. Upgrades
 
