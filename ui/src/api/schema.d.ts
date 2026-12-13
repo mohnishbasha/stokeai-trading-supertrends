@@ -167,6 +167,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reviews/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Advisory model review of a run and its picks
+         * @description The latest accepted run review and one accepted review per pick (FR-1529, FR-1530).
+         */
+        get: operations["run_reviews_api_v1_reviews_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/scoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Advisory scoring.yaml suggestions for the owner to adopt by hand
+         * @description The newest accepted scoring review. Nothing applies it (FR-1531, FR-1532).
+         */
+        get: operations["scoring_review_api_v1_reviews_scoring_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/tickers/{symbol}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest advisory model review of a ticker's pick
+         * @description The newest accepted pick review for the ticker, or null (FR-1529).
+         */
+        get: operations["ticker_review_api_v1_reviews_tickers__symbol__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/runs": {
         parameters: {
             query?: never;
@@ -1590,6 +1650,37 @@ export interface components {
             top_factors: components["schemas"]["TopFactor"][];
         };
         /**
+         * PickReview
+         * @description The model's read of one published pick's evidence.
+         */
+        PickReview: {
+            /** Concerns */
+            concerns: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Recommendation Id */
+            recommendation_id: string | null;
+            /**
+             * Stance
+             * @description Whether the evidence supports the pick, is mixed, or raises questions.
+             * @enum {string}
+             */
+            stance: "supports" | "mixed" | "questions";
+            /** Summary */
+            summary: string;
+            /** Symbol */
+            symbol: string;
+            /** Trade Date */
+            trade_date: string | null;
+        };
+        /**
          * PickedRef
          * @description The pick the ticker became in this run.
          */
@@ -1845,6 +1936,48 @@ export interface components {
             next_before: string | null;
         };
         /**
+         * RunReview
+         * @description The model's read of a whole run: the picks together and the run counts.
+         */
+        RunReview: {
+            /** Concerns */
+            concerns: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Model */
+            model: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Summary */
+            summary: string;
+        };
+        /**
+         * RunReviewsResponse
+         * @description The run review and the pick reviews of one run (accepted reviews only).
+         */
+        RunReviewsResponse: {
+            /**
+             * Advisory
+             * @default Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.
+             */
+            advisory: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Enabled
+             * @description True when the server runs model reviews.
+             */
+            enabled: boolean;
+            /** Pick Reviews */
+            pick_reviews: components["schemas"]["PickReview"][];
+            /** Run Id */
+            run_id: string;
+            run_review: components["schemas"]["RunReview"] | null;
+        };
+        /**
          * RunSummaryOut
          * @description The stored run summary (FR-906).
          */
@@ -1900,6 +2033,63 @@ export interface components {
             hash: string;
             /** Version */
             version: number;
+        };
+        /**
+         * ScoringReviewResponse
+         * @description The latest accepted suggested scoring changes, for the owner to adopt by hand.
+         */
+        ScoringReviewResponse: {
+            /**
+             * Adopt
+             * @default Nothing applies these suggestions. To adopt one, edit config/scoring.yaml in a pull request, bump scoring.version, and let the backtest and track record judge the change.
+             */
+            adopt: string;
+            /**
+             * Advisory
+             * @default Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.
+             */
+            advisory: string;
+            /** Created At */
+            created_at: string | null;
+            /** Current Scoring Version */
+            current_scoring_version: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Enabled
+             * @description True when the server runs model reviews.
+             */
+            enabled: boolean;
+            /**
+             * Measured
+             * @description Measured picks the suggestions are based on.
+             */
+            measured: number | null;
+            /** Model */
+            model: string | null;
+            /** Scoring Version */
+            scoring_version: string | null;
+            /** Suggestions */
+            suggestions: components["schemas"]["ScoringSuggestion"][];
+            /** Summary */
+            summary: string | null;
+        };
+        /**
+         * ScoringSuggestion
+         * @description One suggested change to an allow-listed scoring.yaml value.
+         */
+        ScoringSuggestion: {
+            /** Current */
+            current: number;
+            /**
+             * Path
+             * @description Dotted path in config/scoring.yaml, e.g. weights.flow.
+             */
+            path: string;
+            /** Reason */
+            reason: string;
+            /** Suggested */
+            suggested: number;
         };
         /**
          * SetGroupsRequest
@@ -2039,6 +2229,27 @@ export interface components {
             scores: components["schemas"]["HistoryScoreOut"][];
             /** Ticker */
             ticker: string;
+        };
+        /**
+         * TickerReviewResponse
+         * @description The latest accepted review of a ticker's most recent reviewed pick.
+         */
+        TickerReviewResponse: {
+            /**
+             * Advisory
+             * @default Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.
+             */
+            advisory: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Enabled
+             * @description True when the server runs model reviews.
+             */
+            enabled: boolean;
+            review: components["schemas"]["PickReview"] | null;
+            /** Symbol */
+            symbol: string;
         };
         /**
          * TopFactor
@@ -2626,6 +2837,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecommendationsResponse"];
+                };
+            };
+        };
+    };
+    run_reviews_api_v1_reviews_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunReviewsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scoring_review_api_v1_reviews_scoring_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringReviewResponse"];
+                };
+            };
+        };
+    };
+    ticker_review_api_v1_reviews_tickers__symbol__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickerReviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

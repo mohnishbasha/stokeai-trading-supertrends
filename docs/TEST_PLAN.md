@@ -1414,6 +1414,9 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-944 | `links Active trades and Journal from the header` | Header nav carries Active trades and Journal after Trades; only the current view is marked | FR-1523, FR-1522 | Automated: ui/src/components/AppShell.test.tsx |
 | TS-UI-945 | `lists the language models that wrote narratives, or says none did` | Settings lists models used with counts, or says every narrative comes from templates; states models never change scores, picks, or orders | FR-1528 | Automated: ui/src/routes/SettingsScreen.test.tsx |
 | TS-UI-946 | `shows the company name and the listing exchange` | Ticker Summary shows "Name · Listed on Exchange", or the exchange alone | FR-1527 | Automated: ui/src/routes/Ticker.test.tsx |
+| TS-UI-947 | `shows the stance label, summary, concerns, model line and the advisory text` | Ticker "AI review (advisory)" panel shows the latest accepted review with the advisory notice; nothing when reviews are off or the call fails | FR-1529 | Automated: ui/src/components/Reviews.test.tsx |
+| TS-UI-948 | `appears inside the expanded run on the Runs page` | Run detail shows the run review, concerns and per-pick stances with the advisory notice and disclaimer | FR-1530 | Automated: ui/src/components/Reviews.test.tsx |
+| TS-UI-949 | `lists suggestions with the reason, measured picks, versions and the adopt text, with no apply button` | Track record "Scoring suggestions (advisory)" lists current and suggested values and how to adopt by hand; no control applies a change | FR-1531 | Automated: ui/src/components/Reviews.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -2027,7 +2030,47 @@ Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goe
 | TS-TRD-097 | `unit_trail_stop_shown_on_active_trades_and_closes_as_stop` | Active trades shows the raised stop; a raised stop that fills closes the trade as `stop` | FR-1523, FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
 | TS-TRD-098 | `test_enabled_wires_rules_and_secret_into_every_app_pod`, `test_trading_values_are_validated` | Helm `trading.trailStop` defaults false, reaches the pods as `SUPERTRENDS_TRADING_TRAIL_STOP`, and the schema refuses a non-boolean | FR-1526 | Automated: tests/unit/test_chart_trading.py |
 
-### 10.20 Scenario count summary
+### 10.20 Model reviews, advisory (TS-REV)
+
+Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-process stub gateway; no test reaches a real model.
+
+| ID | Scenario name | Description | Spec ref | Status |
+|---|---|---|---|---|
+| TS-REV-001 | `unit_review_client_posts_chat_completion_with_cap_and_bearer` | One chat completion, capped tokens, key sent only as a bearer header | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_core.py |
+| TS-REV-002 | `unit_review_client_maps_http_errors_and_timeouts` | Non-200, transport errors and timeouts become ReviewError | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_core.py |
+| TS-REV-003 | `unit_review_parse_object_accepts_one_object_only` | Fenced or wrapped objects parse; arrays, prose and broken JSON do not | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_core.py |
+| TS-REV-004 | `unit_review_prompts_ask_for_json_and_forbid_advice` | Each prompt asks for one JSON object and says it cannot change anything | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_core.py |
+| TS-REV-005 | `unit_review_client_off_unless_enabled_and_gateway` | Off by default; needs the OpenAI-compatible provider | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_core.py |
+| TS-REV-010 | `unit_review_pick_accepts_grounded_answer` | A grounded pick review is accepted on the first attempt | FR-1529, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-011 | `unit_review_pick_rejects_ungrounded_or_advice` | Invented numbers, banned phrases, advice and markup are rejected twice | FR-1529, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-012 | `unit_review_pick_retries_then_accepts` | A rejected first answer is retried at temperature 0.0 | FR-1529, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-013 | `unit_review_pick_gateway_down_is_error_and_bad_evidence_skipped` | A dead gateway gives `error`; evidence that cannot render gives `skipped` | FR-1532, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-014 | `unit_review_run_digest_keeps_engine_values_and_drops_unsafe_labels` | The run digest carries picks and counts only | FR-1530, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-015 | `unit_review_run_accepts_and_skips_empty_run` | A grounded run review is accepted; a run without picks is skipped | FR-1530, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-016 | `unit_review_run_rejects_invented_numbers` | A number absent from the digest is rejected | FR-1530, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-017 | `unit_review_tunables_cover_allow_list_from_config` | Every allow-listed path reads a number from scoring.yaml | FR-1531, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-018 | `unit_review_scoring_skipped_below_minimum_sample` | Fewer than 20 measured picks never reach the model | FR-1531, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-019 | `unit_review_scoring_accepts_bounded_suggestion_with_current_value` | An allow-listed, in-bounds change is accepted with the current value | FR-1531, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-020 | `unit_review_scoring_rejects_unlisted_or_out_of_bounds` | Unknown paths, out-of-range, non-finite and non-integer values are rejected | FR-1531, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-021 | `unit_review_scoring_rejects_unchanged_and_duplicate_paths` | A suggestion equal to the current value or a repeated path is rejected | FR-1531, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-022 | `unit_review_scoring_digest_uses_five_day_rows_only` | The digest reports 5-day rows with hit rates in percent | FR-1531, ADR-138 | Automated: tests/unit/review/test_reviews.py |
+| TS-REV-030 | `unit_review_service_stores_pick_run_and_weekly_scoring_rows` | One row per pick, one per run, and a first scoring review | FR-1529, FR-1530, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-031 | `unit_review_service_rejected_rows_keep_reasons_not_text` | Rejected reviews keep their reasons and store no model text | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-032 | `unit_review_service_scoring_runs_weekly` | A scoring review younger than 7 days is not repeated | FR-1531, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-033 | `unit_review_service_never_raises` | A gateway outage stores error rows; a database failure is swallowed | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-034 | `unit_review_orchestrator_hook_never_fails_run` | The post-publish hook is optional and swallows reviewer exceptions | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-035 | `unit_review_build_reviewer_off_by_default` | No reviewer unless SUPERTRENDS_MODEL_REVIEW and the gateway provider | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-036 | `unit_review_engine_never_imports_review` | No engine package imports supertrends.review | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-037 | `unit_review_no_code_writes_scoring_yaml` | The review package and its CLI never open a file for writing | FR-1531, ADR-138 | Automated: tests/unit/review/test_review_service.py |
+| TS-REV-040 | `unit_review_api_run_shows_accepted_reviews_only` | The run endpoint lists the latest accepted pick reviews and the run review | FR-1530, ADR-138 | Automated: tests/unit/review/test_review_api.py |
+| TS-REV-041 | `unit_review_api_run_unknown_and_invalid` | An unknown run is 404; a malformed id is 422 | FR-1530, ADR-138 | Automated: tests/unit/review/test_review_api.py |
+| TS-REV-042 | `unit_review_api_ticker_latest_accepted` | The ticker endpoint returns the newest accepted review or null | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_api.py |
+| TS-REV-043 | `unit_review_api_scoring_suggestions_for_owner` | Suggestions show current and suggested values and how to adopt by hand | FR-1531, ADR-138 | Automated: tests/unit/review/test_review_api.py |
+| TS-REV-044 | `unit_review_api_is_read_only` | No review route accepts a write method | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_api.py |
+| TS-REV-045 | `unit_review_cli_off_exits_3_and_scoring_prints_without_writing` | Reviews off exit 3; `review scoring` prints suggestions, notice and disclaimer, text and JSON, and leaves scoring.yaml unchanged | FR-1531, ADR-138 | Automated: tests/unit/review/test_review_cli.py |
+| TS-REV-050 | `it_model_reviews_defaults_and_checks`, `it_model_reviews_are_append_only` | Migration 0006: defaults fill in, unknown kind or status refused, UPDATE and DELETE rejected | FR-1532, ADR-138 | Automated: tests/integration/test_model_reviews_schema.py |
+
+### 10.21 Scenario count summary
 
 | Area | Prefix | Scenarios |
 |---|---|---|
@@ -2050,6 +2093,7 @@ Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goe
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
 | Paper trading | TS-TRD | 66 |
+| Model reviews | TS-REV | 34 |
 | Documentation | TS-DOC | 3 |
 
 As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.

@@ -35,6 +35,9 @@ export const queryKeys = {
   activeTrades: ["trades", "active"] as const,
   tradeJournal: (params: JournalParams) => ["trades", "journal", params] as const,
   tradingStatus: ["trading", "status"] as const,
+  runReviews: (id: string) => ["reviews", "run", id] as const,
+  tickerReview: (symbol: string) => ["reviews", "ticker", symbol] as const,
+  scoringReview: ["reviews", "scoring"] as const,
 };
 
 const keep = { placeholderData: keepPreviousData } as const;
@@ -218,4 +221,23 @@ export function useTradeJournal(params: JournalParams = {}) {
     queryFn: () => unwrap(api.GET("/api/v1/trades/journal", { params: { query: params } })),
     ...keep,
   });
+}
+
+/** Advisory model reviews (ADR-138). Read only; they never change scores, picks or orders. */
+export function useRunReviews(id: string) {
+  return useQuery({
+    queryKey: queryKeys.runReviews(id),
+    queryFn: () => unwrap(api.GET("/api/v1/reviews/runs/{run_id}", { params: { path: { run_id: id } } })),
+  });
+}
+
+export function useTickerReview(symbol: string) {
+  return useQuery({
+    queryKey: queryKeys.tickerReview(symbol),
+    queryFn: () => unwrap(api.GET("/api/v1/reviews/tickers/{symbol}", { params: { path: { symbol } } })),
+  });
+}
+
+export function useScoringReview() {
+  return useQuery({ queryKey: queryKeys.scoringReview, queryFn: () => unwrap(api.GET("/api/v1/reviews/scoring")) });
 }
