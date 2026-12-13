@@ -47,7 +47,7 @@ NEW_YORK = ZoneInfo("America/New_York")
 BENCHMARK = "SPY"
 STATEMENT_TIMEOUT_MS = 2000
 SIDES = ("buy", "sell")
-EXCLUSION_REASONS = ("stale", "insufficient_history", "no_data", "unresolved")
+EXCLUSION_REASONS = ("stale", "insufficient_history", "inconsistent", "no_data", "unresolved")
 OTHER = "other"
 RUN_STATES = (
     "queued",

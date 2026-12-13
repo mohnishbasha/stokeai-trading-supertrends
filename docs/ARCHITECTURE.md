@@ -1030,6 +1030,17 @@ Each flow lists its trigger, its steps in order, the tables read and written, an
 - **Alternatives rejected:** a bot that merges directly once checks pass (reimplements branch protection); `pull_request_target` (forbidden by section 9); `dependabot/fetch-metadata` for the update type (another third-party action; the title carries the versions); updating every behind pull request at once (reruns the checks on all of them after each merge); auto-merge for feature and fix pull requests (the owner still looks at those); main (needs the owner's approval and stays manual).
 - **Consequences:** Chore and Dependabot pull requests merge without a click, one after another. Branch protection still decides. Turn it off for one pull request with the `no-automerge` label. A Dependabot version scheme where the first number is always 0 (for example 0.165 to 0.166) counts as minor and is merged when the checks pass.
 - **Status:** Accepted.
+
+### ADR-140: Bar continuity and provider switches (2026-12-13)
+- **Context:** On staging, FXI ranked second as a Buy at 75.5 while TradingView showed it below a bearish Supertrend near 32.4. The stored daily bars for FXI, SPY and QQQ were 757 synthetic fixture bars (FXI averaging 21.12) from 2023-12-01 to 2026-12-08, followed by three Alpaca bars from 2026-12-09 (FXI near 31.2). The fixture provider makes up a series named FXI that collides with the real ETF. Ingest is incremental, so after the switch to Alpaca it only appended new sessions, and the 48 percent overnight jump read as a fresh Supertrend flip with RSI 89. SPY and QQQ drive the market regime, so every ticker's score was affected.
+- **Decision:**
+  - **Provider switch:** when the stored daily bars for a ticker carry a provider other than the current one, ingest deletes them (and the old provider's intraday bars) and fetches the whole history from the current provider, logging `provider_refetch`.
+  - **New quality status `inconsistent`** (`data/quality.py`, `history_problem`): more than one provider in the last 60 daily bars (the gap window), or a session in the last 20 whose open is more than 50 percent away from the prior close with no split recorded on that date. It ranks after `stale` and before `degraded`. The ticker is excluded with reason `inconsistent` and listed in the run summary.
+  - **Benchmarks:** if SPY or QQQ is `inconsistent`, the run fails with `benchmark_unavailable` and the detail names the symbol and problem, instead of publishing on a broken regime.
+- **Alternatives rejected:** a data migration that deletes fixture rows (only fixes the rows already there, not the next switch); trusting provider adjustments alone (the bug is in our stored mix, not the vendor's data); a tighter jump threshold (real gap moves of 20 to 40 percent happen on earnings, so 50 percent with no split keeps false exclusions rare); and silently refetching benchmarks in the run (the switch refetch already does this on the next ingest).
+- **Consequences:** On the next staging ingest, FXI, SPY and QQQ are refetched from Alpaca and scored on one series. A ticker that really moves more than 50 percent overnight without a split sits out for 20 sessions; the run summary shows why. Scoring rules are unchanged, so `scoring.version` is not bumped.
+- **Status:** Accepted.
+
 ### 4.1 Daily run (scheduled)
 
 Trigger: CronJob at 17:30 America/New_York, Monday to Friday, `supertrends run daily` with no `--date`.

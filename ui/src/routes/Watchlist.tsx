@@ -55,7 +55,7 @@ function problemText(error: unknown, fallback: string): string {
   return fallback;
 }
 
-const BARS_LEVELS: ReadonlySet<string> = new Set(["ok", "degraded", "stale", "insufficient_history"]);
+const BARS_LEVELS: ReadonlySet<string> = new Set(["ok", "degraded", "stale", "insufficient_history", "inconsistent"]);
 
 function formatRelVol(value: number | null | undefined): string {
   return value === null || value === undefined ? "n/a" : `${value.toFixed(2)}x`;

@@ -143,6 +143,11 @@ def _snapshot(engine: Engine) -> dict[str, list[tuple[Any, ...]]]:
     return snap
 
 
+def _rows(engine: Engine, sql: str) -> list[tuple[Any, ...]]:
+    with engine.connect() as conn:
+        return [tuple(r) for r in conn.execute(text(sql)).all()]
+
+
 def _count(engine: Engine, sql: str, **params: object) -> int:
     with engine.connect() as conn:
         return int(conn.execute(text(sql), params).scalar_one())
@@ -230,6 +235,37 @@ def test_it_ingest_split_detected_triggers_full_adjusted_history_refetch(engine:
     again = ingest(engine, spy, _fund(), ["FXE", "FXK"], as_of=END)
     assert not any(r.split_refetch for r in again.results)
     assert spy.fetches() == []
+
+
+def test_it_ingest_provider_switch_replaces_the_whole_stored_history(engine: Engine) -> None:
+    # TS-ING-912 (ADR-140): history stored by one provider is refetched in full, not extended,
+    # when another provider takes over, so no ticker keeps a series stitched from two sources.
+    first = _spy()
+    ingest(engine, first, _fund(), ["FXA", "FXK"], as_of=date(2026, 11, 6))
+
+    real = _spy()
+    real.name = "alternate"
+    real.price_scale["FXA"] = 1.78
+    real.price_scale["FXK"] = 1.78
+    summary = ingest(engine, real, _fund(), ["FXA", "FXK"], as_of=END)
+
+    by_symbol = {r.symbol: r for r in summary.results}
+    assert by_symbol["FXA"].provider_refetch
+    daily = [c for c in real.calls if c[0] == "daily_bars"]
+    assert sorted(c[1] for c in daily) == ["FXA", "FXK"]
+    assert all(c[2] is not None and (END - c[2]).days > 1000 for c in daily)  # full history
+    providers = {r[0] for r in _rows(engine, "SELECT DISTINCT provider FROM bars_daily")} | {
+        r[0] for r in _rows(engine, "SELECT DISTINCT provider FROM bars_intraday")
+    }
+    assert providers == {"alternate"}
+    assert _count(engine, "SELECT count(*) FROM bars_daily WHERE symbol='FXA'") == DAILY_SESSIONS
+    assert summary.quality == {"FXA": "ok", "FXK": "ok"}
+
+    # Once replaced, the next run is incremental again.
+    real.calls.clear()
+    again = ingest(engine, real, _fund(), ["FXA", "FXK"], as_of=END)
+    assert not any(r.provider_refetch for r in again.results)
+    assert real.fetches() == []
 
 
 def test_it_ingest_provider_error_isolated_per_ticker_and_marks_stale(engine: Engine) -> None:

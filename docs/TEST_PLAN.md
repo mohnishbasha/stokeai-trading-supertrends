@@ -522,6 +522,11 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-906 | `test_unit_run_identity_step_never_fails_the_run` | An identity error is logged and the run continues; no source means no step | FR-1527 | Automated: tests/unit/test_ticker_identity.py |
 | TS-ING-907 | `test_unit_alpaca_identity_reads_the_paper_asset_catalog` | `GET /v2/assets/{symbol}` on the paper host only; 404 is unknown; no key means no source | FR-1527, ADR-136 | Automated: tests/unit/test_ticker_identity.py |
 | TS-ING-908 | `test_unit_massive_resolve_symbol_maps_primary_exchange` | Massive `primary_exchange` becomes the exchange label | FR-1527 | Automated: tests/unit/test_ticker_identity.py |
+| TS-ING-909 | `test_unit_quality_mixed_providers_in_window_is_inconsistent` | Bars from two providers inside the 60-bar window are `inconsistent`; a mix only before the window is ignored | FR-107, ADR-140 | Automated: tests/unit/test_data_quality.py |
+| TS-ING-910 | `test_unit_quality_unexplained_overnight_jump_is_inconsistent` | An open more than 50 percent from the prior close in the last 20 sessions with no split is `inconsistent`; a recorded split, a smaller move or an older jump is not; `stale` takes precedence | FR-107, ADR-140 | Automated: tests/unit/test_data_quality.py |
+| TS-ING-911 | `test_unit_classify_universe_excludes_inconsistent_history` | `classify_universe` excludes an `inconsistent` ticker with that reason | FR-109, ADR-140 | Automated: tests/unit/test_data_quality.py |
+| TS-ING-912 | `test_it_ingest_provider_switch_replaces_the_whole_stored_history` | Real Postgres: when the provider changes, ingest deletes and refetches the full daily history and drops the old provider's intraday bars; the next ingest is incremental again | FR-107, ADR-140 | Automated: tests/integration/test_ingest.py |
+| TS-ING-913 | `test_it_runs_inconsistent_history_is_excluded_and_never_picked`, `test_it_runs_inconsistent_benchmark_history_fails_the_run` | Real Postgres: a watchlist ticker with an unexplained jump is excluded with reason `inconsistent` and never picked; the same jump in SPY fails the run with `benchmark_unavailable` | FR-107, FR-109, ADR-140 | Automated: tests/integration/test_runs.py |
 
 ### 10.3 Indicators (TS-IND)
 
@@ -2081,7 +2086,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Area | Prefix | Scenarios |
 |---|---|---|
 | Watchlist | TS-WL | 21 |
-| Ingestion and data | TS-ING | 95 |
+| Ingestion and data | TS-ING | 100 |
 | Indicators | TS-IND | 168 |
 | Scoring (12 factors plus framework) | TS-SCR | 238 |
 | Regime and weights | TS-REG | 43 |
