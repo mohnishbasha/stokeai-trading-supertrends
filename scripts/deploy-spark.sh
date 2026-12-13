@@ -15,6 +15,7 @@
 #               cosign verify of both
 #   2. install  helm upgrade --install with values-stoke.yaml and deploy/spark/values.yaml, plus
 #               deploy/spark/values-alpaca.yaml for PROVIDER=alternate, plus
+#               deploy/spark/values-api-token.yaml for API_TOKEN=openbao, plus
 #               deploy/spark/values-prod.yaml in the production namespace
 #   3. test     helm test
 #   4. smoke    tests/smoke through kubectl port-forward (SMOKE=0 skips it)
@@ -44,6 +45,10 @@
 #   PROVIDER      default alternate: Alpaca Market Data, key pair synced from OpenBao by the
 #                 chart's ExternalSecret (needs a chart at REF with providers.alternateSecret);
 #                 fixture: synthetic data, nothing to set up. massive goes through stokeai-deploy.
+#   API_TOKEN     default openbao: SUPERTRENDS_API_TOKEN synced from OpenBao (ADR-141) with
+#                 deploy/spark/values-api-token.yaml (property SUPERTRENDS_API_TOKEN at
+#                 stoke/applications/supertrends; SUPERTRENDS_PROD_API_TOKEN in production). Needs a
+#                 chart with secrets.apiTokenSecret. generated keeps the token the chart generated.
 #   SMOKE         default 1; LOCAL_PORT default 18092; TIMEOUT default 10m
 #   LOG_FILE      default private/deploy-spark.log
 set -euo pipefail
@@ -68,6 +73,7 @@ LLM_MODEL="${LLM_MODEL:-}"
 LITELLM_KEY_SECRET="${LITELLM_KEY_SECRET:-supertrends-litellm}"
 TRADING="${TRADING:-0}"
 TRADING_SECRET="${TRADING_SECRET:-}"
+API_TOKEN="${API_TOKEN:-openbao}"
 SMOKE="${SMOKE:-1}"
 LOCAL_PORT="${LOCAL_PORT:-18092}"
 TIMEOUT="${TIMEOUT:-10m}"
@@ -99,6 +105,10 @@ esac
 case "${TRADING}" in
   0 | 1) ;;
   *) die "TRADING must be 0 or 1" ;;
+esac
+case "${API_TOKEN}" in
+  openbao | generated) ;;
+  *) die "API_TOKEN must be openbao or generated" ;;
 esac
 [[ -z "${TRADING_SECRET}" || "${TRADING_SECRET}" =~ ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$ ]] \
   || die "TRADING_SECRET must be a Secret name (lowercase letters, digits, dashes), got '${TRADING_SECRET}'"
@@ -161,6 +171,10 @@ resolve() {
     echo "the chart from ${source} has no providers.alternateSecret; use a newer one or PROVIDER=fixture" >&2
     return 1
   fi
+  if [ "${API_TOKEN}" = "openbao" ] && ! grep -q '^  apiTokenSecret:' "${CHART}/values.yaml"; then
+    echo "the chart from ${source} has no secrets.apiTokenSecret; use a newer one or API_TOKEN=generated" >&2
+    return 1
+  fi
   if [ -z "${digest}" ]; then
     digest="$(docker buildx imagetools inspect "${IMAGE}:${tag}" --format '{{json .Manifest}}' \
       | grep -o '"digest": *"sha256:[0-9a-f]*"' | head -1 | grep -o 'sha256:[0-9a-f]*')"
@@ -178,6 +192,7 @@ resolve() {
 install() {
   local extra=()
   [ "${PROVIDER}" = "fixture" ] || extra=(-f "${REPO}/deploy/spark/values-alpaca.yaml")
+  [ "${API_TOKEN}" = "generated" ] || extra+=(-f "${REPO}/deploy/spark/values-api-token.yaml")
   [ "${NAMESPACE}" != "supertrends" ] || extra+=(-f "${REPO}/deploy/spark/values-prod.yaml")
   if [ "${LITELLM}" = "1" ]; then
     # The chart's pods wait on this Secret, so fail here with the fix instead of a stuck rollout.
@@ -205,7 +220,9 @@ helm_test() { hm test "${RELEASE}" --timeout "${TIMEOUT}" --logs; }
 
 smoke() {
   local token
-  token="$(kc get secret "${RELEASE}-credentials" -o 'jsonpath={.data.SUPERTRENDS_API_TOKEN}' \
+  local secret="${RELEASE}-credentials"
+  [ "${API_TOKEN}" = "generated" ] || secret="${RELEASE}-api-token"
+  token="$(kc get secret "${secret}" -o 'jsonpath={.data.SUPERTRENDS_API_TOKEN}' \
     | { base64 -d 2>/dev/null || base64 -D; })"
   # kubectl itself (not the kc function) so $! is the process to stop; fd 3 closed so a
   # leftover forward never holds the caller's terminal or pipe open.
