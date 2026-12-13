@@ -58,10 +58,11 @@ __all__ = [
 
 STALE = "stale"
 INSUFFICIENT_HISTORY = "insufficient_history"
+INCONSISTENT = "inconsistent"
 NO_DATA = "no_data"
 UNRESOLVED = "unresolved"
-EXCLUSION_REASONS = (STALE, INSUFFICIENT_HISTORY, NO_DATA, UNRESOLVED)
-_EXCLUDED_QUALITIES = frozenset({STALE, INSUFFICIENT_HISTORY})
+EXCLUSION_REASONS = (STALE, INSUFFICIENT_HISTORY, INCONSISTENT, NO_DATA, UNRESOLVED)
+_EXCLUDED_QUALITIES = frozenset({STALE, INSUFFICIENT_HISTORY, INCONSISTENT})
 
 
 def json_safe(value: Any) -> Any:
@@ -86,19 +87,22 @@ def classify_universe(
     trade_date: date,
     *,
     unresolved: Iterable[str] = (),
+    problems: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, Quality], tuple[Exclusion, ...]]:
     """Data quality per symbol and the exclusions, sorted by ticker (FR-107, FR-108, FR-412).
 
-    `bar_dates` holds each symbol's stored daily bar dates on or before `trade_date`. Reasons:
-    `unresolved` (the provider does not know the symbol), `no_data` (no bars), then the
-    quality classes `insufficient_history` and `stale`. `degraded` tickers are scored.
+    `bar_dates` holds each symbol's stored daily bar dates on or before `trade_date`;
+    `problems` maps a symbol to its `history_problem` text (ADR-140). Reasons: `unresolved`
+    (the provider does not know the symbol), `no_data` (no bars), then the quality classes
+    `insufficient_history`, `stale` and `inconsistent`. `degraded` tickers are scored.
     """
+    found = problems or {}
     gone = set(unresolved)
     quality: dict[str, Quality] = {}
     excluded: list[Exclusion] = []
     for symbol in sorted(set(symbols)):
         dates = bar_dates.get(symbol, ())
-        quality[symbol] = classify_quality(dates, trade_date)
+        quality[symbol] = classify_quality(dates, trade_date, problem=found.get(symbol))
         if symbol in gone:
             excluded.append(Exclusion(symbol, UNRESOLVED))
         elif not dates:

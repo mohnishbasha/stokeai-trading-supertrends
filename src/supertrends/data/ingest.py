@@ -6,9 +6,10 @@
 
 1. resolve the target session on the XNYS calendar (a holiday resolves to the prior session);
 2. per ticker, in its own transaction so one failure never stops the others (FR-118):
-   record corporate actions; on a newly seen split refetch and replace the ticker's full
-   adjusted daily history (FR-105); otherwise fetch only bars after the last stored bar and
-   upsert them (FR-104);
+   record corporate actions; on a newly seen split, or when stored bars came from another
+   provider (ADR-140), refetch and replace the ticker's full adjusted daily history (FR-105)
+   and drop its 5-minute bars from other providers; otherwise fetch only bars after the last
+   stored bar and upsert them (FR-104);
 3. fetch regular-session 5-minute bars when the provider supports them (FR-103);
 4. refresh point-in-time fundamentals and earnings dates when due (FR-115, FR-116);
 5. run the data-quality pass (FR-107, FR-108) and return the result per ticker.
@@ -82,6 +83,7 @@ class TickerResult:
     fundamentals_rows: int = 0
     earnings_rows: int = 0
     split_refetch: bool = False
+    provider_refetch: bool = False
     quality: Quality = "insufficient_history"
     errors: list[str] = field(default_factory=list)
 
@@ -237,7 +239,11 @@ def _ingest_daily(  # noqa: PLR0913
     }
     actions = market.corporate_actions(symbol, as_of - timedelta(days=BACKFILL_DAYS), as_of)
     splits = new_splits(known, actions)
-    refetch = full or (bool(splits) and last_bar is not None)
+    stored_by = set(
+        session.scalars(sa.select(BarDaily.provider).where(BarDaily.symbol == symbol).distinct())
+    )
+    switched = bool(stored_by - {market.name})
+    refetch = full or switched or (bool(splits) and last_bar is not None)
     if actions:
         action_rows = [
             {
@@ -262,6 +268,19 @@ def _ingest_daily(  # noqa: PLR0913
         if not rows:
             msg = f"empty full-history refetch for {symbol}; keeping stored bars"
             raise ProviderDataError(msg)
+        if switched:
+            log.warning(
+                "provider_refetch symbol=%s stored=%s current=%s",
+                symbol,
+                ",".join(sorted(stored_by)),
+                market.name,
+            )
+            session.execute(
+                sa.delete(BarIntraday).where(
+                    BarIntraday.symbol == symbol, BarIntraday.provider != market.name
+                )
+            )
+            result.provider_refetch = True
         log.info("split_refetch symbol=%s new_splits=%d full=%s", symbol, len(splits), full)
         session.execute(sa.delete(BarDaily).where(BarDaily.symbol == symbol))
         result.split_refetch = True

@@ -654,7 +654,8 @@ The trading calendar is `exchange_calendars` XNYS, including half days and holid
 - **Given** the last completed session was before a market holiday, **When** ingestion runs on the holiday, **Then** no ticker is marked stale because of the holiday.
 
 #### FR-107: Data quality pass
-After ingestion every ticker receives a data quality status: `ok`, `degraded`, `stale` (latest daily bar older than the last completed session), or `insufficient_history`. A ticker with a gap of more than 3 sessions in the scoring window is `degraded`.
+After ingestion every ticker receives a data quality status: `ok`, `degraded`, `stale` (latest daily bar older than the last completed session), `insufficient_history`, or `inconsistent` (ADR-140). A ticker with a gap of more than 3 sessions in the scoring window is `degraded`. A ticker is `inconsistent` when its last 60 stored daily bars come from more than one data provider, or when a session in the last 20 opens more than 50 percent away from the prior close with no split recorded. Ingest replaces a ticker's whole stored history when the provider changes, so a provider switch does not leave a mixed series. If a benchmark (SPY or QQQ) is `inconsistent`, the run fails with `benchmark_unavailable`.
+- **Given** a ticker whose stored closes jump from 21 to 31 overnight with no split, **When** the quality pass runs, **Then** it is `inconsistent` and excluded with reason `inconsistent`.
 - **Given** a ticker whose latest daily bar is two sessions old, **When** the quality pass runs, **Then** the ticker is `stale`.
 - **Given** a ticker with a 4-session gap, **When** the quality pass runs, **Then** it is `degraded`.
 
@@ -663,7 +664,7 @@ Minimum history to score a ticker is `min_history_bars` (default 250) daily bars
 - **Given** a ticker with 249 daily bars, **When** a run scores, **Then** the ticker is excluded with reason `insufficient_history`. **Given** 250 bars, **Then** it is scored.
 
 #### FR-109: Never score on bad data
-Tickers that are `stale`, `insufficient_history`, `unresolved`, or pending review are excluded from scoring and selection, and each is listed in the run summary with its reason.
+Tickers that are `stale`, `insufficient_history`, `inconsistent`, `unresolved`, or pending review are excluded from scoring and selection, and each is listed in the run summary with its reason.
 - **Given** a run where ticker ABC is stale, **When** the run publishes, **Then** ABC has no factor scores for the run, appears in `excluded` with reason `stale` in `GET /api/v1/recommendations/latest`, and is flagged on the Watchlist screen.
 
 #### FR-110: Pluggable providers
