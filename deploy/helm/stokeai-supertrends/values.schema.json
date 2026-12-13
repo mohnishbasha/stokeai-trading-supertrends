@@ -514,6 +514,9 @@
         "review": {
           "type": "boolean"
         },
+        "disableThinking": {
+          "type": "boolean"
+        },
         "apiKeySecret": {
           "type": "object",
           "additionalProperties": false,

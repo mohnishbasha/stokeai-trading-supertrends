@@ -1314,6 +1314,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-NAR-209 | `unit_narrative_template_quotes_confidence_as_the_api_integer` | Template quotes confidence as the API's rounded integer, so the demo numeric check over API values matches | FR-327, FR-5xx, S6 demo | Automated |
 | TS-NAR-650 | `it_demo_llm_mock_gives_llm_narratives_and_one_forced_template_fallback` | Demo latest run against the LLM mock: 4 accepted LLM narratives named `supertrends-llm-mock`, DAB gets HTTP 500 twice and falls back to the template with no model; `tests/integration/test_demo_latest_run.py` | A§10, GD-020, GD-026, S9 | Automated |
 | TS-NAR-651 | `unit_llm_mock_answer_every_evidence_passes_validation_accepted`, `unit_llm_mock_answer_prompt_without_evidence_returns_none`, `unit_llm_mock_server_completion_and_forced_failure_http_500`, `unit_llm_mock_server_readyz_ok_unknown_path_404` | `supertrends llm-mock`: answers built from the rendered evidence pass the whole validation chain; a forced ticker gets 500; readyz and models answer; `tests/unit/narrative/test_mock_server.py` | A§10, GD-020, S9 | Automated |
+| TS-NAR-652 | `unit_narrative_provider_disable_thinking_sends_chat_template_kwargs`, `unit_narrative_provider_disable_thinking_comes_from_settings` | With `SUPERTRENDS_LLM_DISABLE_THINKING` on, the narrative request carries `chat_template_kwargs: {"enable_thinking": false}`; off by default and then omitted; `tests/unit/narrative/test_prompt_provider.py` | ADR-137, S10-T10 | Automated |
 
 ### 10.9 Track record (TS-TRK)
 
@@ -1746,6 +1747,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-988 | `litellm_key.key_is_created_checked_and_stored_over_stdin` | A key limited to `LLM_MODEL` is created with the admin key, checked with a one-token chat call, and stored in `supertrends-litellm` over stdin; no key in argv or output | ADR-137 | Automated: tests/unit/test_litellm_key.py |
 | TS-DEP-989 | `litellm_key.existing_secret_is_kept_unless_rotate` | An existing Secret is kept; ROTATE=1 stores a new key and deletes the old one in LiteLLM | ADR-137 | Automated: tests/unit/test_litellm_key.py |
 | TS-DEP-990 | `litellm_key.a_failed_chat_check_deletes_the_key_and_stores_nothing`, `refuses_unsafe_inputs` | A refused key is deleted and nothing is stored; bad inputs and production without confirmation stop before any call | ADR-137 | Automated: tests/unit/test_litellm_key.py |
+| TS-DEP-991 | `litellm.chart_disable_thinking_off_by_default_on_in_the_litellm_layer` | `SUPERTRENDS_LLM_DISABLE_THINKING` renders `"false"` by default and `"true"` with `deploy/spark/values-litellm.yaml` | ADR-137, S10-T10 | Automated: tests/unit/test_litellm.py |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
 | TS-DEP-040 | `unit_scripts_stoke_inventory_is_read_only_only_get_commands_issued` | Read-only | S0-T10 | Automated |
@@ -2041,6 +2043,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | TS-REV-003 | `unit_review_parse_object_accepts_one_object_only` | Fenced or wrapped objects parse; arrays, prose and broken JSON do not | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_core.py |
 | TS-REV-004 | `unit_review_prompts_ask_for_json_and_forbid_advice` | Each prompt asks for one JSON object and says it cannot change anything | FR-1532, ADR-138 | Automated: tests/unit/review/test_review_core.py |
 | TS-REV-005 | `unit_review_client_off_unless_enabled_and_gateway` | Off by default; needs the OpenAI-compatible provider | FR-1529, ADR-138 | Automated: tests/unit/review/test_review_core.py |
+| TS-REV-006 | `unit_review_client_disable_thinking_from_settings` | The thinking switch adds `chat_template_kwargs` to review requests; off by default | ADR-137, ADR-138, S10-T10 | Automated: tests/unit/review/test_review_core.py |
 | TS-REV-010 | `unit_review_pick_accepts_grounded_answer` | A grounded pick review is accepted on the first attempt | FR-1529, ADR-138 | Automated: tests/unit/review/test_reviews.py |
 | TS-REV-011 | `unit_review_pick_rejects_ungrounded_or_advice` | Invented numbers, banned phrases, advice and markup are rejected twice | FR-1529, ADR-138 | Automated: tests/unit/review/test_reviews.py |
 | TS-REV-012 | `unit_review_pick_retries_then_accepts` | A rejected first answer is retried at temperature 0.0 | FR-1529, ADR-138 | Automated: tests/unit/review/test_reviews.py |
@@ -2081,7 +2084,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Regime and weights | TS-REG | 43 |
 | Composite and confidence | TS-CMP | 48 |
 | Selection | TS-SEL | 70 |
-| Justification and narrative | TS-NAR | 72 |
+| Justification and narrative | TS-NAR | 73 |
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
 | API | TS-API | 85 |
@@ -2089,11 +2092,11 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
-| Deployment and packaging | TS-DEP | 184 |
+| Deployment and packaging | TS-DEP | 185 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
 | Paper trading | TS-TRD | 66 |
-| Model reviews | TS-REV | 34 |
+| Model reviews | TS-REV | 35 |
 | Documentation | TS-DOC | 3 |
 
 As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
