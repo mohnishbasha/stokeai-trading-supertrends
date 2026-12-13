@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Auto-merge sweep (ADR-139); the rules are in scripts/automerge.sh, the per-pull-request half
+# is automerge.yml. Runs after a push to develop or staging, every 20 minutes and by hand. It
+# turns auto-merge on (merge commit, never squash) for open pull requests that qualify: the
+# owner's `chore:` pull requests and Dependabot's patch and minor bumps into develop or staging,
+# including ones opened before this workflow. GitHub merges once the required checks pass;
+# nothing here bypasses branch protection. It also brings one eligible pull request that fell
+# behind its base up to date at a time. Never runs on pull request events, so it may use the
+# secret.
+#
+# Token: a merge or push made with the built-in GITHUB_TOKEN does not start other workflows, so
+# a promotion merged that way would never run release-images and an updated branch would never
+# run its checks. Staging pull requests and branch updates need the AUTOMERGE_TOKEN secret (a
+# fine-grained token for this repository with Contents and Pull requests read and write;
+# OWNER_CHECKLIST item 64). With it, auto-merge that automerge.yml turned on with GITHUB_TOKEN is
+# turned on again with the secret. Without it, develop pull requests still auto-merge.
+name: automerge-sweep
+
+on:
+  push:
+    branches: [develop, staging]
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automerge-sweep
+  cancel-in-progress: true
+
+jobs:
+  sweep:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sweep open pull requests
+        env:
+          GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
+          HAS_AUTOMERGE_TOKEN: ${{ secrets.AUTOMERGE_TOKEN != '' }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.repository }}
+        run: scripts/automerge.sh sweep
