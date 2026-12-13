@@ -124,6 +124,7 @@ def active_trades(engine: EngineDep, cfg: ScoringConfigDep) -> m.ActiveTradesRes
                 sessions_held=a.sessions_held,
                 stop_distance_pct=a.stop_distance_pct,
                 line_distance_pct=a.line_distance_pct,
+                current_stop=a.current_stop,
             )
             for a in book.items
         ],
@@ -164,6 +165,7 @@ def trade_journal(
                 sessions_held=e.sessions_held,
                 fill_in_regular_hours=e.fill_in_regular_hours,
                 exit_in_regular_hours=e.exit_in_regular_hours,
+                current_stop=e.current_stop,
                 events=[
                     m.JournalEventOut(kind=ev.kind, at=ev.at, detail=ev.detail) for ev in e.events
                 ],

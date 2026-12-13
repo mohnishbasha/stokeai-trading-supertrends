@@ -95,7 +95,8 @@ function Row({ a }: { a: ActiveTrade }) {
         {a.line_distance_pct !== null ? <span className="trades__sub"> ({formatPercent(a.line_distance_pct)} away)</span> : null}
       </td>
       <td className="mono">
-        {formatPrice(t.stop_price)}
+        {formatPrice(a.current_stop ?? t.stop_price)}
+        {a.current_stop !== null && t.stop_price !== null && a.current_stop !== t.stop_price ? <span className="trades__sub"> (raised from {formatPrice(t.stop_price)})</span> : null}
         {a.stop_distance_pct !== null ? <span className="trades__sub"> ({formatPercent(a.stop_distance_pct)} away)</span> : null}
       </td>
       <td className="mono">{a.sessions_held === null ? "Not filled" : formatInteger(a.sessions_held)}</td>

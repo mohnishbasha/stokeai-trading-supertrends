@@ -50,6 +50,14 @@ describe("Active trades screen (TS-UI-940, FR-1523, FR-1524)", () => {
     expect(await screen.findByText("No open paper trades")).toBeInTheDocument();
   });
 
+  it("shows a raised stop next to the planned one (TS-UI-943, FR-1526)", async () => {
+    open("/trades/active", {
+      "GET /api/v1/trades/active": buildActiveTrades([buildActiveTrade({ current_stop: 99.5, stop_distance_pct: 4.33 })]),
+    });
+    const table = await screen.findByRole("table", { name: "Active paper trades" });
+    expect(within(table).getByText(/\(raised from \$?94\.00\)/)).toBeInTheDocument();
+  });
+
   it("error: shows a retry", async () => {
     open("/trades/active", { "GET /api/v1/trades/active": () => problemResponse({ detail: "boom" }) });
     expect(await screen.findByText("Could not load active paper trades")).toBeInTheDocument();
@@ -75,6 +83,18 @@ describe("Trade journal screen (TS-UI-941, FR-1522)", () => {
   it("flags an entry that executed outside regular hours", async () => {
     open("/trades/journal", { "GET /api/v1/trades/journal": buildJournal([buildJournalEntry({ fill_in_regular_hours: false })]) });
     expect(await screen.findByText("Executed outside regular hours")).toBeInTheDocument();
+  });
+
+  it("shows a raised stop and its timeline step, keeping risk on the planned stop (TS-UI-943)", async () => {
+    const raised = buildJournalEntry({
+      current_stop: 99.5,
+      events: [{ kind: "stop_submitted", at: "2026-11-18T22:40:00Z", detail: { stop_price: 99.5, previous_stop: 94, reason: "trail" } }],
+    });
+    open("/trades/journal", { "GET /api/v1/trades/journal": buildJournal([raised]) });
+    const entry = await screen.findByRole("article", { name: /ABC buy/ });
+    expect(entry).toHaveTextContent("to 99.50 (risk and R stay on the planned stop)");
+    expect(entry).toHaveTextContent("6.50 per share");
+    expect(within(entry).getByRole("list", { name: "Timeline for ABC" })).toHaveTextContent("Stop raised");
   });
 
   it("filter: the outcome in the URL is sent and an empty result says so", async () => {

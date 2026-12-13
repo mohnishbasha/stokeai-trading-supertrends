@@ -678,12 +678,12 @@ Total components in this inventory: 48 (12 base, 36 additional).
 
 **C-63 ActiveTradesView (ADR-136, FR-1523, FR-1524)**
 - Purpose: every open paper trade and the exit the next daily run will send. `ui/src/routes/ActiveTrades.tsx`, route `/trades/active`.
-- Layout: page title "Active paper trades", the C-65 sub-nav, the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry, stop and its distance, last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
+- Layout: page title "Active paper trades", the C-65 sub-nav, the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry, the resting stop and its distance (with "raised from" the planned stop when FR-1526 moved it), last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
 - Behavior: read only, no order control. States: L Skeleton rows; E "No open paper trades"; R ErrorState with Retry.
 
 **C-64 TradeJournal (ADR-136, FR-1522, FR-1525)**
 - Purpose: one entry per executed paper trade, kept automatically. `ui/src/routes/TradeJournal.tsx`, route `/trades/journal`.
-- Layout: page title "Trade journal", the C-65 sub-nav, the paper notice, an outcome select (All, Open, Closed), then one article per trade: heading with ticker and side, fact groups Pick, Plan, Risk, Fill, and Outcome (or Open), and a timeline of events; then the full disclaimer. A fill or exit outside regular hours shows the warn Badge "Executed outside regular hours". R multiple and P&L carry a sign and a word, never color alone.
+- Layout: page title "Trade journal", the C-65 sub-nav, the paper notice, an outcome select (All, Open, Closed), then one article per trade: heading with ticker and side, fact groups Pick, Plan, Stop raised (only when FR-1526 moved the stop; risk and R stay on the planned stop), Risk, Fill, and Outcome (or Open), and a timeline of events (a moved stop reads "Stop raised"); then the full disclaimer. A fill or exit outside regular hours shows the warn Badge "Executed outside regular hours". R multiple and P&L carry a sign and a word, never color alone.
 - States: L Skeleton; E "No executed paper trades yet"; R ErrorState with Retry.
 
 **C-65 TradesNav (ADR-136)**

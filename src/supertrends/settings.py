@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     trading_max_daily_new_positions: int = Field(default=3, ge=0, le=50)
     trading_max_drawdown_pct: float = Field(default=15.0, gt=0, le=100)
     trading_allow_short: bool = False
+    trading_trail_stop: bool = False
 
     @field_validator("allowed_hosts", mode="before")
     @classmethod

@@ -94,6 +94,7 @@ def test_ts_trd_060_paper_rules_match_settings_defaults(text: str, field: str) -
 def test_ts_trd_060_defaults_off_paper_host_and_approved_choices() -> None:
     assert _default("trading_enabled") is False
     assert _default("trading_allow_short") is False
+    assert _default("trading_trail_stop") is False
     assert _default("trading_sizing") == "risk"
     assert _has("**off by default**")
     assert _has("paper-api.alpaca.markets")

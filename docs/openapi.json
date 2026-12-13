@@ -29,6 +29,18 @@
       "ActiveTradeOut": {
         "description": "One open paper trade and the exit check the next daily run applies to it (FR-1524).\n\n`exit_signal` is the exit the next run sends (or, with `exit_sent`, already sent); null means\nthe trade is held. A resting stop can still fill on its own at any time.",
         "properties": {
+          "current_stop": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The resting stop: the planned stop, or the latest raised stop (FR-1526).",
+            "title": "Current Stop"
+          },
           "exit_sent": {
             "title": "Exit Sent",
             "type": "boolean"
@@ -123,7 +135,8 @@
           "supertrend_line",
           "sessions_held",
           "stop_distance_pct",
-          "line_distance_pct"
+          "line_distance_pct",
+          "current_stop"
         ],
         "title": "ActiveTradeOut",
         "type": "object"
@@ -1617,6 +1630,18 @@
       "JournalEntryOut": {
         "description": "One filled paper trade: the pick, the plan, the fill, the outcome and the timeline.",
         "properties": {
+          "current_stop": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The resting or last stop; risk and R multiple use the planned stop.",
+            "title": "Current Stop"
+          },
           "events": {
             "items": {
               "$ref": "#/components/schemas/JournalEventOut"
@@ -1778,6 +1803,7 @@
           "sessions_held",
           "fill_in_regular_hours",
           "exit_in_regular_hours",
+          "current_stop",
           "events"
         ],
         "title": "JournalEntryOut",
@@ -4539,6 +4565,11 @@
             ],
             "title": "Sizing",
             "type": "string"
+          },
+          "trail_stop": {
+            "description": "Optional stop raise: each run moves a held trade's stop toward profit.",
+            "title": "Trail Stop",
+            "type": "boolean"
           }
         },
         "required": [
@@ -4552,7 +4583,8 @@
           "max_open_positions",
           "max_daily_new_positions",
           "max_drawdown_pct",
-          "allow_short"
+          "allow_short",
+          "trail_stop"
         ],
         "title": "TradingRulesOut",
         "type": "object"

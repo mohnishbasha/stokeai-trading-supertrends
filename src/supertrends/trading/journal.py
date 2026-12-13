@@ -8,6 +8,8 @@ nothing here calls Alpaca or reads narrative text.
 - Active trades: every open paper trade with the exit check the next daily run applies. The check
   is `rules.exit_reason`, the same function the run calls, so a trade flagged here is a trade the
   run exits (FR-1524).
+- Both show the resting stop (`current_stop`): the planned stop, or the latest raised stop when
+  the optional stop raise moved it (FR-1526). Risk and R multiple keep using the planned stop.
 - Journal: one entry per executed (filled) trade, open or closed: the pick it followed, the plan,
   the fill, the outcome, and the event timeline with allowlisted details.
 """
@@ -24,7 +26,7 @@ from sqlalchemy.orm import Session
 from supertrends.data.calendar import in_regular_hours, sessions_between
 from supertrends.data.models import BarDaily, PaperOrder, PaperOrderEvent, Recommendation, Run
 from supertrends.trading import rules as tr
-from supertrends.trading.service import OPEN_STATUSES, trend_as_of
+from supertrends.trading.service import OPEN_STATUSES, current_stops, trend_as_of
 
 Outcome = Literal["open", "closed"]
 
@@ -33,6 +35,7 @@ EVENT_DETAIL_KEYS = frozenset(
         "shares",
         "limit_price",
         "stop_price",
+        "previous_stop",
         "sizing",
         "alpaca_status",
         "filled_qty",
@@ -55,6 +58,7 @@ class ActiveTrade:
     sessions_held: int | None
     stop_distance_pct: float | None
     line_distance_pct: float | None
+    current_stop: float | None = None
 
 
 @dataclass(frozen=True)
@@ -91,6 +95,7 @@ class JournalEntry:
     sessions_held: int | None
     fill_in_regular_hours: bool | None = None
     exit_in_regular_hours: bool | None = None
+    current_stop: float | None = None
     events: list[JournalEvent] = field(default_factory=list)
 
 
@@ -141,6 +146,7 @@ def active_trades(engine: Engine, *, st_atr_length: int, st_factor: float) -> Ac
             .where(PaperOrder.status.in_(OPEN_STATUSES))
             .order_by(PaperOrder.trade_date.desc(), PaperOrder.symbol, PaperOrder.id)
         ).all()
+        moved = current_stops(s, [o.id for o in orders])
         items: list[ActiveTrade] = []
         for o in orders:
             side: tr.Side = "sell" if o.side == "sell" else "buy"
@@ -163,6 +169,7 @@ def active_trades(engine: Engine, *, st_atr_length: int, st_factor: float) -> Ac
                 signal = None
             close = None if trend is None else trend.close
             line = None if trend is None else trend.line
+            stop = moved.get(o.id, o.stop_price)
             items.append(
                 ActiveTrade(
                     order=o,
@@ -171,8 +178,9 @@ def active_trades(engine: Engine, *, st_atr_length: int, st_factor: float) -> Ac
                     last_close=close,
                     supertrend_line=line,
                     sessions_held=_held_sessions(o.filled_at, as_of),
-                    stop_distance_pct=_pct_from(close, o.stop_price),
+                    stop_distance_pct=_pct_from(close, stop),
                     line_distance_pct=_pct_from(close, line),
+                    current_stop=stop,
                 )
             )
         s.expunge_all()
@@ -188,6 +196,7 @@ def _entry(
     pick: Recommendation | None,
     events: list[JournalEvent],
     as_of: dt.date | None,
+    current_stop: float | None = None,
 ) -> JournalEntry:
     side: tr.Side = "sell" if o.side == "sell" else "buy"
     fill = o.filled_avg_price
@@ -224,6 +233,7 @@ def _entry(
         ),
         fill_in_regular_hours=_regular(o.filled_at),
         exit_in_regular_hours=_regular(o.exit_at),
+        current_stop=current_stop if current_stop is not None else o.stop_price,
         events=events,
     )
 
@@ -269,6 +279,10 @@ def journal(
             if ev.paper_order_id is not None:
                 events[ev.paper_order_id].append(JournalEvent(ev.kind, ev.at, _clean(ev.detail)))
         as_of = latest_bar_date(s)
-        out = [_entry(o, picks.get(o.recommendation_id or ""), events[o.id], as_of) for o in orders]
+        moved = current_stops(s, ids)
+        out = [
+            _entry(o, picks.get(o.recommendation_id or ""), events[o.id], as_of, moved.get(o.id))
+            for o in orders
+        ]
         s.expunge_all()
         return out, int(total)
