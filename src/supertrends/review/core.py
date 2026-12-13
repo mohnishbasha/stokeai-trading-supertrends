@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 import httpx
 
+from supertrends.narrative.prompt import NO_THINKING
 from supertrends.narrative.template import count_sentences
 from supertrends.narrative.validate import guard_problems
 from supertrends.settings import Settings
@@ -74,17 +75,19 @@ def _int(value: Any) -> int | None:
 class ReviewClient:
     """Chat completions against the OpenAI-compatible gateway used for narratives."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 (keyword-only gateway options)
         self,
         *,
         base_url: str,
         model: str,
         api_key: str = "",
         timeout_s: float = 8.0,
+        disable_thinking: bool = False,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self.model = model
+        self._disable_thinking = disable_thinking
         self._api_key = api_key
         self._timeout_s = timeout_s
         self._transport = transport
@@ -93,7 +96,7 @@ class ReviewClient:
         return f"ReviewClient(url={self._url!r}, model={self.model!r})"
 
     def complete(self, system: str, user: str, *, temperature: float) -> Completion:
-        body = {
+        body: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system},
@@ -102,6 +105,8 @@ class ReviewClient:
             "max_tokens": COMPLETION_TOKEN_CAP,
             "temperature": temperature,
         }
+        if self._disable_thinking:
+            body["chat_template_kwargs"] = dict(NO_THINKING)
         headers = {"Content-Type": "application/json"}
         if self._api_key:
             headers["Authorization"] = f"Bearer {self._api_key}"
@@ -180,5 +185,6 @@ def review_client(
         model=settings.llm_model,
         api_key=settings.llm_api_key.get_secret_value(),
         timeout_s=settings.llm_timeout_seconds,
+        disable_thinking=settings.llm_disable_thinking,
         transport=transport,
     )
