@@ -9,6 +9,10 @@ https://docs.alpaca.markets/reference/getallopenpositions,
 https://docs.alpaca.markets/us/reference/getaccount-1.md and
 https://docs.alpaca.markets/docs/paper-trading.
 
+Order replacement (`PATCH /v2/orders/{order_id}`) checked on 2026-12-12 against
+https://docs.alpaca.markets/docs/orders-at-alpaca: replacing an OTO order is not supported,
+so a raised stop cancels the OTO stop leg, waits for the cancel, and sends a standalone GTC stop.
+
 There is no setting for the base URL on purpose: a live account cannot be reached by editing
 config. Redirects are not followed, and an httpx request hook refuses any other host.
 """
@@ -36,6 +40,9 @@ RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 HTTP_OK_MIN = 200
 HTTP_OK_MAX = 299
 HTTP_NOT_FOUND = 404
+CANCEL_POLLS = 5
+CANCEL_POLL_SECONDS = 0.5
+FINAL_STATUSES = frozenset({"filled", "canceled", "expired", "rejected", "suspended", "stopped"})
 
 
 def assert_paper_host(url: httpx.URL | str) -> None:
@@ -95,10 +102,11 @@ class OrderRequest(_Model):
     symbol: str
     side: Literal["buy", "sell"]
     qty: int = Field(ge=1)
-    type: Literal["market", "limit"]
+    type: Literal["market", "limit", "stop"]
     time_in_force: Literal["day", "gtc"]
     client_order_id: str = Field(max_length=128)
     limit_price: float | None = None
+    stop_price: float | None = None
     stop_loss_price: float | None = None
     extended_hours: Literal[False] = Field(
         default=False,
@@ -119,6 +127,8 @@ class OrderRequest(_Model):
         }
         if self.limit_price is not None:
             out["limit_price"] = f"{self.limit_price:.2f}"
+        if self.stop_price is not None:
+            out["stop_price"] = f"{self.stop_price:.2f}"
         out["extended_hours"] = self.extended_hours
         if self.stop_loss_price is not None:
             out["order_class"] = "oto"
@@ -239,6 +249,21 @@ class AlpacaPaperClient(AdapterRuntime):
         if r.status_code in {422, HTTP_NOT_FOUND}:
             return
         self._ok(r, "orders.cancel")
+
+    def cancel_and_wait(self, order_id: str) -> AlpacaOrder:
+        """Cancel one order and poll until Alpaca reports a final status, or give up.
+
+        Returns the last state seen: `canceled` (or another terminal status) when the cancel took,
+        `filled` when the order filled first. Anything else means the cancel is not confirmed.
+        """
+        self.cancel_order(order_id)
+        order = self.get_order(order_id)
+        for _ in range(CANCEL_POLLS):
+            if order.status in FINAL_STATUSES:
+                break
+            self._sleep(CANCEL_POLL_SECONDS)
+            order = self.get_order(order_id)
+        return order
 
     def positions(self) -> list[AlpacaPosition]:
         r = self._call("GET", "/v2/positions", endpoint="positions")

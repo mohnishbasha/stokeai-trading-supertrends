@@ -515,6 +515,7 @@ export function buildTradingStatus(overrides: Partial<TradingStatusResponse> = {
       max_daily_new_positions: 3,
       max_drawdown_pct: 15,
       allow_short: false,
+      trail_stop: false,
     },
     breaker: { tripped: false, peak_equity: null, equity: null, drawdown_pct: null, limit_pct: 15 },
     last_sync_at: null,
@@ -544,6 +545,7 @@ export function buildActiveTrade(overrides: Partial<ActiveTrade> = {}): ActiveTr
     sessions_held: 3,
     stop_distance_pct: 9.62,
     line_distance_pct: 5.77,
+    current_stop: 94,
     ...overrides,
   };
 }
@@ -567,6 +569,7 @@ export function buildJournalEntry(overrides: Partial<JournalEntry> = {}): Journa
     sessions_held: 4,
     fill_in_regular_hours: true,
     exit_in_regular_hours: true,
+    current_stop: 94,
     events: [
       { kind: "intent", at: "2026-11-13T22:39:00Z", detail: { shares: 20, limit_price: 103 } },
       { kind: "submitted", at: "2026-11-13T22:40:00Z", detail: { alpaca_status: "accepted" } },

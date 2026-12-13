@@ -445,6 +445,9 @@
         "allowShort": {
           "type": "boolean"
         },
+        "trailStop": {
+          "type": "boolean"
+        },
         "externalSecret": {
           "type": "object",
           "additionalProperties": false,

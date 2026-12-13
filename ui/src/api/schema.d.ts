@@ -629,6 +629,11 @@ export interface components {
          *     the trade is held. A resting stop can still fill on its own at any time.
          */
         ActiveTradeOut: {
+            /**
+             * Current Stop
+             * @description The resting stop: the planned stop, or the latest raised stop (FR-1526).
+             */
+            current_stop: number | null;
             /** Exit Sent */
             exit_sent: boolean;
             /** Exit Signal */
@@ -1247,6 +1252,11 @@ export interface components {
          * @description One filled paper trade: the pick, the plan, the fill, the outcome and the timeline.
          */
         JournalEntryOut: {
+            /**
+             * Current Stop
+             * @description The resting or last stop; risk and R multiple use the planned stop.
+             */
+            current_stop: number | null;
             /** Events */
             events: components["schemas"]["JournalEventOut"][];
             /** Exit In Regular Hours */
@@ -2269,6 +2279,11 @@ export interface components {
              * @enum {string}
              */
             sizing: "risk" | "notional";
+            /**
+             * Trail Stop
+             * @description Optional stop raise: each run moves a held trade's stop toward profit.
+             */
+            trail_stop: boolean;
         };
         /**
          * TradingStatusResponse

@@ -46,6 +46,7 @@ class TradingRules:
     max_daily_new_positions: int = 3
     max_drawdown_pct: float = 15.0
     allow_short: bool = False
+    trail_stop: bool = False
 
     @classmethod
     def from_settings(cls, settings: Settings) -> TradingRules:
@@ -61,6 +62,7 @@ class TradingRules:
             max_daily_new_positions=settings.trading_max_daily_new_positions,
             max_drawdown_pct=settings.trading_max_drawdown_pct,
             allow_short=settings.trading_allow_short,
+            trail_stop=settings.trading_trail_stop,
         )
 
 
@@ -71,6 +73,25 @@ def _sign(side: Side) -> float:
 def stop_price(side: Side, invalidation: float, atr: float, rules: TradingRules) -> float:
     """Catastrophic stop: beyond the invalidation level by `catastrophic_stop_atr` x ATR14."""
     return round(invalidation - _sign(side) * rules.catastrophic_stop_atr * atr, 2)
+
+
+def raised_stop(
+    side: Side, *, current: float, trend: DailyTrend, rules: TradingRules
+) -> float | None:
+    """The stop a held trade moves to when `trail_stop` is on, or None to leave it (FR-1526).
+
+    The candidate is the current daily Supertrend line beyond by `catastrophic_stop_atr` x ATR14,
+    the same formula as the entry stop. It is used only when the trend still points the trade's
+    way, the candidate is tighter than the current stop by at least a tick (a stop never
+    loosens), and it is still on the far side of the last close (no stop that fills at once).
+    """
+    if (trend.direction > 0) != (side == "buy"):
+        return None
+    candidate = stop_price(side, trend.line, trend.atr14, rules)
+    sign = _sign(side)
+    if sign * (candidate - current) < MIN_TICK or sign * (trend.close - candidate) <= 0:
+        return None
+    return candidate
 
 
 def limit_price(side: Side, signal_close: float, atr: float, rules: TradingRules) -> float:

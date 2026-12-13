@@ -90,6 +90,11 @@ function Entry({ e }: { e: JournalEntry }) {
         <Fact term="Plan">
           {formatInteger(t.shares)} shares, limit {formatPrice(t.limit_price)}, stop {formatPrice(t.stop_price)}, exit by {formatDate(t.exit_due_date)}
         </Fact>
+        {e.current_stop !== null && t.stop_price !== null && e.current_stop !== t.stop_price ? (
+          <Fact term="Stop raised">
+            to {formatPrice(e.current_stop)} (risk and R stay on the planned stop)
+          </Fact>
+        ) : null}
         <Fact term="Risk">
           {formatPrice(e.risk_per_share)} per share, {formatPrice(e.initial_risk_usd)} USD in all
         </Fact>

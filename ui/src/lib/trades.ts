@@ -41,6 +41,7 @@ export const JOURNAL_EVENT_LABEL: Record<string, string> = {
   submitted: "Order sent",
   status: "Broker status",
   fill: "Filled",
+  stop_submitted: "Stop raised",
   exit_submitted: "Exit sent",
   closed: "Closed",
   skipped: "Skipped",

@@ -130,6 +130,9 @@ class TradingRulesOut(_Out):
     max_daily_new_positions: int
     max_drawdown_pct: float
     allow_short: bool
+    trail_stop: bool = Field(
+        description="Optional stop raise: each run moves a held trade's stop toward profit."
+    )
 
 
 class BreakerOut(_Out):
@@ -179,6 +182,9 @@ class ActiveTradeOut(_Out):
     line_distance_pct: float | None = Field(
         description="Last close to the Supertrend line, percent."
     )
+    current_stop: float | None = Field(
+        description="The resting stop: the planned stop, or the latest raised stop (FR-1526)."
+    )
 
 
 class ActiveTradesResponse(_Out):
@@ -214,6 +220,9 @@ class JournalEntryOut(_Out):
         description="The fill time is inside the regular session (orders never use extended hours)."
     )
     exit_in_regular_hours: bool | None
+    current_stop: float | None = Field(
+        description="The resting or last stop; risk and R multiple use the planned stop."
+    )
     events: list[JournalEventOut]
 
 
