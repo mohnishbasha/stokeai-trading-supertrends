@@ -26,6 +26,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
+from supertrends.data.identity import SymbolIdentity, exchange_label
 from supertrends.data.providers.adapter_base import AdapterRuntime
 from supertrends.data.providers.recording import CallRecorder
 from supertrends.errors import LiveEndpointRefused, TradingRequestError
@@ -93,6 +94,16 @@ class AlpacaAccount(_Model):
 
     equity: float
     last_equity: float | None = None
+    status: str = ""
+
+
+class AlpacaAsset(_Model):
+    """The display fields of `GET /v2/assets/{symbol}` (docs checked 2026-12-12)."""
+
+    symbol: str
+    name: str = ""
+    exchange: str = ""
+    asset_class: str = Field(default="", alias="class")
     status: str = ""
 
 
@@ -265,7 +276,28 @@ class AlpacaPaperClient(AdapterRuntime):
             order = self.get_order(order_id)
         return order
 
+    def get_asset(self, symbol: str) -> AlpacaAsset | None:
+        """One asset by symbol, or None when Alpaca does not know it (404). Read only."""
+        r = self._call("GET", f"/v2/assets/{symbol}", endpoint="assets.get")
+        if r.status_code == HTTP_NOT_FOUND:
+            return None
+        self._ok(r, "assets.get")
+        return AlpacaAsset.model_validate(r.json())
+
     def positions(self) -> list[AlpacaPosition]:
         r = self._call("GET", "/v2/positions", endpoint="positions")
         self._ok(r, "positions")
         return [AlpacaPosition.model_validate(p) for p in r.json()]
+
+
+class AlpacaIdentity:
+    """`IdentitySource` over the paper host's asset catalog: company name and exchange (FR-1527)."""
+
+    def __init__(self, client: AlpacaPaperClient) -> None:
+        self._client = client
+
+    def identity(self, symbol: str) -> SymbolIdentity | None:
+        asset = self._client.get_asset(symbol)
+        if asset is None:
+            return None
+        return SymbolIdentity(name=asset.name or None, exchange=exchange_label(asset.exchange))

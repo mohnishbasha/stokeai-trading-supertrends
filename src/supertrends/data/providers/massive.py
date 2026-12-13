@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 import httpx
 import structlog
 
+from supertrends.data.identity import exchange_label
 from supertrends.data.providers.adapter_base import AdapterRuntime, cache_key
 from supertrends.data.providers.base import (
     Bar,
@@ -442,7 +443,9 @@ class MassiveProvider:
                 asset = "stock"
             name = row.get("name")
             label = name if isinstance(name, str) else None
-            return SymbolInfo(symbol, label, asset, bool(row.get("active", True)))
+            venue = row.get("primary_exchange")
+            exchange = exchange_label(venue) if isinstance(venue, str) else None
+            return SymbolInfo(symbol, label, asset, bool(row.get("active", True)), exchange)
         return None
 
     def trades(self, symbol: str, session: date) -> Sequence[object]:

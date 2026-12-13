@@ -86,10 +86,23 @@ function ResearchLinks({ symbol }: { symbol: string }) {
   );
 }
 
+/** Company name and listing exchange (FR-1527). Display only. */
+function Identity({ name, exchange }: { name: string | null; exchange: string | null | undefined }) {
+  if (name === null && (exchange === null || exchange === undefined)) return null;
+  return (
+    <p className="ticker-summary__name">
+      {name}
+      {exchange === null || exchange === undefined ? null : (
+        <span className="ticker-summary__exchange">{name === null ? `Listed on ${exchange}` : ` · Listed on ${exchange}`}</span>
+      )}
+    </p>
+  );
+}
+
 function Summary({ analysis, pick }: { analysis: AnalysisResponse; pick: Pick | undefined }) {
   return (
     <section aria-label="Summary" className="card ticker-summary">
-      {analysis.name === null ? null : <p className="ticker-summary__name">{analysis.name}</p>}
+      <Identity name={analysis.name} exchange={analysis.exchange} />
       <p className="ticker-summary__pick">{pickText(pick, analysis)}</p>
       <p className="ticker-summary__score">
         Score <span className="mono">{formatScore(analysis.display_score)}</span> <BandBadge band={analysis.band} />

@@ -99,6 +99,33 @@ describe("Settings providers and language model", () => {
     expect(region).toHaveTextContent("Latest bar 2026-11-12. The latest completed session is 2026-11-13.");
   });
 
+  it("lists the language models that wrote narratives, or says none did (TS-UI-945)", async () => {
+    mockApi({
+      "GET /api/v1/config/scoring": buildConfig(),
+      "GET /api/v1/status": buildStatus({
+        llm: {
+          provider: "openai_compatible",
+          model: "model-a",
+          status: "ok",
+          template_fallback_last_run: 0,
+          models_used: [{ model: "model-a", narratives: 12, last_trade_date: "2026-12-01" }],
+        },
+      }),
+    });
+    renderApp("/settings");
+    const region = await screen.findByRole("region", { name: "Providers and language model" });
+    expect(await within(region).findByText("Language models used")).toBeInTheDocument();
+    expect(region).toHaveTextContent("model-a: 12 narratives, latest 2026-12-01");
+    expect(region).toHaveTextContent("They never change scores, picks, or orders.");
+  });
+
+  it("says every narrative came from templates when no model was used (TS-UI-945)", async () => {
+    mockApi({ "GET /api/v1/config/scoring": buildConfig(), "GET /api/v1/status": buildStatus() });
+    renderApp("/settings");
+    const region = await screen.findByRole("region", { name: "Providers and language model" });
+    expect(await within(region).findByText(/Every narrative so far comes from templates/)).toBeInTheDocument();
+  });
+
   it("shows the unavailable copy with Retry when the status service fails", async () => {
     mockApi({ "GET /api/v1/config/scoring": buildConfig() });
     renderApp("/settings");

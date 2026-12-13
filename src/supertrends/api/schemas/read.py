@@ -284,6 +284,9 @@ class AnalysisResponse(_Out):
 
     ticker: str
     name: str | None
+    exchange: str | None = Field(
+        default=None, description="Listing exchange, e.g. NYSE Arca. Display only (FR-1527)."
+    )
     date: dt.date
     run_id: str
     market_regime: str | None
@@ -643,14 +646,28 @@ class ProvidersOut(_Out):
     fundamentals: ProviderHealth
 
 
+class ModelUse(_Out):
+    """A language model that wrote published narrative text (FR-1528)."""
+
+    model: str
+    narratives: int
+    last_trade_date: dt.date | None
+
+
 class LlmHealth(_Out):
-    """The narrative provider. `template_fallback_last_run` is the template share (0..1)."""
+    """The narrative provider. `template_fallback_last_run` is the template share (0..1).
+
+    `models_used` lists every model that has written published narrative text, newest first;
+    empty when every narrative came from templates. Models only write the explanation text:
+    they never feed scoring, ranking, selection or orders.
+    """
 
     provider: str
     model: str | None
     status: Health
     last_success_at: dt.datetime | None = None
     template_fallback_last_run: float | None = None
+    models_used: list[ModelUse] = Field(default_factory=list)
 
 
 class ScoringRef(_Out):

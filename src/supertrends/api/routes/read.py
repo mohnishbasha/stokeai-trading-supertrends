@@ -375,6 +375,7 @@ def ticker_analysis(
     base: dict[str, Any] = {
         "ticker": sym,
         "name": info.name,
+        "exchange": info.exchange,
         "date": run.trade_date,
         "run_id": run.id,
         "market_regime": run.market_regime,

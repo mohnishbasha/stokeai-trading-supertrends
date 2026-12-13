@@ -33,7 +33,7 @@ describe("AppShell (DESIGN C-13)", () => {
     expect(within(banner).getByText("Super Trends")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const names = within(nav).getAllByRole("link").map((a) => a.textContent);
-    expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Runs", "Guide", "Settings"]);
+    expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Active trades", "Journal", "Runs", "Guide", "Settings"]);
     expect(within(nav).getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
@@ -115,6 +115,17 @@ describe("Guide and Trades nav (TS-UI-932, ADR-136)", () => {
     expect(guide).toHaveAttribute("href", "/guide/risk-and-trades");
     expect(guide).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trades");
+    expect(within(nav).getByRole("link", { name: "Trades" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("links Active trades and Journal from the header; only the current view is marked (TS-UI-944)", () => {
+    okApi();
+    renderApp("/trades/journal");
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    expect(within(nav).getByRole("link", { name: "Active trades" })).toHaveAttribute("href", "/trades/active");
+    expect(within(nav).getByRole("link", { name: "Active trades" })).not.toHaveAttribute("aria-current");
+    expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute("href", "/trades/journal");
+    expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Trades" })).not.toHaveAttribute("aria-current");
   });
 
