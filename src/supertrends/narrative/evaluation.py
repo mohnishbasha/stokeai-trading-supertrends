@@ -229,6 +229,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         base_url=args.base_url,
         model=args.model,
         api_key=os.environ.get("SUPERTRENDS_LLM_API_KEY", ""),
+        disable_thinking=os.environ.get("SUPERTRENDS_LLM_DISABLE_THINKING", "").lower()
+        in {"1", "true", "yes"},
         transport=recorder,
     )
 

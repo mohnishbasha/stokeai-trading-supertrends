@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""LiteLLM integration (ADR-137, S10-T04, TS-DEP-980 to TS-DEP-984).
+"""LiteLLM integration (ADR-137, S10-T04, TS-DEP-980 to TS-DEP-984, TS-DEP-991).
 
 `scripts/register-litellm.sh` registers the Super Trends MCP server with a LiteLLM proxy and
 `deploy/spark/values-litellm.yaml` points narratives at the same proxy. The script runs against
@@ -397,3 +397,15 @@ def test_deploy_spark_mcp_mode_needs_no_model_or_key_secret(spark_env: dict[str,
 
 def test_register_defaults_to_the_master_key_field() -> None:
     assert 'LITELLM_KEY_FIELD="${LITELLM_KEY_FIELD:-master-key}"' in SCRIPT.read_text()
+
+
+@needs_helm
+def test_chart_disable_thinking_off_by_default_on_in_the_litellm_layer() -> None:
+    """TS-DEP-991: SUPERTRENDS_LLM_DISABLE_THINKING is "false" by default, "true" with LiteLLM."""
+    assert yaml.safe_load(LAYER.read_text())["llm"]["disableThinking"] is True
+    default = _env_of(render("stoke"))
+    layered = _env_of(_render_files(LAYER))
+    assert default
+    assert layered
+    assert all(e["SUPERTRENDS_LLM_DISABLE_THINKING"]["value"] == "false" for e in default)
+    assert all(e["SUPERTRENDS_LLM_DISABLE_THINKING"]["value"] == "true" for e in layered)

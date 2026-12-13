@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Review client, JSON parsing, prompts and settings gating (ADR-138, TS-REV-001 to TS-REV-005)."""
+"""Review client, JSON parsing, prompts and settings gating (ADR-138, TS-REV-001 to TS-REV-006)."""
 
 from __future__ import annotations
+
+import json
 
 import httpx
 import pytest
@@ -92,3 +94,28 @@ def test_unit_review_client_off_unless_enabled_and_gateway() -> None:
     )
     assert client is not None
     assert client.model == "qwen38-flash-next"
+
+
+def test_unit_review_client_disable_thinking_from_settings() -> None:
+    """TS-REV-006: the thinking switch adds chat_template_kwargs; off by default."""
+    seen: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}]})
+
+    base = {
+        "model_review": True,
+        "narrative_provider": "openai_compatible",
+        "llm_base_url": "http://llm.test/v1",
+        "llm_model": "qwen",
+    }
+    for off in (False, True):
+        client = review_client(
+            Settings(**base, llm_disable_thinking=off),  # type: ignore[arg-type]
+            transport=httpx.MockTransport(handler),
+        )
+        assert client is not None
+        client.complete("sys", "user", temperature=0.2)
+    assert "chat_template_kwargs" not in seen[0]
+    assert seen[1]["chat_template_kwargs"] == {"enable_thinking": False}
