@@ -115,6 +115,9 @@ llm:
   # Advisory model reviews of picks, runs and the scoring config after publish (ADR-138).
   # Needs narrativeProvider openai_compatible. Never changes scores, picks or orders.
   review: false
+  # Send chat_template_kwargs.enable_thinking=false with every narrative and review request, so a
+  # reasoning model (Qwen3 on vLLM) answers instead of spending the token cap on hidden reasoning.
+  disableThinking: false
   # A Secret holding the gateway key (for example a LiteLLM virtual key), read into
   # SUPERTRENDS_LLM_API_KEY. Empty name: the key comes from secrets.existingSecret, if it has one.
   apiKeySecret:

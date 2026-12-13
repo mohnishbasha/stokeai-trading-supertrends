@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     llm_api_key: SecretStr = SecretStr("")
     llm_timeout_seconds: float = Field(default=8.0, gt=0)
     model_review: bool = False  # advisory reviews after publish (ADR-138)
+    # Sends chat_template_kwargs.enable_thinking=false so a reasoning model (Qwen3 on vLLM)
+    # answers instead of spending the token cap on hidden reasoning (ADR-137).
+    llm_disable_thinking: bool = False
     api_token: SecretStr = SecretStr(DEV_API_TOKEN)
     api_url: str = ""
     scoring_config: str = "config/scoring.yaml"
