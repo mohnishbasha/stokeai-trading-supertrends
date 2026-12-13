@@ -334,6 +334,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/trades/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open paper trades and the exit each gets from the next run
+         * @description Every open paper trade with its exit check: the same check the daily run applies, so a
+         *     trade flagged here is exited by the next run (FR-1523, FR-1524).
+         */
+        get: operations["active_trades_api_v1_trades_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trades/journal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Journal of executed paper trades
+         * @description One entry per filled paper trade, newest fill first (FR-1522).
+         */
+        get: operations["trade_journal_api_v1_trades_journal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/trades/summary": {
         parameters: {
             query?: never;
@@ -579,6 +620,62 @@ export interface components {
              * Format: date
              */
             trade_date: string;
+        };
+        /**
+         * ActiveTradeOut
+         * @description One open paper trade and the exit check the next daily run applies to it (FR-1524).
+         *
+         *     `exit_signal` is the exit the next run sends (or, with `exit_sent`, already sent); null means
+         *     the trade is held. A resting stop can still fill on its own at any time.
+         */
+        ActiveTradeOut: {
+            /** Exit Sent */
+            exit_sent: boolean;
+            /** Exit Signal */
+            exit_signal: ("time" | "invalidated" | "stop" | "sell_signal" | "manual") | null;
+            /**
+             * Last Close
+             * @description Last daily close in the stored bars.
+             */
+            last_close: number | null;
+            /**
+             * Line Distance Pct
+             * @description Last close to the Supertrend line, percent.
+             */
+            line_distance_pct: number | null;
+            /**
+             * Sessions Held
+             * @description Sessions after the fill day; null until filled.
+             */
+            sessions_held: number | null;
+            /**
+             * Stop Distance Pct
+             * @description Last close to the resting stop, percent.
+             */
+            stop_distance_pct: number | null;
+            /**
+             * Supertrend Line
+             * @description Daily Supertrend line at that close.
+             */
+            supertrend_line: number | null;
+            trade: components["schemas"]["PaperTrade"];
+        };
+        /** ActiveTradesResponse */
+        ActiveTradesResponse: {
+            /**
+             * As Of
+             * @description Date of the last stored daily bar.
+             */
+            as_of: string | null;
+            /** Disclaimer */
+            disclaimer: string;
+            /** Items */
+            items: components["schemas"]["ActiveTradeOut"][];
+            /**
+             * Paper Notice
+             * @default Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.
+             */
+            paper_notice: string;
         };
         /**
          * AddItemRequest
@@ -1144,6 +1241,94 @@ export interface components {
             symbol: string;
             /** Type */
             type: string;
+        };
+        /**
+         * JournalEntryOut
+         * @description One filled paper trade: the pick, the plan, the fill, the outcome and the timeline.
+         */
+        JournalEntryOut: {
+            /** Events */
+            events: components["schemas"]["JournalEventOut"][];
+            /** Exit In Regular Hours */
+            exit_in_regular_hours: boolean | null;
+            /**
+             * Fill In Regular Hours
+             * @description The fill time is inside the regular session (orders never use extended hours).
+             */
+            fill_in_regular_hours: boolean | null;
+            /** Initial Risk Usd */
+            initial_risk_usd: number | null;
+            /** Pick Band */
+            pick_band: string | null;
+            /** Pick Confidence */
+            pick_confidence: number | null;
+            /** Pick Rank */
+            pick_rank: number | null;
+            /** Pick Score */
+            pick_score: number | null;
+            /**
+             * R Multiple
+             * @description Closed trades: P&L per share over the risk.
+             */
+            r_multiple: number | null;
+            /** Return Pct */
+            return_pct: number | null;
+            /**
+             * Risk Per Share
+             * @description Fill to the catastrophic stop, per share.
+             */
+            risk_per_share: number | null;
+            /** Sessions Held */
+            sessions_held: number | null;
+            /**
+             * Slippage
+             * @description Fill against the signal close; positive is worse.
+             */
+            slippage: number | null;
+            trade: components["schemas"]["PaperTrade"];
+        };
+        /**
+         * JournalEventOut
+         * @description One step in a trade's life. `detail` holds allowlisted fields only.
+         */
+        JournalEventOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Detail */
+            detail: {
+                [key: string]: string | number | boolean | null;
+            };
+            /** Kind */
+            kind: string;
+        };
+        /** JournalFiltersOut */
+        JournalFiltersOut: {
+            /** Outcome */
+            outcome: ("open" | "closed") | null;
+            /** Symbol */
+            symbol: string | null;
+        };
+        /** JournalResponse */
+        JournalResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            filters: components["schemas"]["JournalFiltersOut"];
+            /** Items */
+            items: components["schemas"]["JournalEntryOut"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /**
+             * Paper Notice
+             * @default Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.
+             */
+            paper_notice: string;
+            /** Total */
+            total: number;
         };
         /**
          * LicenseOut
@@ -2701,6 +2886,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TradeListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    active_trades_api_v1_trades_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveTradesResponse"];
+                };
+            };
+        };
+    };
+    trade_journal_api_v1_trades_journal_get: {
+        parameters: {
+            query?: {
+                symbol?: string | null;
+                outcome?: ("open" | "closed") | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JournalResponse"];
                 };
             };
             /** @description Validation Error */

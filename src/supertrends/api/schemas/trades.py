@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Response models of the paper-trades API (ADR-136, FR-1517 and FR-1518).
+"""Response models of the paper-trades API (ADR-136, FR-1517, FR-1518, FR-1522 and FR-1523).
 
 Every payload carries the disclaimer and the paper notice: these are simulated paper trades on
 an Alpaca paper account, never real money. No field accepts or returns a key.
@@ -20,6 +20,8 @@ PAPER_NOTICE = (
 
 __all__ = [
     "PAPER_NOTICE",
+    "ActiveTradesResponse",
+    "JournalResponse",
     "PaperTrade",
     "TradeListResponse",
     "TradeSummaryResponse",
@@ -153,5 +155,78 @@ class TradingStatusResponse(_Out):
     last_sync_at: dt.datetime | None
     last_error: str | None
     last_error_at: dt.datetime | None
+    paper_notice: str = PAPER_NOTICE
+    disclaimer: str
+
+
+ExitSignal = Literal["time", "invalidated", "stop", "sell_signal", "manual"]
+
+
+class ActiveTradeOut(_Out):
+    """One open paper trade and the exit check the next daily run applies to it (FR-1524).
+
+    `exit_signal` is the exit the next run sends (or, with `exit_sent`, already sent); null means
+    the trade is held. A resting stop can still fill on its own at any time.
+    """
+
+    trade: PaperTrade
+    exit_signal: ExitSignal | None
+    exit_sent: bool
+    last_close: float | None = Field(description="Last daily close in the stored bars.")
+    supertrend_line: float | None = Field(description="Daily Supertrend line at that close.")
+    sessions_held: int | None = Field(description="Sessions after the fill day; null until filled.")
+    stop_distance_pct: float | None = Field(description="Last close to the resting stop, percent.")
+    line_distance_pct: float | None = Field(
+        description="Last close to the Supertrend line, percent."
+    )
+
+
+class ActiveTradesResponse(_Out):
+    as_of: dt.date | None = Field(description="Date of the last stored daily bar.")
+    items: list[ActiveTradeOut]
+    paper_notice: str = PAPER_NOTICE
+    disclaimer: str
+
+
+class JournalEventOut(_Out):
+    """One step in a trade's life. `detail` holds allowlisted fields only."""
+
+    kind: str
+    at: dt.datetime
+    detail: dict[str, str | int | float | bool | None]
+
+
+class JournalEntryOut(_Out):
+    """One filled paper trade: the pick, the plan, the fill, the outcome and the timeline."""
+
+    trade: PaperTrade
+    pick_rank: int | None
+    pick_score: float | None
+    pick_confidence: float | None
+    pick_band: str | None
+    risk_per_share: float | None = Field(description="Fill to the catastrophic stop, per share.")
+    initial_risk_usd: float | None
+    slippage: float | None = Field(description="Fill against the signal close; positive is worse.")
+    r_multiple: float | None = Field(description="Closed trades: P&L per share over the risk.")
+    return_pct: float | None
+    sessions_held: int | None
+    fill_in_regular_hours: bool | None = Field(
+        description="The fill time is inside the regular session (orders never use extended hours)."
+    )
+    exit_in_regular_hours: bool | None
+    events: list[JournalEventOut]
+
+
+class JournalFiltersOut(_Out):
+    symbol: str | None
+    outcome: Literal["open", "closed"] | None
+
+
+class JournalResponse(_Out):
+    filters: JournalFiltersOut
+    items: list[JournalEntryOut]
+    total: int
+    limit: int
+    offset: int
     paper_notice: str = PAPER_NOTICE
     disclaimer: str

@@ -17,6 +17,9 @@ import {
   buildTrackRecord,
   buildTradeList,
   buildTradeSummary,
+  buildActiveTrade,
+  buildActiveTrades,
+  buildJournal,
   buildTradingStatus,
   buildWatchlist,
   buildWatchlistItem,
@@ -48,6 +51,8 @@ const routes: Routes = {
   "GET /api/v1/runs/run-1": { body: buildRunDetail() },
   "GET /api/v1/trades": { body: buildTradeList() },
   "GET /api/v1/trades/summary": { body: buildTradeSummary() },
+  "GET /api/v1/trades/active": { body: buildActiveTrades([buildActiveTrade(), buildActiveTrade({ exit_signal: "invalidated" })]) },
+  "GET /api/v1/trades/journal": { body: buildJournal() },
   "GET /api/v1/trading/status": {
     body: buildTradingStatus({
       gate: "on",
@@ -65,6 +70,8 @@ const PATHS: Record<string, string> = {
   "track-record": "/track-record",
   runs: "/runs",
   trades: "/trades",
+  "trades-active": "/trades/active",
+  "trades-journal": "/trades/journal",
   guide: "/guide/risk-and-trades",
   settings: "/settings",
   date: `/date/${FIXTURE_DATE}`,

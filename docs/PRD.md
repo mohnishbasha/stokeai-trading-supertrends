@@ -1488,7 +1488,7 @@ The single image runs `serve`, `run daily`, `mcp`, and other CLI commands on `li
 
 ### 8.11 Paper trading, opt-in (FR-15xx)
 
-Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1522 to FR-1549 are unused.
+Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1526 to FR-1549 are unused. FR-1522 to FR-1525 were added 2026-12-12 at the owner's request (S10-T05).
 
 #### FR-1500: Off by default
 Paper trading is off unless `SUPERTRENDS_TRADING_ENABLED=true` and both halves of a separate Alpaca paper key pair (`SUPERTRENDS_ALPACA_TRADING_KEY_ID`, `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`) are set.
@@ -1583,6 +1583,24 @@ The UI has a Trades page after Track record in the nav: a banner (off, on, or ke
 #### FR-1521: Settings and the risk guide
 Settings names the browser credential "Super Trends API token" and says it is not the Alpaca key. An Alpaca section shows market data provider status and paper trading status with server-side key instructions and no inputs. The guide `docs/RISK_AND_TRADING.md` is mirrored at `/guide/risk-and-trades`, linked from the header nav ("Guide"), the footer, Trades, and Settings; tests keep the doc, the page, and the config numbers in sync.
 - **Given** a change to a number in the doc that disagrees with config or settings, **Then** the TS-TRD-060 test fails.
+
+#### FR-1522: Trade journal
+Every paper trade that fills gets a journal entry, kept automatically from the paper order and its append-only events; nothing is typed in and no database table is added. An entry holds the pick it followed (rank, score, confidence, band), the plan (limit, stop, risk per share, initial risk in USD), the fill (price, slippage against the limit, time), and, once closed, the exit (reason, price, time), realized P&L, return percent, R multiple (P&L per share over planned risk per share), and sessions held, plus a timeline of the order events. `GET /api/v1/trades/journal?symbol=&outcome=open|closed&limit=&offset=` serves it, newest fill first, and `/trades/journal` shows it. Entries are read only and carry the paper notice and the disclaimer.
+- **Given** a long filled at 100 with a stop at 95 and closed at 110, **Then** its entry shows risk per share 5, R multiple 2.0, and return 10 percent.
+- **Given** a trade whose entry never filled, **Then** it has no journal entry.
+
+#### FR-1523: Active trades
+`GET /api/v1/trades/active` and `/trades/active` list every open paper trade (entry sent, filled, or exit sent) with the last close, the Supertrend line, distance to the stop and to the line, sessions held, and the exit the next daily run will send, if any: time, invalidated, sell signal, or the exit already sent. A trade waiting for its entry fill shows no exit. Read only.
+- **Given** a held long whose ticker is a Sell pick of the latest published run, **Then** the page shows "Sell signal" as the next run's exit.
+
+#### FR-1524: Exits are part of every run's executions
+The daily run and the Active trades page use one pure exit check (`trading.rules.exit_reason`, checked in the order time, invalidated, sell signal). Every active trade whose check fails gets a market exit in the same run that places the new entries, before them. Held positions are not added to the published picks: picks stay the same for every reader and carry no position instructions (section 1).
+- **Given** an active trade the page marks for exit, **When** the daily run publishes, **Then** it sends that exit with the same reason.
+
+#### FR-1525: Regular market hours only
+Every order sent to Alpaca carries `extended_hours: false`, and the order model refuses any other value. Entries are GTC limit orders with a GTC stop leg; exits are day market orders. The daily run sends its orders after the close, so Alpaca queues them for the next regular session. The journal flags a fill or an exit whose time falls outside the XNYS regular session (half days use the early close).
+- **Given** any order request, **Then** its body has `extended_hours` false and a time in force of day or gtc.
+- **Given** a fill at 22:00 UTC, **Then** its journal entry is flagged "Executed outside regular hours".
 
 ---
 
@@ -2087,7 +2105,7 @@ Additional v1 boundaries that follow from the list: no public sharing features o
 | US-039 | FR-604, FR-605, FR-612, FR-709 | |
 | US-040 | FR-902, FR-903, FR-904 | NFR-006 |
 
-Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136) and the compliance controls in section 5.
+Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1525 from the owner requests of 2026-12-12 (S10-T05) and the compliance controls in section 5.
 
 ---
 

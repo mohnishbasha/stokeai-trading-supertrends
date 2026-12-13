@@ -9,6 +9,7 @@ paper account. They are never shown as advice and never read LLM text.
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 import statistics
 from collections.abc import Sequence
@@ -27,6 +28,7 @@ PCT = 100.0
 MIN_TICK = 0.01
 
 Side = Literal["buy", "sell"]
+ExitReason = Literal["time", "invalidated", "sell_signal"]
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,44 @@ def invalidated(side: Side, trend: DailyTrend) -> bool:
     if side == "buy":
         return trend.close < trend.line or trend.direction < 0
     return trend.close > trend.line or trend.direction > 0
+
+
+def exit_reason(
+    side: Side,
+    *,
+    as_of: dt.date,
+    exit_due_date: dt.date | None,
+    trend: DailyTrend | None,
+    opposite_signal: bool,
+) -> ExitReason | None:
+    """The exit the daily run sends for one filled trade, or None to keep holding (FR-1524).
+
+    One check, used by the run and by the Active trades page, in this order: the hold limit
+    reached (`time`), the daily close through the Supertrend line or a flip (`invalidated`), then
+    an opposite pick in the published run (`sell_signal`). A resting stop exits on its own.
+    """
+    if exit_due_date is not None and as_of >= exit_due_date:
+        return "time"
+    if trend is not None and invalidated(side, trend):
+        return "invalidated"
+    if opposite_signal:
+        return "sell_signal"
+    return None
+
+
+def r_multiple(side: Side, *, entry: float, stop: float, exit_price: float) -> float | None:
+    """P&L per share in units of the planned risk per share (entry to stop); None without risk."""
+    risk = _sign(side) * (entry - stop)
+    if risk < MIN_TICK:
+        return None
+    return round(_sign(side) * (exit_price - entry) / risk, 2)
+
+
+def return_pct(side: Side, *, entry: float, exit_price: float) -> float | None:
+    """Return on the entry price in percent, signed for the side."""
+    if entry <= 0:
+        return None
+    return round(_sign(side) * (exit_price - entry) / entry * PCT, 2)
 
 
 def pnl(side: Side, entry: float, exit_price: float, shares: float) -> float:

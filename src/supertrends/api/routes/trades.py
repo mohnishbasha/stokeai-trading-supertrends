@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Paper-trade read endpoints under /api/v1 (ADR-136, FR-1517 and FR-1518).
+"""Paper-trade read endpoints under /api/v1 (ADR-136, FR-1517, FR-1518, FR-1522 to FR-1524).
 
 Read only, open like the other reads, and never call Alpaca. No endpoint accepts a key or places
 an order: orders come only from the daily run after `published`, and only when the owner opted in
@@ -15,12 +15,12 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from supertrends.api.deps import EngineDep, SettingsDep
+from supertrends.api.deps import EngineDep, ScoringConfigDep, SettingsDep
 from supertrends.api.routes.read import SYMBOL_RE, reject_unknown_query
 from supertrends.api.schemas import trades as m
 from supertrends.data.models import PaperOrder
 from supertrends.runs.narrator import DISCLAIMER
-from supertrends.trading import repo
+from supertrends.trading import journal, repo
 
 router = APIRouter(dependencies=[Depends(reject_unknown_query)], tags=["trades"])
 
@@ -93,6 +93,83 @@ def list_trades(  # noqa: PLR0913, PLR0917 (FastAPI parameters)
     return m.TradeListResponse(
         filters=m.TradeListFilters(run_date=run_date, status=status, symbol=symbol),
         items=[_trade(o) for o in rows],
+        total=total,
+        limit=limit,
+        offset=offset,
+        disclaimer=DISCLAIMER,
+    )
+
+
+@router.get(
+    "/trades/active",
+    response_model=m.ActiveTradesResponse,
+    summary="Open paper trades and the exit each gets from the next run",
+)
+def active_trades(engine: EngineDep, cfg: ScoringConfigDep) -> m.ActiveTradesResponse:
+    """Every open paper trade with its exit check: the same check the daily run applies, so a
+    trade flagged here is exited by the next run (FR-1523, FR-1524).
+    """
+    book = journal.active_trades(
+        engine, st_atr_length=cfg.supertrend.atr_length, st_factor=cfg.supertrend.factor
+    )
+    return m.ActiveTradesResponse(
+        as_of=book.as_of,
+        items=[
+            m.ActiveTradeOut(
+                trade=_trade(a.order),
+                exit_signal=a.exit_signal,
+                exit_sent=a.exit_sent,
+                last_close=a.last_close,
+                supertrend_line=a.supertrend_line,
+                sessions_held=a.sessions_held,
+                stop_distance_pct=a.stop_distance_pct,
+                line_distance_pct=a.line_distance_pct,
+            )
+            for a in book.items
+        ],
+        disclaimer=DISCLAIMER,
+    )
+
+
+@router.get(
+    "/trades/journal",
+    response_model=m.JournalResponse,
+    summary="Journal of executed paper trades",
+)
+def trade_journal(
+    engine: EngineDep,
+    symbol: Annotated[str | None, Query(pattern=SYMBOL_RE.pattern)] = None,
+    outcome: Literal["open", "closed"] | None = None,
+    limit: Annotated[int, Query(ge=1, le=repo.PAGE_MAX)] = 50,
+    offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
+) -> m.JournalResponse:
+    """One entry per filled paper trade, newest fill first (FR-1522)."""
+    rows, total = journal.journal(
+        engine, journal.JournalFilters(symbol=symbol, outcome=outcome), limit=limit, offset=offset
+    )
+    return m.JournalResponse(
+        filters=m.JournalFiltersOut(symbol=symbol, outcome=outcome),
+        items=[
+            m.JournalEntryOut(
+                trade=_trade(e.order),
+                pick_rank=e.pick_rank,
+                pick_score=e.pick_score,
+                pick_confidence=e.pick_confidence,
+                pick_band=e.pick_band,
+                risk_per_share=e.risk_per_share,
+                initial_risk_usd=e.initial_risk_usd,
+                slippage=e.slippage,
+                r_multiple=e.r_multiple,
+                return_pct=e.return_pct,
+                sessions_held=e.sessions_held,
+                fill_in_regular_hours=e.fill_in_regular_hours,
+                exit_in_regular_hours=e.exit_in_regular_hours,
+                events=[
+                    m.JournalEventOut(kind=ev.kind, at=ev.at, detail=ev.detail) for ev in e.events
+                ],
+            )
+            for e in rows
+        ],
         total=total,
         limit=limit,
         offset=offset,

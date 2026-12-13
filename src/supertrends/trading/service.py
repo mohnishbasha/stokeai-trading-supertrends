@@ -77,6 +77,26 @@ def nth_session(start: dt.date, n: int) -> dt.date:
     return found[n - 1]
 
 
+def trend_as_of(
+    s: Session, symbol: str, as_of: dt.date, *, atr_length: int, factor: float
+) -> tr.DailyTrend | None:
+    """The ticker's daily Supertrend and ATR14 from `bars_daily` up to `as_of`."""
+    rows = s.execute(
+        select(BarDaily.high, BarDaily.low, BarDaily.close)
+        .where(BarDaily.symbol == symbol, BarDaily.date <= as_of)
+        .order_by(BarDaily.date.desc())
+        .limit(BAR_LOOKBACK)
+    ).all()
+    rows = list(reversed(rows))
+    return tr.daily_trend(
+        [r[0] for r in rows],
+        [r[1] for r in rows],
+        [r[2] for r in rows],
+        atr_length=atr_length,
+        factor=factor,
+    )
+
+
 @dataclass
 class TradeResult:
     """What one pass did. Logged and returned to the CLI; never written to the run summary."""
@@ -150,20 +170,7 @@ class PaperTrader:
     # -- market data from bars_daily ------------------------------------------------------------
 
     def _trend(self, s: Session, symbol: str, as_of: dt.date) -> tr.DailyTrend | None:
-        rows = s.execute(
-            select(BarDaily.high, BarDaily.low, BarDaily.close)
-            .where(BarDaily.symbol == symbol, BarDaily.date <= as_of)
-            .order_by(BarDaily.date.desc())
-            .limit(BAR_LOOKBACK)
-        ).all()
-        rows = list(reversed(rows))
-        return tr.daily_trend(
-            [r[0] for r in rows],
-            [r[1] for r in rows],
-            [r[2] for r in rows],
-            atr_length=self.st_atr_length,
-            factor=self.st_factor,
-        )
+        return trend_as_of(s, symbol, as_of, atr_length=self.st_atr_length, factor=self.st_factor)
 
     # -- breaker ------------------------------------------------------------------------------
 
@@ -275,17 +282,13 @@ class PaperTrader:
             if order.status != "filled":
                 continue
             side = cast(tr.Side, order.side)
-            reason: str | None = None
-            if order.exit_due_date is not None and as_of >= order.exit_due_date:
-                reason = "time"
-            else:
-                trend = self._trend(s, order.symbol, as_of)
-                if trend is not None and tr.invalidated(side, trend):
-                    reason = "invalidated"
-                elif (side == "buy" and order.symbol in sells) or (
-                    side == "sell" and order.symbol in buys_short
-                ):
-                    reason = "sell_signal"
+            reason = tr.exit_reason(
+                side,
+                as_of=as_of,
+                exit_due_date=order.exit_due_date,
+                trend=self._trend(s, order.symbol, as_of),
+                opposite_signal=order.symbol in (sells if side == "buy" else buys_short),
+            )
             if reason is not None:
                 self._submit_exit(s, order, reason)
                 result.exits += 1

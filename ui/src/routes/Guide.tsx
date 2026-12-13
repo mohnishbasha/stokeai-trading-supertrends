@@ -192,6 +192,20 @@ export function Guide() {
             <code>supertrends trades close --all --yes</code>.
           </li>
         </ul>
+        <p>
+          The Active trades page shows the same check for each open trade
+          before the run, and the journal keeps one entry per executed trade:
+          the pick, the plan, the fill, the exit, and the result in R multiples.
+        </p>
+
+        <h3>Market hours only</h3>
+        <p>
+          Every order is sent with extended hours off. The daily run sends its
+          orders after the close, so Alpaca holds them for the next regular
+          session (9:30 a.m. to 4:00 p.m. ET, or the early close on a half
+          day). No order fills in pre-market or after-hours trading. The
+          journal flags any fill or exit it sees outside regular hours.
+        </p>
 
         <h3>The drawdown breaker</h3>
         <p>

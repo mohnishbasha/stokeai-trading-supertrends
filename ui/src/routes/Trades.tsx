@@ -14,6 +14,7 @@ import type { PaperTrade, TradeSummaryResponse, TradingStatusResponse } from "..
 import { formatDate, formatInteger, formatPercent, formatPrice } from "../lib/format";
 import { EXIT_REASON_LABEL, formatPnl, formatRate, gateBanner, GUIDE_LINK_TEXT, GUIDE_PATH, PAPER_NOTICE } from "../lib/trades";
 import { Page } from "./page";
+import { TradesNav } from "./TradesNav";
 import "../styles/trackrecord.css";
 import "../styles/trades.css";
 
@@ -28,6 +29,7 @@ export function Trades() {
   const trades = useTrades(runDate === "" ? { limit: PAGE_SIZE } : { run_date: runDate, limit: PAGE_SIZE });
   return (
     <Page title="Paper trades">
+      <TradesNav />
       <p className="trades__lead">
         {PAPER_NOTICE} <Link to={GUIDE_PATH}>{GUIDE_LINK_TEXT}</Link>
       </p>
