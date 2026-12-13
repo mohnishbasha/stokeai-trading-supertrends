@@ -86,29 +86,7 @@
   margin: var(--s-3) 0;
 }
 
-/* Paper-trade views nav (C-62), Active trades (C-63) and Journal (C-64). */
-
-.trades__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  margin: 0 0 var(--s-4);
-  border-bottom: 1px solid var(--line);
-}
-
-.trades__tab {
-  padding: var(--s-2) var(--s-3);
-  color: var(--text-1);
-  font-size: var(--fs-14);
-  text-decoration: none;
-  border-bottom: 2px solid transparent;
-}
-
-.trades__tab--active {
-  color: var(--text-0);
-  border-bottom-color: var(--info);
-  font-weight: 600;
-}
+/* Active trades (C-63) and Journal (C-64); the header nav links the three views. */
 
 .trades__sub {
   color: var(--text-1);

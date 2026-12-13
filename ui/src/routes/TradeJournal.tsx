@@ -13,7 +13,6 @@ import type { JournalEntry, JournalEvent } from "../lib/api/types";
 import { formatDate, formatInteger, formatPercent, formatPrice, formatSigned, formatScore } from "../lib/format";
 import { EXIT_REASON_LABEL, formatPnl, GUIDE_LINK_TEXT, GUIDE_PATH, JOURNAL_EVENT_LABEL, MARKET_HOURS_NOTE, PAPER_NOTICE } from "../lib/trades";
 import { Page } from "./page";
-import { TradesNav } from "./TradesNav";
 import "../styles/trackrecord.css";
 import "../styles/trades.css";
 
@@ -31,7 +30,6 @@ export function TradeJournal() {
   const journal = useTradeJournal(outcome === undefined ? { limit: PAGE_SIZE } : { outcome, limit: PAGE_SIZE });
   return (
     <Page title="Trade journal">
-      <TradesNav />
       <p className="trades__lead">
         {PAPER_NOTICE} {MARKET_HOURS_NOTE} <Link to={GUIDE_PATH}>{GUIDE_LINK_TEXT}</Link>
       </p>

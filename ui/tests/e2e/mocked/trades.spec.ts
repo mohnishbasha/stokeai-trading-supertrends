@@ -82,13 +82,14 @@ for (const [name, size] of [
     await page.setViewportSize(size);
     await mockApi(page, views);
     await page.goto("/trades");
-    const sub = page.getByRole("navigation", { name: "Paper trades views" });
-    await sub.getByRole("link", { name: "Active trades" }).click();
+    await expect(page.getByRole("navigation", { name: "Paper trades views" })).toHaveCount(0);
+    const nav = page.getByRole("navigation", { name: "Primary" });
+    await nav.getByRole("link", { name: "Active trades" }).click();
     await expect(page).toHaveURL(/\/trades\/active$/);
     await expect(page.getByRole("heading", { level: 1, name: "Active paper trades" })).toBeVisible();
     await expect(page.getByText("Exit next session: sell pick on this ticker")).toBeVisible();
     await expect(page.getByText(/not investment advice/i).first()).toBeVisible();
-    await sub.getByRole("link", { name: "Journal" }).click();
+    await nav.getByRole("link", { name: "Journal" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Trade journal" })).toBeVisible();
     await expect(page.getByRole("article", { name: /ABC buy, filled/ })).toBeVisible();
     await expect(page.getByText(/not investment advice/i).first()).toBeVisible();
