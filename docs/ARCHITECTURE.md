@@ -1001,6 +1001,19 @@ ADRs are numbered and never renumbered. A superseded ADR stays in the log with s
 
 ---
 
+### ADR-138: Advisory model reviews of picks, runs and the scoring config (2026-12-12)
+- **Context:** The owner asked whether the configured language model (Qwen `qwen38-flash-next` through LiteLLM on staging) could review the scoring and analysis, and approved three uses: a per-pick review, a run review, and suggested `config/scoring.yaml` changes the owner applies by hand. The engine must stay deterministic and reproducible (ADR-008): LLM output may never feed scoring, ranking, selection, narratives or orders.
+- **Decision:**
+  - A new package `supertrends.review` runs after publish through a `PublishedReviewer` protocol on `RunDeps` (the orchestrator does not import it), between paper trading and retention. Any failure is logged and the run stays published. Off by default: `SUPERTRENDS_MODEL_REVIEW` (Helm `llm.review`, on in `deploy/spark/values-litellm.yaml`), and it also needs the `openai_compatible` narrative provider settings.
+  - **Pick review:** input is the pick's evidence document (the narrative input). Output JSON: `stance` (`supports`, `mixed`, `questions`), `summary` (3 sentences max), `concerns` (3 max). **Run review:** input is the published picks and run counts, engine values only. **Scoring review:** at most every 7 days and only with 20 or more measured picks; input is the measured statistics and the tunable values; output is at most 3 suggestions `{path, suggested, reason}` where `path` is in a fixed allowlist (factor weights 0 to 40, display thresholds, minimum confidence, buy and sell caps 0 to 10) and the value is within its bounds.
+  - Every text field goes through the narrative guard (`narrative.validate.guard_problems`): numbers must come from the input, advice words are refused. A failed answer is retried once, then stored as `rejected`. All results, accepted or not, are appended to `model_reviews` (migration 0006) with model, prompt version (`review-v1`), tokens and latency.
+  - Read surfaces serve accepted rows only, with the advisory notice and the disclaimer: `GET /api/v1/reviews/runs/{run_id}`, `/reviews/tickers/{symbol}`, `/reviews/scoring`; the ticker page, the Runs detail panel and the Track record page; CLI `supertrends review run|scoring [--json]` (exit 3 when reviews are off).
+  - Nothing writes `config/scoring.yaml`. Adopting a suggestion is a normal PR that bumps `scoring.version`, judged by the backtest and the track record.
+  - Gateway shape: the same OpenAI-compatible `POST /v1/chat/completions` the narrative client uses (ADR-008, ADR-137; LiteLLM docs checked 2026-12-12), with `response_format` not relied on: the reply must hold one JSON object (code fences are stripped).
+- **Alternatives rejected:** feeding review stances into confidence (breaks determinism and the no-LLM-in-scoring rule); auto-applying scoring suggestions or opening PRs from the server (the owner wants to apply by hand, and the server must not write config); reviewing before publish (would delay or gate picks on a model).
+- **Consequences:** One extra model call per pick and one per run when enabled (at most 6 calls a day at the default caps of 3 buys and 2 sells, 12 if every answer is retried), plus one weekly scoring call. Tests TS-REV-001 to TS-REV-050, including an import check that engine packages never import `supertrends.review` and a check that review code writes no files.
+- **Status:** Accepted.
+
 ## 4. Data Flows
 
 Each flow lists its trigger, its steps in order, the tables read and written, and its failure behavior. Formulas referenced here are defined in `docs/PRD.md` (Signal Engine Specification).
@@ -1048,6 +1061,7 @@ publish (one transaction, section 8)
 post-publication (failures logged, never fail the run)
   outcome tracking (4.5) --------> recommendations.entry_price (once), outcomes
   paper trading (opt-in, ADR-136) -> paper_orders, paper_order_events ----> paper-api.alpaca.markets
+  model reviews (opt-in, ADR-138) --> model_reviews <---- LLM gateway (advisory, read by API only)
   retention (ADR-031) -----------> DELETE old bars_intraday, provider_calls
 release advisory lock, exit 0
 ```
@@ -1438,6 +1452,27 @@ Unique (`client_order_id`), unique (`trade_date`, `symbol`, `side`). Index on (`
 
 Append-only (5.3). Index on (`paper_order_id`, `at`) and (`kind`, `at`).
 
+#### `model_reviews` (ADR-138, migration 0006)
+| Column | Type | Null | Default | Notes |
+|---|---|---|---|---|
+| `id` | `bigint` identity | no | | PK |
+| `kind` | `text` | no | | `pick`, `run`, `scoring` (CHECK) |
+| `run_id` | `text` | yes | | FK `runs`; NULL for scoring reviews |
+| `recommendation_id` | `text` | yes | | FK `recommendations`; set for pick reviews |
+| `symbol` | `text` | yes | | pick reviews |
+| `trade_date` | `date` | yes | | |
+| `config_hash` | `text` | yes | | scoring config the review read |
+| `status` | `text` | no | | `accepted`, `rejected`, `error`, `skipped` (CHECK); only `accepted` rows are served |
+| `model` | `text` | yes | | model name the gateway reported |
+| `prompt_version` | `text` | no | | e.g. `review-v1` |
+| `body` | `jsonb` | no | `'{}'` | the accepted review (stance, summary, concerns, or suggestions); empty unless accepted |
+| `rejection_reasons` | `jsonb` | no | `'[]'` | guard and shape problems, labels only |
+| `tokens_in`, `tokens_out` | `integer` | yes | | |
+| `latency_ms` | `double precision` | yes | | |
+| `created_at` | `timestamptz` | no | `now()` | |
+
+Append-only (5.3). Index on (`kind`, `run_id`) and (`symbol`). Advisory only: nothing in scoring, ranking, selection, narratives or paper trading reads this table.
+
 ### 5.2 `backtests` schema
 
 | Table | Columns (type, null) | Keys and notes |
@@ -1451,7 +1486,7 @@ Backtest tables are deletable with `supertrends backtest --delete ID` (they are 
 
 ### 5.3 Append-only rules
 
-A single trigger function `supertrends_reject_mutation()` raises `append_only_violation` (SQLSTATE `P0001`, message names the table) on `UPDATE` or `DELETE`. It is attached `BEFORE UPDATE OR DELETE` to: `config_versions`, `run_transitions`, `indicator_snapshots`, `ticker_scores`, `factor_scores`, `narratives`, `outcomes`, `paper_order_events` (ADR-136).
+A single trigger function `supertrends_reject_mutation()` raises `append_only_violation` (SQLSTATE `P0001`, message names the table) on `UPDATE` or `DELETE`. It is attached `BEFORE UPDATE OR DELETE` to: `config_versions`, `run_transitions`, `indicator_snapshots`, `ticker_scores`, `factor_scores`, `narratives`, `outcomes`, `paper_order_events` (ADR-136), `model_reviews` (ADR-138).
 
 `recommendations` uses `supertrends_recommendations_guard()`: DELETE always rejected; UPDATE allowed only when every column other than `entry_price` and `entry_date` is unchanged and `OLD.entry_price IS NULL AND NEW.entry_price IS NOT NULL`.
 

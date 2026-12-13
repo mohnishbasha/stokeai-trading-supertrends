@@ -3,6 +3,7 @@
 import { Skeleton } from "../components/Skeleton";
 import { useRun } from "../lib/api/hooks";
 import { formatClock } from "../lib/runSteps";
+import { RunReviews } from "./RunReviews";
 import "../styles/runs-settings.css";
 
 /** Expanded run detail: exclusions with reasons, timings, superseding run, config hash. */
@@ -41,6 +42,7 @@ export function RunDetailPanel({ id }: { id: string }) {
           ))}
         </ul>
       ) : null}
+      <RunReviews id={id} />
     </div>
   );
 }

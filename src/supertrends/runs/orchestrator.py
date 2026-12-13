@@ -18,7 +18,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 import sqlalchemy as sa
 import structlog
@@ -109,6 +109,12 @@ class RunStepError(Exception):
         self.code = code
 
 
+class PublishedReviewer(Protocol):
+    """Advisory model reviews after publish (ADR-138). The run never imports the review package."""
+
+    def on_published(self, engine: Engine, run_id: str, trade_date: date) -> object: ...
+
+
 @dataclass(frozen=True)
 class RunDeps:
     """What a run needs besides the database.
@@ -127,6 +133,7 @@ class RunDeps:
     now: datetime | None = None
     paper_trader: PaperTrader | None = None
     identity: IdentitySource | None = None  # company name and exchange, display only (FR-1527)
+    reviewer: PublishedReviewer | None = None  # advisory only, after publish (ADR-138)
 
 
 @dataclass(frozen=True)
@@ -465,6 +472,7 @@ def drive_run(  # noqa: PLR0913 - keyword-only run identity and callback
         raise
     _measure_outcomes(engine, deps)
     _paper_trade(engine, deps, run_id, trade_date)
+    _review(engine, deps, run_id, trade_date)
     _retention(engine)
     if progress is not None:
         progress(run_id, RunState.PUBLISHED)
@@ -487,6 +495,16 @@ def _paper_trade(engine: Engine, deps: RunDeps, run_id: str, trade_date: date) -
         deps.paper_trader.on_published(engine, run_id, trade_date)
     except Exception:
         log.exception("paper trading failed; the run stays published")
+
+
+def _review(engine: Engine, deps: RunDeps, run_id: str, trade_date: date) -> None:
+    """Opt-in advisory model reviews (ADR-138). Runs after orders; never fails the run."""
+    if deps.reviewer is None:
+        return
+    try:
+        deps.reviewer.on_published(engine, run_id, trade_date)
+    except Exception:
+        log.exception("model review failed; the run stays published")
 
 
 def _retention(engine: Engine) -> None:

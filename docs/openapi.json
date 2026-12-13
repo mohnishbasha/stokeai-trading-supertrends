@@ -2671,6 +2671,85 @@
         "title": "Pick",
         "type": "object"
       },
+      "PickReview": {
+        "description": "The model's read of one published pick's evidence.",
+        "properties": {
+          "concerns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Concerns",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "stance": {
+            "description": "Whether the evidence supports the pick, is mixed, or raises questions.",
+            "enum": [
+              "supports",
+              "mixed",
+              "questions"
+            ],
+            "title": "Stance",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          },
+          "trade_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trade Date"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_version",
+          "created_at",
+          "recommendation_id",
+          "symbol",
+          "trade_date",
+          "stance",
+          "summary",
+          "concerns"
+        ],
+        "title": "PickReview",
+        "type": "object"
+      },
       "PickedRef": {
         "description": "The pick the ticker became in this run.",
         "properties": {
@@ -3463,6 +3542,93 @@
         "title": "RunListResponse",
         "type": "object"
       },
+      "RunReview": {
+        "description": "The model's read of a whole run: the picks together and the run counts.",
+        "properties": {
+          "concerns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Concerns",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "prompt_version",
+          "created_at",
+          "summary",
+          "concerns"
+        ],
+        "title": "RunReview",
+        "type": "object"
+      },
+      "RunReviewsResponse": {
+        "description": "The run review and the pick reviews of one run (accepted reviews only).",
+        "properties": {
+          "advisory": {
+            "default": "Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.",
+            "title": "Advisory",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "True when the server runs model reviews.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "pick_reviews": {
+            "items": {
+              "$ref": "#/components/schemas/PickReview"
+            },
+            "title": "Pick Reviews",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "disclaimer",
+          "run_id",
+          "run_review",
+          "pick_reviews"
+        ],
+        "title": "RunReviewsResponse",
+        "type": "object"
+      },
       "RunSummaryOut": {
         "description": "The stored run summary (FR-906).",
         "properties": {
@@ -3601,6 +3767,141 @@
           "hash"
         ],
         "title": "ScoringRef",
+        "type": "object"
+      },
+      "ScoringReviewResponse": {
+        "description": "The latest accepted suggested scoring changes, for the owner to adopt by hand.",
+        "properties": {
+          "adopt": {
+            "default": "Nothing applies these suggestions. To adopt one, edit config/scoring.yaml in a pull request, bump scoring.version, and let the backtest and track record judge the change.",
+            "title": "Adopt",
+            "type": "string"
+          },
+          "advisory": {
+            "default": "Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.",
+            "title": "Advisory",
+            "type": "string"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "current_scoring_version": {
+            "title": "Current Scoring Version",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "True when the server runs model reviews.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Measured picks the suggestions are based on.",
+            "title": "Measured"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "scoring_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Version"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/ScoringSuggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "required": [
+          "enabled",
+          "disclaimer",
+          "model",
+          "created_at",
+          "scoring_version",
+          "current_scoring_version",
+          "measured",
+          "summary",
+          "suggestions"
+        ],
+        "title": "ScoringReviewResponse",
+        "type": "object"
+      },
+      "ScoringSuggestion": {
+        "description": "One suggested change to an allow-listed scoring.yaml value.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "number"
+          },
+          "path": {
+            "description": "Dotted path in config/scoring.yaml, e.g. weights.flow.",
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "suggested": {
+            "title": "Suggested",
+            "type": "number"
+          }
+        },
+        "required": [
+          "path",
+          "current",
+          "suggested",
+          "reason"
+        ],
+        "title": "ScoringSuggestion",
         "type": "object"
       },
       "SetGroupsRequest": {
@@ -3938,6 +4239,47 @@
           "disclaimer"
         ],
         "title": "TickerHistoryResponse",
+        "type": "object"
+      },
+      "TickerReviewResponse": {
+        "description": "The latest accepted review of a ticker's most recent reviewed pick.",
+        "properties": {
+          "advisory": {
+            "default": "Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.",
+            "title": "Advisory",
+            "type": "string"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "True when the server runs model reviews.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PickReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "disclaimer",
+          "symbol",
+          "review"
+        ],
+        "title": "TickerReviewResponse",
         "type": "object"
       },
       "TopFactor": {
@@ -5191,6 +5533,115 @@
           }
         },
         "summary": "Picks of the latest published run"
+      }
+    },
+    "/api/v1/reviews/runs/{run_id}": {
+      "get": {
+        "description": "The latest accepted run review and one accepted review per pick (FR-1529, FR-1530).",
+        "operationId": "run_reviews_api_v1_reviews_runs__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReviewsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Advisory model review of a run and its picks",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/scoring": {
+      "get": {
+        "description": "The newest accepted scoring review. Nothing applies it (FR-1531, FR-1532).",
+        "operationId": "scoring_review_api_v1_reviews_scoring_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoringReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Advisory scoring.yaml suggestions for the owner to adopt by hand",
+        "tags": [
+          "reviews"
+        ]
+      }
+    },
+    "/api/v1/reviews/tickers/{symbol}": {
+      "get": {
+        "description": "The newest accepted pick review for the ticker, or null (FR-1529).",
+        "operationId": "ticker_review_api_v1_reviews_tickers__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickerReviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Latest advisory model review of a ticker's pick",
+        "tags": [
+          "reviews"
+        ]
       }
     },
     "/api/v1/runs": {

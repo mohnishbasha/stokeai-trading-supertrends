@@ -10,11 +10,15 @@
 #   --set llm.model=$LLM_MODEL). The key is a LiteLLM virtual key in the Secret
 #   supertrends-litellm (key SUPERTRENDS_LLM_API_KEY), never the master key. LLM output is only
 #   narrative text behind the guard; it never reaches scoring, ranking or selection.
+# - llm.review: advisory model reviews of each pick, the run and (weekly) the scoring config,
+#   stored after publish and shown as advisory text (ADR-138). Scoring suggestions are applied
+#   by hand only: the owner edits config/scoring.yaml in a pull request.
 # - networkPolicy.llmEgress: lets the app pods reach LiteLLM on 4000.
 # - networkPolicy.ingressFrom: lets the LiteLLM pods call /mcp on the API
 #   (make stokeai-register-litellm registers http://supertrends.<ns>.svc.cluster.local:8080/mcp).
 llm:
   narrativeProvider: openai_compatible
+  review: true
   baseUrl: http://litellm.default.svc.cluster.local:4000/v1
   apiKeySecret:
     name: supertrends-litellm

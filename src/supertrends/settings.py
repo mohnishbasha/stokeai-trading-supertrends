@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     llm_model: str = "mock"
     llm_api_key: SecretStr = SecretStr("")
     llm_timeout_seconds: float = Field(default=8.0, gt=0)
+    model_review: bool = False  # advisory reviews after publish (ADR-138)
     api_token: SecretStr = SecretStr(DEV_API_TOKEN)
     api_url: str = ""
     scoring_config: str = "config/scoring.yaml"

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import type {
+  PickReview,
+  RunReviewsResponse,
+  ScoringReviewResponse,
+  TickerReviewResponse,
   AnalysisResponse,
   TickerHistoryResponse,
   ConfigResponse,
@@ -590,6 +594,56 @@ export function buildJournal(items: JournalEntry[] = [buildJournalEntry()], over
     offset: 0,
     paper_notice: FIXTURE_PAPER_NOTICE,
     disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+const REVIEW_ADVISORY = "Advisory review by a language model. It is written after the picks are published and never changes scores, picks or orders. It can be wrong.";
+
+export function buildPickReview(overrides: Partial<PickReview> = {}): PickReview {
+  return {
+    recommendation_id: "rec-1",
+    symbol: "AAPL",
+    trade_date: "2026-11-13",
+    stance: "mixed",
+    summary: "Trend factors agree, volume is thin.",
+    concerns: ["Earnings in 3 days"],
+    model: "narrative-model",
+    prompt_version: "v1",
+    created_at: "2026-11-13T23:00:00Z",
+    ...overrides,
+  };
+}
+
+export function buildTickerReview(overrides: Partial<TickerReviewResponse> = {}): TickerReviewResponse {
+  return { enabled: true, advisory: REVIEW_ADVISORY, disclaimer: FIXTURE_DISCLAIMER, symbol: "AAPL", review: buildPickReview(), ...overrides };
+}
+
+export function buildRunReviews(overrides: Partial<RunReviewsResponse> = {}): RunReviewsResponse {
+  return {
+    enabled: true,
+    advisory: REVIEW_ADVISORY,
+    disclaimer: FIXTURE_DISCLAIMER,
+    run_id: "run-1",
+    run_review: { summary: "A quiet run.", concerns: ["Few sells"], model: "narrative-model", prompt_version: "v1", created_at: "2026-11-13T23:00:00Z" },
+    pick_reviews: [buildPickReview()],
+    ...overrides,
+  };
+}
+
+export function buildScoringReview(overrides: Partial<ScoringReviewResponse> = {}): ScoringReviewResponse {
+  return {
+    enabled: true,
+    advisory: REVIEW_ADVISORY,
+    disclaimer: FIXTURE_DISCLAIMER,
+    adopt: "Nothing here is applied. The owner edits config/scoring.yaml in a pull request and bumps scoring.version.",
+    model: "narrative-model",
+    created_at: "2026-11-13T23:00:00Z",
+    scoring_version: "1.4.0",
+    current_scoring_version: "1.4.0",
+    measured: 42,
+    summary: "Momentum looks overweighted.",
+    suggestions: [{ path: "weights.momentum", current: 0.2, suggested: 0.15, reason: "Hit rate lags other factors." }],
     ...overrides,
   };
 }

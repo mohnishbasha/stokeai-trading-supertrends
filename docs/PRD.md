@@ -1488,7 +1488,7 @@ The single image runs `serve`, `run daily`, `mcp`, and other CLI commands on `li
 
 ### 8.11 Paper trading, opt-in (FR-15xx)
 
-Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1529 to FR-1549 are unused. FR-1522 to FR-1528 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07).
+Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1533 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09).
 
 #### FR-1500: Off by default
 Paper trading is off unless `SUPERTRENDS_TRADING_ENABLED=true` and both halves of a separate Alpaca paper key pair (`SUPERTRENDS_ALPACA_TRADING_KEY_ID`, `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`) are set.
@@ -1618,6 +1618,28 @@ Added 2026-12-12 at the owner's request (S10-T07). The ticker page Summary shows
 
 Added 2026-12-12 at the owner's request (S10-T07). The Settings "Providers and language model" card lists every language model that wrote narrative text, with its narrative count and the latest trade date, from stored narratives (`source = llm`). With none it says every narrative comes from templates. It states that models only write explanation text and never change scores, picks, or orders. `GET /api/v1/status` carries `llm.models_used`.
 - **Given** only template narratives, **Then** Settings says no language model has written any text.
+
+#### FR-1529: Advisory model review of each pick
+
+Added 2026-12-12 at the owner's request (S10-T09, ADR-138). Off by default (`llm.review`, `SUPERTRENDS_MODEL_REVIEW`; it also needs the narrative language model configured). After a run publishes, the configured model reads each pick's evidence document, the same input the narrative uses, and writes a second opinion: a stance (`supports`, `mixed` or `questions`), a summary of at most three sentences, and at most three concerns. The text passes the narrative numeric guard: every number it quotes must appear in the evidence, and advice words are refused. A review that fails twice is stored as rejected and never shown. The ticker page shows the latest accepted review in an "AI review (advisory)" panel with the advisory notice and the disclaimer. `GET /api/v1/reviews/tickers/{symbol}`.
+- **Given** reviews off, **Then** no model is called and the ticker page shows no review panel.
+- **Given** a model answer that quotes a number not in the evidence, **Then** the review is stored as rejected and not shown.
+
+#### FR-1530: Advisory model review of each run
+
+Added 2026-12-12 (S10-T09, ADR-138). After the pick reviews, the model reads the run as a whole: the published picks (symbol, side, score, confidence, regime, sector) and the run counts, engine values only, and writes a summary and at most three concerns, for example several picks in one sector. The Runs page detail panel shows it with the pick reviews of that run. `GET /api/v1/reviews/runs/{run_id}`; `supertrends review run [--json]` reviews the latest published run on demand.
+- **Given** a published run with reviews on, **Then** the run detail shows one run review and one review per pick, each marked advisory.
+
+#### FR-1531: Model-suggested scoring changes, adopted by hand
+
+Added 2026-12-12 (S10-T09, ADR-138). At most once every 7 days, and only when the track record holds at least 20 measured picks, the model reads the measured track record statistics and the current tunable values in `config/scoring.yaml` (factor weights, display thresholds, minimum confidence, and the buy and sell caps) and may suggest at most three changes, each with a reason. An answer is accepted only when every suggestion names a known tunable, changes its value, and stays within fixed bounds; otherwise it is retried once and then stored as rejected. Nothing applies a suggestion: no code writes `config/scoring.yaml`. To adopt one, the owner edits the file in a pull request and bumps `scoring.version`, and the backtest and track record judge the change. The Track record page lists the latest suggestions under "Scoring suggestions (advisory)" with that instruction. `GET /api/v1/reviews/scoring`; `supertrends review scoring [--json]` asks on demand and prints the suggestions only.
+- **Given** fewer than 20 measured picks, **Then** no suggestion is requested.
+- **Given** a suggestion for an unknown path or out of bounds, **Then** no suggestion from that answer is shown.
+
+#### FR-1532: Reviews never change picks
+
+Added 2026-12-12 (S10-T09, ADR-138). Reviews run after publish, in a step that cannot fail the run, and are stored append-only in `model_reviews` with the model, prompt version, token counts and status. Review output never reaches scoring, ranking, selection, narratives, or paper orders; the engine packages do not import the review package (a test enforces it). Every review surface carries the advisory notice and the disclaimer.
+- **Given** the model endpoint is down, **When** a run publishes, **Then** the run stays published and the review rows are stored as errors.
 
 ---
 
@@ -2122,7 +2144,7 @@ Additional v1 boundaries that follow from the list: no public sharing features o
 | US-039 | FR-604, FR-605, FR-612, FR-709 | |
 | US-040 | FR-902, FR-903, FR-904 | NFR-006 |
 
-Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1528 from the owner requests of 2026-12-12 (S10-T05, S10-T06, S10-T07) and the compliance controls in section 5.
+Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1532 from the owner requests of 2026-12-12 (S10-T05, S10-T06, S10-T07, S10-T09) and the compliance controls in section 5.
 
 ---
 

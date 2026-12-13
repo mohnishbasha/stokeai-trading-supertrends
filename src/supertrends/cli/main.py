@@ -21,7 +21,7 @@ import typer
 import yaml
 from sqlalchemy.orm import Session
 
-from supertrends.cli import reads, remote, trades
+from supertrends.cli import reads, remote, review, trades
 from supertrends.cli.client import Mode
 from supertrends.errors import ConfigError
 from supertrends.scoring.config import config_hash, json_schema, load_scoring_config
@@ -34,6 +34,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
     from supertrends.data.identity import IdentitySource
+    from supertrends.review.service import Reviewer
     from supertrends.runs.dates import TradeDateError
     from supertrends.runs.orchestrator import RunDeps, RunOutcome
     from supertrends.scoring.config import ScoringConfig
@@ -61,6 +62,7 @@ demo_app = typer.Typer(help="Demo mode: synthetic data, no keys (SUPERTRENDS_DEM
 app.add_typer(demo_app, name="demo")
 reads.register(app)
 trades.register(app)
+review.register(app)
 
 
 class HealthExit(IntEnum):
@@ -721,6 +723,7 @@ def run_daily(  # noqa: PLR0915 (inline pipeline wiring)
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
         paper_trader=_paper_trader(settings, cfg),
         identity=_identity_source(settings),
+        reviewer=_reviewer(settings, cfg),
     )
 
     def progress(run_id: str, state: RunState) -> None:
@@ -900,6 +903,7 @@ def _worker_deps(settings: "Settings") -> "RunDeps":
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
         paper_trader=_paper_trader(settings, cfg),
         identity=_identity_source(settings),
+        reviewer=_reviewer(settings, cfg),
     )
 
 
@@ -1084,6 +1088,13 @@ def _identity_source(settings: "Settings") -> "IdentitySource | None":
     from supertrends.trading.service import build_identity_source  # noqa: PLC0415
 
     return build_identity_source(settings)
+
+
+def _reviewer(settings: "Settings", cfg: "ScoringConfig") -> "Reviewer | None":
+    """Advisory model reviews after publish (ADR-138). Off unless SUPERTRENDS_MODEL_REVIEW."""
+    from supertrends.review.service import build_reviewer  # noqa: PLC0415
+
+    return build_reviewer(settings, cfg)
 
 
 def _paper_trader(settings: "Settings", cfg: "ScoringConfig") -> "PaperTrader":

@@ -21,7 +21,14 @@ from typing import Any
 from supertrends.narrative.guard import check_numbers, evidence_numbers
 from supertrends.narrative.template import count_sentences
 
-__all__ = ["BANNED_PHRASES", "MAX_CHARS", "MAX_SENTENCES", "MIN_SENTENCES", "validate_narrative"]
+__all__ = [
+    "BANNED_PHRASES",
+    "MAX_CHARS",
+    "MAX_SENTENCES",
+    "MIN_SENTENCES",
+    "guard_problems",
+    "validate_narrative",
+]
 
 MIN_SENTENCES = 3
 MAX_SENTENCES = 5
@@ -56,6 +63,13 @@ _NUMBER_WORD = re.compile(
 )
 
 
+def guard_problems(text: str, evidence: Mapping[str, Any]) -> list[str]:
+    """Plain-text, banned-phrase and numeric checks without the length rules (model reviews)."""
+    reasons = [f"plain:{kind}" for kind, pattern in _PLAIN.items() if pattern.search(text)]
+    reasons.extend(_content_problems(text, evidence))
+    return reasons
+
+
 def validate_narrative(text: str, evidence: Mapping[str, Any]) -> list[str]:
     """The rejection reasons for `text` against `evidence`; an empty list means accepted."""
     reasons = [f"plain:{kind}" for kind, pattern in _PLAIN.items() if pattern.search(text)]
@@ -64,6 +78,12 @@ def validate_narrative(text: str, evidence: Mapping[str, Any]) -> list[str]:
         reasons.append(f"length:{sentences}")
     if len(text) > MAX_CHARS:
         reasons.append("length:chars")
+    reasons.extend(_content_problems(text, evidence))
+    return reasons
+
+
+def _content_problems(text: str, evidence: Mapping[str, Any]) -> list[str]:
+    reasons: list[str] = []
     reasons.extend(
         f"banned:{name}" for name, pattern in BANNED_PHRASES.items() if pattern.search(text)
     )
