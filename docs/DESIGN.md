@@ -676,6 +676,19 @@ Total components in this inventory: 48 (12 base, 36 additional).
 - Behavior: no button places, changes or closes an order. Owner actions are CLI only (`supertrends trades close --all --yes`). Numbers go through `lib/format.ts`; profit and loss carry a sign and a word, never color alone.
 - States: D; H rows surface step; F focus ring on links; X n/a; L Skeleton rows; E "No paper trades yet" with how to opt in (off by default, owner sets it on the server); R ErrorState with Retry; S n/a.
 
+**C-63 ActiveTradesView (ADR-136, FR-1523, FR-1524)**
+- Purpose: every open paper trade and the exit the next daily run will send. `ui/src/routes/ActiveTrades.tsx`, route `/trades/active`.
+- Layout: page title "Active paper trades", the C-65 sub-nav, the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry, stop and its distance, last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
+- Behavior: read only, no order control. States: L Skeleton rows; E "No open paper trades"; R ErrorState with Retry.
+
+**C-64 TradeJournal (ADR-136, FR-1522, FR-1525)**
+- Purpose: one entry per executed paper trade, kept automatically. `ui/src/routes/TradeJournal.tsx`, route `/trades/journal`.
+- Layout: page title "Trade journal", the C-65 sub-nav, the paper notice, an outcome select (All, Open, Closed), then one article per trade: heading with ticker and side, fact groups Pick, Plan, Risk, Fill, and Outcome (or Open), and a timeline of events; then the full disclaimer. A fill or exit outside regular hours shows the warn Badge "Executed outside regular hours". R multiple and P&L carry a sign and a word, never color alone.
+- States: L Skeleton; E "No executed paper trades yet"; R ErrorState with Retry.
+
+**C-65 TradesNav (ADR-136)**
+- Purpose: links between All trades (`/trades`), Active trades, and Journal, as a `nav` named "Paper trades views". The current view has `aria-current="page"`. `ui/src/routes/TradesNav.tsx`.
+
 **C-61 RiskGuide (ADR-136)**
 - Purpose: the in-app copy of `docs/RISK_AND_TRADING.md` at `/guide/risk-and-trades` (FR-1521): risk in the daily picks, the paper-trading rules, why there is no promise of profit, and the disclaimer. `ui/src/routes/Guide.tsx`.
 - Behavior: static text, headings in order (h1, then numbered h2), no data fetch. Links to it: the header "Guide" entry after Trades, the footer link "How risk and paper trades work", the Trades page, and the Settings Alpaca section.
@@ -1210,6 +1223,8 @@ As built (S4-T09): a "Demo" link follows the five primary nav links, only in dem
 ### 9.8 Trades (opt-in paper trades, ADR-136)
 
 Route `/trades`, C-60. When trading is off (the default) the page shows the off banner and the empty state; it never hides that the feature exists, and it never offers a control to turn it on, because the switch and the keys belong to the server.
+
+Routes `/trades/active` (C-63) and `/trades/journal` (C-64) sit under Trades and share its header nav entry; the C-65 sub-nav moves between the three views.
 
 ### 9.9 Risk and paper trades guide
 

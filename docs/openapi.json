@@ -26,6 +26,148 @@
         "title": "ActiveRun",
         "type": "object"
       },
+      "ActiveTradeOut": {
+        "description": "One open paper trade and the exit check the next daily run applies to it (FR-1524).\n\n`exit_signal` is the exit the next run sends (or, with `exit_sent`, already sent); null means\nthe trade is held. A resting stop can still fill on its own at any time.",
+        "properties": {
+          "exit_sent": {
+            "title": "Exit Sent",
+            "type": "boolean"
+          },
+          "exit_signal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "time",
+                  "invalidated",
+                  "stop",
+                  "sell_signal",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Signal"
+          },
+          "last_close": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last daily close in the stored bars.",
+            "title": "Last Close"
+          },
+          "line_distance_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last close to the Supertrend line, percent.",
+            "title": "Line Distance Pct"
+          },
+          "sessions_held": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sessions after the fill day; null until filled.",
+            "title": "Sessions Held"
+          },
+          "stop_distance_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last close to the resting stop, percent.",
+            "title": "Stop Distance Pct"
+          },
+          "supertrend_line": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Daily Supertrend line at that close.",
+            "title": "Supertrend Line"
+          },
+          "trade": {
+            "$ref": "#/components/schemas/PaperTrade"
+          }
+        },
+        "required": [
+          "trade",
+          "exit_signal",
+          "exit_sent",
+          "last_close",
+          "supertrend_line",
+          "sessions_held",
+          "stop_distance_pct",
+          "line_distance_pct"
+        ],
+        "title": "ActiveTradeOut",
+        "type": "object"
+      },
+      "ActiveTradesResponse": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date of the last stored daily bar.",
+            "title": "As Of"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActiveTradeOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "paper_notice": {
+            "default": "Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.",
+            "title": "Paper Notice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "disclaimer"
+        ],
+        "title": "ActiveTradesResponse",
+        "type": "object"
+      },
       "AddItemRequest": {
         "additionalProperties": false,
         "description": "Body of POST /watchlist/items.",
@@ -1470,6 +1612,300 @@
           "groups"
         ],
         "title": "ItemResponse",
+        "type": "object"
+      },
+      "JournalEntryOut": {
+        "description": "One filled paper trade: the pick, the plan, the fill, the outcome and the timeline.",
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEventOut"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "exit_in_regular_hours": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit In Regular Hours"
+          },
+          "fill_in_regular_hours": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The fill time is inside the regular session (orders never use extended hours).",
+            "title": "Fill In Regular Hours"
+          },
+          "initial_risk_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Risk Usd"
+          },
+          "pick_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick Band"
+          },
+          "pick_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick Confidence"
+          },
+          "pick_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick Rank"
+          },
+          "pick_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pick Score"
+          },
+          "r_multiple": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Closed trades: P&L per share over the risk.",
+            "title": "R Multiple"
+          },
+          "return_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Pct"
+          },
+          "risk_per_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fill to the catastrophic stop, per share.",
+            "title": "Risk Per Share"
+          },
+          "sessions_held": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sessions Held"
+          },
+          "slippage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Fill against the signal close; positive is worse.",
+            "title": "Slippage"
+          },
+          "trade": {
+            "$ref": "#/components/schemas/PaperTrade"
+          }
+        },
+        "required": [
+          "trade",
+          "pick_rank",
+          "pick_score",
+          "pick_confidence",
+          "pick_band",
+          "risk_per_share",
+          "initial_risk_usd",
+          "slippage",
+          "r_multiple",
+          "return_pct",
+          "sessions_held",
+          "fill_in_regular_hours",
+          "exit_in_regular_hours",
+          "events"
+        ],
+        "title": "JournalEntryOut",
+        "type": "object"
+      },
+      "JournalEventOut": {
+        "description": "One step in a trade's life. `detail` holds allowlisted fields only.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "detail": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Detail",
+            "type": "object"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "detail"
+        ],
+        "title": "JournalEventOut",
+        "type": "object"
+      },
+      "JournalFiltersOut": {
+        "properties": {
+          "outcome": {
+            "anyOf": [
+              {
+                "enum": [
+                  "open",
+                  "closed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "symbol",
+          "outcome"
+        ],
+        "title": "JournalFiltersOut",
+        "type": "object"
+      },
+      "JournalResponse": {
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/JournalFiltersOut"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "paper_notice": {
+            "default": "Simulated paper trades on an Alpaca paper account. No real money is involved, and past paper results do not predict future results.",
+            "title": "Paper Notice",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filters",
+          "items",
+          "total",
+          "limit",
+          "offset",
+          "disclaimer"
+        ],
+        "title": "JournalResponse",
         "type": "object"
       },
       "LicenseOut": {
@@ -5371,6 +5807,123 @@
           }
         },
         "summary": "Simulated paper trades (opt-in)",
+        "tags": [
+          "trades"
+        ]
+      }
+    },
+    "/api/v1/trades/active": {
+      "get": {
+        "description": "Every open paper trade with its exit check: the same check the daily run applies, so a\ntrade flagged here is exited by the next run (FR-1523, FR-1524).",
+        "operationId": "active_trades_api_v1_trades_active_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveTradesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open paper trades and the exit each gets from the next run",
+        "tags": [
+          "trades"
+        ]
+      }
+    },
+    "/api/v1/trades/journal": {
+      "get": {
+        "description": "One entry per filled paper trade, newest fill first (FR-1522).",
+        "operationId": "trade_journal_api_v1_trades_journal_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "symbol",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Z][A-Z0-9.\\-]{0,9}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Symbol"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Journal of executed paper trades",
         "tags": [
           "trades"
         ]

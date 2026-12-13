@@ -99,6 +99,17 @@ Every daily run checks open positions after the close:
 - **Time:** the position reached 5 sessions, even if the ticker is still a published Buy.
 - **Manual:** the owner ran `supertrends trades close --all --yes`.
 
+The Active trades page shows the same check for each open trade before the run, and the
+journal keeps one entry per executed trade: the pick, the plan,
+the fill, the exit, and the result in R multiples.
+
+### Market hours only
+
+Every order is sent with extended hours off. The daily run sends its orders after the close, so
+Alpaca holds them for the next regular session (9:30 a.m. to 4:00 p.m. ET, or the early close on a
+half day). No order fills in pre-market or after-hours trading. The journal flags any fill or exit
+it sees outside regular hours.
+
 ### The drawdown breaker
 
 If paper account equity falls 15% below its peak, the breaker trips. No new entries are placed

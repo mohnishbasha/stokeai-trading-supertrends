@@ -100,6 +100,13 @@ class OrderRequest(_Model):
     client_order_id: str = Field(max_length=128)
     limit_price: float | None = None
     stop_loss_price: float | None = None
+    extended_hours: Literal[False] = Field(
+        default=False,
+        description=(
+            "Always false: orders execute only in the regular session (9:30 to 16:00 ET, half "
+            "days to 13:00); an order sent after the close waits for the next session."
+        ),
+    )
 
     def body(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -112,6 +119,7 @@ class OrderRequest(_Model):
         }
         if self.limit_price is not None:
             out["limit_price"] = f"{self.limit_price:.2f}"
+        out["extended_hours"] = self.extended_hours
         if self.stop_loss_price is not None:
             out["order_class"] = "oto"
             out["stop_loss"] = {"stop_price": f"{self.stop_loss_price:.2f}"}

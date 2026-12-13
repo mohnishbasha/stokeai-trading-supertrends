@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
 import { expect, test } from "@playwright/test";
-import { buildTradeList, buildTradeSummary, buildTradingStatus } from "../../../src/test/fixtures";
+import { buildActiveTrade, buildActiveTrades, buildJournal, buildPaperTrade, buildTradeList, buildTradeSummary, buildTradingStatus } from "../../../src/test/fixtures";
 import { mockApi } from "./api";
 
 // TS-UI-935 (ADR-136): the Trades page, the Guide nav entry, and the Settings Alpaca section in a
@@ -61,3 +61,36 @@ test("TS-UI-935 e2e_ui_settings_alpaca_section_has_no_key_inputs", async ({ page
   await expect(alpaca.getByText("Paper trading is on.")).toBeVisible();
   await expect(alpaca.locator("input")).toHaveCount(0);
 });
+
+// TS-UI-942 (FR-1522 to FR-1524): Active trades and Journal in a real browser, desktop and mobile.
+const views = {
+  ...populated,
+  "GET /api/v1/trades/active": {
+    body: buildActiveTrades([
+      buildActiveTrade(),
+      buildActiveTrade({ trade: buildPaperTrade({ id: 2, symbol: "XYZ", status: "filled", exit_reason: null }), exit_signal: "sell_signal" }),
+    ]),
+  },
+  "GET /api/v1/trades/journal": { body: buildJournal() },
+};
+
+for (const [name, size] of [
+  ["desktop", { width: 1280, height: 800 }],
+  ["mobile", { width: 390, height: 844 }],
+] as const) {
+  test(`TS-UI-942 e2e_ui_active_trades_and_journal_${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockApi(page, views);
+    await page.goto("/trades");
+    const sub = page.getByRole("navigation", { name: "Paper trades views" });
+    await sub.getByRole("link", { name: "Active trades" }).click();
+    await expect(page).toHaveURL(/\/trades\/active$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Active paper trades" })).toBeVisible();
+    await expect(page.getByText("Exit next session: sell pick on this ticker")).toBeVisible();
+    await expect(page.getByText(/not investment advice/i).first()).toBeVisible();
+    await sub.getByRole("link", { name: "Journal" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Trade journal" })).toBeVisible();
+    await expect(page.getByRole("article", { name: /ABC buy, filled/ })).toBeVisible();
+    await expect(page.getByText(/not investment advice/i).first()).toBeVisible();
+  });
+}
