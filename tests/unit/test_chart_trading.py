@@ -79,6 +79,7 @@ def test_enabled_wires_rules_and_secret_into_every_app_pod() -> None:
         assert env["SUPERTRENDS_TRADING_MAX_DAILY_NEW_POSITIONS"] == "3"
         assert env["SUPERTRENDS_TRADING_MAX_DRAWDOWN_PCT"] == "15"
         assert env["SUPERTRENDS_TRADING_ALLOW_SHORT"] == "false"
+        assert env["SUPERTRENDS_TRADING_TRAIL_STOP"] == "false"  # TS-TRD-098
         assert "supertrends-alpaca-paper" in _env_from(c)
         # No key and no base URL travel through plain env: the paper host is a code constant.
         assert not any("ALPACA_TRADING" in k or ("BASE_URL" in k and "TRADING" in k) for k in env)
@@ -94,6 +95,7 @@ def test_enabled_wires_rules_and_secret_into_every_app_pod() -> None:
         "trading.baseUrl=https://api.alpaca.markets",
         "trading.apiKey=abc",
         "trading.existingSecret=Bad_Name",
+        "trading.trailStop=maybe",
     ],
 )
 def test_trading_values_are_validated(setting: str) -> None:

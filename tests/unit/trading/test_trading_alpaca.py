@@ -112,6 +112,7 @@ def test_unit_trading_order_body_is_an_oto_limit_with_a_stop_leg() -> None:
         "time_in_force": "gtc",
         "client_order_id": "st-20261210-AAPL-buy-entry",
         "limit_price": "132.50",
+        "extended_hours": False,
         "order_class": "oto",
         "stop_loss": {"stop_price": "121.00"},
     }

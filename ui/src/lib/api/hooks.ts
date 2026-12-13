@@ -13,6 +13,7 @@ export type HistoryParams = Query<"/api/v1/tickers/{symbol}/history">;
 export type RunsParams = Query<"/api/v1/runs">;
 export type TrackRecordParams = Query<"/api/v1/track-record">;
 export type TradesParams = Query<"/api/v1/trades">;
+export type JournalParams = Query<"/api/v1/trades/journal">;
 
 export const queryKeys = {
   latest: ["recommendations", "latest"] as const,
@@ -31,6 +32,8 @@ export const queryKeys = {
   backtest: (id: string) => ["backtests", "detail", id] as const,
   trades: (params: TradesParams) => ["trades", "list", params] as const,
   tradesSummary: ["trades", "summary"] as const,
+  activeTrades: ["trades", "active"] as const,
+  tradeJournal: (params: JournalParams) => ["trades", "journal", params] as const,
   tradingStatus: ["trading", "status"] as const,
 };
 
@@ -201,4 +204,18 @@ export function useTradesSummary() {
 
 export function useTradingStatus() {
   return useQuery({ queryKey: queryKeys.tradingStatus, queryFn: () => unwrap(api.GET("/api/v1/trading/status")) });
+}
+
+/** Open paper trades and the exit the next daily run sends for each (FR-1523, FR-1524). */
+export function useActiveTrades() {
+  return useQuery({ queryKey: queryKeys.activeTrades, queryFn: () => unwrap(api.GET("/api/v1/trades/active")) });
+}
+
+/** Journal of executed (filled) paper trades, newest fill first (FR-1522). */
+export function useTradeJournal(params: JournalParams = {}) {
+  return useQuery({
+    queryKey: queryKeys.tradeJournal(params),
+    queryFn: () => unwrap(api.GET("/api/v1/trades/journal", { params: { query: params } })),
+    ...keep,
+  });
 }

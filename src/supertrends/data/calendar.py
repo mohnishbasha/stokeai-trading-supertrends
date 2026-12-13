@@ -55,3 +55,16 @@ def session_bounds(session: date) -> tuple[datetime, datetime]:
         cal.session_open(key).to_pydatetime().astimezone(UTC),
         cal.session_close(key).to_pydatetime().astimezone(UTC),
     )
+
+
+def in_regular_hours(moment: datetime) -> bool:
+    """True when `moment` (aware) falls in an XNYS regular session, open to close inclusive.
+
+    Half days close early; weekends and holidays are never regular hours.
+    """
+    at = moment.astimezone(UTC)
+    for session in sessions_between(at.date() - timedelta(days=1), at.date()):
+        opens, closes = session_bounds(session)
+        if opens <= at <= closes:
+            return True
+    return False
