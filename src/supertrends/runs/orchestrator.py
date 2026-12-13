@@ -28,6 +28,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from supertrends.data.db import session_scope
 from supertrends.data.fundamentals_store import load_fundamentals_context
+from supertrends.data.identity import IdentitySource, fill_identity
 from supertrends.data.ingest import BENCHMARKS, ingest
 from supertrends.data.market_regime import compute_market_regime
 from supertrends.data.models import (
@@ -125,6 +126,7 @@ class RunDeps:
     queued_timeout_seconds: int = 600
     now: datetime | None = None
     paper_trader: PaperTrader | None = None
+    identity: IdentitySource | None = None  # company name and exchange, display only (FR-1527)
 
 
 @dataclass(frozen=True)
@@ -201,6 +203,7 @@ def _ingest(engine: Engine, deps: RunDeps, work: _Work) -> None:
         )
     except IngestError as exc:
         raise RunStepError(ErrorCode.PROVIDER_UNAVAILABLE, str(exc)) from exc
+    _fill_identity(engine, deps, wanted)
     by_symbol = {r.symbol: r for r in result.results}
     work.provider_errors = {r.symbol: list(r.errors) for r in result.results if r.errors}
     broken = [b for b in BENCHMARKS if by_symbol[b].status in ("error", "unresolved", "skipped")]
@@ -221,6 +224,19 @@ def _ingest(engine: Engine, deps: RunDeps, work: _Work) -> None:
     )
     work.quality = quality
     work.excluded = list(excluded)
+
+
+def _fill_identity(engine: Engine, deps: RunDeps, symbols: list[str]) -> None:
+    """Fill empty company names and exchanges. Display data: a failure never fails the run."""
+    if deps.identity is None:
+        return
+    try:
+        filled = fill_identity(engine, deps.identity, symbols)
+    except Exception as exc:
+        events.warning("identity_fill_failed", error=type(exc).__name__)
+        return
+    if filled:
+        events.info("identity_filled", tickers=filled)
 
 
 def _remaining(work: _Work) -> list[str]:

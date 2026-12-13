@@ -116,6 +116,7 @@ class Ticker(Base):
 
     symbol: Mapped[str] = mapped_column(sa.Text, primary_key=True)
     name: Mapped[str | None] = mapped_column(sa.Text)
+    exchange: Mapped[str | None] = mapped_column(sa.Text)  # display label, e.g. "NYSE Arca"
     type: Mapped[str] = mapped_column(sa.Text, server_default="stock")
     active: Mapped[bool] = mapped_column(server_default=sa.true())
     is_benchmark: Mapped[bool] = mapped_column(server_default=sa.false())

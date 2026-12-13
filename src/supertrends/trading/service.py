@@ -44,6 +44,7 @@ from supertrends.settings import Settings
 from supertrends.trading import rules as tr
 from supertrends.trading.alpaca import (
     PAPER_BASE_URL,
+    AlpacaIdentity,
     AlpacaOrder,
     AlpacaPaperClient,
     OrderRequest,
@@ -745,10 +746,30 @@ def build_paper_trader(
     )
 
 
+def build_identity_source(settings: Settings) -> AlpacaIdentity | None:
+    """Read-only asset lookups on the paper host (FR-1527). None without the paper key pair.
+
+    Uses the paper trading key whether or not trading is enabled: it only reads the public
+    asset catalog and never places an order.
+    """
+    if not settings.trading_key_configured:
+        return None
+    from supertrends.data.providers.recording import database_call_recorder  # noqa: PLC0415
+
+    return AlpacaIdentity(
+        AlpacaPaperClient(
+            settings.alpaca_trading_key_id,
+            settings.alpaca_trading_secret_key,
+            recorder=database_call_recorder(),
+        )
+    )
+
+
 __all__ = [
     "PAPER_BASE_URL",
     "PaperTrader",
     "TradeResult",
+    "build_identity_source",
     "build_paper_trader",
     "client_order_id",
     "current_stops",

@@ -370,3 +370,8 @@
   font-size: var(--fs-13);
   color: var(--text-1);
 }
+
+.ticker-summary__exchange {
+  font-weight: var(--fw-400);
+  color: var(--text-1);
+}

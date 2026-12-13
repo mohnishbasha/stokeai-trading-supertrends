@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
+    from supertrends.data.identity import IdentitySource
     from supertrends.runs.dates import TradeDateError
     from supertrends.runs.orchestrator import RunDeps, RunOutcome
     from supertrends.scoring.config import ScoringConfig
@@ -719,6 +720,7 @@ def run_daily(  # noqa: PLR0915 (inline pipeline wiring)
         narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
         paper_trader=_paper_trader(settings, cfg),
+        identity=_identity_source(settings),
     )
 
     def progress(run_id: str, state: RunState) -> None:
@@ -897,6 +899,7 @@ def _worker_deps(settings: "Settings") -> "RunDeps":
         narrator=narrator_for(settings),
         queued_timeout_seconds=settings.queued_run_timeout_seconds,
         paper_trader=_paper_trader(settings, cfg),
+        identity=_identity_source(settings),
     )
 
 
@@ -1074,6 +1077,13 @@ def demo_seed(
 def main() -> None:
     """Console script entry point."""
     app()
+
+
+def _identity_source(settings: "Settings") -> "IdentitySource | None":
+    """Company name and exchange from the Alpaca paper asset catalog when a paper key is set."""
+    from supertrends.trading.service import build_identity_source  # noqa: PLC0415
+
+    return build_identity_source(settings)
 
 
 def _paper_trader(settings: "Settings", cfg: "ScoringConfig") -> "PaperTrader":

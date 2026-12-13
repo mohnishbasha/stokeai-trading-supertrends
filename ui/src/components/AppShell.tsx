@@ -13,12 +13,14 @@ import { Toasts } from "./Toast";
 import { Glyph } from "./Glyph";
 import { Logo } from "./Logo";
 
-type NavItem = { to: string; label: string; ariaLabel?: string };
+type NavItem = { to: string; label: string; ariaLabel?: string; end?: boolean };
 const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "Today" },
   { to: "/watchlist", label: "Watchlist" },
   { to: "/track-record", label: "Track record" },
-  { to: "/trades", label: "Trades" },
+  { to: "/trades", label: "Trades", end: true },
+  { to: "/trades/active", label: "Active trades" },
+  { to: "/trades/journal", label: "Journal" },
   { to: "/runs", label: "Runs" },
   { to: GUIDE_PATH, label: "Guide", ariaLabel: GUIDE_NAV_LABEL },
   { to: "/settings", label: "Settings" },
@@ -82,7 +84,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Link>
         <nav aria-label="Primary" className="shell__nav">
           {navItems.map((item) => (
-            <NavLink key={item.to} to={item.to} end={item.to === "/"} className="shell__navlink" aria-label={item.ariaLabel}>
+            <NavLink key={item.to} to={item.to} end={item.to === "/" || item.end === true} className="shell__navlink" aria-label={item.ariaLabel}>
               {item.label}
             </NavLink>
           ))}

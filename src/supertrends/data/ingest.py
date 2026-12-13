@@ -198,6 +198,7 @@ def _ensure_ticker(session: Session, market: MarketDataProvider, symbol: str) ->
             Ticker(
                 symbol=symbol,
                 name=info.name,
+                exchange=info.exchange,
                 type=info.type,
                 active=info.active,
                 is_benchmark=symbol in BENCHMARKS,

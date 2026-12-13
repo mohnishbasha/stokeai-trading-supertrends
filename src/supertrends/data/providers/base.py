@@ -61,6 +61,7 @@ class SymbolInfo:
     name: str | None
     type: Literal["stock", "etf", "index", "crypto"]
     active: bool
+    exchange: str | None = None  # display label from data.identity.exchange_label
 
 
 @dataclass(frozen=True)

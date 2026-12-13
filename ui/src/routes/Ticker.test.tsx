@@ -86,6 +86,20 @@ beforeEach(() => {
 });
 
 describe("Ticker header and chart (TS-UI-013, TS-UI-015, TS-UI-016)", () => {
+  it("shows the company name and the listing exchange (TS-UI-946)", async () => {
+    setup("/ticker/FXI", { "GET /api/v1/tickers/:symbol/analysis": analysis({ name: "iShares China Large-Cap ETF", exchange: "NYSE Arca" }) });
+    const header = await screen.findByRole("region", { name: "Summary" });
+    expect(within(header).getByText("iShares China Large-Cap ETF", { exact: false })).toHaveTextContent(
+      "iShares China Large-Cap ETF · Listed on NYSE Arca",
+    );
+  });
+
+  it("shows the exchange alone when the name is not known yet (TS-UI-946)", async () => {
+    setup("/ticker/FXI", { "GET /api/v1/tickers/:symbol/analysis": analysis({ name: null, exchange: "NYSE Arca" }) });
+    const header = await screen.findByRole("region", { name: "Summary" });
+    expect(within(header).getByText("Listed on NYSE Arca")).toBeInTheDocument();
+  });
+
   it("shows the header, the ribbon, the chart and the disclaimer", async () => {
     setup();
     const header = await screen.findByRole("region", { name: "Summary" });
