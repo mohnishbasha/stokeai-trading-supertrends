@@ -103,9 +103,17 @@ def _llm(settings: Settings, facts: StatusFacts) -> m.LlmHealth:
     run = facts.latest_run
     published = run if run is not None and run.published_at is not None else None
     share = None if published is None else _fallback_share(published.summary)
+    used = [
+        m.ModelUse(model=u.model, narratives=u.narratives, last_trade_date=u.last_trade_date)
+        for u in facts.narrative_models
+    ]
     if settings.narrative_provider == "template":
         return m.LlmHealth(
-            provider="template", model=None, status="unconfigured", template_fallback_last_run=share
+            provider="template",
+            model=None,
+            status="unconfigured",
+            template_fallback_last_run=share,
+            models_used=used,
         )
     used_llm = published is not None and (published.summary.get("narrative_llm") or 0) > 0
     return m.LlmHealth(
@@ -114,6 +122,7 @@ def _llm(settings: Settings, facts: StatusFacts) -> m.LlmHealth:
         status="degraded" if share is not None and share >= DEGRADED_FALLBACK_SHARE else "ok",
         last_success_at=published.published_at if used_llm and published else None,
         template_fallback_last_run=share,
+        models_used=used,
     )
 
 

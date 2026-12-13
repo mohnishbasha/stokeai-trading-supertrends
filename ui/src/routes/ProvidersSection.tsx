@@ -51,6 +51,29 @@ function Freshness({ status }: { status: StatusResponse }) {
   );
 }
 
+/** Models that wrote narrative text, newest first (FR-1528, TS-UI-945). Explanation text only. */
+function ModelsUsed({ llm }: { llm: StatusResponse["llm"] }) {
+  const used = llm.models_used ?? [];
+  return (
+    <div className="providers__models">
+      <h3 className="providers__subheading">Language models used</h3>
+      {used.length === 0 ? (
+        <p>No language model has written any text. Every narrative so far comes from templates.</p>
+      ) : (
+        <ul>
+          {used.map((m) => (
+            <li key={m.model}>
+              <span className="mono">{m.model}</span>
+              {`: ${m.narratives} ${m.narratives === 1 ? "narrative" : "narratives"}, latest ${m.last_trade_date}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p>Language models only write the explanation text. They never change scores, picks, or orders.</p>
+    </div>
+  );
+}
+
 /** Provider, language model and data freshness health from GET /api/v1/status (DESIGN 9.6). */
 export function ProvidersSection() {
   const query = useStatus();
@@ -84,6 +107,12 @@ export function ProvidersSection() {
         />
         <Freshness status={status} />
       </ul>
+    );
+    body = (
+      <>
+        {body}
+        <ModelsUsed llm={llm} />
+      </>
     );
   }
   return (

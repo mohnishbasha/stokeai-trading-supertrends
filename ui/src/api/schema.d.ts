@@ -744,6 +744,11 @@ export interface components {
             display_score: number | null;
             /** Event Risk */
             event_risk: boolean;
+            /**
+             * Exchange
+             * @description Listing exchange, e.g. NYSE Arca. Display only (FR-1527).
+             */
+            exchange?: string | null;
             /** Exclusion Reason */
             exclusion_reason: string | null;
             /** Expected 1D Move */
@@ -1355,12 +1360,18 @@ export interface components {
         /**
          * LlmHealth
          * @description The narrative provider. `template_fallback_last_run` is the template share (0..1).
+         *
+         *     `models_used` lists every model that has written published narrative text, newest first;
+         *     empty when every narrative came from templates. Models only write the explanation text:
+         *     they never feed scoring, ranking, selection or orders.
          */
         LlmHealth: {
             /** Last Success At */
             last_success_at?: string | null;
             /** Model */
             model: string | null;
+            /** Models Used */
+            models_used?: components["schemas"]["ModelUse"][];
             /** Provider */
             provider: string;
             /**
@@ -1384,6 +1395,18 @@ export interface components {
              * @constant
              */
             state: "market_closed";
+        };
+        /**
+         * ModelUse
+         * @description A language model that wrote published narrative text (FR-1528).
+         */
+        ModelUse: {
+            /** Last Trade Date */
+            last_trade_date: string | null;
+            /** Model */
+            model: string;
+            /** Narratives */
+            narratives: number;
         };
         /**
          * NarrativeCounts

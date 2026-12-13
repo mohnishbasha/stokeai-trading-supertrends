@@ -27,7 +27,9 @@ from supertrends.data.models import (
     EarningsCalendar,
     FactorScore,
     IndicatorSnapshot,
+    Narrative,
     ProviderCall,
+    Recommendation,
     Run,
     Ticker,
     TickerScore,
@@ -166,6 +168,7 @@ class TickerInfo:
 
     symbol: str
     name: str | None
+    exchange: str | None = None
 
 
 @dataclass(frozen=True)
@@ -243,6 +246,15 @@ class ProviderCallFacts:
 
 
 @dataclass(frozen=True)
+class NarrativeModelUse:
+    """One language model that wrote published narrative text, with its count and last day."""
+
+    model: str
+    narratives: int
+    last_trade_date: date | None
+
+
+@dataclass(frozen=True)
 class StatusFacts:
     """Database facts behind `GET /api/v1/status` (ARCHITECTURE 6.1)."""
 
@@ -250,6 +262,7 @@ class StatusFacts:
     active_run: RunView | None
     latest_bar_date: date | None
     provider_calls: Mapping[str, ProviderCallFacts] = field(default_factory=dict)
+    narrative_models: tuple[NarrativeModelUse, ...] = ()
 
 
 def _f(value: Any) -> float | None:
@@ -328,8 +341,22 @@ class PgStore:
                     )
                 )
                 calls[name] = ProviderCallFacts(last, ok_at)
+            models = tuple(
+                NarrativeModelUse(str(row.model), int(row.n), row.last)
+                for row in session.execute(
+                    sa.select(
+                        Narrative.model,
+                        sa.func.count().label("n"),
+                        sa.func.max(Recommendation.trade_date).label("last"),
+                    )
+                    .join(Recommendation, Recommendation.id == Narrative.recommendation_id)
+                    .where(Narrative.source == "llm", Narrative.model.is_not(None))
+                    .group_by(Narrative.model)
+                    .order_by(sa.func.max(Recommendation.trade_date).desc(), Narrative.model)
+                )
+            )
         active = None if active_id is None else service.get_run(self._engine, active_id)
-        return StatusFacts(latest[0] if latest else None, active, bar_date, calls)
+        return StatusFacts(latest[0] if latest else None, active, bar_date, calls, models)
 
     def trigger(self, config: ScoringConfig, trade_date: date) -> TriggerResult:
         """Insert a queued run (the worker executes it)."""
@@ -573,7 +600,7 @@ class PgStore:
         """The ticker when it is on the watchlist, a benchmark, or was ever scored."""
         with session_scope(self._engine) as session:
             row = session.execute(
-                sa.select(Ticker.symbol, Ticker.name, Ticker.is_benchmark).where(
+                sa.select(Ticker.symbol, Ticker.name, Ticker.exchange, Ticker.is_benchmark).where(
                     Ticker.symbol == symbol
                 )
             ).first()
@@ -587,7 +614,7 @@ class PgStore:
                     )
                 )
             )
-            return TickerInfo(row.symbol, row.name) if known else None
+            return TickerInfo(row.symbol, row.name, row.exchange) if known else None
 
     def analysis_rows(self, run_id: str, symbol: str) -> AnalysisRows | None:
         """The ticker's score row, factor rows and snapshot in the run; None without a score row."""

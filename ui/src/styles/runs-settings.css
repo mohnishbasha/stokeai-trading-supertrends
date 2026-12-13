@@ -120,3 +120,13 @@
 .providers__stale {
   color: var(--warn);
 }
+
+.providers__models {
+  margin-top: var(--s-4);
+}
+
+.providers__subheading {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-16);
+  font-weight: var(--fw-600);
+}

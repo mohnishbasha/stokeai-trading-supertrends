@@ -368,6 +368,18 @@
             "title": "Event Risk",
             "type": "boolean"
           },
+          "exchange": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Listing exchange, e.g. NYSE Arca. Display only (FR-1527).",
+            "title": "Exchange"
+          },
           "exclusion_reason": {
             "anyOf": [
               {
@@ -1959,7 +1971,7 @@
         "type": "object"
       },
       "LlmHealth": {
-        "description": "The narrative provider. `template_fallback_last_run` is the template share (0..1).",
+        "description": "The narrative provider. `template_fallback_last_run` is the template share (0..1).\n\n`models_used` lists every model that has written published narrative text, newest first;\nempty when every narrative came from templates. Models only write the explanation text:\nthey never feed scoring, ranking, selection or orders.",
         "properties": {
           "last_success_at": {
             "anyOf": [
@@ -1983,6 +1995,13 @@
               }
             ],
             "title": "Model"
+          },
+          "models_used": {
+            "items": {
+              "$ref": "#/components/schemas/ModelUse"
+            },
+            "title": "Models Used",
+            "type": "array"
           },
           "provider": {
             "title": "Provider",
@@ -2033,6 +2052,38 @@
           }
         },
         "title": "MarketClosedResponse",
+        "type": "object"
+      },
+      "ModelUse": {
+        "description": "A language model that wrote published narrative text (FR-1528).",
+        "properties": {
+          "last_trade_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Trade Date"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "narratives": {
+            "title": "Narratives",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "narratives",
+          "last_trade_date"
+        ],
+        "title": "ModelUse",
         "type": "object"
       },
       "NarrativeCounts": {
