@@ -5,7 +5,7 @@
 # Shape from ARCHITECTURE section 10.5. Every base image is pinned by digest (Dependabot keeps them fresh).
 
 # ---- stage 1: UI dependencies and build ----
-FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS ui
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:4a5807762790d6e489c993634938788d597859e636be4c5219f4f3690119ba2f AS ui
 WORKDIR /ui
 COPY ui/package.json ui/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci

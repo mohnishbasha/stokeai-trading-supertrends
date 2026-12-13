@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# Auto-merge for chore pull requests (ADR-139); the rules are in scripts/automerge.sh.
+# Eligible: the owner's `chore:` pull requests and Dependabot's patch and minor bumps, into
+# develop or staging. They get GitHub auto-merge with a merge commit (never squash: promotions
+# must keep history), and GitHub merges once the required checks (ci / lint-and-typecheck,
+# ci / unit-tests, cla) are green. Nothing here bypasses branch protection. A draft or the
+# `no-automerge` label turns it off.
+#
+# This workflow runs on each pull request event, on pull_request (never pull_request_target),
+# with the built-in token only: workflows triggered by pull_request use no secrets (TS-SEC-032).
+# It checks out the base commit, not the pull request, so a pull request cannot change its own
+# rules, and passes the title only through env. Staging pull requests are left to
+# automerge-sweep.yml, which has the AUTOMERGE_TOKEN secret: a merge made with GITHUB_TOKEN does
+# not start other workflows, so a promotion merged that way would never run release-images.
+name: automerge
+
+on:
+  pull_request:
+    types:
+      [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled]
+    branches: [develop, staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Turn auto-merge on or off
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_AUTOMERGE_TOKEN: "false"
+          OWNER: ${{ github.repository_owner }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: scripts/automerge.sh pr
+
