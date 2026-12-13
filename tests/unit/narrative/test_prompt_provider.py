@@ -245,3 +245,40 @@ def test_unit_narrative_provider_base_url_only_from_config_not_request_input() -
     assert provider.name == "openai_compatible"
     assert narrative_provider(Settings()).name == "template"
     assert provider.status().health == "ok"
+
+
+@pytest.mark.parametrize("off", [False, True])
+def test_unit_narrative_provider_disable_thinking_sends_chat_template_kwargs(off: bool) -> None:
+    """TS-NAR-652: only with the switch on, the body asks the template to skip reasoning."""
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=_completion())
+
+    _provider(handler, disable_thinking=off).generate(_docs()[0], temperature=0.3, timeout_s=5)
+    if off:
+        assert seen[0]["chat_template_kwargs"] == {"enable_thinking": False}
+    else:
+        assert "chat_template_kwargs" not in seen[0]
+    assert seen[0]["max_tokens"] == COMPLETION_TOKEN_CAP
+
+
+def test_unit_narrative_provider_disable_thinking_comes_from_settings() -> None:
+    """TS-NAR-652: SUPERTRENDS_LLM_DISABLE_THINKING reaches the provider; off by default."""
+    seen: list[dict[str, Any]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json=_completion())
+
+    assert Settings().llm_disable_thinking is False
+    settings = Settings(
+        narrative_provider="openai_compatible",
+        llm_base_url="http://configured.test/v1",
+        llm_model="qwen",
+        llm_disable_thinking=True,
+    )
+    provider = narrative_provider(settings, transport=httpx.MockTransport(handler))
+    provider.generate(_docs()[0], temperature=0.0, timeout_s=5)
+    assert seen[0]["chat_template_kwargs"] == {"enable_thinking": False}
