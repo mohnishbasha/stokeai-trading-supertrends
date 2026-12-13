@@ -28,6 +28,7 @@ from supertrends.narrative.template import FACTOR_LABELS
 
 __all__ = [
     "COMPLETION_TOKEN_CAP",
+    "NO_THINKING",
     "PROMPT_TOKEN_BUDGET",
     "PROMPT_VERSION",
     "PromptError",
@@ -42,6 +43,9 @@ __all__ = [
 PROMPT_VERSION = "v1"
 PROMPT_TOKEN_BUDGET = 900
 COMPLETION_TOKEN_CAP = 220
+# Request field that turns hidden reasoning off on Qwen3-style chat templates (vLLM, via LiteLLM).
+# Without it a reasoning model can spend the whole completion cap thinking and return no text.
+NO_THINKING: dict[str, Any] = {"enable_thinking": False}
 CHARS_PER_TOKEN = 3.0
 MESSAGE_OVERHEAD_TOKENS = 4
 REASON_STEPS = (3, 2, 1, 0)
