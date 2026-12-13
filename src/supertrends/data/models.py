@@ -73,6 +73,9 @@ PAPER_EVENT_KINDS = (
 )
 PAPER_APPEND_ONLY_TABLES = ("paper_order_events",)
 PAPER_TRADING_TABLES = ("paper_orders", "paper_order_events")
+# Advisory model reviews (ADR-138, migration 0006). Append-only; never read by the engine.
+MODEL_REVIEW_KINDS = ("pick", "run", "scoring")
+MODEL_REVIEW_STATUSES = ("accepted", "rejected", "error", "skipped")
 
 NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
@@ -614,6 +617,39 @@ class PaperOrderEvent(Base):
     kind: Mapped[str] = mapped_column(sa.Text)
     at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
     detail: Mapped[dict[str, Any]] = mapped_column(_JSON, server_default=sa.text("'{}'"))
+
+
+class ModelReview(Base):
+    """An advisory language-model review of a pick, a run, or the scoring config (ADR-138).
+
+    Written after a run is published and read only by the review endpoints. Nothing in scoring,
+    ranking, selection or paper trading reads this table. Append-only.
+    """
+
+    __tablename__ = "model_reviews"
+    __table_args__ = (
+        sa.CheckConstraint(_in("kind", MODEL_REVIEW_KINDS), name="kind"),
+        sa.CheckConstraint(_in("status", MODEL_REVIEW_STATUSES), name="status"),
+        Index("ix_model_reviews_kind_run", "kind", "run_id"),
+        Index("ix_model_reviews_symbol", "symbol"),
+    )
+
+    id: Mapped[int] = mapped_column(_BIGID, sa.Identity(), primary_key=True)
+    kind: Mapped[str] = mapped_column(sa.Text)
+    run_id: Mapped[str | None] = mapped_column(sa.ForeignKey("runs.id"))
+    recommendation_id: Mapped[str | None] = mapped_column(sa.ForeignKey("recommendations.id"))
+    symbol: Mapped[str | None] = mapped_column(sa.Text)
+    trade_date: Mapped[dt.date | None] = mapped_column(sa.Date)
+    config_hash: Mapped[str | None] = mapped_column(sa.Text)
+    status: Mapped[str] = mapped_column(sa.Text)
+    model: Mapped[str | None] = mapped_column(sa.Text)
+    prompt_version: Mapped[str] = mapped_column(sa.Text)
+    body: Mapped[dict[str, Any]] = mapped_column(_JSON, server_default=sa.text("'{}'"))
+    rejection_reasons: Mapped[list[Any]] = mapped_column(_JSON, server_default=sa.text("'[]'"))
+    tokens_in: Mapped[int | None] = mapped_column(sa.Integer)
+    tokens_out: Mapped[int | None] = mapped_column(sa.Integer)
+    latency_ms: Mapped[float | None] = mapped_column(sa.Float)
+    created_at: Mapped[dt.datetime] = mapped_column(server_default=_NOW)
 
 
 class BacktestRun(Base):

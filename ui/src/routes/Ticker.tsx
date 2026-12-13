@@ -12,6 +12,7 @@ import { LevelList } from "../components/LevelList";
 import { NarrativeSource } from "../components/NarrativeSource";
 import { RegimeBadge } from "../components/RegimeBadge";
 import { Skeleton } from "../components/Skeleton";
+import { TickerReview } from "../components/TickerReview";
 import { StaleBanner } from "../components/StaleBanner";
 import { TrendRibbon } from "../components/TrendRibbon";
 import { FactorTable } from "../components/ticker/FactorTable";
@@ -210,6 +211,7 @@ function TickerView({ symbol }: { symbol: string }) {
         </div>
         {rail}
       </div>
+      {query.isSuccess ? <TickerReview symbol={symbol} /> : null}
       <ResearchLinks symbol={symbol} />
       {query.isSuccess ? <ScoreHistory symbol={symbol} /> : null}
       <Disclaimer payloadDisclaimer={analysis?.disclaimer} />

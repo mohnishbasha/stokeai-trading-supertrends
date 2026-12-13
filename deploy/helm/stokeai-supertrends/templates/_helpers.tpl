@@ -71,6 +71,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ .Values.llm.narrativeProvider | quote }}
 - name: SUPERTRENDS_LLM_TIMEOUT_SECONDS
   value: {{ .Values.llm.timeoutSeconds | quote }}
+- name: SUPERTRENDS_MODEL_REVIEW
+  value: {{ .Values.llm.review | default false | quote }}
 {{- if .Values.llm.baseUrl }}
 - name: SUPERTRENDS_LLM_BASE_URL
   value: {{ .Values.llm.baseUrl | quote }}

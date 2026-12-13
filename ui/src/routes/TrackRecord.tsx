@@ -41,6 +41,7 @@ import {
 } from "../lib/trackRecord";
 import { Page } from "./page";
 import { BacktestPanel } from "./TrackRecordBacktest";
+import { ScoringReview } from "./ScoringReview";
 import { SideTiles } from "./TrackRecordTiles";
 import "../styles/trackrecord.css";
 
@@ -70,6 +71,7 @@ export function TrackRecord() {
           {view.tab === "picks" ? <PicksPanel view={view} update={update} /> : <BacktestPanel view={view} update={update} />}
         </div>
       </div>
+      <ScoringReview />
       <Disclaimer />
     </Page>
   );

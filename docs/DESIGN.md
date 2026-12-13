@@ -944,6 +944,8 @@ On phone the factor breakdown shows the same top 3 bars; the level list shows in
 | Stale | StaleBanner (kind `behind`) and the chart footer: "End-of-day data, as of 2026-11-12. The latest completed session is 2026-11-13." Ticker-level stale data (data quality `stale`): header tag "Data: stale. This ticker is excluded from picks until fresh bars arrive." |
 | Degraded order flow | DataQualityTag "Estimated order flow: daily estimate" with tooltip "Intraday bars were not available for enough sessions. The estimate uses daily bars and its weight is multiplied by 0.6." |
 
+**AI review (advisory) (S10-T09, 2026-12-12, FR-1529, ADR-138).** Above "Research elsewhere", a card with an h2 "AI review (advisory)" (`TickerReview`) shows the advisory notice, then a stance line in words only ("Evidence supports the label", "Evidence is mixed", "Evidence raises questions"; no color, no icon, no buy or sell style), the summary, up to three concerns as a list, and a muted "Model: name · date" line. With reviews on and none stored it reads "No AI review yet."; with reviews off, or if the call fails, the card is not drawn. The page disclaimer covers it.
+
 ### 9.3 Watchlist
 
 **Purpose.** Show the full ranked watchlist with scores so the user can look past the top 5, and manage the list (US-004, US-006).
@@ -1093,6 +1095,8 @@ In the real UI the Outcome column shows a check shape with "Hit" and a cross sha
 
 As built (S6-T04): the screen has two tabs, "Picks and outcomes" and "Backtest (hypothetical)", built on a generic `Tabs` component (roving tabindex, arrow keys wrap, Home and End). State lives in the URL (`tab`, `horizon`, `from`, `to`, `side`, `band`, `config`, `offset`, `bt`). New components: `Tabs`, `StatTile` (n beside every figure, "Small sample" badge under 20, "n/a" at n = 0), `OutcomeBadge` (check, cross or bar glyph plus Hit, Miss or Pending), `BacktestLabel` (role note), `HistogramChart` (excess-return distribution as SVG bars with counts and a screen reader bins table), `EquityCurve` (solid strategy, dashed SPY), and `BacktestFigures` (BacktestStatTile, BacktestEquityCurve, BacktestBandTable: the only way backtest numbers are drawn, each carrying the word "hypothetical"). Every pick row uses one class and never a dimmed or loss style; the default order is newest first and "Worst picks first" is a toggle. The config filter options are derived from an unfiltered track-record query, so no API addition was needed. The empty state reads "No past picks yet" and the backtest empty state reads "No backtests yet". Paging is 25 rows with Previous and Next page buttons. Styles are in `ui/src/styles/trackrecord.css`.
 
+**Scoring suggestions (advisory) (S10-T09, 2026-12-12, FR-1531, ADR-138).** Above the disclaimer, a section (h3) lists up to three suggestions as `path: current → suggested` in mono with the model's reason, then measured picks, the reviewed and current scoring versions, and the adopt text: "Nothing applies these suggestions. To adopt one, edit config/scoring.yaml in a pull request, bump scoring.version, and let the backtest and track record judge the change." There is no apply button or link. Hidden when reviews are off and nothing is stored, or on error.
+
 ### 9.5 Runs
 
 **Purpose.** Show run history with state, duration, and exclusions, and let the user start a run and watch its progress (US-011, US-018 as seen from the UI).
@@ -1149,6 +1153,8 @@ Phone: rows become stacked cards (trade date and state first; duration, picks, e
 | Error: 401 on Run now | "The token was not accepted. Open Settings to enter a valid token." |
 | Error: 429 on Run now | "Too many run requests. Wait a moment and try again." |
 | Stale | StaleBanner (kind `behind` or `run_failed`): "No published run exists for the latest completed session (2026-11-13). The latest published run is for 2026-11-12." with a link to "Run now". If the API poll fails mid-run: "Lost contact with the run status. The run may still be going. Retrying." The stepper keeps its last known state and is marked with the time of the last update. |
+
+**Run review (advisory) (S10-T09, 2026-12-12, FR-1530, ADR-138).** Inside the expanded run detail, a section "Run review (advisory)" (`RunReviews`) shows the advisory notice, the run summary and concerns, then a compact list of pick reviews: ticker link, stance words, summary. It prints the payload disclaimer, because the Runs screen otherwise shows the short form. Hidden when reviews are off and nothing is stored, or on error.
 
 ### 9.6 Settings
 

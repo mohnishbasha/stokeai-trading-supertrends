@@ -842,3 +842,40 @@ a {
   align-items: center;
   gap: 2px;
 }
+
+/* Advisory model reviews (ADR-138): muted, plain text, no actions. */
+.review h2,
+.review h3 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-16);
+}
+
+.review__advisory,
+.review__meta {
+  margin: var(--s-2) 0;
+  font-size: var(--fs-13);
+  color: var(--text-1);
+}
+
+.review__stance {
+  margin: var(--s-2) 0;
+  font-weight: var(--fw-600);
+}
+
+.review__concerns,
+.review__picks,
+.review__suggestions {
+  margin: var(--s-2) 0;
+  padding-left: var(--s-4);
+}
+
+.review__suggestions li {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--s-2);
+}
+
+.review__adopt {
+  margin: var(--s-2) 0 0;
+  font-size: var(--fs-13);
+}
