@@ -678,16 +678,16 @@ Total components in this inventory: 48 (12 base, 36 additional).
 
 **C-63 ActiveTradesView (ADR-136, FR-1523, FR-1524)**
 - Purpose: every open paper trade and the exit the next daily run will send. `ui/src/routes/ActiveTrades.tsx`, route `/trades/active`.
-- Layout: page title "Active paper trades", the C-65 sub-nav, the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry, the resting stop and its distance (with "raised from" the planned stop when FR-1526 moved it), last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
+- Layout: page title "Active paper trades", the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry, the resting stop and its distance (with "raised from" the planned stop when FR-1526 moved it), last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
 - Behavior: read only, no order control. States: L Skeleton rows; E "No open paper trades"; R ErrorState with Retry.
 
 **C-64 TradeJournal (ADR-136, FR-1522, FR-1525)**
 - Purpose: one entry per executed paper trade, kept automatically. `ui/src/routes/TradeJournal.tsx`, route `/trades/journal`.
-- Layout: page title "Trade journal", the C-65 sub-nav, the paper notice, an outcome select (All, Open, Closed), then one article per trade: heading with ticker and side, fact groups Pick, Plan, Stop raised (only when FR-1526 moved the stop; risk and R stay on the planned stop), Risk, Fill, and Outcome (or Open), and a timeline of events (a moved stop reads "Stop raised"); then the full disclaimer. A fill or exit outside regular hours shows the warn Badge "Executed outside regular hours". R multiple and P&L carry a sign and a word, never color alone.
+- Layout: page title "Trade journal", the paper notice, an outcome select (All, Open, Closed), then one article per trade: heading with ticker and side, fact groups Pick, Plan, Stop raised (only when FR-1526 moved the stop; risk and R stay on the planned stop), Risk, Fill, and Outcome (or Open), and a timeline of events (a moved stop reads "Stop raised"); then the full disclaimer. A fill or exit outside regular hours shows the warn Badge "Executed outside regular hours". R multiple and P&L carry a sign and a word, never color alone.
 - States: L Skeleton; E "No executed paper trades yet"; R ErrorState with Retry.
 
-**C-65 TradesNav (ADR-136)**
-- Purpose: links between All trades (`/trades`), Active trades, and Journal, as a `nav` named "Paper trades views". The current view has `aria-current="page"`. `ui/src/routes/TradesNav.tsx`.
+**C-65 TradesNav (ADR-136; retired in S10-T12)**
+- Removed: it repeated the header links Trades, Active trades and Journal on each of those pages. The header is the one place that links the three views.
 
 **C-61 RiskGuide (ADR-136)**
 - Purpose: the in-app copy of `docs/RISK_AND_TRADING.md` at `/guide/risk-and-trades` (FR-1521): risk in the daily picks, the paper-trading rules, why there is no promise of profit, and the disclaimer. `ui/src/routes/Guide.tsx`.
@@ -1236,7 +1236,7 @@ As built (S4-T09): a "Demo" link follows the five primary nav links, only in dem
 
 Route `/trades`, C-60. When trading is off (the default) the page shows the off banner and the empty state; it never hides that the feature exists, and it never offers a control to turn it on, because the switch and the keys belong to the server.
 
-Routes `/trades/active` (C-63) and `/trades/journal` (C-64) sit under Trades and share its header nav entry; the C-65 sub-nav moves between the three views.
+Routes `/trades/active` (C-63) and `/trades/journal` (C-64) sit under Trades and have their own header nav entries (Active trades, Journal) after Trades; the header is the only nav between the three views (S10-T12).
 
 ### 9.9 Risk and paper trades guide
 

@@ -37,12 +37,11 @@ describe("Active trades screen (TS-UI-940, FR-1523, FR-1524)", () => {
     expect(screen.getByText(FIXTURE_DISCLAIMER)).toBeInTheDocument();
   });
 
-  it("sub-nav marks the current view and links the other two", async () => {
+  it("has no second trades nav; the header links the three views (S10-T12)", async () => {
     open("/trades/active");
-    const nav = await screen.findByRole("navigation", { name: "Paper trades views" });
-    expect(within(nav).getByRole("link", { name: "Active trades" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Journal" })).toHaveAttribute("href", "/trades/journal");
-    expect(within(nav).getByRole("link", { name: "All trades" })).toHaveAttribute("href", "/trades");
+    await screen.findByRole("heading", { level: 1, name: "Active paper trades" });
+    expect(screen.queryByRole("navigation", { name: "Paper trades views" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "All trades" })).not.toBeInTheDocument();
   });
 
   it("empty and error states", async () => {

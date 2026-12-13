@@ -12,7 +12,6 @@ import type { ActiveTrade } from "../lib/api/types";
 import { formatDate, formatInteger, formatPercent, formatPrice } from "../lib/format";
 import { EXIT_SIGNAL_LABEL, formatPnl, GUIDE_LINK_TEXT, GUIDE_PATH, MARKET_HOURS_NOTE, PAPER_NOTICE } from "../lib/trades";
 import { Page } from "./page";
-import { TradesNav } from "./TradesNav";
 import "../styles/trackrecord.css";
 import "../styles/trades.css";
 
@@ -26,7 +25,6 @@ export function ActiveTrades() {
   const exiting = book.data?.items.filter((a) => a.exit_signal !== null).length ?? 0;
   return (
     <Page title="Active paper trades">
-      <TradesNav />
       <p className="trades__lead">
         {PAPER_NOTICE} {MARKET_HOURS_NOTE} <Link to={GUIDE_PATH}>{GUIDE_LINK_TEXT}</Link>
       </p>
