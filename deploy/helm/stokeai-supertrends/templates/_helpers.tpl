@@ -133,7 +133,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 - secretRef:
     name: {{ include "st.fullname" . }}-alternate
 {{- end }}
-{{- if and .Values.trading.enabled .Values.trading.existingSecret }}
+{{- if and .Values.trading.enabled .Values.trading.externalSecret.enabled }}
+- secretRef:
+    name: {{ include "st.fullname" . }}-paper-trading
+{{- else if and .Values.trading.enabled .Values.trading.existingSecret }}
 - secretRef:
     name: {{ .Values.trading.existingSecret }}
 {{- end }}
