@@ -56,7 +56,7 @@ export IMAGE VERSION DEMO_PORT
 .PHONY: help setup build build-release check test coverage narrative-eval dev dev-down up down smoke e2e demo demo-verify demo-down run-daily openapi harness-validate harness-smoke \
         version-sync image image-multiarch image-push image-scan image-verify \
         obs-check helm-lint flux-validate helm-package helm-push kind-up kind-load helm-install helm-test helm-uninstall kind-down helm-upgrade-test airgap-test \
-        stokeai-deploy stokeai-deploy-spark stokeai-deploy-routes stokeai-deploy-prod stokeai-deploy-prod-routes stokeai-register-litellm stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
+        stokeai-deploy stokeai-deploy-spark stokeai-deploy-routes stokeai-deploy-prod stokeai-deploy-prod-routes stokeai-register-litellm stokeai-litellm-models stokeai-litellm-key stokeai-gitops-bundle stokeai-stage-verify stokeai-perf-verify \
         deploy-stoke deploy-spark stoke-gitops-bundle stoke-stage-verify stoke-perf-verify
 
 help: ## Show this help
@@ -305,6 +305,15 @@ stokeai-register-litellm: ## Register the Super Trends MCP server with LiteLLM (
 	KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
 	  LITELLM_URL="$(or $(LITELLM_URL),https://llm.openstoke.com)" DRY_RUN=$(or $(DRY_RUN),0) \
 	  CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" scripts/register-litellm.sh
+
+stokeai-litellm-models: ## List the models the LiteLLM proxy serves ([MATCH=qwen] [LITELLM_URL=https://llm.openstoke.com] [DRY_RUN=1])
+	MODE=models KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" MATCH="$(MATCH)" \
+	  LITELLM_URL="$(or $(LITELLM_URL),https://llm.openstoke.com)" DRY_RUN=$(or $(DRY_RUN),0) scripts/litellm-key.sh
+
+stokeai-litellm-key: ## Create a LiteLLM virtual key for one model and store it in the Secret supertrends-litellm: LLM_MODEL=<model> [NAMESPACE=supertrends-stage] [ROTATE=1] [DRY_RUN=1]
+	MODE=key KUBE_CONTEXT="$(or $(STOKE_CONTEXT),stoke-bundle1-1)" NAMESPACE="$(or $(STOKE_NAMESPACE),supertrends-stage)" \
+	  LLM_MODEL="$(LLM_MODEL)" LITELLM_URL="$(or $(LITELLM_URL),https://llm.openstoke.com)" ROTATE=$(or $(ROTATE),0) \
+	  VERIFY=$(or $(VERIFY),1) DRY_RUN=$(or $(DRY_RUN),0) CONFIRM_PRODUCTION="$(CONFIRM_PRODUCTION)" scripts/litellm-key.sh
 
 stokeai-gitops-bundle: ## Write the stage overlay for the Stoke GitOps repo, no cluster: CHART_VERSION=<x.y.z-sha-...> IMAGE_DIGEST=<sha256:...> [PROVIDER=fixture|massive]
 	uv run python scripts/stoke_gitops_bundle.py --chart-version "$(CHART_VERSION)" --digest "$(IMAGE_DIGEST)" \

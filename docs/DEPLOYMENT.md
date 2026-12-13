@@ -292,8 +292,16 @@ Keep passing `LITELLM=mcp` (or `LITELLM=1`) on later deploys; a deploy without i
 
 **2. Narratives through LiteLLM.** Without it, cards say "Template text (the language model was unavailable...)". To turn it on:
 
-1. In LiteLLM, add a model Super Trends may use and create a virtual key limited to it. Use a model registered there; this chart has no default model name.
-2. Store the key in the release namespace without putting it in argv or shell history:
+1. Find the model name LiteLLM serves, then create a virtual key limited to that model and store it in the Secret `supertrends-litellm`. The target reads the LiteLLM admin key from its Secret, proves the new key with a one-token chat call, and never prints either key. An existing Secret is kept unless `ROTATE=1`; then the old key is deleted in LiteLLM. Staging uses `qwen38-flash-next` (2026-12-12).
+
+Prod adds `NAMESPACE=supertrends CONFIRM_PRODUCTION=supertrends`; `ROTATE=1` replaces the key; `DRY_RUN=1` prints the steps.
+
+```bash
+make stokeai-litellm-models MATCH=qwen                       # owner, cluster only; ci: tests/unit/test_litellm_key.py
+make stokeai-litellm-key LLM_MODEL=qwen38-flash-next          # owner, cluster only; ci: tests/unit/test_litellm_key.py
+```
+
+2. Or by hand: create the key in the LiteLLM UI and store it without putting it in argv or shell history:
 
 ```bash
 read -rs LLM_KEY && printf '%s' "$LLM_KEY" | kubectl --context stoke-bundle1-1 -n supertrends-stage create secret generic supertrends-litellm --from-file=SUPERTRENDS_LLM_API_KEY=/dev/stdin; unset LLM_KEY   # owner, cluster only
