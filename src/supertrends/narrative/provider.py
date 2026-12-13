@@ -25,6 +25,7 @@ import httpx
 from supertrends.data.providers.base import ProviderStatus
 from supertrends.narrative.prompt import (
     COMPLETION_TOKEN_CAP,
+    NO_THINKING,
     PROMPT_VERSION,
     PromptError,
     build_messages,
@@ -105,17 +106,19 @@ class OpenAICompatibleProvider:
 
     name: Literal["template", "openai_compatible"] = "openai_compatible"
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 (keyword-only gateway options)
         self,
         *,
         base_url: str,
         model: str,
         api_key: str = "",
         prompt_version: str = PROMPT_VERSION,
+        disable_thinking: bool = False,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         self._url = f"{base_url.rstrip('/')}/chat/completions"
         self._model = model
+        self._disable_thinking = disable_thinking
         self._api_key = api_key
         self._prompt_version = prompt_version
         self._transport = transport
@@ -129,12 +132,15 @@ class OpenAICompatibleProvider:
             messages = build_messages(evidence, self._prompt_version)
         except PromptError as exc:
             raise NarrativeProviderError("prompt", str(exc)) from exc
-        return {
+        body: dict[str, Any] = {
             "model": self._model,
             "messages": messages.as_chat(),
             "max_tokens": COMPLETION_TOKEN_CAP,
             "temperature": temperature,
         }
+        if self._disable_thinking:
+            body["chat_template_kwargs"] = dict(NO_THINKING)
+        return body
 
     def generate(
         self, evidence: Mapping[str, Any], *, temperature: float, timeout_s: float
@@ -193,6 +199,7 @@ def narrative_provider(
             base_url=settings.llm_base_url,
             model=settings.llm_model,
             api_key=settings.llm_api_key.get_secret_value(),
+            disable_thinking=settings.llm_disable_thinking,
             transport=transport,
         )
     return TemplateProvider()
