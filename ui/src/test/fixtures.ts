@@ -24,6 +24,10 @@ import type {
   TradeListResponse,
   TradeSummaryResponse,
   TradingStatusResponse,
+  ActiveTrade,
+  ActiveTradesResponse,
+  JournalEntry,
+  JournalResponse,
 } from "../lib/api/types";
 
 /**
@@ -511,11 +515,79 @@ export function buildTradingStatus(overrides: Partial<TradingStatusResponse> = {
       max_daily_new_positions: 3,
       max_drawdown_pct: 15,
       allow_short: false,
+      trail_stop: false,
     },
     breaker: { tripped: false, peak_equity: null, equity: null, drawdown_pct: null, limit_pct: 15 },
     last_sync_at: null,
     last_error: null,
     last_error_at: null,
+    paper_notice: FIXTURE_PAPER_NOTICE,
+    disclaimer: FIXTURE_DISCLAIMER,
+    ...overrides,
+  };
+}
+
+export function buildActiveTrade(overrides: Partial<ActiveTrade> = {}): ActiveTrade {
+  return {
+    trade: buildPaperTrade({
+      status: "filled",
+      exit_reason: null,
+      exit_at: null,
+      exit_price: null,
+      realized_pl: null,
+      last_price: 104,
+      unrealized_pl: 70,
+    }),
+    exit_signal: null,
+    exit_sent: false,
+    last_close: 104,
+    supertrend_line: 98,
+    sessions_held: 3,
+    stop_distance_pct: 9.62,
+    line_distance_pct: 5.77,
+    current_stop: 94,
+    ...overrides,
+  };
+}
+
+export function buildActiveTrades(items: ActiveTrade[] = [buildActiveTrade()], overrides: Partial<ActiveTradesResponse> = {}): ActiveTradesResponse {
+  return { as_of: FIXTURE_DATE, items, paper_notice: FIXTURE_PAPER_NOTICE, disclaimer: FIXTURE_DISCLAIMER, ...overrides };
+}
+
+export function buildJournalEntry(overrides: Partial<JournalEntry> = {}): JournalEntry {
+  return {
+    trade: buildPaperTrade(),
+    pick_rank: 2,
+    pick_score: 80,
+    pick_confidence: 70,
+    pick_band: "High",
+    risk_per_share: 6.5,
+    initial_risk_usd: 130,
+    slippage: 0.5,
+    r_multiple: 0.62,
+    return_pct: 3.98,
+    sessions_held: 4,
+    fill_in_regular_hours: true,
+    exit_in_regular_hours: true,
+    current_stop: 94,
+    events: [
+      { kind: "intent", at: "2026-11-13T22:39:00Z", detail: { shares: 20, limit_price: 103 } },
+      { kind: "submitted", at: "2026-11-13T22:40:00Z", detail: { alpaca_status: "accepted" } },
+      { kind: "fill", at: "2026-11-16T14:30:00Z", detail: { filled_qty: 20, filled_avg_price: 100.5 } },
+      { kind: "exit_submitted", at: "2026-11-19T22:40:00Z", detail: { reason: "time", qty: 20 } },
+      { kind: "closed", at: "2026-11-20T14:30:00Z", detail: { reason: "time", realized_pl: 80 } },
+    ],
+    ...overrides,
+  };
+}
+
+export function buildJournal(items: JournalEntry[] = [buildJournalEntry()], overrides: Partial<JournalResponse> = {}): JournalResponse {
+  return {
+    filters: { symbol: null, outcome: null },
+    items,
+    total: items.length,
+    limit: 50,
+    offset: 0,
     paper_notice: FIXTURE_PAPER_NOTICE,
     disclaimer: FIXTURE_DISCLAIMER,
     ...overrides,

@@ -85,3 +85,88 @@
 .guide table {
   margin: var(--s-3) 0;
 }
+
+/* Paper-trade views nav (C-62), Active trades (C-63) and Journal (C-64). */
+
+.trades__nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.trades__tab {
+  padding: var(--s-2) var(--s-3);
+  color: var(--text-1);
+  font-size: var(--fs-14);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+.trades__tab--active {
+  color: var(--text-0);
+  border-bottom-color: var(--info);
+  font-weight: 600;
+}
+
+.trades__sub {
+  color: var(--text-1);
+}
+
+.trades__row--exit td {
+  background: var(--bg-1);
+}
+
+.trades__journal {
+  display: grid;
+  gap: var(--s-4);
+  margin: var(--s-4) 0;
+}
+
+.trades__entry {
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--bg-1);
+  font-size: var(--fs-14);
+  line-height: var(--lh-22);
+}
+
+.trades__entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  align-items: center;
+}
+
+.trades__entry-head h3 {
+  margin: 0;
+  font-size: var(--fs-16);
+}
+
+.trades__facts {
+  display: grid;
+  gap: var(--s-1);
+  margin: var(--s-3) 0;
+}
+
+.trades__facts div {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.trades__facts dt {
+  min-width: 5rem;
+  color: var(--text-1);
+}
+
+.trades__facts dd {
+  margin: 0;
+}
+
+.trades__timeline {
+  margin: 0;
+  padding-left: var(--s-5);
+  color: var(--text-1);
+}

@@ -1400,6 +1400,10 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-933 | `unit_ui_lib_trades_formats_status_reason_and_pnl` | Status, skip and exit reason labels, signed P&L through `lib/format.ts`; `ui/src/lib/trades.test.ts` | FR-1520 | Automated |
 | TS-UI-934 | `unit_ui_settings_token_naming_and_alpaca_section_without_key_inputs` | Settings names the Super Trends API token plainly, and the Alpaca section shows the gate status and how to opt in, with no input for a brokerage key; `ui/src/routes/Settings.test.tsx` | FR-1502, FR-1521, D§C-62 | Automated |
 | TS-UI-935 | `e2e_ui_trades_guide_and_settings_alpaca_in_the_mocked_browser` | Mocked Playwright: Trades page populated and empty, Guide nav entry after Trades marks active, Settings Alpaca section has no key inputs; `ui/tests/e2e/mocked/trades.spec.ts`; axe on `/trades` and `/guide/risk-and-trades` in `a11y.spec.ts` | FR-1520, FR-1521, NFR-011 | Automated |
+| TS-UI-940 | `unit_ui_active_trades_screen_states_and_next_run_exit` | Active trades: loading, empty, error, populated; "Next run" shows Hold, waiting for fill, or the exit in words; sub-nav marks the view; disclaimer; axe | FR-1523, FR-1524 | Automated |
+| TS-UI-941 | `unit_ui_trade_journal_screen_entries_filter_and_hours_flag` | Journal: entries with pick, plan, risk, fill, outcome and timeline; outcome filter; "Executed outside regular hours" badge; disclaimer; axe | FR-1522, FR-1525 | Automated |
+| TS-UI-942 | `e2e_ui_active_trades_and_journal_{desktop,mobile}` | Mocked Playwright: sub-nav between the three views, both pages render; axe on `/trades/active` and `/trades/journal` in `a11y.spec.ts` | FR-1522, FR-1523, NFR-011 | Automated |
+| TS-UI-943 | `unit_ui_raised_stop_on_active_trades_and_journal` | Active trades shows "raised from" the planned stop; the journal shows "Stop raised" with risk still on the planned stop, and the timeline step | FR-1526 | Automated |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -1989,6 +1993,24 @@ Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goe
 | TS-TRD-074 | `deploy_spark_trading.default_leaves_trading_alone`, `trading_layers_the_openbao_pair`, `trading_zero_changes_nothing`, `trading_takes_another_secret_name`, `trading_refuses_unsafe_inputs`, `make_target_passes_the_trading_switch` | `make stokeai-deploy-spark TRADING=1` layers `deploy/spark/values-trading.yaml` after the Alpaca layer; with `TRADING_SECRET=<name>` it checks that Secret, then sets `trading.enabled=true` and `trading.existingSecret` instead; the default deploy sets no trading values; a bad switch or Secret name is refused before any call | FR-1501, ADR-136 | Automated: tests/unit/test_deploy_spark_trading.py |
 | TS-TRD-075 | `chart_trading_secret.no_external_secret_by_default_or_while_trading_is_off`, `renders_the_trading_keys_and_every_app_pod_loads_them`, `external_secret_needs_a_remote_key`, `external_secret_values_are_validated`, `spark_trading_layer_reads_the_paper_pair_from_openbao` | `trading.externalSecret` renders an ExternalSecret (pre-install hook, Orphan target `<release>-paper-trading`) mapping the two remote properties onto `SUPERTRENDS_ALPACA_TRADING_KEY_ID` and `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`, only while trading is enabled; every app pod loads it; a missing remote key or bad value is refused; the Spark layer reads the OpenBao paper pair | FR-1501, ADR-136 | Automated: tests/unit/test_chart_trading_secret.py |
 | TS-TRD-080 | `it_trading_migration_0004_creates_tables_and_append_only_trigger` | Migration 0004 on real Postgres: unique client order id and (trade date, symbol, side), status and exit-reason checks, append-only `paper_order_events`, clean downgrade to 0003 | FR-1505, FR-1516 | Automated: tests/integration/test_paper_trading_schema.py |
+| TS-TRD-081 | `unit_trading_exit_reason_precedence` | One exit check for the run and the page: time, then invalidated, then a sell signal, else none | FR-1523, FR-1524 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-082 | `unit_trading_r_multiple_and_return` | R multiple is P&L per share over planned risk per share, long and short; none when risk is below a tick; return percent | FR-1522 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-083 | `unit_active_trades_lists_open_trades_with_their_exit_check` | Every open trade (entry sent, filled, exit sent) and nothing closed or skipped, with last close, line, distances, sessions held and the exit check | FR-1523 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-084 | `unit_active_trades_flags_a_held_long_with_a_published_sell_pick` | A held long whose ticker is a Sell pick of the latest published run shows `sell_signal` | FR-1523, FR-1524 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-085 | `unit_daily_run_sends_every_exit_the_active_page_shows` | The run's executions include an exit for every active trade whose check fails, with the same reason the page shows | FR-1524 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-086 | `unit_journal_has_one_entry_per_executed_trade` | Only filled trades, open or closed, newest fill first; symbol and outcome filters | FR-1522 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-087 | `unit_journal_entry_records_setup_plan_execution_and_outcome`, `unit_journal_event_detail_keeps_only_known_keys` | A closed entry has the pick, plan, fill, slippage, exit, P&L, R multiple and sessions held; event details are allowlisted | FR-1522 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-088 | `unit_trades_api_active_and_journal` | `GET /trades/active` and `/trades/journal` are read only and carry the paper notice and the disclaimer; bad filters are 422 | FR-1522, FR-1523 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-089 | `unit_trading_orders_are_regular_hours_only` | Every order body (entry with its stop leg, exits) has `extended_hours` false and a time in force of day or gtc; building a request with true fails | FR-1525 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-090 | `unit_calendar_in_regular_hours`, `unit_journal_flags_a_fill_outside_regular_hours` | Regular hours are the XNYS session open to close, half days included; a 22:00 UTC fill is flagged | FR-1525 | Automated: tests/unit/trading/test_trading_journal.py |
+| TS-TRD-091 | `unit_trading_raised_stop_only_moves_toward_profit` | Pure rule: line minus 1.0 x ATR14 (plus, short) only when the trend points the trade's way, at least a tick tighter, and beyond the last close; never loosens | FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-092 | `unit_trail_stop_is_off_by_default` | Rules and Settings default off; a run with it off sends no stop and cancels nothing | FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-093 | `unit_trail_stop_replaces_the_leg_with_a_higher_gtc_stop` | The OTO leg is cancelled, a GTC stop with `extended_hours` false and a fixed client id is sent, the planned stop is kept, and a `stop_submitted` event records the move | FR-1526, FR-1525 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-094 | `unit_trail_stop_runs_once_per_day_and_never_loosens` | A retried run sends nothing new; the resting stop is the latest raised level | FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-095 | `unit_trail_stop_skips_trades_that_exit_this_run` | A trade the run exits gets its market exit, not a stop move | FR-1524, FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-096 | `unit_trail_stop_failures_keep_the_position_protected` | Old stop already filled: nothing sent. New stop refused: the old level is resent; both refused: `unprotected` error event, run continues | FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-097 | `unit_trail_stop_shown_on_active_trades_and_closes_as_stop` | Active trades shows the raised stop; a raised stop that fills closes the trade as `stop` | FR-1523, FR-1526 | Automated: tests/unit/trading/test_trading_trail_stop.py |
+| TS-TRD-098 | `test_enabled_wires_rules_and_secret_into_every_app_pod`, `test_trading_values_are_validated` | Helm `trading.trailStop` defaults false, reaches the pods as `SUPERTRENDS_TRADING_TRAIL_STOP`, and the schema refuses a non-boolean | FR-1526 | Automated: tests/unit/test_chart_trading.py |
 
 ### 10.20 Scenario count summary
 
@@ -2005,14 +2027,14 @@ Scenarios for ADR-136 and PRD section 8.11. Every Alpaca call in these tests goe
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
 | API | TS-API | 85 |
-| UI | TS-UI | 55 |
+| UI | TS-UI | 59 |
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
 | Deployment and packaging | TS-DEP | 184 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
-| Paper trading | TS-TRD | 48 |
+| Paper trading | TS-TRD | 66 |
 | Documentation | TS-DOC | 3 |
 
 As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.

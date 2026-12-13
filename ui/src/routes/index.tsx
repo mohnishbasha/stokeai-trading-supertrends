@@ -11,6 +11,8 @@ import { Settings } from "./Settings";
 import { Ticker } from "./Ticker";
 import { Today, TodayForDate } from "./Today";
 import { TrackRecord } from "./TrackRecord";
+import { ActiveTrades } from "./ActiveTrades";
+import { TradeJournal } from "./TradeJournal";
 import { Trades } from "./Trades";
 import { Watchlist } from "./Watchlist";
 import { GUIDE_PATH } from "../lib/trades";
@@ -26,6 +28,8 @@ export function AppRoutes() {
           <Route path="/watchlist" element={<Watchlist />} />
           <Route path="/track-record" element={<TrackRecord />} />
           <Route path="/trades" element={<Trades />} />
+          <Route path="/trades/active" element={<ActiveTrades />} />
+          <Route path="/trades/journal" element={<TradeJournal />} />
           <Route path="/runs" element={<Runs />} />
           <Route path={GUIDE_PATH} element={<Guide />} />
           <Route path="/settings" element={<Settings />} />

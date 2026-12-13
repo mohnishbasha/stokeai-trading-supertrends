@@ -66,6 +66,7 @@ class FakeAlpaca:
             "type": body["type"],
             "time_in_force": body["time_in_force"],
             "limit_price": body.get("limit_price"),
+            "stop_price": body.get("stop_price"),
             "order_class": body.get("order_class", "simple"),
             "filled_qty": "0",
             "filled_avg_price": None,

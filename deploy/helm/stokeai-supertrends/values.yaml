@@ -105,6 +105,7 @@ trading:
   maxDailyNewPositions: 3
   maxDrawdownPct: 15       # breaker; reset only with `supertrends trades reset-breaker --yes`
   allowShort: false
+  trailStop: false         # paper only: each run raises a held trade's stop (line - 1x ATR14)
 
 llm:
   narrativeProvider: template   # template | openai_compatible

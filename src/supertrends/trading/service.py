@@ -14,6 +14,12 @@ Exit rules, checked by every daily run (the run happens after the close):
   daily direction flipped. Market exit at the next open. Intraday wicks never count.
 - stop: the resting catastrophic stop (an OTO leg placed with the entry) filled. Stops do not
   protect against overnight gaps: a gap through the stop fills at the open.
+- Optional stop raise (`trail_stop`, off by default, FR-1526): while a trade is held and no exit
+  applies, each run moves the resting stop to the current Supertrend line beyond by
+  `catastrophic_stop_atr` x ATR14, only toward profit. Alpaca cannot replace an OTO leg, so the
+  run cancels the stop, waits for the cancel, and sends a standalone GTC stop. If the new stop
+  is refused, the previous level is sent again; if that fails too, the trade is flagged
+  `unprotected` in the audit trail. The planned stop on the order never changes.
 - sell_signal: a published sell pick on a ticker the paper account holds long (FR-403).
 - time: `max_hold_sessions` held sessions reached. Simpler rule chosen: exit even when the
   ticker is still a published buy that day.
@@ -75,6 +81,48 @@ def nth_session(start: dt.date, n: int) -> dt.date:
         start + dt.timedelta(days=1), start + dt.timedelta(days=SESSION_SEARCH_DAYS)
     )
     return found[n - 1]
+
+
+def trend_as_of(
+    s: Session, symbol: str, as_of: dt.date, *, atr_length: int, factor: float
+) -> tr.DailyTrend | None:
+    """The ticker's daily Supertrend and ATR14 from `bars_daily` up to `as_of`."""
+    rows = s.execute(
+        select(BarDaily.high, BarDaily.low, BarDaily.close)
+        .where(BarDaily.symbol == symbol, BarDaily.date <= as_of)
+        .order_by(BarDaily.date.desc())
+        .limit(BAR_LOOKBACK)
+    ).all()
+    rows = list(reversed(rows))
+    return tr.daily_trend(
+        [r[0] for r in rows],
+        [r[1] for r in rows],
+        [r[2] for r in rows],
+        atr_length=atr_length,
+        factor=factor,
+    )
+
+
+def current_stops(s: Session, order_ids: Sequence[int]) -> dict[int, float]:
+    """The resting stop of each order whose stop was moved: the latest `stop_submitted` event.
+
+    Orders without such an event are left out; their resting stop is the planned `stop_price`.
+    """
+    if not order_ids:
+        return {}
+    out: dict[int, float] = {}
+    for ev in s.scalars(
+        select(PaperOrderEvent)
+        .where(
+            PaperOrderEvent.paper_order_id.in_(order_ids),
+            PaperOrderEvent.kind == "stop_submitted",
+        )
+        .order_by(PaperOrderEvent.at, PaperOrderEvent.id)
+    ).all():
+        price = (ev.detail or {}).get("stop_price")
+        if ev.paper_order_id is not None and price is not None:
+            out[ev.paper_order_id] = float(price)
+    return out
 
 
 @dataclass
@@ -150,20 +198,7 @@ class PaperTrader:
     # -- market data from bars_daily ------------------------------------------------------------
 
     def _trend(self, s: Session, symbol: str, as_of: dt.date) -> tr.DailyTrend | None:
-        rows = s.execute(
-            select(BarDaily.high, BarDaily.low, BarDaily.close)
-            .where(BarDaily.symbol == symbol, BarDaily.date <= as_of)
-            .order_by(BarDaily.date.desc())
-            .limit(BAR_LOOKBACK)
-        ).all()
-        rows = list(reversed(rows))
-        return tr.daily_trend(
-            [r[0] for r in rows],
-            [r[1] for r in rows],
-            [r[2] for r in rows],
-            atr_length=self.st_atr_length,
-            factor=self.st_factor,
-        )
+        return trend_as_of(s, symbol, as_of, atr_length=self.st_atr_length, factor=self.st_factor)
 
     # -- breaker ------------------------------------------------------------------------------
 
@@ -275,20 +310,117 @@ class PaperTrader:
             if order.status != "filled":
                 continue
             side = cast(tr.Side, order.side)
-            reason: str | None = None
-            if order.exit_due_date is not None and as_of >= order.exit_due_date:
-                reason = "time"
-            else:
-                trend = self._trend(s, order.symbol, as_of)
-                if trend is not None and tr.invalidated(side, trend):
-                    reason = "invalidated"
-                elif (side == "buy" and order.symbol in sells) or (
-                    side == "sell" and order.symbol in buys_short
-                ):
-                    reason = "sell_signal"
+            trend = self._trend(s, order.symbol, as_of)
+            reason = tr.exit_reason(
+                side,
+                as_of=as_of,
+                exit_due_date=order.exit_due_date,
+                trend=trend,
+                opposite_signal=order.symbol in (sells if side == "buy" else buys_short),
+            )
             if reason is not None:
                 self._submit_exit(s, order, reason)
                 result.exits += 1
+            elif self.rules.trail_stop and order.stop_alpaca_id and trend is not None:
+                self._trail(s, order, trend, as_of, result)
+
+    def _trail(
+        self,
+        s: Session,
+        order: PaperOrder,
+        trend: tr.DailyTrend,
+        as_of: dt.date,
+        result: TradeResult,
+    ) -> None:
+        current = current_stops(s, [order.id]).get(order.id, order.stop_price)
+        if current is None:
+            return
+        new = tr.raised_stop(
+            cast(tr.Side, order.side), current=current, trend=trend, rules=self.rules
+        )
+        if new is not None and not self._raise_stop(s, order, new, as_of):
+            result.errors.append(f"{order.symbol}:stop_not_raised")
+
+    def _stop_order(self, order: PaperOrder, price: float, cid: str) -> OrderRequest:
+        return OrderRequest(
+            symbol=order.symbol,
+            side="sell" if order.side == "buy" else "buy",
+            qty=int(order.filled_shares or order.shares),
+            type="stop",
+            time_in_force="gtc",
+            client_order_id=cid,
+            stop_price=price,
+        )
+
+    def _raise_stop(self, s: Session, order: PaperOrder, new: float, as_of: dt.date) -> bool:
+        """Replace the resting stop with a GTC stop at `new`. True when the new stop rests.
+
+        Alpaca cannot replace an OTO leg, so: cancel the old stop and wait for the cancel, then
+        send the new one. The client id is fixed per trade and day, so a retried run adopts the
+        stop it already sent. The old stop filling first is not an error: sync closes the trade.
+        """
+        api = self._api()
+        previous = current_stops(s, [order.id]).get(order.id, order.stop_price)
+        role = f"stop-{as_of:%Y%m%d}"
+        cid = client_order_id(order.trade_date, order.symbol, order.side, role)
+        sent = api.get_by_client_order_id(cid)
+        if sent is not None and sent.status not in TERMINAL_ALPACA:
+            self._stop_moved(s, order, sent.id, new, previous, cid, "trail")
+            return True
+        if order.stop_alpaca_id:
+            old = api.cancel_and_wait(order.stop_alpaca_id)
+            if old.status == "filled":
+                return False
+            if old.status not in TERMINAL_ALPACA:
+                self._event(s, "error", order, reason="stop_cancel_unconfirmed")
+                return False
+        try:
+            placed = api.submit_order(self._stop_order(order, new, cid))
+        except TradingRequestError as exc:
+            if exc.status is None:
+                raise
+            self._event(s, "error", order, reason="stop_not_raised", status=exc.status)
+        else:
+            self._stop_moved(s, order, placed.id, new, previous, cid, "trail")
+            return True
+        if previous is not None:
+            try:
+                placed = api.submit_order(self._stop_order(order, previous, f"{cid}-restore"))
+            except TradingRequestError as exc:
+                if exc.status is None:
+                    raise
+            else:
+                self._stop_moved(
+                    s, order, placed.id, previous, previous, f"{cid}-restore", "restore"
+                )
+                return False
+        order.stop_alpaca_id = None
+        self._touch(order)
+        self._event(s, "error", order, reason="unprotected")
+        log.warning("paper_trading.unprotected", symbol=order.symbol)
+        return False
+
+    def _stop_moved(  # noqa: PLR0913, PLR0917 (one audit record)
+        self,
+        s: Session,
+        order: PaperOrder,
+        alpaca_id: str,
+        price: float,
+        previous: float | None,
+        cid: str,
+        reason: str,
+    ) -> None:
+        order.stop_alpaca_id = alpaca_id
+        self._touch(order)
+        self._event(
+            s,
+            "stop_submitted",
+            order,
+            stop_price=price,
+            previous_stop=previous,
+            reason=reason,
+            client_order_id=cid,
+        )
 
     def _submit_exit(self, s: Session, order: PaperOrder, reason: str) -> None:
         if order.stop_alpaca_id:
@@ -613,4 +745,11 @@ def build_paper_trader(
     )
 
 
-__all__ = ["PAPER_BASE_URL", "PaperTrader", "TradeResult", "build_paper_trader", "client_order_id"]
+__all__ = [
+    "PAPER_BASE_URL",
+    "PaperTrader",
+    "TradeResult",
+    "build_paper_trader",
+    "client_order_id",
+    "current_stops",
+]

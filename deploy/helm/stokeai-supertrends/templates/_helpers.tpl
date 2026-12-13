@@ -118,6 +118,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
   value: {{ .maxDrawdownPct | quote }}
 - name: SUPERTRENDS_TRADING_ALLOW_SHORT
   value: {{ .allowShort | quote }}
+- name: SUPERTRENDS_TRADING_TRAIL_STOP
+  value: {{ .trailStop | quote }}
 {{- end }}
 {{- end }}
 {{- if .Values.watchlist.seed }}

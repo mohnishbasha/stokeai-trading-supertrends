@@ -192,6 +192,35 @@ export function Guide() {
             <code>supertrends trades close --all --yes</code>.
           </li>
         </ul>
+        <p>
+          The Active trades page shows the same check for each open trade
+          before the run, and the journal keeps one entry per executed trade:
+          the pick, the plan, the fill, the exit, and the result in R multiples.
+        </p>
+
+        <h3>Market hours only</h3>
+        <p>
+          Every order is sent with extended hours off. The daily run sends its
+          orders after the close, so Alpaca holds them for the next regular
+          session (9:30 a.m. to 4:00 p.m. ET, or the early close on a half
+          day). No order fills in pre-market or after-hours trading. The
+          journal flags any fill or exit it sees outside regular hours.
+        </p>
+
+        <h3>Optional stop raise</h3>
+        <p>
+          This is off by default. When the owner turns it on, each daily run
+          moves the resting stop of a held trade up to the current Supertrend
+          line minus 1.0 x ATR14 (down to the line plus 1.0 x ATR14 for a
+          short). The stop only moves toward profit, never back, and it always
+          stays on the far side of the last close. It is not moved during the
+          day: exits still follow the daily close. Alpaca cannot change the
+          stop attached to an entry, so the run cancels that stop and places a
+          new one. If the new stop is refused, the old level is placed again.
+          The journal keeps the planned stop for risk and R multiple and shows
+          the raised stop beside it. This is a paper account setting only; live
+          trading is not offered.
+        </p>
 
         <h3>The drawdown breaker</h3>
         <p>

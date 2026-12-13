@@ -9,6 +9,7 @@ paper account. They are never shown as advice and never read LLM text.
 
 from __future__ import annotations
 
+import datetime as dt
 import math
 import statistics
 from collections.abc import Sequence
@@ -27,6 +28,7 @@ PCT = 100.0
 MIN_TICK = 0.01
 
 Side = Literal["buy", "sell"]
+ExitReason = Literal["time", "invalidated", "sell_signal"]
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,7 @@ class TradingRules:
     max_daily_new_positions: int = 3
     max_drawdown_pct: float = 15.0
     allow_short: bool = False
+    trail_stop: bool = False
 
     @classmethod
     def from_settings(cls, settings: Settings) -> TradingRules:
@@ -59,6 +62,7 @@ class TradingRules:
             max_daily_new_positions=settings.trading_max_daily_new_positions,
             max_drawdown_pct=settings.trading_max_drawdown_pct,
             allow_short=settings.trading_allow_short,
+            trail_stop=settings.trading_trail_stop,
         )
 
 
@@ -69,6 +73,25 @@ def _sign(side: Side) -> float:
 def stop_price(side: Side, invalidation: float, atr: float, rules: TradingRules) -> float:
     """Catastrophic stop: beyond the invalidation level by `catastrophic_stop_atr` x ATR14."""
     return round(invalidation - _sign(side) * rules.catastrophic_stop_atr * atr, 2)
+
+
+def raised_stop(
+    side: Side, *, current: float, trend: DailyTrend, rules: TradingRules
+) -> float | None:
+    """The stop a held trade moves to when `trail_stop` is on, or None to leave it (FR-1526).
+
+    The candidate is the current daily Supertrend line beyond by `catastrophic_stop_atr` x ATR14,
+    the same formula as the entry stop. It is used only when the trend still points the trade's
+    way, the candidate is tighter than the current stop by at least a tick (a stop never
+    loosens), and it is still on the far side of the last close (no stop that fills at once).
+    """
+    if (trend.direction > 0) != (side == "buy"):
+        return None
+    candidate = stop_price(side, trend.line, trend.atr14, rules)
+    sign = _sign(side)
+    if sign * (candidate - current) < MIN_TICK or sign * (trend.close - candidate) <= 0:
+        return None
+    return candidate
 
 
 def limit_price(side: Side, signal_close: float, atr: float, rules: TradingRules) -> float:
@@ -145,6 +168,44 @@ def invalidated(side: Side, trend: DailyTrend) -> bool:
     if side == "buy":
         return trend.close < trend.line or trend.direction < 0
     return trend.close > trend.line or trend.direction > 0
+
+
+def exit_reason(
+    side: Side,
+    *,
+    as_of: dt.date,
+    exit_due_date: dt.date | None,
+    trend: DailyTrend | None,
+    opposite_signal: bool,
+) -> ExitReason | None:
+    """The exit the daily run sends for one filled trade, or None to keep holding (FR-1524).
+
+    One check, used by the run and by the Active trades page, in this order: the hold limit
+    reached (`time`), the daily close through the Supertrend line or a flip (`invalidated`), then
+    an opposite pick in the published run (`sell_signal`). A resting stop exits on its own.
+    """
+    if exit_due_date is not None and as_of >= exit_due_date:
+        return "time"
+    if trend is not None and invalidated(side, trend):
+        return "invalidated"
+    if opposite_signal:
+        return "sell_signal"
+    return None
+
+
+def r_multiple(side: Side, *, entry: float, stop: float, exit_price: float) -> float | None:
+    """P&L per share in units of the planned risk per share (entry to stop); None without risk."""
+    risk = _sign(side) * (entry - stop)
+    if risk < MIN_TICK:
+        return None
+    return round(_sign(side) * (exit_price - entry) / risk, 2)
+
+
+def return_pct(side: Side, *, entry: float, exit_price: float) -> float | None:
+    """Return on the entry price in percent, signed for the side."""
+    if entry <= 0:
+        return None
+    return round(_sign(side) * (exit_price - entry) / entry * PCT, 2)
 
 
 def pnl(side: Side, entry: float, exit_price: float, shares: float) -> float:

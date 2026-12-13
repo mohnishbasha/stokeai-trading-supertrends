@@ -23,6 +23,31 @@ export const EXIT_REASON_LABEL: Record<string, string> = {
   manual: "Closed by the owner",
 };
 
+/** What the next daily run does with an open trade (FR-1524). Null means the trade is held. */
+export const EXIT_SIGNAL_LABEL: Record<string, string> = {
+  invalidated: "Exit next session: daily close through the Supertrend line",
+  sell_signal: "Exit next session: sell pick on this ticker",
+  time: "Exit next session: hold limit reached",
+  stop: "Stopped out",
+  manual: "Exit sent by the owner",
+};
+
+/** Paper orders never use extended hours: they execute only in the regular session. */
+export const MARKET_HOURS_NOTE =
+  "Orders execute only in regular market hours (9:30 to 16:00 ET, half days to 13:00). The daily run sends orders after the close, so they wait for the next session.";
+
+export const JOURNAL_EVENT_LABEL: Record<string, string> = {
+  intent: "Order planned",
+  submitted: "Order sent",
+  status: "Broker status",
+  fill: "Filled",
+  stop_submitted: "Stop raised",
+  exit_submitted: "Exit sent",
+  closed: "Closed",
+  skipped: "Skipped",
+  error: "Error",
+};
+
 export type Gate = TradingStatusResponse["gate"];
 
 export function gateBanner(gate: Gate): { lead: string; detail: string } {

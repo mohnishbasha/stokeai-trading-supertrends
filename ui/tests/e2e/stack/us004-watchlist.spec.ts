@@ -21,6 +21,8 @@ async function signIn(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Save token" }).click();
   await page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: "Watchlist" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Watchlist" })).toBeVisible();
+  // The add form and ticker list sit behind the "Manage lists" disclosure (S10-T02).
+  await page.getByRole("button", { name: "Manage lists" }).click();
 }
 
 test.beforeAll(async () => {
@@ -44,6 +46,7 @@ test("e2e_us004_watchlist_add_remove_group_ticker_roundtrip", async ({ page }) =
   await expect(row).toBeVisible();
 
   // Controlled checkbox: it turns checked once the PUT returns.
+  await row.getByRole("button", { name: `Edit lists for ${SYMBOL}` }).click();
   const box = row.getByRole("checkbox", { name: GROUP.name });
   await box.click();
   await expect(box).toBeChecked();
