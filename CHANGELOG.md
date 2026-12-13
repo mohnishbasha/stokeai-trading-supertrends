@@ -30,6 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Trades, Active trades and Journal are linked only from the header (S10-T12): the second row of the same three links (C-65 TradesNav) on each of those pages is gone.
 - Watchlist seed version 2 (FR-006, FR-725, TS-WL-950, TS-WL-951): seven themed lists (Mega-cap & AI, Semis & Datacenters, Healthcare, Financials & Fintech, Industrials, Energy & Defense, Speculative & Crypto-linked, ETFs) with 189 unique symbols replace the 14 source groups. The 11 needs_review symbols are dropped. Existing installs keep their list until `supertrends watchlist reseed --replace` is run.
 - Today pick cards (FR-727, TS-UI-914 to TS-UI-918): two per row on wide screens, a score bar, a key-levels strip with the expected 1-day move, an "All levels" disclosure, and a clamped narrative with "Read more".
 - Watchlist filters (FR-728 to FR-732, TS-UI-919 to TS-UI-925): watchlist chips with counts replace the group select on Today and the Watchlist; the Watchlist adds ticker search, keeps the list in `?group=`, and collapses "Manage lists" and "Not ranked today".
