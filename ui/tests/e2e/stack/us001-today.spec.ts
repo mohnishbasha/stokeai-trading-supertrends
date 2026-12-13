@@ -88,7 +88,9 @@ test("e2e_us007_card_shows_invalidation_level", async ({ page }) => {
   await page.goto("/");
   for (const pick of [...rec.buys, ...rec.sells]) {
     const card = page.getByRole("article", { name: new RegExp(`: ${pick.ticker}$`) });
-    const row = card.locator("dt", { hasText: "Invalidation" }).locator("xpath=following-sibling::dd[1]");
+    // The level and its rule are separate dd elements in one key-level group (S10-T02 card).
+    const row = card.locator(".pick-card__key--invalidation");
+    await expect(row.locator("dt")).toHaveText("Invalidation");
     await expect(row).toContainText(pick.invalidation.level.toFixed(2));
     if (pick.invalidation.rule) await expect(row).toContainText(pick.invalidation.rule);
   }
