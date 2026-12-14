@@ -63,6 +63,7 @@ class BacktestDetail:
     config_version: int | None
     picks: list[PickRecord]
     equity_curve: list[EquityPoint]
+    rule_variants: dict[str, Any] | None = None  # summary.rule_variants (ADR-143)
 
 
 def _outcome(row: Any) -> OutcomeRow:
@@ -220,4 +221,5 @@ def backtest_detail(engine: Engine, backtest_id: str) -> BacktestDetail | None:
             equity_curve=[
                 EquityPoint(c.date, c.strategy_equity, c.benchmark_equity) for c in curve
             ],
+            rule_variants=(run.summary or {}).get("rule_variants"),
         )

@@ -31,6 +31,7 @@ __all__ = [
     "RunListResponse",
     "RunTriggerRequest",
     "RunTriggerResponse",
+    "SignalsResponse",
     "StatusResponse",
     "TickerHistoryResponse",
     "TrackRecordResponse",
@@ -594,6 +595,50 @@ class BacktestDetailResponse(_Out):
     disclaimer: str
 
 
+class RuleVariantOut(_Out):
+    """One entry-gate and exit-rule variant of a backtest (ADR-143). Hypothetical."""
+
+    variant: str
+    entry: str
+    exit: str
+    entry_rule: str
+    exit_rule: str
+    baseline: bool
+    trades: int
+    win_rate: float | None
+    avg_r: float | None
+    expectancy_pct: float | None
+    profit_factor: float | None
+    total_return_pct: float
+    cagr_pct: float | None
+    max_drawdown_pct: float
+    avg_hold_sessions: float | None
+    stopped_at_loss_pct: float | None
+    mfe_captured: float | None
+    avg_entry_distance_atr: float | None
+    open_at_end: int
+    deferred_fills: int
+    skipped: dict[str, int]
+
+
+class BacktestRulesResponse(_Out):
+    """`GET /api/v1/backtests/{id}/rules`. Entry and exit rule comparison, always hypothetical.
+
+    `variants` is empty when the backtest ran without the comparison.
+    """
+
+    id: str
+    from_date: dt.date
+    to_date: dt.date
+    signals: int
+    rules_version: int | None
+    rules_hash: str | None
+    variants: list[RuleVariantOut]
+    hypothetical: Literal[True] = True
+    label: str
+    disclaimer: str
+
+
 Health = Literal["ok", "degraded", "unconfigured", "unreachable"]
 
 
@@ -728,4 +773,62 @@ class TickerHistoryResponse(_Out):
     ticker: str
     scores: list[HistoryScoreOut]
     picks: list[HistoryPickOut]
+    disclaimer: str
+
+
+class SignalMetric(_Out):
+    """One number of a signal widget."""
+
+    key: str = Field(description="Stable machine name of the metric.")
+    label: str = Field(description="Human label.")
+    value: float | int | str | None = Field(
+        description="The value; null when it cannot be computed."
+    )
+    unit: str = Field(description="Unit text such as %, ATR, x, sessions or price; may be empty.")
+
+
+class SignalPoint(_Out):
+    """One chart point; `x` is an ISO date or a session offset such as +21."""
+
+    x: str
+    y: float
+
+
+class SignalSeries(_Out):
+    """A small chart series of a signal widget."""
+
+    id: str
+    label: str
+    points: list[SignalPoint]
+
+
+class SignalWidgetOut(_Out):
+    """One Signals widget: headline, status chip, numbers, optional chart and limits."""
+
+    id: str = Field(description="Widget id; the guide section is /guide/signals#<guide_anchor>.")
+    title: str
+    status: Literal["ok", "watch", "alert", "info", "unavailable"] = Field(
+        description="Status chip. Display only: it never feeds a score, rank or pick."
+    )
+    headline: str = Field(description="One line summary.")
+    guide_anchor: str = Field(description="Anchor of the widget's section on the signals guide.")
+    hypothetical: bool = Field(description="True for a simulation; it is not a forecast.")
+    metrics: list[SignalMetric]
+    series: list[SignalSeries]
+    notes: list[str] = Field(description="What the widget cannot see.")
+
+
+class SignalsResponse(_Out):
+    """`GET /api/v1/tickers/{symbol}/signals`: display-only widgets from stored data (ADR-142).
+
+    Computed on request from stored daily bars and stored run history. No model text, no social
+    data, and nothing here feeds scoring, ranking or selection.
+    """
+
+    ticker: str
+    as_of: dt.date | None = Field(
+        description="Date of the last stored daily bar; null without bars."
+    )
+    run_id: str | None = Field(description="Latest published run used for earnings, or null.")
+    widgets: list[SignalWidgetOut]
     disclaimer: str

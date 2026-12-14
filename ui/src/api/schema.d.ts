@@ -47,6 +47,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backtests/{id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entry-gate and exit-rule comparison of one hypothetical backtest
+         * @description The entry and exit rule variants run over the backtest's buy picks (FR-1584, ADR-143).
+         *
+         *     Research only: live picks never use these rules. `variants` is empty when the backtest ran
+         *     without `--rules`.
+         */
+        get: operations["backtest_rules_api_v1_backtests__id__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/scoring": {
         parameters: {
             query?: never;
@@ -343,6 +366,29 @@ export interface paths {
          * @description Scores and pick appearances in current published runs, most recent first.
          */
         get: operations["ticker_history_api_v1_tickers__symbol__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tickers/{symbol}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Display-only signal widgets of a ticker
+         * @description Volume, volatility, stretch, relative strength, earnings, history and a hypothetical path.
+         *
+         *     Computed from stored daily bars and stored runs only. Display only (ADR-142): nothing here
+         *     feeds scoring, ranking or selection, and no model text is involved.
+         */
+        get: operations["ticker_signals_api_v1_tickers__symbol__signals_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -926,6 +972,44 @@ export interface components {
             items: components["schemas"]["BacktestListItem"][];
             /** Label */
             label: string;
+        };
+        /**
+         * BacktestRulesResponse
+         * @description `GET /api/v1/backtests/{id}/rules`. Entry and exit rule comparison, always hypothetical.
+         *
+         *     `variants` is empty when the backtest ran without the comparison.
+         */
+        BacktestRulesResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * Hypothetical
+             * @default true
+             * @constant
+             */
+            hypothetical: true;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Rules Hash */
+            rules_hash: string | null;
+            /** Rules Version */
+            rules_version: number | null;
+            /** Signals */
+            signals: number;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /** Variants */
+            variants: components["schemas"]["RuleVariantOut"][];
         };
         /**
          * BarOut
@@ -1847,6 +1931,56 @@ export interface components {
             stack?: number | null;
         };
         /**
+         * RuleVariantOut
+         * @description One entry-gate and exit-rule variant of a backtest (ADR-143). Hypothetical.
+         */
+        RuleVariantOut: {
+            /** Avg Entry Distance Atr */
+            avg_entry_distance_atr: number | null;
+            /** Avg Hold Sessions */
+            avg_hold_sessions: number | null;
+            /** Avg R */
+            avg_r: number | null;
+            /** Baseline */
+            baseline: boolean;
+            /** Cagr Pct */
+            cagr_pct: number | null;
+            /** Deferred Fills */
+            deferred_fills: number;
+            /** Entry */
+            entry: string;
+            /** Entry Rule */
+            entry_rule: string;
+            /** Exit */
+            exit: string;
+            /** Exit Rule */
+            exit_rule: string;
+            /** Expectancy Pct */
+            expectancy_pct: number | null;
+            /** Max Drawdown Pct */
+            max_drawdown_pct: number;
+            /** Mfe Captured */
+            mfe_captured: number | null;
+            /** Open At End */
+            open_at_end: number;
+            /** Profit Factor */
+            profit_factor: number | null;
+            /** Skipped */
+            skipped: {
+                [key: string]: number;
+            };
+            /** Stopped At Loss Pct */
+            stopped_at_loss_pct: number | null;
+            /** Total Return Pct */
+            total_return_pct: number;
+            /** Trades */
+            trades: number;
+            /** Variant */
+            variant: string;
+            /** Win Rate */
+            win_rate: number | null;
+        };
+        /**
          * RunDetail
          * @description One run with its state history.
          */
@@ -2098,6 +2232,122 @@ export interface components {
         SetGroupsRequest: {
             /** Groups */
             groups: string[];
+        };
+        /**
+         * SignalMetric
+         * @description One number of a signal widget.
+         */
+        SignalMetric: {
+            /**
+             * Key
+             * @description Stable machine name of the metric.
+             */
+            key: string;
+            /**
+             * Label
+             * @description Human label.
+             */
+            label: string;
+            /**
+             * Unit
+             * @description Unit text such as %, ATR, x, sessions or price; may be empty.
+             */
+            unit: string;
+            /**
+             * Value
+             * @description The value; null when it cannot be computed.
+             */
+            value: number | string | null;
+        };
+        /**
+         * SignalPoint
+         * @description One chart point; `x` is an ISO date or a session offset such as +21.
+         */
+        SignalPoint: {
+            /** X */
+            x: string;
+            /** Y */
+            y: number;
+        };
+        /**
+         * SignalSeries
+         * @description A small chart series of a signal widget.
+         */
+        SignalSeries: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Points */
+            points: components["schemas"]["SignalPoint"][];
+        };
+        /**
+         * SignalWidgetOut
+         * @description One Signals widget: headline, status chip, numbers, optional chart and limits.
+         */
+        SignalWidgetOut: {
+            /**
+             * Guide Anchor
+             * @description Anchor of the widget's section on the signals guide.
+             */
+            guide_anchor: string;
+            /**
+             * Headline
+             * @description One line summary.
+             */
+            headline: string;
+            /**
+             * Hypothetical
+             * @description True for a simulation; it is not a forecast.
+             */
+            hypothetical: boolean;
+            /**
+             * Id
+             * @description Widget id; the guide section is /guide/signals#<guide_anchor>.
+             */
+            id: string;
+            /** Metrics */
+            metrics: components["schemas"]["SignalMetric"][];
+            /**
+             * Notes
+             * @description What the widget cannot see.
+             */
+            notes: string[];
+            /** Series */
+            series: components["schemas"]["SignalSeries"][];
+            /**
+             * Status
+             * @description Status chip. Display only: it never feeds a score, rank or pick.
+             * @enum {string}
+             */
+            status: "ok" | "watch" | "alert" | "info" | "unavailable";
+            /** Title */
+            title: string;
+        };
+        /**
+         * SignalsResponse
+         * @description `GET /api/v1/tickers/{symbol}/signals`: display-only widgets from stored data (ADR-142).
+         *
+         *     Computed on request from stored daily bars and stored run history. No model text, no social
+         *     data, and nothing here feeds scoring, ranking or selection.
+         */
+        SignalsResponse: {
+            /**
+             * As Of
+             * @description Date of the last stored daily bar; null without bars.
+             */
+            as_of: string | null;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Run Id
+             * @description Latest published run used for earnings, or null.
+             */
+            run_id: string | null;
+            /** Ticker */
+            ticker: string;
+            /** Widgets */
+            widgets: components["schemas"]["SignalWidgetOut"][];
         };
         /**
          * StatusResponse
@@ -2682,6 +2932,37 @@ export interface operations {
             };
         };
     };
+    backtest_rules_api_v1_backtests__id__rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestRulesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     scoring_config_api_v1_config_scoring_get: {
         parameters: {
             query?: never;
@@ -3147,6 +3428,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TickerHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticker_signals_api_v1_tickers__symbol__signals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsResponse"];
                 };
             };
             /** @description Validation Error */

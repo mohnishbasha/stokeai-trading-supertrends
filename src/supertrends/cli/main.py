@@ -881,6 +881,145 @@ def backtest(
         raise typer.Exit(RunExit.FAILED)
 
 
+@app.command("backtest-rules")
+def backtest_rules(  # noqa: PLR0912, PLR0913, PLR0915, PLR0917 - one CLI entry point
+    from_: Annotated[str, typer.Option("--from", help="First session YYYY-MM-DD.")],
+    to: Annotated[str, typer.Option("--to", help="Last session YYYY-MM-DD.")],
+    variants: Annotated[
+        str | None,
+        typer.Option(help="Comma separated variants such as E0X0,E12X2 (default: the config's)."),
+    ] = None,
+    config: Annotated[
+        Path | None, typer.Option("--config", help="Scoring config (default: the settings path).")
+    ] = None,
+    rules_config: Annotated[
+        Path | None,
+        typer.Option(
+            "--rules-config", help="Rules config (default: backtest_rules.yaml next to --config)."
+        ),
+    ] = None,
+    out: Annotated[
+        Path | None,
+        typer.Option(
+            "--out", help="JSON output path or directory (default ./backtest-rules.json)."
+        ),
+    ] = None,
+    symbols: Annotated[
+        str | None, typer.Option(help="Comma separated symbols (default: the scored watchlist).")
+    ] = None,
+    fixture: Annotated[
+        bool, typer.Option("--fixture", help="Use the synthetic fixture bars, no database.")
+    ] = False,
+    seed: Annotated[int, typer.Option(help="Fixture seed (with --fixture).")] = 20261114,
+    trades: Annotated[
+        bool, typer.Option("--trades", help="Include every hypothetical trade in the JSON.")
+    ] = False,
+) -> None:
+    """Compare entry-gate and exit-rule variants over the backtest's buy picks (ADR-143).
+
+    Research only: live scoring, selection and picks are unchanged. Writes a JSON, Markdown and
+    CSV comparison; with the database it also stores a backtest whose detail view shows the
+    table. Every result is hypothetical. Exit 0 completed, 1 failed, 2 invalid arguments or
+    config, 3 database unreachable.
+    """
+    from datetime import date  # noqa: PLC0415
+
+    from sqlalchemy.exc import SQLAlchemyError  # noqa: PLC0415
+
+    from supertrends.data import db  # noqa: PLC0415
+    from supertrends.trackrecord import backtest_store as store  # noqa: PLC0415
+    from supertrends.trackrecord import rules_backtest as rb  # noqa: PLC0415
+
+    try:
+        first, last = date.fromisoformat(from_), date.fromisoformat(to)
+    except ValueError as exc:
+        typer.echo(f"invalid date: {from_} {to}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    if first > last:
+        typer.echo(f"invalid backtest: --from {first} is after --to {last}", err=True)
+        raise typer.Exit(RunExit.USAGE)
+    wanted = [s.strip().upper() for s in symbols.split(",") if s.strip()] if symbols else None
+    bad = [s for s in wanted or [] if not SYMBOL_RE.fullmatch(s)]
+    if bad:
+        typer.echo(f"invalid symbol: {', '.join(bad)}", err=True)
+        raise typer.Exit(RunExit.USAGE)
+    names = [v.strip().upper() for v in variants.split(",") if v.strip()] if variants else None
+    try:
+        for v in names or []:
+            rb.parse_variant(v)
+    except ValueError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    try:
+        scoring_path = _config_path(config)
+        cfg = load_scoring_config(scoring_path)
+        rules = rb.load_rules_config(rules_config or scoring_path.parent / "backtest_rules.yaml")
+    except ConfigError as exc:
+        typer.echo(f"invalid config: {exc}", err=True)
+        raise typer.Exit(RunExit.USAGE) from exc
+    if fixture:
+        from supertrends.trackrecord import rules_fixture  # noqa: PLC0415
+
+        try:
+            comparison = rules_fixture.run_fixture_comparison(
+                config=cfg,
+                rules=rules,
+                from_date=first,
+                to_date=last,
+                seed=seed,
+                symbols=wanted,
+                variants=names,
+            )
+        except ValueError as exc:
+            typer.echo(f"invalid backtest: {exc}", err=True)
+            raise typer.Exit(RunExit.USAGE) from exc
+        results, signals = comparison.results, len(comparison.signals)
+        source = f"fixture seed {seed}, bars to {comparison.data_end}"
+    else:
+        engine = db.create_db_engine(load_settings())
+        try:
+            result = store.run_backtest(
+                engine,
+                config=cfg,
+                from_date=first,
+                to_date=last,
+                symbols=wanted,
+                rules=rules,
+                variants=names,
+            )
+        except store.BacktestUsageError as exc:
+            typer.echo(f"invalid backtest: {exc}", err=True)
+            raise typer.Exit(RunExit.USAGE) from exc
+        except SQLAlchemyError as exc:
+            typer.echo(f"database error: {type(exc).__name__}", err=True)
+            raise typer.Exit(RunExit.NOT_NOW) from exc
+        finally:
+            engine.dispose()
+        if result.state != "completed":
+            typer.echo(f"backtest failed: {result.error_detail}", err=True)
+            raise typer.Exit(RunExit.FAILED)
+        results = result.rule_results
+        signals = int(result.summary.get("rule_variants", {}).get("signals", 0))
+        source = f"backtest {result.id}"
+    doc = rb.comparison_document(
+        results,
+        from_date=first,
+        to_date=last,
+        signals=signals,
+        rules=rules,
+        scoring_hash=config_hash(cfg),
+        source=source,
+        include_trades=trades,
+    )
+    json_path, md_path, csv_path = rb.write_artifacts(
+        doc, out if out is not None else Path("backtest-rules.json")
+    )
+    typer.echo(rb.render_markdown(doc))
+    typer.echo(f"json: {json_path}")
+    typer.echo(f"markdown: {md_path}")
+    typer.echo(f"csv: {csv_path}")
+
+
 def _worker_deps(settings: "Settings") -> "RunDeps":
     """Run dependencies for the worker and the demo seed: the scored watchlist (ADR-020)."""
     from supertrends.data.providers.registry import (  # noqa: PLC0415

@@ -4,6 +4,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { seriousViolations, THEMES } from "../test/axe";
 import {
   buildBacktestDetail,
+  buildBacktestRules,
   buildBacktestList,
   buildTrackRecord,
   buildTrackRecordPick,
@@ -16,6 +17,7 @@ function open(extra: Record<string, Handler | object> = {}, route = "/track-reco
     "GET /api/v1/track-record": buildTrackRecord(),
     "GET /api/v1/backtests": buildBacktestList(),
     "GET /api/v1/backtests/:id": buildBacktestDetail(),
+    "GET /api/v1/backtests/:id/rules": buildBacktestRules({ variants: [] }),
     ...extra,
   });
   return { fetchMock, ...renderApp(route) };
@@ -226,6 +228,21 @@ describe("Backtest tab (TS-UI-026)", () => {
     await user.selectOptions(within(panel).getByLabelText("Backtest"), "01BACKTEST0000000000000002");
     await waitFor(() => expect(calls(fetchMock).some(([, p]) => p === "/api/v1/backtests/01BACKTEST0000000000000002")).toBe(true));
     expect(calls(fetchMock).some(([, p]) => p.startsWith("/api/v1/track-record"))).toBe(false);
+  });
+
+  it("H: shows the entry and exit rules comparison when the backtest has one (TS-BKT-998)", async () => {
+    open({ "GET /api/v1/backtests/:id/rules": buildBacktestRules() }, "/track-record?tab=backtest");
+    const panel = await screen.findByRole("region", { name: "Backtest (hypothetical)" });
+    const rules = await within(panel).findByRole("table", { name: "Entry and exit rules (hypothetical)" });
+    expect(rules).toHaveTextContent("E0X0");
+    expect(rules.closest(".backtest-figure")).toHaveTextContent(/Hypothetical: backtested, not real trading/);
+  });
+
+  it("X: a failed rules comparison load leaves the rest of the backtest in place", async () => {
+    open({ "GET /api/v1/backtests/:id/rules": () => problemResponse({ detail: "boom" }) }, "/track-record?tab=backtest");
+    const panel = await screen.findByRole("region", { name: "Backtest (hypothetical)" });
+    expect(await within(panel).findByRole("region", { name: /Buys at 5 trading days/ })).toBeInTheDocument();
+    expect(within(panel).queryByRole("table", { name: "Entry and exit rules (hypothetical)" })).not.toBeInTheDocument();
   });
 
   it("E: no backtests still shows the hypothetical label", async () => {

@@ -40,6 +40,7 @@ from supertrends.scoring.config import ScoringConfig
 from supertrends.scoring.factor import FactorRegistry
 from supertrends.scoring.snapshot import compute_snapshot
 from supertrends.trackrecord import backtest as bt
+from supertrends.trackrecord import rules_backtest as rb
 from supertrends.trackrecord.stats import OutcomeRow as StatOutcome
 from supertrends.trackrecord.stats import PickRecord, StatRow, compute_stats
 from supertrends.version import get_commit, get_version
@@ -80,6 +81,7 @@ class BacktestResult:
     equity_curve: list[bt.EquityRow] = field(default_factory=list)
     stats: list[StatRow] = field(default_factory=list)
     error_detail: str | None = None
+    rule_results: list[rb.VariantResult] = field(default_factory=list)
 
 
 def _validate(from_date: date, to_date: date) -> list[date]:
@@ -362,10 +364,14 @@ def run_backtest(  # noqa: PLR0913 - keyword-only backtest parameters
     registry: FactorRegistry | None = None,
     snapshot_fn: bt.SnapshotFn = compute_snapshot,
     lookahead_samples: int = bt.DEFAULT_LOOKAHEAD_SAMPLES,
+    rules: rb.RulesConfig | None = None,
+    variants: Sequence[str] | None = None,
 ) -> BacktestResult:
     """Replay `from_date` to `to_date` and store the hypothetical results; never raises on a
     replay failure (the run is stored as `failed` and the result says why).
 
+    With `rules`, the replay's buy picks also go through the entry-gate and exit-rule variants
+    (ADR-143); the comparison, without its trade list, is stored as `summary.rule_variants`.
     `symbols` None means the scored watchlist. Raises BacktestUsageError for an inverted range,
     a range without a session, or no symbols. Needs stored bars (run `supertrends ingest`).
     """
@@ -414,6 +420,27 @@ def run_backtest(  # noqa: PLR0913 - keyword-only backtest parameters
             small_sample_n=config.track_record.small_sample,
         )
         summary = _summary(days, picks, stats)
+        rule_results: list[rb.VariantResult] = []
+        if rules is not None:
+            signals = rb.signals_from_days(days)
+            rule_results = rb.run_variants(
+                signals=signals,
+                bars=bars,
+                scoring=config,
+                rules=rules,
+                last_closed=data_end,
+                variants=variants,
+                lookahead_samples=lookahead_samples,
+            )
+            summary["rule_variants"] = rb.comparison_document(
+                rule_results,
+                from_date=from_date,
+                to_date=to_date,
+                signals=len(signals),
+                rules=rules,
+                scoring_hash=digest,
+                source=f"backtest {backtest_id}",
+            )
         summary["duration_seconds"] = round(time.monotonic() - started, 3)
         result = BacktestResult(
             backtest_id,
@@ -426,6 +453,7 @@ def run_backtest(  # noqa: PLR0913 - keyword-only backtest parameters
             picks,
             curve,
             stats,
+            rule_results=rule_results,
         )
         _write_results(engine, result)
     except Exception as exc:

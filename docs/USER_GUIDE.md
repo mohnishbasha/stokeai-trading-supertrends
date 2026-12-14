@@ -260,6 +260,17 @@ uv run supertrends config show
 uv run supertrends backtest --from 2025-01-01 --to 2026-06-30 --config config/scoring.yaml
 ```
 
+To compare stricter entries and managed exits with today's picks (S10-T17), run the entry and exit
+rules backtest. It replays the same buy picks under every entry gate and exit rule in
+`config/backtest_rules.yaml` and writes a table, JSON and CSV. `--fixture` runs on synthetic data
+without a database; without it the comparison is stored with a backtest run and shown on the Track
+record Backtest tab:
+
+```bash
+uv run supertrends backtest-rules --from 2025-06-02 --to 2026-10-30 --fixture --out out/rules.json
+uv run supertrends backtest-rules --from 2025-06-02 --to 2026-10-30 --variants E0X0,E1X1,E2X2
+```
+
 Tuning to past results is a good way to fool yourself. A backtest is hypothetical, entries are the
 next session's open, and a setting that wins on one period often fails on the next.
 

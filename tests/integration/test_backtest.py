@@ -276,6 +276,34 @@ def test_it_backtest_read_api_returns_what_the_writer_stored(
         )
 
 
+def test_it_backtest_rules_comparison_is_stored_in_the_summary(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    """TS-BKT-993: run_backtest(rules=...) stores the variant table; the API query reads it."""
+    from supertrends.trackrecord import queries  # noqa: PLC0415
+    from supertrends.trackrecord import rules_backtest as rb  # noqa: PLC0415
+
+    _ingest(engine, universe)
+    rules = rb.load_rules_config(ROOT / "config" / "backtest_rules.yaml")
+    result = run_backtest(
+        engine,
+        config=config,
+        from_date=RANGE[-8],
+        to_date=RANGE[-1],
+        symbols=SYMBOLS,
+        rules=rules,
+        variants=["E0X0", "E12X2"],
+    )
+    assert result.state == "completed", result.error_detail
+    assert [r.variant for r in result.rule_results] == ["E0X0", "E12X2"]
+    detail = queries.backtest_detail(engine, result.id)
+    assert detail is not None
+    assert detail.rule_variants is not None
+    assert detail.rule_variants["hypothetical"] is True
+    assert [v["variant"] for v in detail.rule_variants["variants"]] == ["E0X0", "E12X2"]
+    assert "trade_list" not in detail.rule_variants["variants"][0]
+
+
 def test_it_backtest_other_config_records_its_own_hash(
     engine: Engine, universe: FixtureUniverse, config: ScoringConfig
 ) -> None:

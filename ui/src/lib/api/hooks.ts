@@ -22,6 +22,7 @@ export const queryKeys = {
   analysis: (symbol: string, date?: string) => ["ticker", symbol, "analysis", date ?? "latest"] as const,
   bars: (symbol: string, params: BarsParams) => ["ticker", symbol, "bars", params] as const,
   history: (symbol: string, params: HistoryParams) => ["ticker", symbol, "history", params] as const,
+  signals: (symbol: string) => ["ticker", symbol, "signals"] as const,
   watchlist: ["watchlist"] as const,
   status: ["status"] as const,
   runs: (params: RunsParams) => ["runs", "list", params] as const,
@@ -30,6 +31,7 @@ export const queryKeys = {
   trackRecord: (params: TrackRecordParams) => ["track-record", params] as const,
   backtests: ["backtests", "list"] as const,
   backtest: (id: string) => ["backtests", "detail", id] as const,
+  backtestRules: (id: string) => ["backtests", "rules", id] as const,
   trades: (params: TradesParams) => ["trades", "list", params] as const,
   tradesSummary: ["trades", "summary"] as const,
   activeTrades: ["trades", "active"] as const,
@@ -99,6 +101,15 @@ export function useTickerHistory(symbol: string, params: HistoryParams = {}) {
   });
 }
 
+export function useTickerSignals(symbol: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.signals(symbol),
+    queryFn: () => unwrap(api.GET("/api/v1/tickers/{symbol}/signals", { params: { path: { symbol } } })),
+    enabled: enabled && symbol !== "",
+    ...keep,
+  });
+}
+
 export function useWatchlist() {
   return useQuery({ queryKey: queryKeys.watchlist, queryFn: () => unwrap(api.GET("/api/v1/watchlist")), ...keep });
 }
@@ -143,6 +154,14 @@ export function useBacktest(id: string | null) {
   return useQuery({
     queryKey: queryKeys.backtest(id ?? ""),
     queryFn: () => unwrap(api.GET("/api/v1/backtests/{id}", { params: { path: { id: id ?? "" } } })),
+    enabled: id !== null && id !== "",
+  });
+}
+
+export function useBacktestRules(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.backtestRules(id ?? ""),
+    queryFn: () => unwrap(api.GET("/api/v1/backtests/{id}/rules", { params: { path: { id: id ?? "" } } })),
     enabled: id !== null && id !== "",
   });
 }
