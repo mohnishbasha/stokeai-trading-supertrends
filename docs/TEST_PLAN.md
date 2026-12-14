@@ -1390,6 +1390,11 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-915 | `it_api_ticker_history_excludes_superseded_runs_and_reports_outcomes` | Real Postgres: only current published runs; a superseded run's score and pick never appear; known outcomes are returned and pending ones are null | FR-804, A§6.1 | Automated: tests/integration/test_ticker_history_api.py |
 | TS-API-916 | `test_unit_status_lists_models_that_wrote_narratives` | `llm.models_used` lists model, narrative count and latest date; empty with only templates | FR-1528 | Automated: tests/unit/test_ticker_identity.py |
 | TS-API-917 | `test_version_get_deployed_at_reads_the_env`, `test_status_reports_the_deploy_time` | `deployed_at` on `GET /api/v1/status` comes from `SUPERTRENDS_DEPLOYED_AT` (ISO 8601, UTC when no offset); blank or unparsable gives null | FR-1533 | Automated: tests/unit/test_version.py, tests/unit/api/test_status_api.py |
+| TS-API-930 | `contract_api_ticker_signals_returns_every_widget_in_order_with_disclaimer` | Eight widgets in the fixed order, each with a guide anchor, the price path hypothetical, and the disclaimer | FR-1560, S10-T16 | Automated: tests/unit/api/test_ticker_signals_api.py |
+| TS-API-931 | `contract_api_ticker_signals_without_bars_degrades_to_unavailable` | A ticker with no bars returns widgets as unavailable, not an error | FR-1560, S10-T16 | Automated: tests/unit/api/test_ticker_signals_api.py |
+| TS-API-932 | `contract_api_ticker_signals_is_deterministic_and_read_only` | Two reads return equal bodies and no provider or write call is made | FR-1559, FR-1561, S10-T16 | Automated: tests/unit/api/test_ticker_signals_api.py |
+| TS-API-933 | `contract_api_ticker_signals_unknown_ticker_and_bad_input` | Unknown ticker is a 404 problem, a malformed symbol a 422 | FR-1560, S10-T16 | Automated: tests/unit/api/test_ticker_signals_api.py |
+| TS-API-934 | `contract_api_ticker_signals_openapi_snapshot_lists_the_route` | `docs/openapi.json` lists the route | FR-1562, S10-T16 | Automated: tests/unit/api/test_ticker_signals_api.py |
 | TS-UI-910 | `unit_ui_ticker_score_history_renders_table_loading_empty_error_states` | Score history section: captioned table (Date, Score, Band, Pick) with a text pick label, Skeleton while loading, empty text, ErrorState with retry, disclaimer kept | FR-804, D§9.2 | Automated: ui/src/components/ticker/ScoreHistory.test.tsx |
 | TS-UI-911 | `unit_ui_header_logo_and_product_name_link_home` | Header wordmark: the Logo SVG (`aria-hidden`) and "Super Trends" in one link to `/` named "Super Trends home"; `ui/src/components/AppShell.test.tsx` and against `make up`: `ui/tests/e2e/stack/shell.spec.ts` (`e2e_ui_logo_favicon_and_legal_footer_served`) | FR-724, D§C-13 | Automated |
 | TS-UI-912 | `unit_ui_footer_terms_privacy_links_and_copyright_line` | Footer "Legal" navigation with Terms of Use (`TERMS_URL`) and Privacy Policy (`PRIVACY_URL`) links and "© 2026 Serverless Ventures LLC. All rights reserved."; the license notice is still present; `ui/src/components/AppShell.test.tsx` and `ui/tests/e2e/stack/shell.spec.ts` | FR-720, D§C-48 | Automated |
@@ -1426,6 +1431,17 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-949 | `lists suggestions with the reason, measured picks, versions and the adopt text, with no apply button` | Track record "Scoring suggestions (advisory)" lists current and suggested values and how to adopt by hand; no control applies a change | FR-1531 | Automated: ui/src/components/Reviews.test.tsx |
 | TS-UI-950 | `shows the version and deploy date next to the theme toggle` | The header reads `v<version>·<date>` just before the theme toggle; its accessible name gives version, commit and the deploy time in UTC | FR-1533 | Automated: ui/src/components/AppShell.test.tsx |
 | TS-UI-951 | `shows the bundle version alone until status answers or when no deploy time was recorded` | Without `/status` or `deployed_at` the header shows the bundle version and no date | FR-1533 | Automated: ui/src/components/AppShell.test.tsx |
+| TS-UI-960 | `opens on Overview by default and does not fetch signals` | Same URL and content as before; no signals request | FR-1563, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-961 | `deep links to the Signals tab with ?tab=signals and shows every widget` | Eight cards, Overview content absent | FR-1563, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-962 | `switches tabs and keeps the date in the URL` | Signals and Overview toggle | FR-1563, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-963 | `expands and collapses a widget with aria-expanded and aria-controls` | Disclosure button, metrics, notes and chart on expand | FR-1564, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-964 | `links each widget to its section of the signals guide` | `/guide/signals#<anchor>` | FR-1567, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-965 | `labels the simulation hypothetical and shows the status as text` | HYPOTHETICAL label, status words | FR-1565, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-966 | `shows the disclaimer on the Signals tab` | Disclaimer present | FR-1566, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-967 | `shows an error with Retry when signals fail, and Overview still works` | Error state; Overview unaffected | FR-1563, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-968 | `has no serious accessibility violations with a widget expanded in each theme` | axe, dark and light | FR-1564, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
+| TS-UI-969 | `is linked from the header as Signals guide` | Nav link to `/guide/signals` | FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
+| TS-UI-970 | `renders one h2 per widget ... matches docs/SIGNALS.md heading for heading and item for item` | Anchors and doc parity, disclaimer, axe | FR-1567, FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -2087,6 +2103,24 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | TS-REV-045 | `unit_review_cli_off_exits_3_and_scoring_prints_without_writing` | Reviews off exit 3; `review scoring` prints suggestions, notice and disclaimer, text and JSON, and leaves scoring.yaml unchanged | FR-1531, ADR-138 | Automated: tests/unit/review/test_review_cli.py |
 | TS-REV-050 | `it_model_reviews_defaults_and_checks`, `it_model_reviews_are_append_only` | Migration 0006: defaults fill in, unknown kind or status refused, UPDATE and DELETE rejected | FR-1532, ADR-138 | Automated: tests/integration/test_model_reviews_schema.py |
 
+### 10.20.1 Ticker signals (TS-SIG)
+
+| ID | Scenario name | Description | Spec ref | Status |
+|---|---|---|---|---|
+| TS-SIG-001 | `test_unusual_volume_flags_a_spike_and_counts_unusual_days` | Ratio, z-score, Watch or Alert, unusual days | FR-1550, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-002 | `test_unusual_volume_needs_70_sessions` | Short history says so | FR-1550, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-003 | `test_volatility_squeeze_detects_contraction_with_flat_price` | Squeeze flagged | FR-1551, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-004 | `test_volatility_squeeze_ok_for_ordinary_bars` | No squeeze on ordinary bars | FR-1551, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-005 | `test_stretched_flags_a_parabolic_run_with_poor_reward_to_risk` | ATR distance, RSI and reward to risk flags | FR-1552, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-006 | `test_stretched_ok_in_a_calm_series_and_unavailable_when_short` | Calm series OK; short series unavailable | FR-1552, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-007 | `test_relative_strength_compares_horizons_with_the_benchmark` | Three horizons, SPY only, says no sector | FR-1553, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-008 | `test_earnings_graceful_without_data_and_watch_inside_the_window` | Not available without data; Watch within 5 days | FR-1554, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-009 | `test_score_history_reports_change_band_moves_and_new_factors` | Change, band changes, new and dropped factors | FR-1555, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-010 | `test_price_path_is_deterministic_hypothetical_and_ordered` | Fixed seed, p10 <= p50 <= p90, hypothetical | FR-1556, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-011 | `test_not_available_lists_every_social_prompt` | Six prompts, social data provider note | FR-1557, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-012 | `test_every_widget_has_a_guide_anchor` | Anchor per widget id | FR-1567, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+| TS-SIG-013 | `test_no_engine_package_imports_signals` | No scoring, selection, runs, trading, indicators, data or narrative module imports `supertrends.signals` | FR-1558, S10-T16 | Automated: tests/unit/signals/test_widgets.py |
+
 ### 10.21 Scenario count summary
 
 | Area | Prefix | Scenarios |
@@ -2101,8 +2135,8 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Justification and narrative | TS-NAR | 73 |
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
-| API | TS-API | 86 |
-| UI | TS-UI | 61 |
+| API | TS-API | 91 |
+| UI | TS-UI | 72 |
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
@@ -2112,6 +2146,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Paper trading | TS-TRD | 66 |
 | Model reviews | TS-REV | 35 |
 | Documentation | TS-DOC | 3 |
+| Ticker signals | TS-SIG | 13 |
 
 As built Sprint 9: the counts above were taken from the ID column of this file at the Sprint 9 audit (rows per prefix, 1,276 in all). No `scripts/count-scenarios.sh` exists. `tests/unit/test_spec_ids.py` fails CI when a `TS-` ID appears twice.
 

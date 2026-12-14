@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+/* Copyright 2026 Serverless Ventures LLC */
+/* Ticker Signals tab (DESIGN C-65, C-66). Tokens only. */
+.ticker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+
+.sig-intro {
+  margin: 0;
+  color: var(--text-1);
+}
+
+.sig-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
+  gap: var(--s-4);
+  align-items: start;
+}
+
+.sig-card__title {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-16);
+}
+
+.sig-card__head {
+  margin: 0 0 var(--s-2);
+}
+
+.sig-card__hypo {
+  margin: 0 0 var(--s-2);
+  color: var(--warn);
+  font-weight: var(--fw-600);
+}
+
+.sig-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0 var(--s-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-chip);
+  background: var(--bg-2);
+  color: var(--text-0);
+  font-size: var(--fs-12);
+  font-weight: var(--fw-600);
+}
+
+.sig-chip--alert {
+  background: var(--down-soft);
+  color: var(--down);
+}
+
+.sig-chip--watch {
+  color: var(--warn);
+}
+
+.sig-chip--ok {
+  background: var(--up-soft);
+  color: var(--up);
+}
+
+.sig-chip--info {
+  color: var(--info);
+}
+
+.sig-chip--unavailable {
+  color: var(--text-1);
+}
+
+.sig-card__detail {
+  margin-top: var(--s-3);
+}
+
+.sig-chart {
+  width: 100%;
+  height: 4rem;
+  margin-bottom: var(--s-3);
+  background: var(--bg-2);
+  border-radius: var(--radius-chip);
+}
+
+.sig-chart__line {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  stroke: var(--accent);
+}
+
+.sig-chart__line--1 {
+  stroke: var(--info);
+}
+
+.sig-chart__line--2 {
+  stroke: var(--warn);
+}
+
+.sig-chart__line--3 {
+  stroke: var(--up);
+}
+
+.sig-chart__line--4 {
+  stroke: var(--down);
+}
+
+.sig-chart__line--5 {
+  stroke: var(--text-1);
+}
+
+.sig-metrics {
+  margin: 0 0 var(--s-3);
+}
+
+.sig-metrics__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-1) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.sig-metrics dt {
+  color: var(--text-1);
+}
+
+.sig-metrics dd {
+  margin: 0;
+  text-align: right;
+}
+
+.sig-notes {
+  margin: 0 0 var(--s-3);
+  padding-left: var(--s-4);
+  color: var(--text-1);
+}
+
+.sig-card__how {
+  margin: 0;
+}

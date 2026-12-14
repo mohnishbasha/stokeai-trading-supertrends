@@ -33,7 +33,7 @@ describe("AppShell (DESIGN C-13)", () => {
     expect(within(banner).getByText("Super Trends")).toBeInTheDocument();
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const names = within(nav).getAllByRole("link").map((a) => a.textContent);
-    expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Active trades", "Journal", "Runs", "Guide", "Settings"]);
+    expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Active trades", "Journal", "Runs", "Guide", "Signals guide", "Settings"]);
     expect(within(nav).getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
   });
