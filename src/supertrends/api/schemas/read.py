@@ -682,6 +682,10 @@ class StatusResponse(_Out):
 
     version: str
     commit: str
+    deployed_at: dt.datetime | None = Field(
+        default=None,
+        description="When this release was deployed (UTC), if the deploy recorded it.",
+    )
     env: str
     license: LicenseOut
     demo: bool

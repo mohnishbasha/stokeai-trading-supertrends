@@ -8,6 +8,7 @@ import { APP_VERSION, COPYRIGHT_OWNER, COPYRIGHT_YEAR, LICENSE_URL, PRIVACY_URL,
 import { GUIDE_LINK_TEXT, GUIDE_NAV_LABEL, GUIDE_PATH } from "../lib/trades";
 import { nextTheme, prefersLightScheme, resolveTheme, themeToggleLabel } from "../lib/theme";
 import { useUiStore } from "../store/ui";
+import { BuildInfo } from "./BuildInfo";
 import { DemoBanner } from "./DemoBanner";
 import { Toasts } from "./Toast";
 import { Glyph } from "./Glyph";
@@ -89,6 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </NavLink>
           ))}
         </nav>
+        <BuildInfo />
         <ThemeToggle />
       </header>
       <main id="main" className="shell__main">

@@ -59,6 +59,10 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "st.env" -}}
 - name: SUPERTRENDS_ENV
   value: {{ .Values.env | quote }}
+{{- if .Values.deployedAt }}
+- name: SUPERTRENDS_DEPLOYED_AT
+  value: {{ .Values.deployedAt | quote }}
+{{- end }}
 - name: SUPERTRENDS_MARKET_PROVIDER
   value: {{ .Values.providers.market | quote }}
 - name: SUPERTRENDS_FUNDAMENTALS_PROVIDER

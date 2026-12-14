@@ -1389,6 +1389,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-API-914 | `contract_api_ticker_history_openapi_snapshot_lists_the_route` | The committed OpenAPI document contains the history route (snapshot regenerated) | FR-804, A§6.1 | Automated: tests/unit/api/test_ticker_history_api.py |
 | TS-API-915 | `it_api_ticker_history_excludes_superseded_runs_and_reports_outcomes` | Real Postgres: only current published runs; a superseded run's score and pick never appear; known outcomes are returned and pending ones are null | FR-804, A§6.1 | Automated: tests/integration/test_ticker_history_api.py |
 | TS-API-916 | `test_unit_status_lists_models_that_wrote_narratives` | `llm.models_used` lists model, narrative count and latest date; empty with only templates | FR-1528 | Automated: tests/unit/test_ticker_identity.py |
+| TS-API-917 | `test_version_get_deployed_at_reads_the_env`, `test_status_reports_the_deploy_time` | `deployed_at` on `GET /api/v1/status` comes from `SUPERTRENDS_DEPLOYED_AT` (ISO 8601, UTC when no offset); blank or unparsable gives null | FR-1533 | Automated: tests/unit/test_version.py, tests/unit/api/test_status_api.py |
 | TS-UI-910 | `unit_ui_ticker_score_history_renders_table_loading_empty_error_states` | Score history section: captioned table (Date, Score, Band, Pick) with a text pick label, Skeleton while loading, empty text, ErrorState with retry, disclaimer kept | FR-804, D§9.2 | Automated: ui/src/components/ticker/ScoreHistory.test.tsx |
 | TS-UI-911 | `unit_ui_header_logo_and_product_name_link_home` | Header wordmark: the Logo SVG (`aria-hidden`) and "Super Trends" in one link to `/` named "Super Trends home"; `ui/src/components/AppShell.test.tsx` and against `make up`: `ui/tests/e2e/stack/shell.spec.ts` (`e2e_ui_logo_favicon_and_legal_footer_served`) | FR-724, D§C-13 | Automated |
 | TS-UI-912 | `unit_ui_footer_terms_privacy_links_and_copyright_line` | Footer "Legal" navigation with Terms of Use (`TERMS_URL`) and Privacy Policy (`PRIVACY_URL`) links and "© 2026 Serverless Ventures LLC. All rights reserved."; the license notice is still present; `ui/src/components/AppShell.test.tsx` and `ui/tests/e2e/stack/shell.spec.ts` | FR-720, D§C-48 | Automated |
@@ -1423,6 +1424,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-947 | `shows the stance label, summary, concerns, model line and the advisory text` | Ticker "AI review (advisory)" panel shows the latest accepted review with the advisory notice; nothing when reviews are off or the call fails | FR-1529 | Automated: ui/src/components/Reviews.test.tsx |
 | TS-UI-948 | `appears inside the expanded run on the Runs page` | Run detail shows the run review, concerns and per-pick stances with the advisory notice and disclaimer | FR-1530 | Automated: ui/src/components/Reviews.test.tsx |
 | TS-UI-949 | `lists suggestions with the reason, measured picks, versions and the adopt text, with no apply button` | Track record "Scoring suggestions (advisory)" lists current and suggested values and how to adopt by hand; no control applies a change | FR-1531 | Automated: ui/src/components/Reviews.test.tsx |
+| TS-UI-950 | `shows the version and deploy date next to the theme toggle` | The header reads `v<version>·<date>` just before the theme toggle; its accessible name gives version, commit and the deploy time in UTC | FR-1533 | Automated: ui/src/components/AppShell.test.tsx |
+| TS-UI-951 | `shows the bundle version alone until status answers or when no deploy time was recorded` | Without `/status` or `deployed_at` the header shows the bundle version and no date | FR-1533 | Automated: ui/src/components/AppShell.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -1758,6 +1761,7 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-994 | `automerge_workflow.sweep_brings_one_behind_pr_up_to_date_at_a_time` | The sweep brings one eligible pull request that is behind its base up to date (`@dependabot rebase` or `gh pr update-branch`), only with `AUTOMERGE_TOKEN` and only when no other eligible one is still running checks; conflicts are left to the author | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
 | TS-DEP-995 | `chart_api_token_secret.renders_the_token_and_every_app_pod_loads_it_after_the_credentials` | `secrets.apiTokenSecret` (off by default) renders an ExternalSecret into `<release>-api-token`, loaded by every app pod right after the credentials Secret; remote key and property are validated; Spark staging reads `SUPERTRENDS_API_TOKEN` and production `SUPERTRENDS_PROD_API_TOKEN` at `stoke/applications/supertrends` | ADR-141, S10-T14 | Automated: tests/unit/test_chart_api_token_secret.py |
 | TS-DEP-996 | `deploy_spark.generated_api_token_skips_the_openbao_layer`, `deploy_spark.openbao_api_token_needs_a_chart_that_supports_it` | `make stokeai-deploy-spark` layers `values-api-token.yaml` by default, before the prod layer, and smokes with the synced token; `API_TOKEN=generated` keeps the chart's token; a chart without `secrets.apiTokenSecret` stops in the resolve step | ADR-141, S10-T14 | Automated: tests/unit/test_deploy_spark.py |
+| TS-DEP-997 | `chart_deployed_at.*`, `deploy_spark.a_chart_without_deployed_at_gets_no_deploy_time` | Chart value `deployedAt` sets `SUPERTRENDS_DEPLOYED_AT` on every app Deployment, unset by default, schema accepts only `YYYY-MM-DDTHH:MM:SSZ`; `make stokeai-deploy-spark` passes the UTC deploy time, and skips it for a chart without the value | FR-1533, S10-T15 | Automated: tests/unit/test_chart_deployed_at.py, tests/unit/test_deploy_spark.py |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
 | TS-DEP-040 | `unit_scripts_stoke_inventory_is_read_only_only_get_commands_issued` | Read-only | S0-T10 | Automated |
@@ -2097,12 +2101,12 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Justification and narrative | TS-NAR | 73 |
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 17 |
-| API | TS-API | 85 |
-| UI | TS-UI | 59 |
+| API | TS-API | 86 |
+| UI | TS-UI | 61 |
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
-| Deployment and packaging | TS-DEP | 190 |
+| Deployment and packaging | TS-DEP | 191 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
 | Paper trading | TS-TRD | 66 |
