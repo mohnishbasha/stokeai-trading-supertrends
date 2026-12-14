@@ -1462,6 +1462,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-968 | `has no serious accessibility violations with a widget expanded in each theme` | axe, dark and light | FR-1564, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
 | TS-UI-969 | `is linked from the header as Signals guide` | Nav link to `/guide/signals` | FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
 | TS-UI-970 | `renders one h2 per widget ... matches docs/SIGNALS.md heading for heading and item for item` | Anchors and doc parity, disclaimer, axe | FR-1567, FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
+| TS-UI-971 | `names the run the server says is in progress` | Run now answered 409 `run-in-progress` shows the server's detail naming the active run | S10-T18 | Automated: ui/src/routes/Runs.test.tsx |
+| TS-UI-972 | `explains a session that has not closed instead of claiming a run is in progress` | Run now answered 409 `session-not-complete` explains the close, keeps the button enabled and never says a run is in progress | S10-T18 | Automated: ui/src/routes/Runs.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -2156,7 +2158,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Track record | TS-TRK | 23 |
 | Backtest | TS-BKT | 37 |
 | API | TS-API | 91 |
-| UI | TS-UI | 72 |
+| UI | TS-UI | 74 |
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |

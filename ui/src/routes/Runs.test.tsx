@@ -5,6 +5,7 @@ import { vi } from "vitest";
 import { useUiStore } from "../store/ui";
 import { buildRun, buildRunDetail, buildRunList } from "../test/fixtures";
 import { calls, jsonResponse, mockApi, problemResponse, renderApp } from "../test/render";
+import { SESSION_NOT_COMPLETE } from "./Runs";
 
 // Poll fast in tests; the real interval is 2 seconds (DESIGN 9.5).
 vi.mock("../lib/runSteps", async (original) => ({ ...(await original<typeof import("../lib/runSteps")>()), RUN_POLL_MS: 15 }));
@@ -203,6 +204,30 @@ describe("Run now with a token", () => {
     await user.click(await runNow());
     expect(await screen.findByText("A run is already in progress")).toBeInTheDocument();
     expect(await runNow()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("names the run the server says is in progress", async () => {
+    mockApi({
+      "GET /api/v1/runs": buildRunList([buildRun()]),
+      "POST /api/v1/runs": () =>
+        problemResponse({ status: 409, type: "urn:supertrends:problem:run-in-progress", title: "Conflict", detail: "Run run-7 is already in progress." }),
+    });
+    const { user } = renderApp("/runs");
+    await user.click(await runNow());
+    expect(await screen.findByText("Run run-7 is already in progress.")).toBeInTheDocument();
+  });
+
+  it("explains a session that has not closed instead of claiming a run is in progress", async () => {
+    mockApi({
+      "GET /api/v1/runs": buildRunList([buildRun()]),
+      "POST /api/v1/runs": () =>
+        problemResponse({ status: 409, type: "urn:supertrends:problem:session-not-complete", title: "Conflict", detail: "session 2026-12-14 is not complete" }),
+    });
+    const { user } = renderApp("/runs");
+    await user.click(await runNow());
+    expect(await screen.findByText(SESSION_NOT_COMPLETE)).toBeInTheDocument();
+    expect(screen.queryByText("A run is already in progress")).not.toBeInTheDocument();
+    expect(await runNow()).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("explains a 401 and a 429", async () => {
