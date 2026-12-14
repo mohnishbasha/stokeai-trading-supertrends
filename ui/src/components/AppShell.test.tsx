@@ -2,7 +2,7 @@
 // Copyright 2026 Serverless Ventures LLC
 import { screen, waitFor, within } from "@testing-library/react";
 import { useUiStore } from "../store/ui";
-import { buildRecommendations, buildRunList } from "../test/fixtures";
+import { buildRecommendations, buildRunList, buildStatus } from "../test/fixtures";
 import { mockApi, renderApp } from "../test/render";
 import { APP_VERSION, COPYRIGHT_YEAR, LICENSE_URL, PRIVACY_URL, TERMS_URL } from "../lib/appInfo";
 
@@ -36,6 +36,28 @@ describe("AppShell (DESIGN C-13)", () => {
     expect(names).toEqual(["Today", "Watchlist", "Track record", "Trades", "Active trades", "Journal", "Runs", "Guide", "Settings"]);
     expect(within(nav).getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Today" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("shows the version and deploy date next to the theme toggle (TS-UI-950)", async () => {
+    mockApi({
+      "GET /api/v1/recommendations/latest": buildRecommendations(),
+      "GET /api/v1/status": buildStatus({ version: "1.0.1", commit: "1d5580b", deployed_at: "2026-12-13T15:04:09Z" }),
+    });
+    renderApp("/");
+    const banner = screen.getByRole("banner");
+    expect(await within(banner).findByText("Version 1.0.1, commit 1d5580b, deployed 2026-12-13 15:04 UTC")).toHaveClass("sr-only");
+    const info = within(banner).getByTestId("build-info");
+    expect(info).toHaveAttribute("title", "Version 1.0.1, commit 1d5580b, deployed 2026-12-13 15:04 UTC");
+    expect(info).toHaveTextContent("v1.0.1·2026-12-13");
+    expect(info.nextElementSibling).toHaveAccessibleName(/^Theme:/);
+  });
+
+  it("shows the bundle version alone until status answers or when no deploy time was recorded (TS-UI-951)", () => {
+    okApi();
+    renderApp("/");
+    const info = within(screen.getByRole("banner")).getByTestId("build-info");
+    expect(info).toHaveTextContent(`v${APP_VERSION}`);
+    expect(info.querySelector("time")).toBeNull();
   });
 
   it("toggles the theme light, dark, system, applies it to the document and persists it (TS-UI-048)", async () => {

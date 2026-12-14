@@ -2110,6 +2110,11 @@ export interface components {
             data_freshness: components["schemas"]["DataFreshness"];
             /** Demo */
             demo: boolean;
+            /**
+             * Deployed At
+             * @description When this release was deployed (UTC), if the deploy recorded it.
+             */
+            deployed_at?: string | null;
             /** Env */
             env: string;
             /**

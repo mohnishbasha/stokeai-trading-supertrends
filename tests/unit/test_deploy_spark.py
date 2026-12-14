@@ -143,6 +143,7 @@ def test_deploy_installs_tests_and_smokes(env: dict[str, str]) -> None:
     assert "-n supertrends-stage" in upgrade
     assert "--create-namespace" in upgrade
     assert f"image.digest={DIGEST}" in upgrade
+    assert re.search(r"deployedAt=\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", upgrade)  # TS-DEP-997
     assert "values-stoke.yaml" in upgrade
     assert "deploy/spark/values.yaml" in upgrade
     assert "deploy/spark/values-alpaca.yaml" in upgrade
@@ -192,6 +193,20 @@ def test_openbao_api_token_needs_a_chart_that_supports_it(
     assert result.returncode == 1
     assert "API_TOKEN=generated" in result.stderr
     assert " upgrade " not in _calls(env)
+
+
+def test_a_chart_without_deployed_at_gets_no_deploy_time(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """TS-DEP-997: an older chart, whose schema has no deployedAt, still deploys."""
+    old = tmp_path / "chart" / "stokeai-supertrends"
+    shutil.copytree(env["STUB_CHART"], old)
+    values = old / "values.yaml"
+    values.write_text(values.read_text().replace("\ndeployedAt:", "\n# deployedAt:"))
+    result = _run(env, CHART_VERSION="1.0.0", STUB_CHART=str(old))
+    assert result.returncode == 0, result.stdout + result.stderr
+    upgrade = next(line for line in _calls(env).splitlines() if " upgrade " in line)
+    assert "deployedAt=" not in upgrade
 
 
 def test_fixture_provider_skips_the_alpaca_layer(env: dict[str, str]) -> None:

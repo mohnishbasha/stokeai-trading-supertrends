@@ -2,6 +2,7 @@
 # Copyright 2026 Serverless Ventures LLC
 """Version and CLI --version scenarios (TS-CLI-001)."""
 
+import datetime as dt
 from pathlib import Path
 
 import pytest
@@ -50,3 +51,20 @@ def test_cli_version_prints_version_and_commit_and_license_notice(
     assert lines[1] == (
         "Copyright Serverless Ventures LLC. Noncommercial use only. https://example.test/src"
     )
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("2026-12-13T15:04:09Z", dt.datetime(2026, 12, 13, 15, 4, 9, tzinfo=dt.UTC)),
+        ("2026-12-13T15:04:09", dt.datetime(2026, 12, 13, 15, 4, 9, tzinfo=dt.UTC)),
+        ("", None),
+        ("not-a-date", None),
+    ],
+)
+def test_version_get_deployed_at_reads_the_env(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: dt.datetime | None
+) -> None:
+    """TS-API-917: the deploy time comes from SUPERTRENDS_DEPLOYED_AT; blank or bad means None."""
+    monkeypatch.setenv("SUPERTRENDS_DEPLOYED_AT", raw)
+    assert version.get_deployed_at() == expected

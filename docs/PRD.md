@@ -1489,7 +1489,7 @@ The single image runs `serve`, `run daily`, `mcp`, and other CLI commands on `li
 
 ### 8.11 Paper trading, opt-in (FR-15xx)
 
-Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1533 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09).
+Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1534 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09); FR-1533 on 2026-12-13 (S10-T15).
 
 #### FR-1500: Off by default
 Paper trading is off unless `SUPERTRENDS_TRADING_ENABLED=true` and both halves of a separate Alpaca paper key pair (`SUPERTRENDS_ALPACA_TRADING_KEY_ID`, `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`) are set.
@@ -1641,6 +1641,12 @@ Added 2026-12-12 (S10-T09, ADR-138). At most once every 7 days, and only when th
 
 Added 2026-12-12 (S10-T09, ADR-138). Reviews run after publish, in a step that cannot fail the run, and are stored append-only in `model_reviews` with the model, prompt version, token counts and status. Review output never reaches scoring, ranking, selection, narratives, or paper orders; the engine packages do not import the review package (a test enforces it). Every review surface carries the advisory notice and the disclaimer.
 - **Given** the model endpoint is down, **When** a run publishes, **Then** the run stays published and the review rows are stored as errors.
+
+#### FR-1533: Version and deploy date in the header
+
+Added 2026-12-13 at the owner's request (S10-T15). The header shows the running version and the date it was deployed, just before the theme toggle, so the owner can tell at a glance which release a browser tab is on. The deploy records the time (`deployedAt`, `SUPERTRENDS_DEPLOYED_AT`); `GET /api/v1/status` returns it as `deployed_at`, null when the deploy recorded none. The full text (version, commit, deploy time in UTC) is the element's accessible name and tooltip.
+- **Given** a deploy that recorded its time, **When** any page loads, **Then** the header reads `v<version> · <YYYY-MM-DD>` next to the theme toggle.
+- **Given** no recorded deploy time or no `/status` answer yet, **When** a page loads, **Then** the header shows the bundle's version alone.
 
 ---
 
