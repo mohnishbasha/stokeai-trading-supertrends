@@ -706,6 +706,85 @@
         "title": "BacktestListResponse",
         "type": "object"
       },
+      "BacktestRulesResponse": {
+        "description": "`GET /api/v1/backtests/{id}/rules`. Entry and exit rule comparison, always hypothetical.\n\n`variants` is empty when the backtest ran without the comparison.",
+        "properties": {
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "from_date": {
+            "format": "date",
+            "title": "From Date",
+            "type": "string"
+          },
+          "hypothetical": {
+            "const": true,
+            "default": true,
+            "title": "Hypothetical",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "rules_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Hash"
+          },
+          "rules_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules Version"
+          },
+          "signals": {
+            "title": "Signals",
+            "type": "integer"
+          },
+          "to_date": {
+            "format": "date",
+            "title": "To Date",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/RuleVariantOut"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "from_date",
+          "to_date",
+          "signals",
+          "rules_version",
+          "rules_hash",
+          "variants",
+          "label",
+          "disclaimer"
+        ],
+        "title": "BacktestRulesResponse",
+        "type": "object"
+      },
       "BarOut": {
         "description": "One OHLCV bar. `t` is a date (1d, 1w) or a UTC timestamp (5m).",
         "properties": {
@@ -3262,6 +3341,186 @@
         "title": "RipsterBlock",
         "type": "object"
       },
+      "RuleVariantOut": {
+        "description": "One entry-gate and exit-rule variant of a backtest (ADR-143). Hypothetical.",
+        "properties": {
+          "avg_entry_distance_atr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Entry Distance Atr"
+          },
+          "avg_hold_sessions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Hold Sessions"
+          },
+          "avg_r": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg R"
+          },
+          "baseline": {
+            "title": "Baseline",
+            "type": "boolean"
+          },
+          "cagr_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cagr Pct"
+          },
+          "deferred_fills": {
+            "title": "Deferred Fills",
+            "type": "integer"
+          },
+          "entry": {
+            "title": "Entry",
+            "type": "string"
+          },
+          "entry_rule": {
+            "title": "Entry Rule",
+            "type": "string"
+          },
+          "exit": {
+            "title": "Exit",
+            "type": "string"
+          },
+          "exit_rule": {
+            "title": "Exit Rule",
+            "type": "string"
+          },
+          "expectancy_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectancy Pct"
+          },
+          "max_drawdown_pct": {
+            "title": "Max Drawdown Pct",
+            "type": "number"
+          },
+          "mfe_captured": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mfe Captured"
+          },
+          "open_at_end": {
+            "title": "Open At End",
+            "type": "integer"
+          },
+          "profit_factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profit Factor"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skipped",
+            "type": "object"
+          },
+          "stopped_at_loss_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At Loss Pct"
+          },
+          "total_return_pct": {
+            "title": "Total Return Pct",
+            "type": "number"
+          },
+          "trades": {
+            "title": "Trades",
+            "type": "integer"
+          },
+          "variant": {
+            "title": "Variant",
+            "type": "string"
+          },
+          "win_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Win Rate"
+          }
+        },
+        "required": [
+          "variant",
+          "entry",
+          "exit",
+          "entry_rule",
+          "exit_rule",
+          "baseline",
+          "trades",
+          "win_rate",
+          "avg_r",
+          "expectancy_pct",
+          "profit_factor",
+          "total_return_pct",
+          "cagr_pct",
+          "max_drawdown_pct",
+          "avg_hold_sessions",
+          "stopped_at_loss_pct",
+          "mfe_captured",
+          "avg_entry_distance_atr",
+          "open_at_end",
+          "deferred_fills",
+          "skipped"
+        ],
+        "title": "RuleVariantOut",
+        "type": "object"
+      },
       "RunDetail": {
         "description": "One run with its state history.",
         "properties": {
@@ -5532,6 +5791,47 @@
           }
         },
         "summary": "One hypothetical backtest"
+      }
+    },
+    "/api/v1/backtests/{id}/rules": {
+      "get": {
+        "description": "The entry and exit rule variants run over the backtest's buy picks (FR-1584, ADR-143).\n\nResearch only: live picks never use these rules. `variants` is empty when the backtest ran\nwithout `--rules`.",
+        "operationId": "backtest_rules_api_v1_backtests__id__rules_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BacktestRulesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Entry-gate and exit-rule comparison of one hypothetical backtest"
       }
     },
     "/api/v1/config/scoring": {

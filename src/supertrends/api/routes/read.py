@@ -139,6 +139,7 @@ def _pick(rec: RecommendationView, extras: PickExtras) -> m.Pick:
             dir_w=st.get("dir_w"),
             bars_since_flip=st.get("bars_since_flip"),
             line=st.get("line"),
+            distance_atr=st.get("distance_atr"),
         ),
         invalidation=m.Invalidation(level=inv.get("level"), rule=inv.get("rule")),
         top_factors=[
@@ -1005,5 +1006,44 @@ def backtest_detail(
         ],
         picks_count=len(detail.picks),
         label=BACKTEST_LABEL,
+        disclaimer=DISCLAIMER,
+    )
+
+
+RULES_LABEL = "Entry and exit rules backtest (hypothetical)"
+
+
+@router.get(
+    "/backtests/{id}/rules",
+    response_model=m.BacktestRulesResponse,
+    summary="Entry-gate and exit-rule comparison of one hypothetical backtest",
+)
+def backtest_rules(
+    store: StoreDep,
+    id: Annotated[str, Path(pattern=ULID_PATTERN)],
+) -> m.BacktestRulesResponse:
+    """The entry and exit rule variants run over the backtest's buy picks (FR-1584, ADR-143).
+
+    Research only: live picks never use these rules. `variants` is empty when the backtest ran
+    without `--rules`.
+    """
+    detail = store.backtest_detail(id)
+    if detail is None:
+        raise ProblemError(404, "not-found", f"No backtest {id}.")
+    s = detail.summary
+    doc = detail.rule_variants or {}
+    keys = set(m.RuleVariantOut.model_fields)
+    return m.BacktestRulesResponse(
+        id=s.id,
+        from_date=s.from_date,
+        to_date=s.to_date,
+        signals=int(doc.get("signals", 0)),
+        rules_version=doc.get("rules_version"),
+        rules_hash=doc.get("rules_hash"),
+        variants=[
+            m.RuleVariantOut(**{k: v for k, v in row.items() if k in keys})
+            for row in doc.get("variants", [])
+        ],
+        label=RULES_LABEL,
         disclaimer=DISCLAIMER,
     )

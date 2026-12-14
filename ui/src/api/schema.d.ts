@@ -47,6 +47,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backtests/{id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entry-gate and exit-rule comparison of one hypothetical backtest
+         * @description The entry and exit rule variants run over the backtest's buy picks (FR-1584, ADR-143).
+         *
+         *     Research only: live picks never use these rules. `variants` is empty when the backtest ran
+         *     without `--rules`.
+         */
+        get: operations["backtest_rules_api_v1_backtests__id__rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/config/scoring": {
         parameters: {
             query?: never;
@@ -949,6 +972,44 @@ export interface components {
             items: components["schemas"]["BacktestListItem"][];
             /** Label */
             label: string;
+        };
+        /**
+         * BacktestRulesResponse
+         * @description `GET /api/v1/backtests/{id}/rules`. Entry and exit rule comparison, always hypothetical.
+         *
+         *     `variants` is empty when the backtest ran without the comparison.
+         */
+        BacktestRulesResponse: {
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * From Date
+             * Format: date
+             */
+            from_date: string;
+            /**
+             * Hypothetical
+             * @default true
+             * @constant
+             */
+            hypothetical: true;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Rules Hash */
+            rules_hash: string | null;
+            /** Rules Version */
+            rules_version: number | null;
+            /** Signals */
+            signals: number;
+            /**
+             * To Date
+             * Format: date
+             */
+            to_date: string;
+            /** Variants */
+            variants: components["schemas"]["RuleVariantOut"][];
         };
         /**
          * BarOut
@@ -1868,6 +1929,56 @@ export interface components {
             dir_w?: number | null;
             /** Stack */
             stack?: number | null;
+        };
+        /**
+         * RuleVariantOut
+         * @description One entry-gate and exit-rule variant of a backtest (ADR-143). Hypothetical.
+         */
+        RuleVariantOut: {
+            /** Avg Entry Distance Atr */
+            avg_entry_distance_atr: number | null;
+            /** Avg Hold Sessions */
+            avg_hold_sessions: number | null;
+            /** Avg R */
+            avg_r: number | null;
+            /** Baseline */
+            baseline: boolean;
+            /** Cagr Pct */
+            cagr_pct: number | null;
+            /** Deferred Fills */
+            deferred_fills: number;
+            /** Entry */
+            entry: string;
+            /** Entry Rule */
+            entry_rule: string;
+            /** Exit */
+            exit: string;
+            /** Exit Rule */
+            exit_rule: string;
+            /** Expectancy Pct */
+            expectancy_pct: number | null;
+            /** Max Drawdown Pct */
+            max_drawdown_pct: number;
+            /** Mfe Captured */
+            mfe_captured: number | null;
+            /** Open At End */
+            open_at_end: number;
+            /** Profit Factor */
+            profit_factor: number | null;
+            /** Skipped */
+            skipped: {
+                [key: string]: number;
+            };
+            /** Stopped At Loss Pct */
+            stopped_at_loss_pct: number | null;
+            /** Total Return Pct */
+            total_return_pct: number;
+            /** Trades */
+            trades: number;
+            /** Variant */
+            variant: string;
+            /** Win Rate */
+            win_rate: number | null;
         };
         /**
          * RunDetail
@@ -2808,6 +2919,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BacktestDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backtest_rules_api_v1_backtests__id__rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BacktestRulesResponse"];
                 };
             };
             /** @description Validation Error */

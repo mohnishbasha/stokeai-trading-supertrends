@@ -595,6 +595,50 @@ class BacktestDetailResponse(_Out):
     disclaimer: str
 
 
+class RuleVariantOut(_Out):
+    """One entry-gate and exit-rule variant of a backtest (ADR-143). Hypothetical."""
+
+    variant: str
+    entry: str
+    exit: str
+    entry_rule: str
+    exit_rule: str
+    baseline: bool
+    trades: int
+    win_rate: float | None
+    avg_r: float | None
+    expectancy_pct: float | None
+    profit_factor: float | None
+    total_return_pct: float
+    cagr_pct: float | None
+    max_drawdown_pct: float
+    avg_hold_sessions: float | None
+    stopped_at_loss_pct: float | None
+    mfe_captured: float | None
+    avg_entry_distance_atr: float | None
+    open_at_end: int
+    deferred_fills: int
+    skipped: dict[str, int]
+
+
+class BacktestRulesResponse(_Out):
+    """`GET /api/v1/backtests/{id}/rules`. Entry and exit rule comparison, always hypothetical.
+
+    `variants` is empty when the backtest ran without the comparison.
+    """
+
+    id: str
+    from_date: dt.date
+    to_date: dt.date
+    signals: int
+    rules_version: int | None
+    rules_hash: str | None
+    variants: list[RuleVariantOut]
+    hypothetical: Literal[True] = True
+    label: str
+    disclaimer: str
+
+
 Health = Literal["ok", "degraded", "unconfigured", "unreachable"]
 
 

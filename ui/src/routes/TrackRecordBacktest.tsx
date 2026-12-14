@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright 2026 Serverless Ventures LLC
-import { BacktestBandTable, BacktestEquityCurve } from "../components/BacktestFigures";
+import { BacktestBandTable, BacktestEquityCurve, BacktestRulesTable } from "../components/BacktestFigures";
 import { BacktestLabel } from "../components/BacktestLabel";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
 import { Skeleton } from "../components/Skeleton";
 import { errorView } from "../lib/api/client";
-import { useBacktest, useBacktests } from "../lib/api/hooks";
+import { useBacktest, useBacktestRules, useBacktests } from "../lib/api/hooks";
 import type { BacktestDetailResponse } from "../lib/api/types";
 import { formatDate, formatInteger } from "../lib/format";
 import { bandStats, shortHash, type View } from "../lib/trackRecord";
@@ -60,6 +60,7 @@ export function BacktestPanel({ view, update }: Props) {
 
 function BacktestResult({ detail, horizon }: { detail: BacktestDetailResponse; horizon: number }) {
   const bands = bandStats(detail.stats, horizon);
+  const rules = useBacktestRules(detail.id);
   return (
     <>
       <p className="tr__note">
@@ -70,6 +71,7 @@ function BacktestResult({ detail, horizon }: { detail: BacktestDetailResponse; h
       <SideTiles stats={detail.stats} side="sell" horizon={horizon} hypothetical />
       <BacktestBandTable stats={bands} horizon={horizon} />
       <BacktestEquityCurve points={detail.equity_curve} />
+      {rules.data === undefined ? null : <BacktestRulesTable rules={rules.data} />}
     </>
   );
 }

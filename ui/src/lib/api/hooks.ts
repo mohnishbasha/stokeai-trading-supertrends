@@ -31,6 +31,7 @@ export const queryKeys = {
   trackRecord: (params: TrackRecordParams) => ["track-record", params] as const,
   backtests: ["backtests", "list"] as const,
   backtest: (id: string) => ["backtests", "detail", id] as const,
+  backtestRules: (id: string) => ["backtests", "rules", id] as const,
   trades: (params: TradesParams) => ["trades", "list", params] as const,
   tradesSummary: ["trades", "summary"] as const,
   activeTrades: ["trades", "active"] as const,
@@ -153,6 +154,14 @@ export function useBacktest(id: string | null) {
   return useQuery({
     queryKey: queryKeys.backtest(id ?? ""),
     queryFn: () => unwrap(api.GET("/api/v1/backtests/{id}", { params: { path: { id: id ?? "" } } })),
+    enabled: id !== null && id !== "",
+  });
+}
+
+export function useBacktestRules(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.backtestRules(id ?? ""),
+    queryFn: () => unwrap(api.GET("/api/v1/backtests/{id}/rules", { params: { path: { id: id ?? "" } } })),
     enabled: id !== null && id !== "",
   });
 }

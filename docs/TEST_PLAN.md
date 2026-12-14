@@ -1370,6 +1370,26 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-BKT-015 | `test_unit_demo_backtest_runs_the_last_ten_sessions_and_is_idempotent` | The demo seed ends with a 10-session backtest, once (also `test_unit_demo_backtest_failure_exits_1`) | S6-T03 | Automated |
 | TS-BKT-016 | `test_demo_verify_track_record_row_reports_sample_sizes_and_the_hypothetical_backtest` | Demo matrix row "Track record and backtest" PASS; broken variants (no statistics, no disclaimer, no completed backtest) FAIL only that row | S6-T03 | Automated |
 | TS-BKT-017 | `test_unit_backtest_cli_failed_run_exits_1` | A failed backtest (for example look-ahead) exits 1; invalid date, symbol or config exits 2; database down exits 3 | A§6.2, S6-T03 | Automated |
+| TS-BKT-980 | `test_e1_fresh_flip_enters_at_next_open`, `test_e1_skips_a_pick_that_is_not_a_fresh_flip` | E1 enters at the next open only within 3 bars of a flip up and 1.5 ATR of the line; otherwise skipped `not_fresh_flip` | FR-1572, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-981 | `test_e2_takes_an_unstretched_pick_now` | E2 takes an unstretched pick at the next open | FR-1573, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-982 | `test_e2_defers_a_stretched_pick_and_fills_on_the_pullback` | E2 defers a stretched pick and fills at the next open after a close in the buy zone | FR-1573, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-983 | `test_e2_deferred_pick_expires_without_a_pullback`, `test_e2_pullback_after_the_window_does_not_fill`, `test_e2_deferred_pick_is_dropped_when_the_trend_breaks` | E2 expiry after 10 sessions, no fill outside the window, `trend_broken` when the trend flips first | FR-1573, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-984 | `test_chase_reasons_cover_distance_rsi_and_reward_risk` | Each no-chase reason (distance, RSI, reward to risk) defers on its own | FR-1573, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-985 | `test_e12_needs_both_gates`, `test_one_position_per_symbol` | E12 applies both gates; one position per symbol per variant | FR-1573, FR-1578, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-986 | `test_x0_exits_at_next_open_after_a_close_below_the_line` | X0 exit | FR-1574, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-987 | `test_x1_moves_the_stop_to_break_even_at_1r`, `test_x1_without_break_even_stops_on_the_ratcheted_line` | X1 break-even at +1R and the ratcheted line stop | FR-1575, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-988 | `test_x1_takes_half_off_at_2r_then_trails`, `test_x1_take_profit_is_the_first_resistance_when_below_2r` | X1 partial at 2R or the first resistance, then the trail (hand-computed return 2.1 percent, 1.05 R) | FR-1575, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-989 | `test_x2_trails_the_rest_with_a_chandelier_stop` | X2 chandelier trail after the partial | FR-1576, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-990 | `test_x3_exits_on_a_close_below_the_cloud` | X3 cloud exit | FR-1577, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-991 | `test_leaky_features_raise_lookahead_error`, `test_future_bars_do_not_change_the_entry_decision`, `test_live_indicator_features_are_truncation_invariant`, `test_run_variants_on_live_indicators` | No look-ahead: a leaky feature function fails, future bars change nothing, live indicator features equal those from truncated bars | FR-1578, NFR-007, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-992 | `test_metrics_and_equity_curve`, `test_open_trade_is_marked_at_the_last_close`, `test_costs_are_charged_per_side` | Metrics by hand (win rate, R, expectancy, MFE captured, CAGR over the window), open trades at the last close, per-side costs | FR-1578, FR-1579, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-993 | `test_it_backtest_rules_comparison_is_stored_in_the_summary` | The database backtest stores the variant table (no trade list) in the run summary and the query reads it | FR-1580, S10-T17 | Automated: tests/integration/test_backtest.py |
+| TS-BKT-994 | `test_backtest_rules_cli_usage_errors_exit_2`, `test_backtest_rules_cli_missing_rules_config_exits_2` | `backtest-rules` usage errors (dates, symbols, unknown variant, missing or invalid rules config) exit 2 | FR-1580, A§6.2, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest_cli.py |
+| TS-BKT-995 | `test_backtest_rules_cli_fixture_writes_json_markdown_and_csv` | `--fixture` writes JSON, Markdown and CSV, all labelled hypothetical with the disclaimer | FR-1580, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest_cli.py |
+| TS-BKT-996 | `test_backtest_rules_cli_database_mode_stores_the_comparison` | Database mode passes the rules and variants to the stored backtest | FR-1580, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest_cli.py |
+| TS-BKT-997 | `test_backtest_rules_cli_failed_backtest_exits_1` | A failed backtest exits 1 | FR-1580, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest_cli.py |
+| TS-BKT-998 | `test_contract_api_backtest_rules_comparison_is_hypothetical`; UI `entry and exit rules comparison (TS-BKT-998)` and the Backtest tab tests in `TrackRecord.test.tsx` | `GET /api/v1/backtests/{id}/rules` is hypothetical with the disclaimer, empty without a comparison, 404 when missing; the Backtest tab table (C-69) is labelled hypothetical and a failed load leaves the rest in place | FR-1580, S10-T17 | Automated: tests/unit/api/test_read_api.py, ui/src |
+| TS-BKT-999 | `test_contract_api_recommendations_pick_carries_supertrend_distance_atr`, `test_rules_config_and_variant_names`, `test_unknown_variant_is_rejected`, `test_comparison_document_is_labelled_hypothetical`, `test_signals_from_days_keeps_buy_picks` | Picks carry `supertrend.distance_atr` from the evidence (was always null); rules config and variant grid; the comparison document and Markdown and CSV renderings | FR-1570, FR-1580, S10-T17 | Automated: tests/unit/api/test_read_api.py, tests/unit/trackrecord/test_rules_backtest.py |
 
 ### 10.11 API (TS-API)
 
@@ -2134,7 +2154,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Selection | TS-SEL | 70 |
 | Justification and narrative | TS-NAR | 73 |
 | Track record | TS-TRK | 23 |
-| Backtest | TS-BKT | 17 |
+| Backtest | TS-BKT | 37 |
 | API | TS-API | 91 |
 | UI | TS-UI | 72 |
 | CLI | TS-CLI | 24 |

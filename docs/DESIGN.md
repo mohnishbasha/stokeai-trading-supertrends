@@ -689,6 +689,11 @@ Total components in this inventory: 48 (12 base, 36 additional).
 **C-65 TradesNav (ADR-136; retired in S10-T12)**
 - Removed: it repeated the header links Trades, Active trades and Journal on each of those pages. The header is the one place that links the three views.
 
+**C-69 BacktestRulesTable (ADR-143, FR-1580)**
+- Purpose: on the Track record Backtest tab, compare the entry gates and exit rules of the selected backtest. `ui/src/components/BacktestFigures.tsx`, data from `GET /api/v1/backtests/{id}/rules`.
+- Layout: BacktestLabel, a note with the comparison label, the number of buy signals, the fill rule and the payload disclaimer, then a table "Entry and exit rules (hypothetical)" with one row per variant (row header with the variant name, its rules as a tooltip, and an info Badge "Baseline" on E0X0) and columns trades, win rate, avg R, expectancy, profit factor, total return, CAGR, max drawdown, average hold, stopped at a loss, MFE captured and entry distance in ATR. Signed values carry a sign, never color alone; missing values read "n/a".
+- States: hidden when the backtest has no comparison, while it loads, or when the request fails; the rest of the tab is unchanged.
+
 **C-61 RiskGuide (ADR-136)**
 - Purpose: the in-app copy of `docs/RISK_AND_TRADING.md` at `/guide/risk-and-trades` (FR-1521): risk in the daily picks, the paper-trading rules, why there is no promise of profit, and the disclaimer. `ui/src/routes/Guide.tsx`.
 - Behavior: static text, headings in order (h1, then numbered h2), no data fetch. Links to it: the header "Guide" entry after Trades, the footer link "How risk and paper trades work", the Trades page, and the Settings Alpaca section.
