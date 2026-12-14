@@ -45,6 +45,7 @@ printf '%s %s\n' "$name" "$*" >> "$STUB_LOG"
 if [ "$name" = kubectl ]; then
   case "$*" in
     *"secret litellm-master-key"*) printf '%s' "$STUB_ADMIN_B64" ;;
+    *"secret supertrends-api-token"*) printf '%s' "${STUB_BAO_TOKEN_B64:-}" ;;
     *"secret supertrends-credentials"*) printf '%s' "$STUB_TOKEN_B64" ;;
   esac
   exit 0
@@ -168,6 +169,15 @@ def test_creates_the_server_when_absent_and_verifies_the_tools(env: dict[str, st
     assert verify
     assert "x-litellm-api-key" in verify[0]
     assert 'url = "https://llm.openstoke.com/supertrends_stage/mcp"' in verify[0]
+
+
+def test_prefers_the_openbao_api_token_secret(env: dict[str, str]) -> None:
+    bao = "st-bao-token-SECRET-VALUE"
+    r = _run(env, STUB_BAO_TOKEN_B64=base64.b64encode(bao.encode()).decode())
+    assert r.returncode == 0, r.stderr
+    post = [c for c in _configs(env) if 'request = "POST"' in c and 'mcp/server"' in c]
+    assert _body(post[0])["static_headers"] == {"Authorization": f"Bearer {bao}"}
+    assert bao not in r.stdout + r.stderr
 
 
 def test_updates_the_server_when_present(env: dict[str, str]) -> None:

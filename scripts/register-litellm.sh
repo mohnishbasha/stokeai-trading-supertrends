@@ -67,7 +67,7 @@ if [ "${DRY_RUN}" = "1" ]; then
 register-litellm: dry run, nothing is called
   LiteLLM        ${LITELLM_URL}  (admin key from secret ${LITELLM_KEY_SECRET}/${LITELLM_KEY_FIELD} in ${KUBE_CONTEXT}/${LITELLM_NAMESPACE})
   server         ${SERVER_NAME}  (alias ${SERVER_NAME}, transport http)
-  upstream       ${MCP_URL}  (Authorization: Bearer from secret ${RELEASE}-credentials/SUPERTRENDS_API_TOKEN in ${KUBE_CONTEXT}/${NAMESPACE})
+  upstream       ${MCP_URL}  (Authorization: Bearer from secret ${RELEASE}-api-token, else ${RELEASE}-credentials, key SUPERTRENDS_API_TOKEN in ${KUBE_CONTEXT}/${NAMESPACE})
   steps          list servers, create (POST) or update (PUT) /v1/mcp/server, then tools/list at ${LITELLM_URL}/${SERVER_NAME}/mcp expecting ${EXPECTED_TOOLS} tools
   clients        ${LITELLM_URL}/${SERVER_NAME}/mcp with header x-litellm-api-key: Bearer <LiteLLM virtual key>
 PLAN
@@ -81,8 +81,10 @@ secret_value() { # ns name field
 
 ADMIN_KEY="$(secret_value "${LITELLM_NAMESPACE}" "${LITELLM_KEY_SECRET}" "${LITELLM_KEY_FIELD}")"
 [ -n "${ADMIN_KEY}" ] || die "secret ${LITELLM_KEY_SECRET} in ${LITELLM_NAMESPACE} has no key ${LITELLM_KEY_FIELD}; set LITELLM_KEY_FIELD (kubectl describe secret lists key names, not values)"
-TOKEN="$(secret_value "${NAMESPACE}" "${RELEASE}-credentials" SUPERTRENDS_API_TOKEN)"
-[ -n "${TOKEN}" ] || die "secret ${RELEASE}-credentials in ${NAMESPACE} has no SUPERTRENDS_API_TOKEN"
+# The token synced from OpenBao (ADR-141) when there is one, else the chart-generated one.
+TOKEN="$(secret_value "${NAMESPACE}" "${RELEASE}-api-token" SUPERTRENDS_API_TOKEN 2> /dev/null || true)"
+[ -n "${TOKEN}" ] || TOKEN="$(secret_value "${NAMESPACE}" "${RELEASE}-credentials" SUPERTRENDS_API_TOKEN)"
+[ -n "${TOKEN}" ] || die "neither ${RELEASE}-api-token nor ${RELEASE}-credentials in ${NAMESPACE} has SUPERTRENDS_API_TOKEN"
 # Both go into JSON and a curl config by plain interpolation, so only a safe alphabet is allowed.
 [[ "${ADMIN_KEY}" =~ ^[A-Za-z0-9._~+/=-]+$ ]] || die "the LiteLLM admin key has characters this script does not quote"
 [[ "${TOKEN}" =~ ^[A-Za-z0-9._~+/=-]+$ ]] || die "the Super Trends API token has characters this script does not quote"

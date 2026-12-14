@@ -9,3 +9,7 @@ api:
   allowedHosts: ["localhost", "127.0.0.1", "supertrends.openstoke.com"]
 postgres:
   storage: { size: 20Gi, storageClass: "" }
+secrets:
+  # Production's own token in OpenBao (ADR-141); staging uses SUPERTRENDS_API_TOKEN.
+  apiTokenSecret:
+    property: SUPERTRENDS_PROD_API_TOKEN

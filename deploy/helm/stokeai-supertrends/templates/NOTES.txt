@@ -20,7 +20,7 @@ Reach the API:
 
 The chart generated the API token and database password in Secret "{{ include "st.secretName" . }}".
 Read the token with:
-  kubectl -n {{ .Release.Namespace }} get secret {{ include "st.secretName" . }} -o jsonpath='{.data.SUPERTRENDS_API_TOKEN}' | base64 -d
+  kubectl -n {{ .Release.Namespace }} get secret {{ if .Values.secrets.apiTokenSecret.enabled }}{{ include "st.fullname" . }}-api-token{{ else }}{{ include "st.secretName" . }}{{ end }} -o jsonpath='{.data.SUPERTRENDS_API_TOKEN}' | base64 -d
 {{- end }}
 {{- if not .Values.networkPolicy.enabled }}
 

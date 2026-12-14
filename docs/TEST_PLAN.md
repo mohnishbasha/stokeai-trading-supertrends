@@ -1756,6 +1756,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-992 | `automerge_workflow.workflow_triggers_permissions_and_checkout`, `script_is_strict_executable_and_shellcheck_clean`, `pr_mode_turns_auto_merge_on_only_for_eligible_prs`, `title_with_shell_metacharacters_is_inert` | `.github/workflows/automerge.yml` and `scripts/automerge.sh pr`: on `pull_request` (never `_target`) into develop or staging, the owner's `chore:` titles and Dependabot patch and minor bumps get auto-merge with a merge commit; majors, grouped bumps, other titles and authors, drafts and the `no-automerge` label turn it off; staging is left to the sweep; the base commit is checked out and the title is data | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
 | TS-DEP-993 | `automerge_workflow.sweep_enables_eligible_open_prs_and_skips_the_rest`, `sweep_moves_builtin_token_auto_merge_to_the_secret` | `automerge-sweep.yml` / `scripts/automerge.sh sweep` turns auto-merge on for open pull requests that qualify, including ones opened before the workflow, moves auto-merge enabled with `GITHUB_TOKEN` to `AUTOMERGE_TOKEN`, and leaves the rest alone; `automerge.yml` uses no secrets | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
 | TS-DEP-994 | `automerge_workflow.sweep_brings_one_behind_pr_up_to_date_at_a_time` | The sweep brings one eligible pull request that is behind its base up to date (`@dependabot rebase` or `gh pr update-branch`), only with `AUTOMERGE_TOKEN` and only when no other eligible one is still running checks; conflicts are left to the author | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
+| TS-DEP-995 | `chart_api_token_secret.renders_the_token_and_every_app_pod_loads_it_after_the_credentials` | `secrets.apiTokenSecret` (off by default) renders an ExternalSecret into `<release>-api-token`, loaded by every app pod right after the credentials Secret; remote key and property are validated; Spark staging reads `SUPERTRENDS_API_TOKEN` and production `SUPERTRENDS_PROD_API_TOKEN` at `stoke/applications/supertrends` | ADR-141, S10-T14 | Automated: tests/unit/test_chart_api_token_secret.py |
+| TS-DEP-996 | `deploy_spark.generated_api_token_skips_the_openbao_layer`, `deploy_spark.openbao_api_token_needs_a_chart_that_supports_it` | `make stokeai-deploy-spark` layers `values-api-token.yaml` by default, before the prod layer, and smokes with the synced token; `API_TOKEN=generated` keeps the chart's token; a chart without `secrets.apiTokenSecret` stops in the resolve step | ADR-141, S10-T14 | Automated: tests/unit/test_deploy_spark.py |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
 | TS-DEP-040 | `unit_scripts_stoke_inventory_is_read_only_only_get_commands_issued` | Read-only | S0-T10 | Automated |
@@ -2100,7 +2102,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
-| Deployment and packaging | TS-DEP | 188 |
+| Deployment and packaging | TS-DEP | 190 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
 | Paper trading | TS-TRD | 66 |

@@ -139,6 +139,14 @@ watchlist:
 secrets:
   # Keys: SUPERTRENDS_API_TOKEN, SUPERTRENDS_MASSIVE_API_KEY, SUPERTRENDS_LLM_API_KEY, SUPERTRENDS_DATABASE_URL
   existingSecret: supertrends-secrets
+  # SUPERTRENDS_API_TOKEN from a secret manager (ADR-141), synced by an ExternalSecret into
+  # <release>-api-token. App pods load it after the Secret above, so it replaces that token.
+  apiTokenSecret:
+    enabled: false
+    refreshInterval: 1h
+    secretStoreRef: { name: openbao, kind: ClusterSecretStore }
+    remoteKey: ""
+    property: SUPERTRENDS_API_TOKEN
 
 # Render an ExternalSecret that fills secrets.existingSecret from one remote secret holding the keys above.
 externalSecrets:
