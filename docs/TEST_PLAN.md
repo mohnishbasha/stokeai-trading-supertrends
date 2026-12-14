@@ -1390,6 +1390,13 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-BKT-997 | `test_backtest_rules_cli_failed_backtest_exits_1` | A failed backtest exits 1 | FR-1580, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest_cli.py |
 | TS-BKT-998 | `test_contract_api_backtest_rules_comparison_is_hypothetical`; UI `entry and exit rules comparison (TS-BKT-998)` and the Backtest tab tests in `TrackRecord.test.tsx` | `GET /api/v1/backtests/{id}/rules` is hypothetical with the disclaimer, empty without a comparison, 404 when missing; the Backtest tab table (C-69) is labelled hypothetical and a failed load leaves the rest in place | FR-1580, S10-T17 | Automated: tests/unit/api/test_read_api.py, ui/src |
 | TS-BKT-999 | `test_contract_api_recommendations_pick_carries_supertrend_distance_atr`, `test_rules_config_and_variant_names`, `test_unknown_variant_is_rejected`, `test_comparison_document_is_labelled_hypothetical`, `test_signals_from_days_keeps_buy_picks` | Picks carry `supertrend.distance_atr` from the evidence (was always null); rules config and variant grid; the comparison document and Markdown and CSV renderings | FR-1570, FR-1580, S10-T17 | Automated: tests/unit/api/test_read_api.py, tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1000 | `test_et_takes_only_the_top_ranked_pick` | ET takes rank 1 and skips rank 2 or an unknown rank as `not_top_ranked`; E0 still takes them | FR-1581, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1001 | `test_em_needs_the_market_supertrend_up` | EM takes a pick with SPY's daily Supertrend up, skips `market_down` and `no_market_data` | FR-1582, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1002 | `test_ew_needs_the_weekly_supertrend_up` | EW takes a weekly uptrend, skips `weekly_down` and `no_weekly_data` | FR-1583, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1003 | `test_weekly_direction_uses_only_bars_up_to_the_signal` | The weekly Supertrend from all bars equals the one from bars truncated at the signal; too few weeks give NaN | FR-1583, FR-1578, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1004 | `test_ee_skips_picks_with_earnings_soon`, `test_signals_from_days_keeps_buy_picks` | EE skips earnings 0 to 5 trading days out, takes 6 or unknown; signals carry rank and point-in-time days to earnings | FR-1584, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1005 | `test_ea_applies_every_filter` | EA applies all four filters | FR-1585, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1006 | `test_x4_takes_the_partial_at_one_and_a_half_r`, `test_rules_config_and_variant_names` | X4 sells the partial at 1.5R where X2 does not; the version 2 grid has 27 variants | FR-1586, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
 
 ### 10.11 API (TS-API)
 
@@ -2154,7 +2161,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Selection | TS-SEL | 70 |
 | Justification and narrative | TS-NAR | 73 |
 | Track record | TS-TRK | 23 |
-| Backtest | TS-BKT | 37 |
+| Backtest | TS-BKT | 44 |
 | API | TS-API | 91 |
 | UI | TS-UI | 72 |
 | CLI | TS-CLI | 24 |

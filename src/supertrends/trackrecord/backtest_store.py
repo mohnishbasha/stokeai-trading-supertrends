@@ -399,9 +399,13 @@ def run_backtest(  # noqa: PLR0913 - keyword-only backtest parameters
             msg = f"benchmark data unavailable: {bt.BENCHMARK}"
             raise BacktestUsageError(msg)
 
+        earnings: dict[tuple[date, str], int | None] = {}
+
         def fundamentals_at(syms: Sequence[str], day: date) -> dict[str, FundamentalsContext]:
             with session_scope(engine) as session:
-                return load_fundamentals_context(session, syms, day)
+                found = load_fundamentals_context(session, syms, day)
+            earnings.update({(day, s): ctx.days_to_earnings for s, ctx in found.items()})
+            return found
 
         days = bt.replay(
             symbols=names,
@@ -422,7 +426,7 @@ def run_backtest(  # noqa: PLR0913 - keyword-only backtest parameters
         summary = _summary(days, picks, stats)
         rule_results: list[rb.VariantResult] = []
         if rules is not None:
-            signals = rb.signals_from_days(days)
+            signals = rb.signals_from_days(days, earnings)
             rule_results = rb.run_variants(
                 signals=signals,
                 bars=bars,
