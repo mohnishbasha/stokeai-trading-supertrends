@@ -3946,6 +3946,19 @@
             "title": "Demo",
             "type": "boolean"
           },
+          "deployed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this release was deployed (UTC), if the deploy recorded it.",
+            "title": "Deployed At"
+          },
           "env": {
             "title": "Env",
             "type": "string"

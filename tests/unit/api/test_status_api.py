@@ -112,3 +112,12 @@ def test_contract_api_status_returns_version_commit_and_license_notice(
     assert license_["spdx"] == "PolyForm-Noncommercial-1.0.0"
     assert license_["notice"]
     assert license_["source_url"].startswith("https://")
+
+
+def test_status_reports_the_deploy_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    """TS-API-917: /status carries deployed_at from the deploy, or null when none was recorded."""
+    monkeypatch.setenv("SUPERTRENDS_DEPLOYED_AT", "2026-12-13T15:04:09Z")
+    client, _ = make_client()
+    assert client.get("/api/v1/status").json()["deployed_at"] == "2026-12-13T15:04:09Z"
+    monkeypatch.delenv("SUPERTRENDS_DEPLOYED_AT")
+    assert client.get("/api/v1/status").json()["deployed_at"] is None

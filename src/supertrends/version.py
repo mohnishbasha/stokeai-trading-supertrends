@@ -7,6 +7,7 @@ the version comes from the installed package metadata (derived from the root VER
 the commit from the source checkout, or "unknown" when there is none.
 """
 
+import datetime as dt
 import os
 import shutil
 import subprocess
@@ -52,6 +53,18 @@ def get_commit() -> str:
     except (OSError, subprocess.SubprocessError):
         return "unknown"
     return out.stdout.strip() or "unknown"
+
+
+def get_deployed_at() -> dt.datetime | None:
+    """Return when this release was deployed (SUPERTRENDS_DEPLOYED_AT, ISO 8601), or None."""
+    raw = os.environ.get("SUPERTRENDS_DEPLOYED_AT", "").strip()
+    if not raw:
+        return None
+    try:
+        parsed = dt.datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=dt.UTC)
 
 
 def source_url() -> str:

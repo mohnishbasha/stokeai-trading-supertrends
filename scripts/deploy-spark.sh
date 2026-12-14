@@ -210,6 +210,10 @@ install() {
       || { echo "create the Secret ${TRADING_SECRET} (keys SUPERTRENDS_ALPACA_TRADING_KEY_ID, SUPERTRENDS_ALPACA_TRADING_SECRET_KEY) in ${NAMESPACE} first: docs/DEPLOYMENT.md section 7" >&2; return 1; }
     extra+=(--set trading.enabled=true --set "trading.existingSecret=${TRADING_SECRET}")
   fi
+  # The deploy time shown in the UI header; a chart older than the value has no place for it.
+  if grep -q '^deployedAt:' "${CHART}/values.yaml"; then
+    extra+=(--set-string "deployedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)")
+  fi
   hm upgrade --install "${RELEASE}" "${CHART}" --create-namespace \
     -f "${CHART}/values-stoke.yaml" -f "${REPO}/deploy/spark/values.yaml" ${extra[@]+"${extra[@]}"} \
     --set "image.repository=${IMAGE}" --set "image.digest=$(cat "${TMP}/digest")" \

@@ -24,7 +24,7 @@ from supertrends.runs.dates import CLOSE_GRACE
 from supertrends.runs.reads import ProviderCallFacts, StatusFacts
 from supertrends.scoring.config import ScoringConfig, config_hash
 from supertrends.settings import Settings
-from supertrends.version import LICENSE_NOTICE, get_commit, get_version, source_url
+from supertrends.version import LICENSE_NOTICE, get_commit, get_deployed_at, get_version, source_url
 
 __all__ = ["build_status", "next_scheduled_run", "router"]
 
@@ -143,6 +143,7 @@ def build_status(
     return m.StatusResponse(
         version=get_version(),
         commit=get_commit(),
+        deployed_at=get_deployed_at(),
         env=settings.env,
         license=m.LicenseOut(notice=LICENSE_NOTICE, spdx=SPDX, source_url=source_url()),
         demo=settings.demo,

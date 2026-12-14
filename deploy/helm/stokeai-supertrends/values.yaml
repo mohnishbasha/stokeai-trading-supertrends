@@ -20,6 +20,8 @@ serviceAccount:
 
 replicaCount: 1
 env: prod
+# UTC time of this deploy (ISO 8601), shown in the UI header. scripts/deploy-spark.sh sets it.
+deployedAt: ""
 
 api:
   port: 8080
