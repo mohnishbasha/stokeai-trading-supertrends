@@ -1489,7 +1489,7 @@ The single image runs `serve`, `run daily`, `mcp`, and other CLI commands on `li
 
 ### 8.11 Paper trading, opt-in (FR-15xx)
 
-Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1534 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09); FR-1533 on 2026-12-13 (S10-T15).
+Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1534 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09); FR-1533 on 2026-12-13 (S10-T15). FR-1550 to FR-1569 are for the ticker Signals tab (S10-T16, ADR-142).
 
 #### FR-1500: Off by default
 Paper trading is off unless `SUPERTRENDS_TRADING_ENABLED=true` and both halves of a separate Alpaca paper key pair (`SUPERTRENDS_ALPACA_TRADING_KEY_ID`, `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`) are set.
@@ -1647,6 +1647,142 @@ Added 2026-12-12 (S10-T09, ADR-138). Reviews run after publish, in a step that c
 Added 2026-12-13 at the owner's request (S10-T15). The header shows the running version and the date it was deployed, just before the theme toggle, so the owner can tell at a glance which release a browser tab is on. The deploy records the time (`deployedAt`, `SUPERTRENDS_DEPLOYED_AT`); `GET /api/v1/status` returns it as `deployed_at`, null when the deploy recorded none. The full text (version, commit, deploy time in UTC) is the element's accessible name and tooltip.
 - **Given** a deploy that recorded its time, **When** any page loads, **Then** the header reads `v<version> · <YYYY-MM-DD>` next to the theme toggle.
 - **Given** no recorded deploy time or no `/status` answer yet, **When** a page loads, **Then** the header shows the bundle's version alone.
+
+#### FR-1550: Unusual volume widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Daily volume against its 20-session average and a z-score against the prior 50 sessions; Watch at z 2, Alert at z 3.
+- **Given** 70 sessions with a volume spike today, **When** the widget is built, **Then** it shows Watch or Alert with the ratio and the unusual days of the last 20.
+- **Given** under 70 sessions, **When** the widget is built, **Then** it says there is not enough history.
+
+#### FR-1551: Volatility squeeze widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Bollinger bandwidth percentile, ATR percent and the 20-session move; a squeeze (percentile 15 or less, ATR percent falling, move 5 percent or less) shows Watch.
+- **Given** a flat, narrowing range, **When** the widget is built, **Then** it reports a squeeze.
+
+#### FR-1552: Stretched or crowded check
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Flags Stretched when the close is more than 2 ATR above the Supertrend line, RSI(14) is above 75, or reward to risk is below 1.5. One flag is Watch, two or more Alert. It shows the numbers and never changes a score or pick.
+- **Given** RSI 82 and reward to risk 0.09, **When** the widget is built, **Then** it is Alert and lists both flags.
+
+#### FR-1553: Relative strength widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Return over 21, 63 and 126 sessions against SPY, with a rebased chart. Sector comparison is not offered because no sector is stored, and the widget says so.
+- **Given** SPY bars are stored, **When** the widget is built, **Then** it shows the three horizons and the difference in points.
+
+#### FR-1554: Earnings widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Next earnings date and days to it when the provider calendar has them; otherwise it says the dates are not available from the current provider.
+- **Given** no calendar row, **When** the widget is built, **Then** its status is Not available and nothing fails.
+
+#### FR-1555: Score and factor history widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The score, band and top 3 factors now and at the start of the 30-day window, the change, band changes and factors that entered or left the top 3, from published runs only.
+- **Given** two or more scored runs in 30 days, **When** the widget is built, **Then** it shows the change and the factor moves.
+
+#### FR-1556: Hypothetical price paths
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). A bootstrap of the last 252 daily log returns, 2000 paths with a fixed seed, shown as 10th, 50th and 90th percentile lines at 63 and 126 sessions, labeled HYPOTHETICAL and not a forecast. Same bars give the same lines.
+- **Given** the same bars twice, **When** the widget is built, **Then** the output is identical.
+
+#### FR-1557: Social signals not available
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). A card lists the prompts that need a social data provider (sentiment pulse, attention spike, influencer and insider language, whisper numbers, meme formation, regulatory and global chatter). Super Trends uses no X or Twitter data and no new provider.
+- **Given** the Signals tab, **When** it is opened, **Then** the card lists the six prompts and says a social data provider would be needed.
+
+#### FR-1558: Signals never feed scoring
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Signals are display only. No scoring, ranking, selection or run module imports the signals package, no text model writes any signal text, and `scoring.version` is unchanged.
+- **Given** a change to a signal threshold, **When** a run is scored, **Then** scores and picks are identical.
+
+#### FR-1559: Signals use stored data only
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Widgets read stored daily bars, runs and factor rows; they fetch nothing from a provider and write nothing.
+- **Given** a request to the signals endpoint, **When** it is served, **Then** no provider call is made and no row is written.
+
+#### FR-1560: Signals endpoint
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). `GET /api/v1/tickers/{symbol}/signals` returns `ticker`, `as_of`, `run_id`, the eight widgets in a fixed order and the disclaimer. An unknown ticker is a 404 problem; a ticker with no bars returns the widgets as unavailable.
+- **Given** a known ticker, **When** the endpoint is read, **Then** it returns eight widgets and the disclaimer.
+
+#### FR-1561: Signals are deterministic
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Two reads on the same stored data return the same body.
+- **Given** the same data, **When** the endpoint is read twice, **Then** the bodies are equal.
+
+#### FR-1562: Signals in the OpenAPI contract
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The route and its schemas are in `docs/openapi.json` and the generated UI client.
+- **Given** the snapshot, **When** it is compared with the app, **Then** they match.
+
+#### FR-1563: Ticker page tabs
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The ticker page has an Overview tab (default, the same URL and content as before) and a Signals tab at `?tab=signals`, with the date parameter kept. Signals are fetched only when that tab is open.
+- **Given** `/ticker/AAPL`, **When** it opens, **Then** Overview is selected and no signals request is made.
+- **Given** `/ticker/AAPL?tab=signals`, **When** it opens, **Then** the Signals tab is selected.
+
+#### FR-1564: Widget cards expand
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Each widget is a card with a one-line headline and a status chip (a glyph and a word, never color alone). A button with `aria-expanded` and `aria-controls` expands numbers, a small chart where useful, notes and a link to the guide section.
+- **Given** a card, **When** its button is pressed, **Then** the detail shows and `aria-expanded` is true.
+
+#### FR-1565: Hypothetical label
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The price path card shows HYPOTHETICAL, not a forecast, before any number.
+- **Given** the card, **When** it is shown, **Then** the label is visible without expanding.
+
+#### FR-1566: Disclaimer on the Signals tab
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The disclaimer is shown on the Signals tab, from the response when present.
+- **Given** the Signals tab, **When** it is open, **Then** the disclaimer text is on the page.
+
+#### FR-1567: Signals guide page
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). `/guide/signals` explains each widget (inputs, formula, thresholds, limits), with one h2 per widget whose id is the widget's `guide_anchor`.
+- **Given** a widget link, **When** it is followed, **Then** the page opens at that widget's section.
+
+#### FR-1568: Signals guide in the header and in the docs
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The header has a Signals guide link, and `docs/SIGNALS.md` has the same content; a test fails if they differ.
+- **Given** the header, **When** any page loads, **Then** it links to `/guide/signals`.
+
+### 8.12 Entry-gate and exit-rule backtest, research only (FR-1570 to FR-1589)
+
+Added 2026-12-13 (S10-T17, ADR-143). A hypothetical backtest compares today's picks with stricter entry gates and managed exits. It never changes live scoring, selection, picks or paper trades, and `scoring.version` is unchanged. FR-1581 to FR-1589 are reserved for this section and unused.
+
+#### FR-1570: Same candidates as the live run
+The comparison replays the buy picks the replay backtest produces for each session (same scoring config, same selection), so the variants differ only in how the picks are entered and exited.
+
+#### FR-1571: Entry gate E0, baseline
+Every buy pick is entered at the next session's open.
+
+#### FR-1572: Entry gate E1, fresh flip
+A pick is entered only when the daily Supertrend is up, flipped up at most 3 bars before the signal close (the flip bar counts as 0), and the close is at most 1.5 ATR above the line. Otherwise it is skipped (`not_fresh_flip`).
+
+#### FR-1573: Entry gate E2, no chase
+A pick is deferred when its close is more than 2 ATR above the Supertrend line, its RSI(14) is above 75, or its reward to risk (nearest resistance minus close, over close minus line) is below 1.5. A deferred pick fills at the next open after the first close inside the buy zone (from the line up to the top of the 34/50 EMA cloud, trend still up) within 10 sessions; it expires otherwise (`expired`), or is dropped when the trend flips down first (`trend_broken`). An unstretched pick is entered at the next open. E12 applies E1, then E2.
+
+#### FR-1574: Exit rule X0, baseline
+Exit the whole position at the next open after a close below the Supertrend line.
+
+#### FR-1575: Exit rule X1, ratchet
+1R is entry minus the line at the decision close (at least 0.25 ATR). The stop is the highest line since entry; after a close at or above entry + 1R it is at least the entry price. After a close at or above the take-profit level (the lower of the first resistance above entry and entry + 2R) half the position is sold at the next open; the rest trails on the ratcheted line. A close below the stop exits at the next open.
+
+#### FR-1576: Exit rule X2, chandelier
+As X1, but after the partial sale the rest trails at the highest high since entry minus 3 x ATR(22), never lowered.
+
+#### FR-1577: Exit rule X3, cloud
+As X1, plus exit everything at the next open after a close below the bottom of the 34/50 EMA cloud.
+
+#### FR-1578: No look-ahead, no costs
+Decisions use only bars up to the deciding close; fills are the next open. Sampled features are re-derived from truncated bars and a difference fails the run (the replay engine's look-ahead guard). Costs are zero, like the replay backtest; `cost_bps_per_side` exists for stress tests. One position per symbol per variant.
+
+#### FR-1579: Metrics per variant
+Trades, win rate, average R, expectancy (percent per trade), profit factor, total return and CAGR of a book that puts 10 percent of starting equity in each trade (CAGR over the window from the first signal), maximum drawdown, average holding sessions, percent stopped at a loss, MFE captured (total return over total maximum favorable excursion), average entry distance from the line in ATR, trades still open at the end (marked at the last close), deferred fills, and skip counts by reason.
+
+#### FR-1580: Surfaces, always hypothetical
+`supertrends backtest-rules --from --to [--variants] [--fixture]` prints the table and writes JSON, Markdown and CSV; the database mode stores the comparison with the backtest run. `GET /api/v1/backtests/{id}/rules` and a table on the Track record Backtest tab show it. Every surface carries the hypothetical label and the disclaimer.
+- **Given** a backtest stored with a rules comparison, **When** the owner opens the Backtest tab, **Then** a table lists every variant, labelled hypothetical, with E0X0 marked as the baseline.
+- **Given** a backtest without one, **When** the tab loads, **Then** no comparison table is shown and the rest of the backtest is unchanged.
 
 ---
 
@@ -2151,7 +2287,7 @@ Additional v1 boundaries that follow from the list: no public sharing features o
 | US-039 | FR-604, FR-605, FR-612, FR-709 | |
 | US-040 | FR-902, FR-903, FR-904 | NFR-006 |
 
-Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1532 from the owner requests of 2026-12-12 (S10-T05, S10-T06, S10-T07, S10-T09) and the compliance controls in section 5.
+Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1532 from the owner requests of 2026-12-12 (S10-T05, S10-T06, S10-T07, S10-T09) and the compliance controls in section 5. Section 8.12 (FR-1570 to FR-1580) derives from the owner request of 2026-12-13 to test entry gates and exit rules before changing live rules (S10-T17, ADR-143).
 
 ---
 

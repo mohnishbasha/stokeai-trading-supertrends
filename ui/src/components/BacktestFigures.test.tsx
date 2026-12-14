@@ -2,8 +2,8 @@
 // Copyright 2026 Serverless Ventures LLC
 import type { ReactElement } from "react";
 import { render } from "@testing-library/react";
-import { buildBacktestDetail, buildTrackRecordStat } from "../test/fixtures";
-import { BacktestBandTable, BacktestEquityCurve, BacktestStatTile } from "./BacktestFigures";
+import { buildBacktestDetail, buildBacktestRules, buildTrackRecordStat } from "../test/fixtures";
+import { BacktestBandTable, BacktestEquityCurve, BacktestRulesTable, BacktestStatTile } from "./BacktestFigures";
 import { BacktestLabel } from "./BacktestLabel";
 import { StatTile } from "./StatTile";
 
@@ -22,8 +22,27 @@ const figures: Array<[string, () => ReactElement]> = [
   ["BacktestEquityCurve with points", () => <BacktestEquityCurve points={detail.equity_curve} />],
   ["BacktestEquityCurve empty", () => <BacktestEquityCurve points={[]} />],
   ["BacktestBandTable", () => <BacktestBandTable stats={[band]} horizon={5} />],
+  ["BacktestRulesTable", () => <BacktestRulesTable rules={buildBacktestRules()} />],
   ["BacktestBandTable with an empty band", () => <BacktestBandTable stats={[buildTrackRecordStat({ band: "Buy", n: 0, small_sample: true, worst: null })]} horizon={5} />],
 ];
+
+describe("entry and exit rules comparison (TS-BKT-998)", () => {
+  it("H: lists every variant with its metrics, baseline badge, and the disclaimer", () => {
+    const { getByRole, container } = render(<BacktestRulesTable rules={buildBacktestRules()} />);
+    const table = getByRole("table", { name: /hypothetical/i });
+    expect(table).toHaveTextContent("E0X0");
+    expect(table).toHaveTextContent("Baseline");
+    expect(table).toHaveTextContent("37.5%");
+    expect(table).toHaveTextContent("-2.12%");
+    expect(table).toHaveTextContent("E1X1");
+    expect(container).toHaveTextContent("not investment advice");
+  });
+
+  it("E: renders nothing when the backtest has no rules comparison", () => {
+    const { container } = render(<BacktestRulesTable rules={buildBacktestRules({ variants: [], signals: 0 })} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
 
 describe("backtest figures are always hypothetical (TS-UI-026)", () => {
   it.each(figures)("D: %s prints the hypothetical label", (_name, make) => {

@@ -689,9 +689,28 @@ Total components in this inventory: 48 (12 base, 36 additional).
 **C-65 TradesNav (ADR-136; retired in S10-T12)**
 - Removed: it repeated the header links Trades, Active trades and Journal on each of those pages. The header is the one place that links the three views.
 
+**C-69 BacktestRulesTable (ADR-143, FR-1580)**
+- Purpose: on the Track record Backtest tab, compare the entry gates and exit rules of the selected backtest. `ui/src/components/BacktestFigures.tsx`, data from `GET /api/v1/backtests/{id}/rules`.
+- Layout: BacktestLabel, a note with the comparison label, the number of buy signals, the fill rule and the payload disclaimer, then a table "Entry and exit rules (hypothetical)" with one row per variant (row header with the variant name, its rules as a tooltip, and an info Badge "Baseline" on E0X0) and columns trades, win rate, avg R, expectancy, profit factor, total return, CAGR, max drawdown, average hold, stopped at a loss, MFE captured and entry distance in ATR. Signed values carry a sign, never color alone; missing values read "n/a".
+- States: hidden when the backtest has no comparison, while it loads, or when the request fails; the rest of the tab is unchanged.
+
 **C-61 RiskGuide (ADR-136)**
 - Purpose: the in-app copy of `docs/RISK_AND_TRADING.md` at `/guide/risk-and-trades` (FR-1521): risk in the daily picks, the paper-trading rules, why there is no promise of profit, and the disclaimer. `ui/src/routes/Guide.tsx`.
 - Behavior: static text, headings in order (h1, then numbered h2), no data fetch. Links to it: the header "Guide" entry after Trades, the footer link "How risk and paper trades work", the Trades page, and the Settings Alpaca section.
+
+**C-66 TickerTabs and SignalsTab (ADR-142, FR-1563)**
+- Purpose: split the ticker page into Overview (default, unchanged) and Signals. Uses the Tabs component (C-37) with the ids `ticker-tab-overview`, `ticker-tab-signals` and the panel `ticker-panel`. `?tab=signals` selects Signals; other `?` parameters are kept. `ui/src/components/ticker/SignalsTab.tsx`.
+- Behavior: the Signals request is made only while that tab is open. Intro line says the tab is display only and links to the Signals guide. Cards sit in a grid (`auto-fill`, 20rem minimum). The disclaimer closes the tab.
+- States: L Skeleton; E none (the endpoint always returns eight widgets); R ErrorState with Retry; D grid.
+
+**C-67 SignalWidgetCard (ADR-142, FR-1564, FR-1565)**
+- Purpose: one widget of the Signals tab. `ui/src/components/ticker/SignalWidgetCard.tsx`.
+- Anatomy: h3 title; for the simulation the line "HYPOTHETICAL, not a forecast" in the warn token; a status chip (glyph plus word: Normal, Watch, Alert, Info, Not available) and the headline; a "Show details" button with `aria-expanded` and `aria-controls`; the hidden detail with an inline SVG line chart (`role="img"` and a label naming the series), a metric list, notes, and the link "How this is computed" to `/guide/signals#<guide_anchor>`.
+- Tokens only; no color alone carries status; focus ring from the shared button style.
+
+**C-68 SignalsGuide (ADR-142, FR-1567, FR-1568)**
+- Purpose: the in-app copy of `docs/SIGNALS.md` at `/guide/signals`, linked in the header as "Signals guide" after Guide. `ui/src/routes/SignalsGuide.tsx`, content in `ui/src/lib/signals.ts`.
+- Behavior: static text; h1, then one h2 per widget with the anchor id; scrolls to the hash on load; carries the disclaimer. A test compares it with the doc.
 
 **C-62 AlpacaSection (ADR-136)**
 - Purpose: on Settings, say where Alpaca is used (market data, and paper trading if the owner turned it on) and show the trading gate and rules from `GET /api/v1/trading/status`. `ui/src/routes/AlpacaSection.tsx`.
@@ -1241,6 +1260,8 @@ Routes `/trades/active` (C-63) and `/trades/journal` (C-64) sit under Trades and
 ### 9.9 Risk and paper trades guide
 
 Route `/guide/risk-and-trades`, C-61. The same numbers as `docs/RISK_AND_TRADING.md`; a test keeps both in step with `config/scoring.yaml` and the Settings defaults (TS-TRD-060, TS-UI-931).
+
+Route `/guide/signals`, C-68, is the Signals guide; the ticker page tabs are C-66 and the widget card C-67 (S10-T16).
 
 ---
 

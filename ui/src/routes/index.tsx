@@ -7,6 +7,7 @@ import { Demo } from "./Demo";
 import { Guide } from "./Guide";
 import { NotFound } from "./NotFound";
 import { Runs } from "./Runs";
+import { SignalsGuide } from "./SignalsGuide";
 import { Settings } from "./Settings";
 import { Ticker } from "./Ticker";
 import { Today, TodayForDate } from "./Today";
@@ -15,6 +16,7 @@ import { ActiveTrades } from "./ActiveTrades";
 import { TradeJournal } from "./TradeJournal";
 import { Trades } from "./Trades";
 import { Watchlist } from "./Watchlist";
+import { SIGNALS_GUIDE_PATH } from "../lib/signals";
 import { GUIDE_PATH } from "../lib/trades";
 
 export function AppRoutes() {
@@ -32,6 +34,7 @@ export function AppRoutes() {
           <Route path="/trades/journal" element={<TradeJournal />} />
           <Route path="/runs" element={<Runs />} />
           <Route path={GUIDE_PATH} element={<Guide />} />
+          <Route path={SIGNALS_GUIDE_PATH} element={<SignalsGuide />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/demo" element={<Demo />} />
           <Route path="*" element={<NotFound />} />
