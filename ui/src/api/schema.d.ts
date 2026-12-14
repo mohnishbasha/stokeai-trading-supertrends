@@ -351,6 +351,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tickers/{symbol}/signals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Display-only signal widgets of a ticker
+         * @description Volume, volatility, stretch, relative strength, earnings, history and a hypothetical path.
+         *
+         *     Computed from stored daily bars and stored runs only. Display only (ADR-142): nothing here
+         *     feeds scoring, ranking or selection, and no model text is involved.
+         */
+        get: operations["ticker_signals_api_v1_tickers__symbol__signals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/track-record": {
         parameters: {
             query?: never;
@@ -2100,6 +2123,122 @@ export interface components {
             groups: string[];
         };
         /**
+         * SignalMetric
+         * @description One number of a signal widget.
+         */
+        SignalMetric: {
+            /**
+             * Key
+             * @description Stable machine name of the metric.
+             */
+            key: string;
+            /**
+             * Label
+             * @description Human label.
+             */
+            label: string;
+            /**
+             * Unit
+             * @description Unit text such as %, ATR, x, sessions or price; may be empty.
+             */
+            unit: string;
+            /**
+             * Value
+             * @description The value; null when it cannot be computed.
+             */
+            value: number | string | null;
+        };
+        /**
+         * SignalPoint
+         * @description One chart point; `x` is an ISO date or a session offset such as +21.
+         */
+        SignalPoint: {
+            /** X */
+            x: string;
+            /** Y */
+            y: number;
+        };
+        /**
+         * SignalSeries
+         * @description A small chart series of a signal widget.
+         */
+        SignalSeries: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** Points */
+            points: components["schemas"]["SignalPoint"][];
+        };
+        /**
+         * SignalWidgetOut
+         * @description One Signals widget: headline, status chip, numbers, optional chart and limits.
+         */
+        SignalWidgetOut: {
+            /**
+             * Guide Anchor
+             * @description Anchor of the widget's section on the signals guide.
+             */
+            guide_anchor: string;
+            /**
+             * Headline
+             * @description One line summary.
+             */
+            headline: string;
+            /**
+             * Hypothetical
+             * @description True for a simulation; it is not a forecast.
+             */
+            hypothetical: boolean;
+            /**
+             * Id
+             * @description Widget id; the guide section is /guide/signals#<guide_anchor>.
+             */
+            id: string;
+            /** Metrics */
+            metrics: components["schemas"]["SignalMetric"][];
+            /**
+             * Notes
+             * @description What the widget cannot see.
+             */
+            notes: string[];
+            /** Series */
+            series: components["schemas"]["SignalSeries"][];
+            /**
+             * Status
+             * @description Status chip. Display only: it never feeds a score, rank or pick.
+             * @enum {string}
+             */
+            status: "ok" | "watch" | "alert" | "info" | "unavailable";
+            /** Title */
+            title: string;
+        };
+        /**
+         * SignalsResponse
+         * @description `GET /api/v1/tickers/{symbol}/signals`: display-only widgets from stored data (ADR-142).
+         *
+         *     Computed on request from stored daily bars and stored run history. No model text, no social
+         *     data, and nothing here feeds scoring, ranking or selection.
+         */
+        SignalsResponse: {
+            /**
+             * As Of
+             * @description Date of the last stored daily bar; null without bars.
+             */
+            as_of: string | null;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Run Id
+             * @description Latest published run used for earnings, or null.
+             */
+            run_id: string | null;
+            /** Ticker */
+            ticker: string;
+            /** Widgets */
+            widgets: components["schemas"]["SignalWidgetOut"][];
+        };
+        /**
          * StatusResponse
          * @description `GET /api/v1/status`: version, license, runs, freshness, provider and LLM health.
          */
@@ -3147,6 +3286,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TickerHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ticker_signals_api_v1_tickers__symbol__signals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                symbol: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignalsResponse"];
                 };
             };
             /** @description Validation Error */

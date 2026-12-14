@@ -15,6 +15,7 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Annotated, Any, Literal
 
+import numpy as np
 from fastapi import APIRouter, Depends, Path, Query, Request, Response
 from fastapi.dependencies.models import Dependant
 from fastapi.exceptions import RequestValidationError
@@ -32,6 +33,7 @@ from supertrends.runs.overlays import empty_overlays
 from supertrends.runs.reads import PickExtras
 from supertrends.runs.service import RecommendationView, RunView
 from supertrends.scoring.config import FACTOR_IDS, ScoringConfig, config_hash
+from supertrends.signals import widgets as sig
 from supertrends.trackrecord import stats as tr
 
 SYMBOL_RE = re.compile(r"^[A-Z][A-Z0-9.\-]{0,9}$")
@@ -502,6 +504,120 @@ def ticker_history(
             )
             for p in history.picks
         ],
+        disclaimer=DISCLAIMER,
+    )
+
+
+SIGNAL_BAR_DAYS = 800
+SIGNAL_HISTORY_LIMIT = 40
+SIGNAL_BENCHMARK = "SPY"
+
+
+def _bar_series(rows: Sequence[Any]) -> sig.BarSeries:
+    f = np.float64
+    return sig.BarSeries(
+        dates=tuple(_date_of(b.t) for b in rows),
+        open=np.array([b.o for b in rows], dtype=f),
+        high=np.array([b.h for b in rows], dtype=f),
+        low=np.array([b.l for b in rows], dtype=f),
+        close=np.array([b.c for b in rows], dtype=f),
+        volume=np.array([b.v for b in rows], dtype=f),
+    )
+
+
+def _top_factors(rows: Sequence[Any]) -> tuple[tuple[str, float], ...]:
+    ranked = sorted(rows, key=lambda f: abs(f.contribution), reverse=True)
+    return tuple((f.id, float(f.contribution)) for f in ranked[:TOP_FACTORS] if f.contribution)
+
+
+def _widget_out(w: sig.SignalWidget) -> m.SignalWidgetOut:
+    anchor = sig.widget_ids()[w.id]
+    return m.SignalWidgetOut(
+        id=w.id,
+        title=w.title,
+        status=w.status,
+        headline=w.headline,
+        guide_anchor=anchor,
+        hypothetical=w.hypothetical,
+        metrics=[
+            m.SignalMetric(key=x.key, label=x.label, value=x.value, unit=x.unit) for x in w.metrics
+        ],
+        series=[
+            m.SignalSeries(
+                id=s.id, label=s.label, points=[m.SignalPoint(x=a, y=b) for a, b in s.points]
+            )
+            for s in w.series
+        ],
+        notes=list(w.notes),
+    )
+
+
+@router.get(
+    "/tickers/{symbol}/signals",
+    response_model=m.SignalsResponse,
+    summary="Display-only signal widgets of a ticker",
+)
+def ticker_signals(
+    symbol: Annotated[str, Path()],
+    store: StoreDep,
+    cfg: ScoringConfigDep,
+    now: ClockDep,
+) -> m.SignalsResponse:
+    """Volume, volatility, stretch, relative strength, earnings, history and a hypothetical path.
+
+    Computed from stored daily bars and stored runs only. Display only (ADR-142): nothing here
+    feeds scoring, ranking or selection, and no model text is involved.
+    """
+    sym = _symbol(symbol)
+    if store.ticker(sym) is None:
+        raise ProblemError(404, "ticker-not-found", f"Unknown ticker: {sym}.")
+    end = store.latest_bar_date(sym, "1d")
+    bars = _bar_series(
+        []
+        if end is None
+        else store.bars(sym, "1d", end - dt.timedelta(days=SIGNAL_BAR_DAYS), end).bars
+    )
+    bench = None
+    if end is not None and sym != SIGNAL_BENCHMARK:
+        bench = _bar_series(
+            store.bars(SIGNAL_BENCHMARK, "1d", end - dt.timedelta(days=SIGNAL_BAR_DAYS), end).bars
+        )
+    run = store.latest_published()
+    days: int | None = None
+    next_date: dt.date | None = None
+    if run is not None:
+        extras = store.pick_extras(run.id, [sym], [])
+        days = extras.days_to_earnings.get(sym)
+        next_date = extras.earnings_date.get(sym)
+    history = store.ticker_history(sym, start=None, end=None, limit=SIGNAL_HISTORY_LIMIT)
+    scored = [s for s in history.scores if s.status == "scored"]
+    # Top factors are read for the newest run and for the oldest run inside the 30 day window.
+    window = [s for s in scored if (scored[0].trade_date - s.trade_date).days <= sig.HISTORY_DAYS]
+    ends = {window[0].run_id, window[-1].run_id} if window else set()
+    factors = {rid: _top_factors(r.factors) for rid in ends if (r := store.analysis_rows(rid, sym))}
+    points = [
+        sig.ScorePoint(s.trade_date, s.display_score, s.band, factors.get(s.run_id, ()))
+        for s in window
+    ]
+    widgets = [
+        sig.unusual_volume(bars),
+        sig.volatility_squeeze(bars),
+        sig.stretched_check(
+            bars, atr_length=cfg.supertrend.atr_length, factor=cfg.supertrend.factor
+        ),
+        sig.relative_strength(
+            bars, bench, benchmark_symbol=SIGNAL_BENCHMARK, is_benchmark=sym == SIGNAL_BENCHMARK
+        ),
+        sig.earnings(days_to_earnings=days, next_date=next_date),
+        sig.score_history(points),
+        sig.price_path_simulation(bars),
+        sig.not_available(),
+    ]
+    return m.SignalsResponse(
+        ticker=sym,
+        as_of=None if end is None else end,
+        run_id=None if run is None else run.id,
+        widgets=[_widget_out(w) for w in widgets],
         disclaimer=DISCLAIMER,
     )
 
