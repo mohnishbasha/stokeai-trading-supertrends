@@ -106,7 +106,13 @@ def run_view(run_id: str = RUN_ID, **kw: Any) -> RunView:
 
 def pick_view(symbol: str = "ORCL", side: str = "buy") -> RecommendationView:
     evidence = {
-        "supertrend": {"dir_d": 1, "dir_w": 1, "bars_since_flip": 3, "line": 212.4},
+        "supertrend": {
+            "dir_d": 1,
+            "dir_w": 1,
+            "bars_since_flip": 3,
+            "line": 212.4,
+            "distance_atr": 2.61,
+        },
         "regime": "trending",
         "flags": [],
         "days_on_list": 1,

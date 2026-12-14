@@ -17,7 +17,7 @@ from jsonschema import Draft202012Validator
 
 from supertrends.api import deps
 from supertrends.api.openapi import render_openapi
-from supertrends.api.routes.read import BandName
+from supertrends.api.routes.read import RULES_LABEL, BandName
 from supertrends.runs import dates
 from supertrends.runs.narrator import DISCLAIMER
 from supertrends.runs.overlays import overlay_keys
@@ -25,6 +25,7 @@ from supertrends.runs.reads import AnalysisRows, ConfigVersionRow, FactorRow
 from supertrends.runs.service import TriggerResult
 from supertrends.scoring.composite import Band
 from supertrends.scoring.config import FACTOR_IDS, config_hash, load_scoring_config
+from supertrends.trackrecord import rules_backtest as rb
 from supertrends.trackrecord.queries import BacktestDetail, BacktestSummary, EquityPoint
 from supertrends.trackrecord.stats import OutcomeRow, PickRecord
 from tests.unit.api.api_support import (
@@ -111,6 +112,19 @@ def test_contract_api_recommendations_latest_shape_matches_openapi() -> None:
     assert body["summary"]["tickers_total"] == 4
     assert body["summary"]["narrative_template"] == 1
     assert body["superseded_runs"][0]["id"] == OLD_RUN_ID
+
+
+def test_contract_api_recommendations_pick_carries_supertrend_distance_atr() -> None:
+    """S10-T17: the pick's Supertrend block passes the evidence distance in ATR through."""
+    client, _ = make_client()
+    pick = client.get(LATEST).json()["buys"][0]
+    assert pick["supertrend"] == {
+        "dir_d": 1,
+        "dir_w": 1,
+        "bars_since_flip": 3,
+        "line": 212.4,
+        "distance_atr": 2.61,
+    }
 
 
 def test_contract_api_recommendations_latest_includes_disclaimer_string() -> None:
@@ -787,6 +801,51 @@ def test_contract_api_backtests_are_labeled_hypothetical() -> None:
     )
     problem(client.get("/api/v1/backtests/01JCV4K5M6N7P8Q9R0S1T2V3W5"), 404, "not-found")
     assert client.get("/api/v1/backtests/nope").status_code == 422
+
+
+def test_contract_api_backtest_rules_comparison_is_hypothetical() -> None:
+    client, store = make_client()
+    bid = "01JCV4K5M6N7P8Q9R0S1T2V3W4"
+    summary = BacktestSummary(
+        bid, date(2025, 1, 2), date(2025, 12, 31), HASH, "completed", NOW, NOW, 20
+    )
+    rules = rb.load_rules_config(Path(__file__).resolve().parents[3] / "config/backtest_rules.yaml")
+    results = [
+        rb.VariantResult(v, *rb.parse_variant(v), [], {"not_fresh_flip": 2}, rb._metrics([], 0.1))
+        for v in ("E0X0", "E1X2")
+    ]
+    doc = rb.comparison_document(
+        results,
+        from_date=date(2025, 1, 2),
+        to_date=date(2025, 12, 31),
+        signals=7,
+        rules=rules,
+        scoring_hash=HASH,
+        source="test",
+    )
+    store.backtests[bid] = BacktestDetail(summary, 1, [], [], rule_variants=doc)
+    body = client.get(f"/api/v1/backtests/{bid}/rules").json()
+    assert body["hypothetical"] is True
+    assert body["label"] == RULES_LABEL == rb.LABEL
+    assert body["disclaimer"] == DISCLAIMER
+    assert (body["signals"], body["rules_version"]) == (7, 1)
+    assert [v["variant"] for v in body["variants"]] == ["E0X0", "E1X2"]
+    assert body["variants"][0]["baseline"] is True
+    assert body["variants"][1]["skipped"] == {"not_fresh_flip": 2}
+    assert body["variants"][1]["exit_rule"] == rb.EXIT_TEXT["X2"]
+
+    other = "01JCV4K5M6N7P8Q9R0S1T2V3W6"
+    store.backtests[other] = BacktestDetail(
+        BacktestSummary(
+            other, date(2025, 1, 2), date(2025, 12, 31), HASH, "completed", NOW, NOW, 20
+        ),
+        1,
+        [],
+        [],
+    )
+    empty = client.get(f"/api/v1/backtests/{other}/rules").json()
+    assert (empty["variants"], empty["signals"], empty["hypothetical"]) == ([], 0, True)
+    problem(client.get("/api/v1/backtests/01JCV4K5M6N7P8Q9R0S1T2V3W5/rules"), 404, "not-found")
 
 
 def test_contract_api_track_record_band_literal_matches_scoring_bands() -> None:
