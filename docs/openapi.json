@@ -4181,6 +4181,228 @@
         "title": "SetGroupsRequest",
         "type": "object"
       },
+      "SignalMetric": {
+        "description": "One number of a signal widget.",
+        "properties": {
+          "key": {
+            "description": "Stable machine name of the metric.",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Human label.",
+            "title": "Label",
+            "type": "string"
+          },
+          "unit": {
+            "description": "Unit text such as %, ATR, x, sessions or price; may be empty.",
+            "title": "Unit",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The value; null when it cannot be computed.",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "value",
+          "unit"
+        ],
+        "title": "SignalMetric",
+        "type": "object"
+      },
+      "SignalPoint": {
+        "description": "One chart point; `x` is an ISO date or a session offset such as +21.",
+        "properties": {
+          "x": {
+            "title": "X",
+            "type": "string"
+          },
+          "y": {
+            "title": "Y",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "SignalPoint",
+        "type": "object"
+      },
+      "SignalSeries": {
+        "description": "A small chart series of a signal widget.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/SignalPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "points"
+        ],
+        "title": "SignalSeries",
+        "type": "object"
+      },
+      "SignalWidgetOut": {
+        "description": "One Signals widget: headline, status chip, numbers, optional chart and limits.",
+        "properties": {
+          "guide_anchor": {
+            "description": "Anchor of the widget's section on the signals guide.",
+            "title": "Guide Anchor",
+            "type": "string"
+          },
+          "headline": {
+            "description": "One line summary.",
+            "title": "Headline",
+            "type": "string"
+          },
+          "hypothetical": {
+            "description": "True for a simulation; it is not a forecast.",
+            "title": "Hypothetical",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Widget id; the guide section is /guide/signals#<guide_anchor>.",
+            "title": "Id",
+            "type": "string"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/SignalMetric"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "notes": {
+            "description": "What the widget cannot see.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSeries"
+            },
+            "title": "Series",
+            "type": "array"
+          },
+          "status": {
+            "description": "Status chip. Display only: it never feeds a score, rank or pick.",
+            "enum": [
+              "ok",
+              "watch",
+              "alert",
+              "info",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "headline",
+          "guide_anchor",
+          "hypothetical",
+          "metrics",
+          "series",
+          "notes"
+        ],
+        "title": "SignalWidgetOut",
+        "type": "object"
+      },
+      "SignalsResponse": {
+        "description": "`GET /api/v1/tickers/{symbol}/signals`: display-only widgets from stored data (ADR-142).\n\nComputed on request from stored daily bars and stored run history. No model text, no social\ndata, and nothing here feeds scoring, ranking or selection.",
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Date of the last stored daily bar; null without bars.",
+            "title": "As Of"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest published run used for earnings, or null.",
+            "title": "Run Id"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/SignalWidgetOut"
+            },
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ticker",
+          "as_of",
+          "run_id",
+          "widgets",
+          "disclaimer"
+        ],
+        "title": "SignalsResponse",
+        "type": "object"
+      },
       "StatusResponse": {
         "description": "`GET /api/v1/status`: version, license, runs, freshness, provider and LLM health.",
         "properties": {
@@ -6382,6 +6604,46 @@
           }
         },
         "summary": "Score history and pick appearances of a ticker"
+      }
+    },
+    "/api/v1/tickers/{symbol}/signals": {
+      "get": {
+        "description": "Volume, volatility, stretch, relative strength, earnings, history and a hypothetical path.\n\nComputed from stored daily bars and stored runs only. Display only (ADR-142): nothing here\nfeeds scoring, ranking or selection, and no model text is involved.",
+        "operationId": "ticker_signals_api_v1_tickers__symbol__signals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Display-only signal widgets of a ticker"
       }
     },
     "/api/v1/track-record": {

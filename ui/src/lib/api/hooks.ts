@@ -22,6 +22,7 @@ export const queryKeys = {
   analysis: (symbol: string, date?: string) => ["ticker", symbol, "analysis", date ?? "latest"] as const,
   bars: (symbol: string, params: BarsParams) => ["ticker", symbol, "bars", params] as const,
   history: (symbol: string, params: HistoryParams) => ["ticker", symbol, "history", params] as const,
+  signals: (symbol: string) => ["ticker", symbol, "signals"] as const,
   watchlist: ["watchlist"] as const,
   status: ["status"] as const,
   runs: (params: RunsParams) => ["runs", "list", params] as const,
@@ -96,6 +97,15 @@ export function useTickerHistory(symbol: string, params: HistoryParams = {}) {
     queryKey: queryKeys.history(symbol, params),
     queryFn: () => unwrap(api.GET("/api/v1/tickers/{symbol}/history", { params: { path: { symbol }, query: params } })),
     enabled: symbol !== "",
+    ...keep,
+  });
+}
+
+export function useTickerSignals(symbol: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.signals(symbol),
+    queryFn: () => unwrap(api.GET("/api/v1/tickers/{symbol}/signals", { params: { path: { symbol } } })),
+    enabled: enabled && symbol !== "",
     ...keep,
   });
 }

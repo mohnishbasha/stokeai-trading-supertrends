@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation } from "react-router";
 import { LICENSE_NOTICE, PROJECT_STATEMENT } from "../App";
 import { useDemo } from "../lib/api/demo";
 import { APP_VERSION, COPYRIGHT_OWNER, COPYRIGHT_YEAR, LICENSE_URL, PRIVACY_URL, PRODUCT_NAME, TERMS_URL } from "../lib/appInfo";
+import { SIGNALS_GUIDE_PATH, SIGNALS_NAV_LABEL } from "../lib/signals";
 import { GUIDE_LINK_TEXT, GUIDE_NAV_LABEL, GUIDE_PATH } from "../lib/trades";
 import { nextTheme, prefersLightScheme, resolveTheme, themeToggleLabel } from "../lib/theme";
 import { useUiStore } from "../store/ui";
@@ -24,6 +25,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: "/trades/journal", label: "Journal" },
   { to: "/runs", label: "Runs" },
   { to: GUIDE_PATH, label: "Guide", ariaLabel: GUIDE_NAV_LABEL },
+  { to: SIGNALS_GUIDE_PATH, label: SIGNALS_NAV_LABEL },
   { to: "/settings", label: "Settings" },
 ];
 const DEMO_NAV_ITEM: NavItem = { to: "/demo", label: "Demo" };

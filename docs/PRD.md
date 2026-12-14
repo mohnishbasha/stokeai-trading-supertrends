@@ -1489,7 +1489,7 @@ The single image runs `serve`, `run daily`, `mcp`, and other CLI commands on `li
 
 ### 8.11 Paper trading, opt-in (FR-15xx)
 
-Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1534 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09); FR-1533 on 2026-12-13 (S10-T15).
+Added 2026-12-10 at the owner's request (S10-T03, ADR-136). The owner can let the paper account of an Alpaca brokerage place **simulated** orders for the published picks, and track them on a Trades page. Paper trades use no real money. Picks themselves are unchanged: they still carry no position sizes or order instructions, and agents still never trade. FR-1500 to FR-1549 are reserved for this section; FR-1534 to FR-1549 are unused. FR-1522 to FR-1532 were added 2026-12-12 at the owner's requests (S10-T05, S10-T06, S10-T07, S10-T09); FR-1533 on 2026-12-13 (S10-T15). FR-1550 to FR-1569 are for the ticker Signals tab (S10-T16, ADR-142).
 
 #### FR-1500: Off by default
 Paper trading is off unless `SUPERTRENDS_TRADING_ENABLED=true` and both halves of a separate Alpaca paper key pair (`SUPERTRENDS_ALPACA_TRADING_KEY_ID`, `SUPERTRENDS_ALPACA_TRADING_SECRET_KEY`) are set.
@@ -1647,6 +1647,103 @@ Added 2026-12-12 (S10-T09, ADR-138). Reviews run after publish, in a step that c
 Added 2026-12-13 at the owner's request (S10-T15). The header shows the running version and the date it was deployed, just before the theme toggle, so the owner can tell at a glance which release a browser tab is on. The deploy records the time (`deployedAt`, `SUPERTRENDS_DEPLOYED_AT`); `GET /api/v1/status` returns it as `deployed_at`, null when the deploy recorded none. The full text (version, commit, deploy time in UTC) is the element's accessible name and tooltip.
 - **Given** a deploy that recorded its time, **When** any page loads, **Then** the header reads `v<version> · <YYYY-MM-DD>` next to the theme toggle.
 - **Given** no recorded deploy time or no `/status` answer yet, **When** a page loads, **Then** the header shows the bundle's version alone.
+
+#### FR-1550: Unusual volume widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Daily volume against its 20-session average and a z-score against the prior 50 sessions; Watch at z 2, Alert at z 3.
+- **Given** 70 sessions with a volume spike today, **When** the widget is built, **Then** it shows Watch or Alert with the ratio and the unusual days of the last 20.
+- **Given** under 70 sessions, **When** the widget is built, **Then** it says there is not enough history.
+
+#### FR-1551: Volatility squeeze widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Bollinger bandwidth percentile, ATR percent and the 20-session move; a squeeze (percentile 15 or less, ATR percent falling, move 5 percent or less) shows Watch.
+- **Given** a flat, narrowing range, **When** the widget is built, **Then** it reports a squeeze.
+
+#### FR-1552: Stretched or crowded check
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Flags Stretched when the close is more than 2 ATR above the Supertrend line, RSI(14) is above 75, or reward to risk is below 1.5. One flag is Watch, two or more Alert. It shows the numbers and never changes a score or pick.
+- **Given** RSI 82 and reward to risk 0.09, **When** the widget is built, **Then** it is Alert and lists both flags.
+
+#### FR-1553: Relative strength widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Return over 21, 63 and 126 sessions against SPY, with a rebased chart. Sector comparison is not offered because no sector is stored, and the widget says so.
+- **Given** SPY bars are stored, **When** the widget is built, **Then** it shows the three horizons and the difference in points.
+
+#### FR-1554: Earnings widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Next earnings date and days to it when the provider calendar has them; otherwise it says the dates are not available from the current provider.
+- **Given** no calendar row, **When** the widget is built, **Then** its status is Not available and nothing fails.
+
+#### FR-1555: Score and factor history widget
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The score, band and top 3 factors now and at the start of the 30-day window, the change, band changes and factors that entered or left the top 3, from published runs only.
+- **Given** two or more scored runs in 30 days, **When** the widget is built, **Then** it shows the change and the factor moves.
+
+#### FR-1556: Hypothetical price paths
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). A bootstrap of the last 252 daily log returns, 2000 paths with a fixed seed, shown as 10th, 50th and 90th percentile lines at 63 and 126 sessions, labeled HYPOTHETICAL and not a forecast. Same bars give the same lines.
+- **Given** the same bars twice, **When** the widget is built, **Then** the output is identical.
+
+#### FR-1557: Social signals not available
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). A card lists the prompts that need a social data provider (sentiment pulse, attention spike, influencer and insider language, whisper numbers, meme formation, regulatory and global chatter). Super Trends uses no X or Twitter data and no new provider.
+- **Given** the Signals tab, **When** it is opened, **Then** the card lists the six prompts and says a social data provider would be needed.
+
+#### FR-1558: Signals never feed scoring
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Signals are display only. No scoring, ranking, selection or run module imports the signals package, no text model writes any signal text, and `scoring.version` is unchanged.
+- **Given** a change to a signal threshold, **When** a run is scored, **Then** scores and picks are identical.
+
+#### FR-1559: Signals use stored data only
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Widgets read stored daily bars, runs and factor rows; they fetch nothing from a provider and write nothing.
+- **Given** a request to the signals endpoint, **When** it is served, **Then** no provider call is made and no row is written.
+
+#### FR-1560: Signals endpoint
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). `GET /api/v1/tickers/{symbol}/signals` returns `ticker`, `as_of`, `run_id`, the eight widgets in a fixed order and the disclaimer. An unknown ticker is a 404 problem; a ticker with no bars returns the widgets as unavailable.
+- **Given** a known ticker, **When** the endpoint is read, **Then** it returns eight widgets and the disclaimer.
+
+#### FR-1561: Signals are deterministic
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Two reads on the same stored data return the same body.
+- **Given** the same data, **When** the endpoint is read twice, **Then** the bodies are equal.
+
+#### FR-1562: Signals in the OpenAPI contract
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The route and its schemas are in `docs/openapi.json` and the generated UI client.
+- **Given** the snapshot, **When** it is compared with the app, **Then** they match.
+
+#### FR-1563: Ticker page tabs
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The ticker page has an Overview tab (default, the same URL and content as before) and a Signals tab at `?tab=signals`, with the date parameter kept. Signals are fetched only when that tab is open.
+- **Given** `/ticker/AAPL`, **When** it opens, **Then** Overview is selected and no signals request is made.
+- **Given** `/ticker/AAPL?tab=signals`, **When** it opens, **Then** the Signals tab is selected.
+
+#### FR-1564: Widget cards expand
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). Each widget is a card with a one-line headline and a status chip (a glyph and a word, never color alone). A button with `aria-expanded` and `aria-controls` expands numbers, a small chart where useful, notes and a link to the guide section.
+- **Given** a card, **When** its button is pressed, **Then** the detail shows and `aria-expanded` is true.
+
+#### FR-1565: Hypothetical label
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The price path card shows HYPOTHETICAL, not a forecast, before any number.
+- **Given** the card, **When** it is shown, **Then** the label is visible without expanding.
+
+#### FR-1566: Disclaimer on the Signals tab
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The disclaimer is shown on the Signals tab, from the response when present.
+- **Given** the Signals tab, **When** it is open, **Then** the disclaimer text is on the page.
+
+#### FR-1567: Signals guide page
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). `/guide/signals` explains each widget (inputs, formula, thresholds, limits), with one h2 per widget whose id is the widget's `guide_anchor`.
+- **Given** a widget link, **When** it is followed, **Then** the page opens at that widget's section.
+
+#### FR-1568: Signals guide in the header and in the docs
+
+Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The header has a Signals guide link, and `docs/SIGNALS.md` has the same content; a test fails if they differ.
+- **Given** the header, **When** any page loads, **Then** it links to `/guide/signals`.
 
 ### 8.12 Entry-gate and exit-rule backtest, research only (FR-1570 to FR-1589)
 
