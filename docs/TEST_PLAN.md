@@ -522,6 +522,11 @@ Id prefixes: WL watchlist, ING ingestion and data, IND indicators, SCR scoring, 
 | TS-ING-906 | `test_unit_run_identity_step_never_fails_the_run` | An identity error is logged and the run continues; no source means no step | FR-1527 | Automated: tests/unit/test_ticker_identity.py |
 | TS-ING-907 | `test_unit_alpaca_identity_reads_the_paper_asset_catalog` | `GET /v2/assets/{symbol}` on the paper host only; 404 is unknown; no key means no source | FR-1527, ADR-136 | Automated: tests/unit/test_ticker_identity.py |
 | TS-ING-908 | `test_unit_massive_resolve_symbol_maps_primary_exchange` | Massive `primary_exchange` becomes the exchange label | FR-1527 | Automated: tests/unit/test_ticker_identity.py |
+| TS-ING-909 | `test_unit_quality_mixed_providers_in_window_is_inconsistent` | Bars from two providers inside the 60-bar window are `inconsistent`; a mix only before the window is ignored | FR-107, ADR-140 | Automated: tests/unit/test_data_quality.py |
+| TS-ING-910 | `test_unit_quality_unexplained_overnight_jump_is_inconsistent` | An open more than 50 percent from the prior close in the last 20 sessions with no split is `inconsistent`; a recorded split, a smaller move or an older jump is not; `stale` takes precedence | FR-107, ADR-140 | Automated: tests/unit/test_data_quality.py |
+| TS-ING-911 | `test_unit_classify_universe_excludes_inconsistent_history` | `classify_universe` excludes an `inconsistent` ticker with that reason | FR-109, ADR-140 | Automated: tests/unit/test_data_quality.py |
+| TS-ING-912 | `test_it_ingest_provider_switch_replaces_the_whole_stored_history` | Real Postgres: when the provider changes, ingest deletes and refetches the full daily history and drops the old provider's intraday bars; the next ingest is incremental again | FR-107, ADR-140 | Automated: tests/integration/test_ingest.py |
+| TS-ING-913 | `test_it_runs_inconsistent_history_is_excluded_and_never_picked`, `test_it_runs_inconsistent_benchmark_history_fails_the_run` | Real Postgres: a watchlist ticker with an unexplained jump is excluded with reason `inconsistent` and never picked; the same jump in SPY fails the run with `benchmark_unavailable` | FR-107, FR-109, ADR-140 | Automated: tests/integration/test_runs.py |
 
 ### 10.3 Indicators (TS-IND)
 
@@ -1751,6 +1756,8 @@ Exit codes: 0 ok, 1 error, 2 usage, 3 not ready.
 | TS-DEP-992 | `automerge_workflow.workflow_triggers_permissions_and_checkout`, `script_is_strict_executable_and_shellcheck_clean`, `pr_mode_turns_auto_merge_on_only_for_eligible_prs`, `title_with_shell_metacharacters_is_inert` | `.github/workflows/automerge.yml` and `scripts/automerge.sh pr`: on `pull_request` (never `_target`) into develop or staging, the owner's `chore:` titles and Dependabot patch and minor bumps get auto-merge with a merge commit; majors, grouped bumps, other titles and authors, drafts and the `no-automerge` label turn it off; staging is left to the sweep; the base commit is checked out and the title is data | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
 | TS-DEP-993 | `automerge_workflow.sweep_enables_eligible_open_prs_and_skips_the_rest`, `sweep_moves_builtin_token_auto_merge_to_the_secret` | `automerge-sweep.yml` / `scripts/automerge.sh sweep` turns auto-merge on for open pull requests that qualify, including ones opened before the workflow, moves auto-merge enabled with `GITHUB_TOKEN` to `AUTOMERGE_TOKEN`, and leaves the rest alone; `automerge.yml` uses no secrets | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
 | TS-DEP-994 | `automerge_workflow.sweep_brings_one_behind_pr_up_to_date_at_a_time` | The sweep brings one eligible pull request that is behind its base up to date (`@dependabot rebase` or `gh pr update-branch`), only with `AUTOMERGE_TOKEN` and only when no other eligible one is still running checks; conflicts are left to the author | ADR-139, S10-T11 | Automated: tests/unit/test_automerge_workflow.py |
+| TS-DEP-995 | `chart_api_token_secret.renders_the_token_and_every_app_pod_loads_it_after_the_credentials` | `secrets.apiTokenSecret` (off by default) renders an ExternalSecret into `<release>-api-token`, loaded by every app pod right after the credentials Secret; remote key and property are validated; Spark staging reads `SUPERTRENDS_API_TOKEN` and production `SUPERTRENDS_PROD_API_TOKEN` at `stoke/applications/supertrends` | ADR-141, S10-T14 | Automated: tests/unit/test_chart_api_token_secret.py |
+| TS-DEP-996 | `deploy_spark.generated_api_token_skips_the_openbao_layer`, `deploy_spark.openbao_api_token_needs_a_chart_that_supports_it` | `make stokeai-deploy-spark` layers `values-api-token.yaml` by default, before the prod layer, and smokes with the synced token; `API_TOKEN=generated` keeps the chart's token; a chart without `secrets.apiTokenSecret` stops in the resolve step | ADR-141, S10-T14 | Automated: tests/unit/test_deploy_spark.py |
 | TS-DEP-038 | `unit_scripts_shellcheck_passes_for_all_scripts` | Shell hygiene | A§10, S0-T10 | Automated |
 | TS-DEP-039 | `unit_scripts_stoke_inventory_no_kubeconfig_writes_unknown_rows_exit_0` | Inventory script | S0-T10 | Automated |
 | TS-DEP-040 | `unit_scripts_stoke_inventory_is_read_only_only_get_commands_issued` | Read-only | S0-T10 | Automated |
@@ -2081,7 +2088,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Area | Prefix | Scenarios |
 |---|---|---|
 | Watchlist | TS-WL | 21 |
-| Ingestion and data | TS-ING | 95 |
+| Ingestion and data | TS-ING | 100 |
 | Indicators | TS-IND | 168 |
 | Scoring (12 factors plus framework) | TS-SCR | 238 |
 | Regime and weights | TS-REG | 43 |
@@ -2095,7 +2102,7 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |
-| Deployment and packaging | TS-DEP | 188 |
+| Deployment and packaging | TS-DEP | 190 |
 | Security | TS-SEC | 42 |
 | Accessibility | TS-A11Y | 15 |
 | Paper trading | TS-TRD | 66 |

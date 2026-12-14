@@ -46,7 +46,9 @@ mkdir -p "$(dirname "${RECORD_FILE}")"
 } >> "${RECORD_FILE}"
 record() { printf -- '- %s: %s\n' "$1" "$2" >> "${RECORD_FILE}"; }
 
-encoded="$(kc get secret "${RELEASE}-credentials" -o 'jsonpath={.data.SUPERTRENDS_API_TOKEN}')"
+# The token synced from OpenBao (ADR-141) when there is one, else the chart-generated one.
+encoded="$(kc get secret "${RELEASE}-api-token" -o 'jsonpath={.data.SUPERTRENDS_API_TOKEN}' 2>/dev/null || true)"
+[ -n "${encoded}" ] || encoded="$(kc get secret "${RELEASE}-credentials" -o 'jsonpath={.data.SUPERTRENDS_API_TOKEN}')"
 SUPERTRENDS_API_TOKEN="$(printf %s "${encoded}" | { base64 -d 2>/dev/null || base64 -D; })"
 export SUPERTRENDS_API_TOKEN
 

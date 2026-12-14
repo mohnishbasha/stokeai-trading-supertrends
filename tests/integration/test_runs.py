@@ -17,6 +17,7 @@ import threading
 import time
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -94,6 +95,31 @@ class ShapedProvider(FixtureProvider):
 
     def grouped_daily(self, session: date) -> Sequence[Any]:
         return [b for b in super().grouped_daily(session) if b.symbol != self.stale]
+
+
+class JumpProvider(FixtureProvider):
+    """Fixture data where `symbol` jumps 78 percent from `cut` on, with no split recorded."""
+
+    def __init__(self, universe: FixtureUniverse, *, symbol: str, cut: date) -> None:
+        super().__init__(universe)
+        self.symbol = symbol
+        self.cut = cut
+
+    def _scaled(self, bars: Sequence[Any]) -> list[Any]:
+        return [
+            replace(
+                b, open=b.open * 1.78, high=b.high * 1.78, low=b.low * 1.78, close=b.close * 1.78
+            )
+            if b.symbol == self.symbol and b.ts.date() >= self.cut
+            else b
+            for b in bars
+        ]
+
+    def daily_bars(self, symbol: str, start: date, end: date) -> Sequence[Any]:
+        return self._scaled(super().daily_bars(symbol, start, end))
+
+    def grouped_daily(self, session: date) -> Sequence[Any]:
+        return self._scaled(super().grouped_daily(session))
 
 
 def _deps(
@@ -420,6 +446,36 @@ def test_it_runs_summary_lists_stale_and_insufficient_history_exclusions_with_re
     assert view.summary["quality_counts"]["insufficient_history"] == 1
     picked = {r.symbol for r in service.recommendations_for_run(engine, out.run_id)}
     assert not picked & {"FXK", "FXL"}
+
+
+def test_it_runs_inconsistent_history_is_excluded_and_never_picked(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    # TS-ING-913 (ADR-140): an unexplained recent jump excludes the ticker with its own reason.
+    market = JumpProvider(universe, symbol="FXC", cut=universe.sessions[-3])
+    out = execute_run(engine, _deps(universe, config, market=market), trade_date=END)
+    assert out.status == "published", out.error_detail
+    assert out.run_id is not None
+    view = service.get_run(engine, out.run_id)
+    assert view is not None
+    excluded = {e["ticker"]: e["reason"] for e in view.summary["excluded"]}
+    assert excluded == {"FXC": "inconsistent"}
+    assert view.summary["quality_counts"]["inconsistent"] == 1
+    picked = {r.symbol for r in service.recommendations_for_run(engine, out.run_id)}
+    assert "FXC" not in picked
+
+
+def test_it_runs_inconsistent_benchmark_history_fails_the_run(
+    engine: Engine, universe: FixtureUniverse, config: ScoringConfig
+) -> None:
+    # TS-ING-913: a benchmark on a broken series would skew the market regime for every ticker.
+    market = JumpProvider(universe, symbol="SPY", cut=universe.sessions[-3])
+    out = execute_run(engine, _deps(universe, config, market=market), trade_date=END)
+    assert out.status == "failed"
+    assert out.error_code == "benchmark_unavailable"
+    assert out.error_detail is not None
+    assert "SPY" in out.error_detail
+    assert "jump" in out.error_detail
 
 
 def test_it_runs_daily_twice_from_clean_databases_identical_picks(

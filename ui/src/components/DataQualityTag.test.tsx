@@ -26,6 +26,7 @@ describe("DataQualityTag (C-08, TS-UI-001, TS-UI-046)", () => {
     ["degraded", "Data: degraded", "triangle"],
     ["stale", "Data: stale", "square"],
     ["insufficient_history", "Data: insufficient history", "square"],
+    ["inconsistent", "Data: inconsistent", "square"],
   ] as const)("D: bars level %s reads %s", (level, text, shape) => {
     const { container } = render(<DataQualityTag kind="bars" level={level} />);
     expect(screen.getByText(text)).toBeInTheDocument();

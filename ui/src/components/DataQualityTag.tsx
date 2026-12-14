@@ -56,6 +56,12 @@ const BARS: Record<BarsLevel, Copy> = {
     tone: "warn",
     tip: "There is not enough price history to compute every indicator.",
   },
+  inconsistent: {
+    text: "Data: inconsistent",
+    shape: "square",
+    tone: "warn",
+    tip: "Stored price history mixes sources or has an unexplained jump, so the ticker is not scored.",
+  },
 };
 
 /** DESIGN C-08. The words "order flow" always come with "estimated". */

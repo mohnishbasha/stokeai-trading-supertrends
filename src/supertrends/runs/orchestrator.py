@@ -33,6 +33,7 @@ from supertrends.data.ingest import BENCHMARKS, ingest
 from supertrends.data.market_regime import compute_market_regime
 from supertrends.data.models import (
     BarDaily,
+    CorporateAction,
     FactorScore,
     Recommendation,
     Run,
@@ -40,7 +41,7 @@ from supertrends.data.models import (
     TickerScore,
 )
 from supertrends.data.providers.base import FundamentalsProvider, MarketDataProvider
-from supertrends.data.quality import Quality
+from supertrends.data.quality import BarPoint, Quality, history_problem
 from supertrends.data.retention import prune
 from supertrends.data.snapshots import compute_and_store, read_snapshot
 from supertrends.errors import IngestError
@@ -218,6 +219,13 @@ def _ingest(engine: Engine, deps: RunDeps, work: _Work) -> None:
         detail = f"benchmark data unavailable: {', '.join(broken)}"
         raise RunStepError(ErrorCode.BENCHMARK_UNAVAILABLE, detail)
     unresolved = [s for s in work.symbols if by_symbol[s].status == "unresolved"]
+    problems = _history_problems(engine, wanted, work.trade_date)
+    bad = [f"{b} ({problems[b]})" for b in BENCHMARKS if b in problems]
+    if bad:
+        detail = f"benchmark history inconsistent: {'; '.join(bad)}"
+        raise RunStepError(ErrorCode.BENCHMARK_UNAVAILABLE, detail)
+    for symbol in sorted(set(work.symbols) & problems.keys()):
+        log.warning("history_inconsistent symbol=%s detail=%s", symbol, problems[symbol])
     with session_scope(engine) as session:
         bar_dates: dict[str, list[date]] = {}
         for symbol, day in session.execute(
@@ -227,10 +235,41 @@ def _ingest(engine: Engine, deps: RunDeps, work: _Work) -> None:
         ):
             bar_dates.setdefault(symbol, []).append(day)
     quality, excluded = pipeline.classify_universe(
-        work.symbols, bar_dates, work.trade_date, unresolved=unresolved
+        work.symbols, bar_dates, work.trade_date, unresolved=unresolved, problems=problems
     )
     work.quality = quality
     work.excluded = list(excluded)
+
+
+def _history_problems(engine: Engine, symbols: Sequence[str], trade_date: date) -> dict[str, str]:
+    """`history_problem` per symbol over stored bars up to `trade_date`; clean ones are left out.
+
+    ADR-140: a series stitched from two providers, or with an unexplained recent jump, must
+    not be scored (staging FXI and SPY held fixture history before real bars, 2026-12-13).
+    """
+    points: dict[str, list[BarPoint]] = {}
+    splits: dict[str, set[date]] = {}
+    with session_scope(engine) as session:
+        for symbol, day, open_, close, provider in session.execute(
+            sa.select(
+                BarDaily.symbol, BarDaily.date, BarDaily.open, BarDaily.close, BarDaily.provider
+            )
+            .where(BarDaily.symbol.in_(list(symbols)), BarDaily.date <= trade_date)
+            .order_by(BarDaily.symbol, BarDaily.date)
+        ):
+            points.setdefault(symbol, []).append(BarPoint(day, open_, close, provider))
+        for symbol, ex_date in session.execute(
+            sa.select(CorporateAction.symbol, CorporateAction.ex_date).where(
+                CorporateAction.symbol.in_(list(symbols)), CorporateAction.kind == "split"
+            )
+        ):
+            splits.setdefault(symbol, set()).add(ex_date)
+    found: dict[str, str] = {}
+    for symbol, bars in points.items():
+        problem = history_problem(bars, split_dates=splits.get(symbol, set()))
+        if problem:
+            found[symbol] = problem
+    return found
 
 
 def _fill_identity(engine: Engine, deps: RunDeps, symbols: list[str]) -> None:

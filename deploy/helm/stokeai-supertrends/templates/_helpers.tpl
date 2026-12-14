@@ -135,6 +135,11 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- define "st.envFrom" -}}
 - secretRef:
     name: {{ include "st.secretName" . }}
+{{- if .Values.secrets.apiTokenSecret.enabled }}
+{{- /* After the Secret above: for a key in both, the later envFrom source wins. */}}
+- secretRef:
+    name: {{ include "st.fullname" . }}-api-token
+{{- end }}
 {{- if .Values.providers.alternateSecret.enabled }}
 - secretRef:
     name: {{ include "st.fullname" . }}-alternate

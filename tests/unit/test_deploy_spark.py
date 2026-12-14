@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -29,6 +30,7 @@ name="$(basename "$0")"
 printf '%s %s\n' "$name" "$*" >> "$STUB_LOG"
 case "$name $*" in
   "kubectl "*"get secret supertrends-credentials"*) printf 'c3BhcmstdG9rZW4=' ;;
+  "kubectl "*"get secret supertrends-api-token"*) printf 'YmFvLXRva2Vu' ;;
   "docker buildx imagetools inspect"*) printf '{"digest":"%s"}' "$STUB_DIGEST" ;;
   "helm "*"upgrade"*) [ -z "${STUB_HELM_FAIL:-}" ] || exit 1 ;;
   "helm pull"*)
@@ -146,7 +148,9 @@ def test_deploy_installs_tests_and_smokes(env: dict[str, str]) -> None:
     assert "deploy/spark/values-alpaca.yaml" in upgrade
     assert re.search(r"helm .*test supertrends", calls)
     assert "port-forward svc/supertrends 18092:8080" in calls
-    assert "SMOKE_BASE_URL=http://127.0.0.1:18092 TOKEN=spark-token" in calls
+    assert "deploy/spark/values-api-token.yaml" in upgrade
+    # the smoke uses the token synced from OpenBao, the one the API accepts (ADR-141)
+    assert "SMOKE_BASE_URL=http://127.0.0.1:18092 TOKEN=bao-token" in calls
     # smoke expects the VERSION at REF, not the local checkout's (TS-DEP-977)
     version = subprocess.run(
         ["git", "-C", str(REPO), "show", "HEAD:VERSION"], capture_output=True, text=True, check=True
@@ -164,6 +168,30 @@ def test_explicit_digest_skips_lookup_and_smoke_can_be_skipped(env: dict[str, st
     assert f"image.digest={other}" in calls
     assert "--kube-context stoke-bundle1-2" in calls
     assert "pytest" not in calls
+
+
+def test_generated_api_token_skips_the_openbao_layer(env: dict[str, str]) -> None:
+    """TS-DEP-996: API_TOKEN=generated keeps the chart's token and smokes with it."""
+    result = _run(env, API_TOKEN="generated")  # noqa: S106
+    assert result.returncode == 0, result.stdout + result.stderr
+    calls = _calls(env)
+    upgrade = next(line for line in calls.splitlines() if " upgrade " in line)
+    assert "values-api-token.yaml" not in upgrade
+    assert "TOKEN=spark-token" in calls
+
+
+def test_openbao_api_token_needs_a_chart_that_supports_it(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """TS-DEP-996: an older chart without secrets.apiTokenSecret stops in the resolve step."""
+    old = tmp_path / "chart" / "stokeai-supertrends"
+    shutil.copytree(env["STUB_CHART"], old)
+    values = old / "values.yaml"
+    values.write_text(values.read_text().replace("  apiTokenSecret:", "  oldTokenSecret:"))
+    result = _run(env, CHART_VERSION="1.0.0", STUB_CHART=str(old))
+    assert result.returncode == 1
+    assert "API_TOKEN=generated" in result.stderr
+    assert " upgrade " not in _calls(env)
 
 
 def test_fixture_provider_skips_the_alpaca_layer(env: dict[str, str]) -> None:
@@ -186,6 +214,7 @@ def test_fixture_provider_skips_the_alpaca_layer(env: dict[str, str]) -> None:
         ({"CHART_VERSION": "1.0.1-dev-sha-abc1234"}, "released chart version"),
         ({"CHART_VERSION": "1.0.0", "VERIFY_SIGNATURES": "0"}, "signatures"),
         ({"PROVIDER": "massive"}, "fixture or alternate"),
+        ({"API_TOKEN": "vault"}, "openbao or generated"),
     ],
 )
 def test_refuses_unsafe_inputs(env: dict[str, str], extra: dict[str, str], message: str) -> None:
@@ -256,6 +285,8 @@ def test_prod_installs_the_signed_release_chart_and_image(env: dict[str, str]) -
     assert "deploy/spark/values.yaml" in upgrade
     assert "deploy/spark/values-alpaca.yaml" in upgrade
     assert upgrade.index("values-alpaca.yaml") < upgrade.index("deploy/spark/values-prod.yaml")
+    # production overrides the OpenBao property, so it is layered after the token layer
+    assert upgrade.index("values-api-token.yaml") < upgrade.index("deploy/spark/values-prod.yaml")
     # every step runs only after the signatures check out
     assert calls.index("cosign verify") < calls.index(" upgrade ")
     assert re.search(r"helm .*test supertrends", calls)

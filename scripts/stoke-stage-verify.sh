@@ -62,7 +62,7 @@ step() {
 # The chart-generated Secret (kind) or, on Stoke, the owner's existingSecret (DEPLOYMENT.md section 7).
 token() {
   local s encoded
-  for s in ${TOKEN_SECRET:-"${RELEASE}-credentials" supertrends-secrets}; do
+  for s in ${TOKEN_SECRET:-"${RELEASE}-api-token" "${RELEASE}-credentials" supertrends-secrets}; do
     encoded="$(kc get secret "${s}" -o 'jsonpath={.data.SUPERTRENDS_API_TOKEN}' 2>/dev/null || true)"
     if [ -n "${encoded}" ]; then
       printf %s "${encoded}" | { base64 -d 2>/dev/null || base64 -D; }

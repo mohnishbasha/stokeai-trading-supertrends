@@ -332,7 +332,20 @@ kubectl -n supertrends-stage create secret generic supertrends-secrets --from-li
 kubectl -n supertrends-stage get secret supertrends-secrets -o jsonpath='{.data}' --context <stoke-context> | jq 'keys'   # owner, cluster only
 ```
 
-To rotate the API token, update the Secret and restart the API Deployment. To rotate the database password, change it in Postgres first, then update both Secrets.
+**API token from OpenBao on Spark (ADR-141).** `make stokeai-deploy-spark` layers `deploy/spark/values-api-token.yaml` by default (`API_TOKEN=openbao`). The chart's ExternalSecret syncs the property `SUPERTRENDS_API_TOKEN` at `stoke/applications/supertrends` (production: `SUPERTRENDS_PROD_API_TOKEN`) into the Secret `supertrends-api-token`, which app pods load after `supertrends-credentials`, so it replaces the generated token. Pods wait for that Secret, so a missing property fails the rollout. The smoke step, `make stokeai-register-litellm`, `stokeai-stage-verify` and `stokeai-perf-verify` read `supertrends-api-token` when it exists. `API_TOKEN=generated` keeps the chart's token (needed for a chart older than `secrets.apiTokenSecret`). Add the token without showing it, with `patch` so the Alpaca keys at the same path stay:
+
+```bash
+openssl rand -hex 32 | tr -d '\n' | bao kv patch -mount=stoke applications/supertrends SUPERTRENDS_API_TOKEN=-   # owner, cluster only
+```
+
+To rotate it, patch a new value, then force a sync and restart (the ExternalSecret refreshes hourly), and run `make stokeai-register-litellm` again so LiteLLM's MCP upstream gets the new token:
+
+```bash
+kubectl -n supertrends-stage annotate externalsecret supertrends-api-token force-sync="$(date +%s)" --overwrite   # owner, cluster only
+kubectl -n supertrends-stage rollout restart deploy/supertrends deploy/supertrends-worker   # owner, cluster only
+```
+
+To rotate the API token otherwise, update the Secret and restart the API Deployment. To rotate the database password, change it in Postgres first, then update both Secrets.
 
 ### Paper trading on Alpaca (opt-in, ADR-136)
 

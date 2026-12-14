@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+# Copyright 2026 Serverless Ventures LLC
+#
+# The Super Trends API token from OpenBao (ADR-141), layered by scripts/deploy-spark.sh unless
+# API_TOKEN=generated. The owner keeps SUPERTRENDS_API_TOKEN at stoke/applications/supertrends;
+# the chart's ExternalSecret syncs it into supertrends-api-token, which replaces the generated
+# token in every app pod. values-prod.yaml reads SUPERTRENDS_PROD_API_TOKEN instead, so staging
+# and production never share a token.
+secrets:
+  apiTokenSecret:
+    enabled: true
+    remoteKey: stoke/applications/supertrends
+    property: SUPERTRENDS_API_TOKEN

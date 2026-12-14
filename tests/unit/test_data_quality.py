@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Data-quality classification, holidays, delistings and splits (TS-ING-019 to 024, 036, 037)."""
+"""Data-quality classification, holidays, delistings, splits and continuity.
+
+TS-ING-019 to 024, 036, 037, 909 to 911.
+"""
 
 import itertools
 import statistics
@@ -11,7 +14,7 @@ import pytest
 from supertrends.data.calendar import last_completed_session, sessions_between
 from supertrends.data.ingest_plan import new_splits
 from supertrends.data.providers.fixture import FixtureProvider, FixtureUniverse
-from supertrends.data.quality import classify_quality, longest_gap
+from supertrends.data.quality import BarPoint, classify_quality, history_problem, longest_gap
 from supertrends.runs.pipeline import classify_universe
 
 LAST = date(2026, 11, 13)
@@ -113,3 +116,56 @@ def test_unit_ingest_adjusted_prices_used_for_returns_across_split() -> None:
     # A split not seen before triggers the refetch; a known one does not.
     assert new_splits(set(), [split]) == [split]
     assert new_splits({(split.ex_date, "split")}, [split]) == []
+
+
+def _points(days: list[date], provider: str = "alternate", price: float = 31.0) -> list[BarPoint]:
+    return [BarPoint(d, price, price, provider) for d in days]
+
+
+def test_unit_quality_mixed_providers_in_window_is_inconsistent() -> None:
+    # TS-ING-909: synthetic fixture history followed by real bars (the staging FXI case).
+    days = _history(LAST, 300)
+    bars = [*_points(days[:-3], "fixture", 17.6), *_points(days[-3:], "alternate", 31.3)]
+    problem = history_problem(bars)
+    assert problem is not None
+    assert "alternate, fixture" in problem
+    assert classify_quality(days, LAST, problem=problem) == "inconsistent"
+
+
+def test_unit_quality_mixed_providers_outside_window_ignored() -> None:
+    days = _history(LAST, 400)
+    bars = [*_points(days[:100], "fixture"), *_points(days[100:])]
+    assert history_problem(bars) is None
+
+
+def test_unit_quality_unexplained_overnight_jump_is_inconsistent() -> None:
+    # TS-ING-910: one provider, but a recent 78 percent overnight jump with no split on record.
+    days = _history(LAST, 300)
+    bars = [*_points(days[:-3], price=17.6), *_points(days[-3:], price=31.3)]
+    problem = history_problem(bars)
+    assert problem is not None
+    assert str(days[-3]) in problem
+    assert history_problem(bars, split_dates={days[-3]}) is None  # a recorded split explains it
+
+
+def test_unit_quality_jump_within_limit_or_outside_lookback_is_ok() -> None:
+    days = _history(LAST, 300)
+    up_40 = [*_points(days[:-3], price=20.0), *_points(days[-3:], price=28.0)]
+    assert history_problem(up_40) is None
+    old = [*_points(days[:-40], price=17.6), *_points(days[-40:], price=31.3)]
+    assert history_problem(old) is None  # older than the 20-session lookback
+
+
+def test_unit_quality_stale_takes_precedence_over_inconsistent() -> None:
+    bars = _history(date(2026, 11, 11), 300)
+    assert classify_quality(bars, LAST, problem="mixed") == "stale"
+
+
+def test_unit_classify_universe_excludes_inconsistent_history() -> None:
+    # TS-ING-911: an inconsistent ticker is excluded before scoring, with its own reason.
+    full = _history(LAST, 300)
+    quality, excluded = classify_universe(
+        ["FXA", "FXI"], {"FXA": full, "FXI": full}, LAST, problems={"FXI": "mixed providers"}
+    )
+    assert quality == {"FXA": "ok", "FXI": "inconsistent"}
+    assert [(e.ticker, e.reason) for e in excluded] == [("FXI", "inconsistent")]
