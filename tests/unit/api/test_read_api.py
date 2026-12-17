@@ -828,7 +828,7 @@ def test_contract_api_backtest_rules_comparison_is_hypothetical() -> None:
     assert body["hypothetical"] is True
     assert body["label"] == RULES_LABEL == rb.LABEL
     assert body["disclaimer"] == DISCLAIMER
-    assert (body["signals"], body["rules_version"]) == (7, 1)
+    assert (body["signals"], body["rules_version"]) == (7, 2)
     assert [v["variant"] for v in body["variants"]] == ["E0X0", "E1X2"]
     assert body["variants"][0]["baseline"] is True
     assert body["variants"][1]["skipped"] == {"not_fresh_flip": 2}

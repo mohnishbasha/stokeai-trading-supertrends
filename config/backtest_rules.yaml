@@ -6,7 +6,7 @@
 # part of the scoring config hash. Every result computed with it is hypothetical.
 # Indicator periods (Supertrend, RSI, ATR, the 34/50 cloud, levels) come from config/scoring.yaml.
 
-version: 1
+version: 2
 
 entry:
   fresh_flip:            # E1: enter only right after a daily Supertrend flip up, close to the line
@@ -17,6 +17,15 @@ entry:
     max_rsi: 75              # defer when RSI(14) is above this
     min_reward_risk: 1.5     # defer when (nearest resistance - close) / (close - line) is below this
     pullback_sessions: 10    # a deferred entry fills after a close inside the buy zone within N sessions
+  # S10-T19 filters (ADR-143 addendum). Each skips a pick; EA applies all four.
+  top_rank:              # ET: only the day's highest-ranked buy picks
+    max_rank: 1
+  market:                # EM: the market symbol's daily Supertrend is up at the signal close
+    symbol: SPY
+  weekly:                # EW: the pick's weekly Supertrend is up at the signal close (week so far)
+    min_weeks: 20            # fewer weeks of bars: skipped as no_weekly_data
+  earnings:              # EE: skip when earnings fall within N trading days after the signal
+    blackout_sessions: 5     # unknown earnings dates pass
 
 exit:
   breakeven_r: 1.0         # X1-X3: stop to the entry price once a close reaches entry + 1R
@@ -25,11 +34,14 @@ exit:
   chandelier_atr_length: 22  # X2: trail the rest at highest high since entry - 3 x ATR(22)
   chandelier_mult: 3.0
   min_risk_atr: 0.25       # 1R is never smaller than this many ATR (a gap above the signal close)
+  x4_take_profit_r: 1.5    # X4: X2 with the partial at the first resistance or entry + 1.5R
 
 portfolio:
   position_fraction: 0.1   # each trade uses 10 percent of the starting equity, no compounding
   cost_bps_per_side: 0     # the replay backtest charges no costs; raise to stress test
 
-# The variant grid: every entry gate (E0, E1, E2, E12 = E1 and E2) times every exit rule (X0 to X3).
+# The variant grid: every entry gate (E0, E1, E2, E12 = E1 and E2) times every exit rule (X0 to X3),
+# then the S10-T19 filters (ET, EM, EW, EE, EA = all four) with X2 and X4, and E0X4.
 # E0X0 is the baseline: today's picks, entered at the next open, exited on today's invalidation.
-variants: [E0X0, E0X1, E0X2, E0X3, E1X0, E1X1, E1X2, E1X3, E2X0, E2X1, E2X2, E2X3, E12X0, E12X1, E12X2, E12X3]
+variants: [E0X0, E0X1, E0X2, E0X3, E1X0, E1X1, E1X2, E1X3, E2X0, E2X1, E2X2, E2X3, E12X0, E12X1, E12X2, E12X3,
+           E0X4, ETX2, EMX2, EWX2, EEX2, EAX2, ETX4, EMX4, EWX4, EEX4, EAX4]
