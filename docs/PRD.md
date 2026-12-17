@@ -1747,7 +1747,7 @@ Added 2026-12-13 at the owner's request (S10-T16, ADR-142). The header has a Sig
 
 ### 8.12 Entry-gate and exit-rule backtest, research only (FR-1570 to FR-1589)
 
-Added 2026-12-13 (S10-T17, ADR-143). A hypothetical backtest compares today's picks with stricter entry gates and managed exits. It never changes live scoring, selection, picks or paper trades, and `scoring.version` is unchanged. FR-1581 to FR-1589 are reserved for this section and unused.
+Added 2026-12-13 (S10-T17, ADR-143). A hypothetical backtest compares today's picks with stricter entry gates and managed exits. It never changes live scoring, selection, picks or paper trades, and `scoring.version` is unchanged. FR-1581 to FR-1586 were added on 2026-12-14 (S10-T19); FR-1587 to FR-1589 are reserved and unused.
 
 #### FR-1570: Same candidates as the live run
 The comparison replays the buy picks the replay backtest produces for each session (same scoring config, same selection), so the variants differ only in how the picks are entered and exited.
@@ -1783,6 +1783,25 @@ Trades, win rate, average R, expectancy (percent per trade), profit factor, tota
 `supertrends backtest-rules --from --to [--variants] [--fixture]` prints the table and writes JSON, Markdown and CSV; the database mode stores the comparison with the backtest run. `GET /api/v1/backtests/{id}/rules` and a table on the Track record Backtest tab show it. Every surface carries the hypothetical label and the disclaimer.
 - **Given** a backtest stored with a rules comparison, **When** the owner opens the Backtest tab, **Then** a table lists every variant, labelled hypothetical, with E0X0 marked as the baseline.
 - **Given** a backtest without one, **When** the tab loads, **Then** no comparison table is shown and the rest of the backtest is unchanged.
+
+#### FR-1581: Entry filter ET, top-scored
+Added 2026-12-14 (S10-T19). Take a buy pick only when its rank among the day's buys is at most `entry.top_rank.max_rank` (1). Otherwise it is skipped as `not_top_ranked`.
+
+#### FR-1582: Entry filter EM, market regime
+Take a buy pick only when the daily Supertrend of `entry.market.symbol` (SPY) is up at the signal close. A down market skips the pick as `market_down`; missing market bars skip it as `no_market_data`.
+
+#### FR-1583: Entry filter EW, weekly confirmation
+Take a buy pick only when the pick's weekly Supertrend (the scoring config's period and factor, on Monday-based weeks of the daily bars up to the signal close, the current week partial) is up. A down weekly trend skips it as `weekly_down`; fewer than `entry.weekly.min_weeks` (20) weeks skip it as `no_weekly_data`.
+
+#### FR-1584: Entry filter EE, earnings blackout
+Skip a buy pick as `earnings_soon` when its next earnings, as the replay knew them on the signal date (point in time), fall within `entry.earnings.blackout_sessions` (5) trading days. Unknown earnings dates pass.
+
+#### FR-1585: Entry filter EA, all four
+EA applies ET, EM, EW and EE in that order; the first that fails names the skip.
+
+#### FR-1586: Exit rule X4, earlier partial
+X4 is X2 with the partial taken at the first resistance or entry + `exit.x4_take_profit_r` (1.5R), whichever is lower. The grid adds E0X4 and every new filter with X2 and with X4. The rules config moves to `version: 2`.
+- **Given** a buy pick on a day SPY's daily Supertrend is down, **When** variant EMX2 runs, **Then** the pick is skipped as `market_down` and E0X2 still takes it.
 
 ---
 
@@ -2287,7 +2306,7 @@ Additional v1 boundaries that follow from the list: no public sharing features o
 | US-039 | FR-604, FR-605, FR-612, FR-709 | |
 | US-040 | FR-902, FR-903, FR-904 | NFR-006 |
 
-Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1532 from the owner requests of 2026-12-12 (S10-T05, S10-T06, S10-T07, S10-T09) and the compliance controls in section 5. Section 8.12 (FR-1570 to FR-1580) derives from the owner request of 2026-12-13 to test entry gates and exit rules before changing live rules (S10-T17, ADR-143).
+Every FR in section 8 derives from at least one story, a Signal Engine rule in section 7, or a compliance and security control in section 5. Signal Engine coverage: section 7.1 (FR-101 to FR-103, FR-108, FR-201, FR-203, FR-301), 7.2 (FR-204 to FR-206, FR-303), 7.3 (FR-207, FR-304), 7.4 (FR-208, FR-305), 7.5 (FR-209 to FR-211, FR-306), 7.6 (FR-212, FR-307), 7.7 (FR-213, FR-308, FR-309), 7.8 (FR-214, FR-215, FR-310), 7.9 (FR-212, FR-311), 7.10 (FR-216, FR-312), 7.11 (FR-217 to FR-219, FR-313), 7.12 (FR-115, FR-116, FR-314, FR-315), 7.13 (FR-224, FR-333), 7.14 (FR-220, FR-316 to FR-323), 7.15 (FR-324 to FR-328, FR-335), 7.16 (FR-334, FR-401 to FR-412), 7.17 (FR-501 to FR-515), 7.18 (FR-601 to FR-608), 7.19 (FR-609 to FR-613). Section 8.11 (FR-1500 to FR-1521) derives from the owner request of 2026-12-10 (S10-T03, ADR-136), and FR-1522 to FR-1532 from the owner requests of 2026-12-12 (S10-T05, S10-T06, S10-T07, S10-T09) and the compliance controls in section 5. Section 8.12 (FR-1570 to FR-1580) derives from the owner request of 2026-12-13 to test entry gates and exit rules before changing live rules (S10-T17, ADR-143), and FR-1581 to FR-1586 from the owner request of 2026-12-14 to test win-rate filters (S10-T19).
 
 ---
 

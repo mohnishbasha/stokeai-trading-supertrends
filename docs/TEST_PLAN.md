@@ -1390,6 +1390,13 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-BKT-997 | `test_backtest_rules_cli_failed_backtest_exits_1` | A failed backtest exits 1 | FR-1580, S10-T17 | Automated: tests/unit/trackrecord/test_rules_backtest_cli.py |
 | TS-BKT-998 | `test_contract_api_backtest_rules_comparison_is_hypothetical`; UI `entry and exit rules comparison (TS-BKT-998)` and the Backtest tab tests in `TrackRecord.test.tsx` | `GET /api/v1/backtests/{id}/rules` is hypothetical with the disclaimer, empty without a comparison, 404 when missing; the Backtest tab table (C-69) is labelled hypothetical and a failed load leaves the rest in place | FR-1580, S10-T17 | Automated: tests/unit/api/test_read_api.py, ui/src |
 | TS-BKT-999 | `test_contract_api_recommendations_pick_carries_supertrend_distance_atr`, `test_rules_config_and_variant_names`, `test_unknown_variant_is_rejected`, `test_comparison_document_is_labelled_hypothetical`, `test_signals_from_days_keeps_buy_picks` | Picks carry `supertrend.distance_atr` from the evidence (was always null); rules config and variant grid; the comparison document and Markdown and CSV renderings | FR-1570, FR-1580, S10-T17 | Automated: tests/unit/api/test_read_api.py, tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1000 | `test_et_takes_only_the_top_ranked_pick` | ET takes rank 1 and skips rank 2 or an unknown rank as `not_top_ranked`; E0 still takes them | FR-1581, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1001 | `test_em_needs_the_market_supertrend_up` | EM takes a pick with SPY's daily Supertrend up, skips `market_down` and `no_market_data` | FR-1582, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1002 | `test_ew_needs_the_weekly_supertrend_up` | EW takes a weekly uptrend, skips `weekly_down` and `no_weekly_data` | FR-1583, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1003 | `test_weekly_direction_uses_only_bars_up_to_the_signal` | The weekly Supertrend from all bars equals the one from bars truncated at the signal; too few weeks give NaN | FR-1583, FR-1578, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1004 | `test_ee_skips_picks_with_earnings_soon`, `test_signals_from_days_keeps_buy_picks` | EE skips earnings 0 to 5 trading days out, takes 6 or unknown; signals carry rank and point-in-time days to earnings | FR-1584, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1005 | `test_ea_applies_every_filter` | EA applies all four filters | FR-1585, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
+| TS-BKT-1006 | `test_x4_takes_the_partial_at_one_and_a_half_r`, `test_rules_config_and_variant_names` | X4 sells the partial at 1.5R where X2 does not; the version 2 grid has 27 variants | FR-1586, S10-T19 | Automated: tests/unit/trackrecord/test_rules_backtest.py |
 
 ### 10.11 API (TS-API)
 
@@ -1462,6 +1469,8 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-968 | `has no serious accessibility violations with a widget expanded in each theme` | axe, dark and light | FR-1564, S10-T16 | Automated: ui/src/routes/TickerSignals.test.tsx |
 | TS-UI-969 | `is linked from the header as Signals guide` | Nav link to `/guide/signals` | FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
 | TS-UI-970 | `renders one h2 per widget ... matches docs/SIGNALS.md heading for heading and item for item` | Anchors and doc parity, disclaimer, axe | FR-1567, FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
+| TS-UI-971 | `names the run the server says is in progress` | Run now answered 409 `run-in-progress` shows the server's detail naming the active run | S10-T18 | Automated: ui/src/routes/Runs.test.tsx |
+| TS-UI-972 | `explains a session that has not closed instead of claiming a run is in progress` | Run now answered 409 `session-not-complete` explains the close, keeps the button enabled and never says a run is in progress | S10-T18 | Automated: ui/src/routes/Runs.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |
 | TS-API-006 | `contract_api_recommendations_latest_includes_disclaimer_string` | Disclaimer | FR-8xx, A§9 | Automated |
@@ -2154,9 +2163,9 @@ Scenarios for ADR-138 and FR-1529 to FR-1532. Every model call goes to an in-pro
 | Selection | TS-SEL | 70 |
 | Justification and narrative | TS-NAR | 73 |
 | Track record | TS-TRK | 23 |
-| Backtest | TS-BKT | 37 |
+| Backtest | TS-BKT | 44 |
 | API | TS-API | 91 |
-| UI | TS-UI | 72 |
+| UI | TS-UI | 74 |
 | CLI | TS-CLI | 24 |
 | MCP and harnesses | TS-MCP | 27 |
 | Operations and run state machine | TS-OPS | 52 |

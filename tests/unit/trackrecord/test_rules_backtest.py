@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 # Copyright 2026 Serverless Ventures LLC
-"""Entry-gate and exit-rule backtest (S10-T17, ADR-143, TEST_PLAN TS-BKT-980 to TS-BKT-999).
+"""Entry-gate and exit-rule backtest (S10-T17 and S10-T19, ADR-143, TEST_PLAN TS-BKT-980 to
+TS-BKT-999 and TS-BKT-1000 to TS-BKT-1006).
 
 Synthetic bars with stubbed per-bar features pin each rule exactly; the real indicators are
 checked for truncation invariance on a random bundle.
@@ -409,7 +410,8 @@ def test_run_variants_on_live_indicators(
 
 
 def test_rules_config_and_variant_names(rules: rb.RulesConfig, tmp_path: Path) -> None:
-    assert len(rules.variants) == 16
+    assert len(rules.variants) == 27
+    assert rb.parse_variant("eax4") == ("EA", "X4")
     assert rb.parse_variant("e12x3") == ("E12", "X3")
     for bad in ("E3X0", "E0X9", "E0", "X1"):
         with pytest.raises(ValueError, match="unknown variant"):
@@ -486,12 +488,122 @@ def test_comparison_document_is_labelled_hypothetical(
 
 def test_signals_from_days_keeps_buy_picks() -> None:
     class Pick:
-        def __init__(self, symbol: str, side: str) -> None:
-            self.symbol, self.side = symbol, side
+        def __init__(self, symbol: str, side: str, rank: int = 1) -> None:
+            self.symbol, self.side, self.rank = symbol, side, rank
 
     class Day:
         def __init__(self, d: date, picks: list[Any]) -> None:
             self.trade_date, self.picks = d, picks
 
     days = [Day(DATES[0], [Pick("AAA", "buy"), Pick("BBB", "short")]), Day(DATES[1], [])]
-    assert rb.signals_from_days(days) == [rb.Signal(DATES[0], "AAA")]
+    assert rb.signals_from_days(days) == [rb.Signal(DATES[0], "AAA", rank=1)]
+    known = {(DATES[0], "AAA"): 4}
+    assert rb.signals_from_days(days, known) == [
+        rb.Signal(DATES[0], "AAA", rank=1, days_to_earnings=4)
+    ]
+
+
+# S10-T19 filters and X4 ---------------------------------------------------------------------
+
+
+def _run_signal(
+    cfg: ScoringConfig,
+    rules: rb.RulesConfig,
+    variants: list[str],
+    signal: rb.Signal,
+    market: Scenario | None = None,
+) -> dict[str, rb.VariantResult]:
+    sc = Scenario()
+    bars = {"AAA": sc.bars()}
+    spy = market.bars() if market is not None else None
+    if spy is not None:
+        bars["SPY"] = spy
+
+    def fn(bundle: Bundle, s: ScoringConfig, r: rb.RulesConfig) -> rb.Features:
+        source = market if spy is not None and bundle is spy.bundle else sc
+        assert source is not None
+        return source.features_fn()(bundle, s, r)
+
+    results = rb.run_variants(
+        signals=[signal],
+        bars=bars,
+        scoring=cfg,
+        rules=rules,
+        last_closed=DATES[-1],
+        variants=variants,
+        features_fn=fn,
+        lookahead_samples=50,
+    )
+    return {r.variant: r for r in results}
+
+
+def test_et_takes_only_the_top_ranked_pick(cfg: ScoringConfig, rules: rb.RulesConfig) -> None:
+    top = _run_signal(cfg, rules, ["ETX2"], rb.Signal(DATES[SIGNAL], "AAA", rank=1))
+    assert len(top["ETX2"].trades) == 1
+    for rank in (2, None):
+        out = _run_signal(cfg, rules, ["E0X2", "ETX2"], rb.Signal(DATES[SIGNAL], "AAA", rank=rank))
+        assert out["ETX2"].skipped == {"not_top_ranked": 1}
+        assert len(out["E0X2"].trades) == 1
+
+
+def test_em_needs_the_market_supertrend_up(cfg: ScoringConfig, rules: rb.RulesConfig) -> None:
+    sig = rb.Signal(DATES[SIGNAL], "AAA", rank=1)
+    up = _run_signal(cfg, rules, ["EMX2"], sig, market=Scenario())
+    assert len(up["EMX2"].trades) == 1
+    down = _run_signal(cfg, rules, ["EMX2"], sig, market=Scenario(direction={SIGNAL: -1.0}))
+    assert down["EMX2"].skipped == {"market_down": 1}
+    missing = _run_signal(cfg, rules, ["EMX2"], sig)
+    assert missing["EMX2"].skipped == {"no_market_data": 1}
+
+
+def test_ew_needs_the_weekly_supertrend_up(
+    cfg: ScoringConfig, rules: rb.RulesConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sig = rb.Signal(DATES[SIGNAL], "AAA", rank=1)
+    for value, expected in (
+        (1.0, {}),
+        (-1.0, {"weekly_down": 1}),
+        (math.nan, {"no_weekly_data": 1}),
+    ):
+        monkeypatch.setattr(rb, "weekly_direction", lambda *_a, v=value, **_k: v)
+        assert _run_signal(cfg, rules, ["EWX2"], sig)["EWX2"].skipped == expected
+
+
+def test_weekly_direction_uses_only_bars_up_to_the_signal(cfg: ScoringConfig) -> None:
+    bundle = make_bundle(5, 320, intraday_from=None)
+    assert math.isnan(rb.weekly_direction(bundle, 30, cfg, 20))  # about 6 weeks of bars
+    for i in (150, 233, 319):
+        full = rb.weekly_direction(bundle, i, cfg, 20)
+        cut = rb.weekly_direction(bundle.head(i + 1), i, cfg, 20)
+        assert full in {1.0, -1.0}
+        assert full == cut
+
+
+@pytest.mark.parametrize(("dte", "skipped"), [(3, True), (5, True), (6, False), (None, False)])
+def test_ee_skips_picks_with_earnings_soon(
+    cfg: ScoringConfig, rules: rb.RulesConfig, dte: int | None, skipped: bool
+) -> None:
+    sig = rb.Signal(DATES[SIGNAL], "AAA", rank=1, days_to_earnings=dte)
+    out = _run_signal(cfg, rules, ["EEX2"], sig)["EEX2"]
+    assert out.skipped == ({"earnings_soon": 1} if skipped else {})
+
+
+def test_ea_applies_every_filter(
+    cfg: ScoringConfig, rules: rb.RulesConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(rb, "weekly_direction", lambda *_a, **_k: 1.0)
+    sig = rb.Signal(DATES[SIGNAL], "AAA", rank=1, days_to_earnings=2)
+    out = _run_signal(cfg, rules, ["EAX2", "ETX2"], sig, market=Scenario())
+    assert out["EAX2"].skipped == {"earnings_soon": 1}
+    assert len(out["ETX2"].trades) == 1
+
+
+def test_x4_takes_the_partial_at_one_and_a_half_r(
+    cfg: ScoringConfig, rules: rb.RulesConfig
+) -> None:
+    # entry 100 at the next open, line 98: 1R = 2, X4 target 103, X2 target 104
+    sc = Scenario(closes={5: 103.2}, opens={6: 103.3})
+    out = sc.run(cfg, rules, ["E0X2", "E0X4"])
+    x4 = _one(out["E0X4"])
+    assert x4.legs[0] == rb.Leg(rules.exit.take_profit_fraction, 6, 103.3, "take_profit")
+    assert all(leg.reason != "take_profit" for leg in _one(out["E0X2"]).legs)

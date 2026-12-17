@@ -66,6 +66,7 @@ from supertrends.trackrecord.backtest import LookaheadError, SymbolBars, _sample
 __all__ = [
     "ENTRY_GATES",
     "EXIT_RULES",
+    "FILTERS",
     "LABEL",
     "Features",
     "RulesConfig",
@@ -79,22 +80,37 @@ __all__ = [
     "rules_hash",
     "run_variants",
     "signals_from_days",
+    "weekly_direction",
 ]
 
 LABEL = "Entry and exit rules backtest (hypothetical)"
-ENTRY_GATES: tuple[str, ...] = ("E0", "E1", "E2", "E12")
-EXIT_RULES: tuple[str, ...] = ("X0", "X1", "X2", "X3")
+ENTRY_GATES: tuple[str, ...] = ("E0", "E1", "E2", "E12", "ET", "EM", "EW", "EE", "EA")
+EXIT_RULES: tuple[str, ...] = ("X0", "X1", "X2", "X3", "X4")
+# The S10-T19 filters each skip a pick; EA applies all four. Gate -> the filters it applies.
+FILTERS: dict[str, tuple[str, ...]] = {
+    "ET": ("top_rank",),
+    "EM": ("market",),
+    "EW": ("weekly",),
+    "EE": ("earnings",),
+    "EA": ("top_rank", "market", "weekly", "earnings"),
+}
 ENTRY_TEXT = {
     "E0": "Baseline: every buy pick, next open",
     "E1": "Fresh flip: Supertrend flipped up recently and close near the line",
     "E2": "No chase: stretched picks wait for a pullback into the buy zone",
     "E12": "Fresh flip and no chase",
+    "ET": "Top-scored: only the highest-ranked buy picks of the day",
+    "EM": "Market filter: SPY daily Supertrend up at the signal close",
+    "EW": "Weekly confirmation: weekly Supertrend up at the signal close",
+    "EE": "Earnings blackout: skip picks with earnings within the next few sessions",
+    "EA": "All four filters: top-scored, market, weekly and earnings",
 }
 EXIT_TEXT = {
     "X0": "Baseline: close below the Supertrend line",
     "X1": "Ratchet: line stop, break-even at 1R, partial at resistance or 2R",
     "X2": "Chandelier: X1, rest trails at highest high - 3 ATR(22)",
     "X3": "X1 plus exit on a close below the 34/50 EMA cloud",
+    "X4": "X2 with the partial taken at resistance or 1.5R",
 }
 TRADING_DAYS = 252
 YEAR_BARS = 252  # the 52-week window of the levels indicator, as in scoring.snapshot
@@ -124,9 +140,29 @@ class NoChase(_Strict):
     pullback_sessions: PosInt
 
 
+class TopRank(_Strict):
+    max_rank: PosInt
+
+
+class Market(_Strict):
+    symbol: Annotated[str, Field(pattern=r"^[A-Z][A-Z0-9.\-]{0,9}$")]
+
+
+class Weekly(_Strict):
+    min_weeks: PosInt
+
+
+class Earnings(_Strict):
+    blackout_sessions: Annotated[int, Field(ge=0)]
+
+
 class EntryRules(_Strict):
     fresh_flip: FreshFlip
     no_chase: NoChase
+    top_rank: TopRank
+    market: Market
+    weekly: Weekly
+    earnings: Earnings
 
 
 class ExitRules(_Strict):
@@ -136,6 +172,7 @@ class ExitRules(_Strict):
     chandelier_atr_length: PosInt
     chandelier_mult: PosFloat
     min_risk_atr: PosFloat
+    x4_take_profit_r: PosFloat
 
 
 class Portfolio(_Strict):
@@ -199,10 +236,14 @@ def rules_hash(rules: RulesConfig) -> str:
 
 @dataclass(frozen=True)
 class Signal:
-    """One buy pick of the replay: the session it was published for and its symbol."""
+    """One buy pick of the replay: the session it was published for, its symbol, its rank
+    among that day's buys and the trading days to its next earnings as known then (None:
+    unknown)."""
 
     trade_date: date
     symbol: str
+    rank: int | None = None
+    days_to_earnings: int | None = None
 
 
 @dataclass(frozen=True)
@@ -355,6 +396,8 @@ class _Context:
     rules: RulesConfig
     last: dict[str, int]  # last usable bar index per symbol (on or before last_closed)
     resistance: dict[tuple[str, int, float], float | None] = field(default_factory=dict)
+    market: Features | None = None
+    weekly: dict[tuple[str, int], float] = field(default_factory=dict)
 
     def nearest(self, symbol: str, index: int, above: float) -> float | None:
         key = (symbol, index, above)
@@ -403,9 +446,73 @@ def _in_zone(ctx: _Context, symbol: str, j: int) -> bool:
     return line <= close <= max(line, top if _finite(top) else line)
 
 
-def _plan_entry(ctx: _Context, gate: str, symbol: str, i: int) -> tuple[int, bool] | str:
+def weekly_direction(bundle: Bundle, i: int, scoring: ScoringConfig, min_weeks: int) -> float:
+    """The weekly Supertrend direction (+1 up, -1 down) as of daily bar `i`, NaN with fewer
+    than `min_weeks` weeks. Weeks are ISO weeks of bars 0..i; the current week is partial and
+    closes at bar i, so nothing after bar i is used."""
+    days = bundle.dates[: i + 1].astype("datetime64[D]").astype(np.int64)
+    keys = (days + 3) // 7  # Monday-based week number (1970-01-01 was a Thursday)
+    starts = [0, *(np.flatnonzero(np.diff(keys)) + 1).tolist()]
+    if len(starts) < min_weeks:
+        return math.nan
+    ends = [*starts[1:], len(keys)]
+    high = np.array([np.max(bundle.high[a:b]) for a, b in zip(starts, ends, strict=True)])
+    low = np.array([np.min(bundle.low[a:b]) for a, b in zip(starts, ends, strict=True)])
+    close = np.array([bundle.close[b - 1] for b in ends], dtype=np.float64)
+    st = supertrend(high, low, close, scoring.supertrend.atr_length, scoring.supertrend.factor)
+    return float(st.direction[-1])
+
+
+def _top_rank(ctx: _Context, sig: Signal, _i: int) -> str | None:
+    if sig.rank is None or sig.rank > ctx.rules.entry.top_rank.max_rank:
+        return "not_top_ranked"
+    return None
+
+
+def _market(ctx: _Context, sig: Signal, _i: int) -> str | None:
+    market = ctx.bars.get(ctx.rules.entry.market.symbol)
+    m = market.upto(sig.trade_date) - 1 if market is not None else -1
+    if ctx.market is None or m < 0 or not _finite(ctx.market.direction[m]):
+        return "no_market_data"
+    return None if ctx.market.direction[m] > 0 else "market_down"
+
+
+def _weekly(ctx: _Context, sig: Signal, i: int) -> str | None:
+    key = (sig.symbol, i)
+    if key not in ctx.weekly:
+        ctx.weekly[key] = weekly_direction(
+            ctx.bars[sig.symbol].bundle, i, ctx.scoring, ctx.rules.entry.weekly.min_weeks
+        )
+    w = ctx.weekly[key]
+    if not _finite(w):
+        return "no_weekly_data"
+    return None if w > 0 else "weekly_down"
+
+
+def _earnings(ctx: _Context, sig: Signal, _i: int) -> str | None:
+    dte = sig.days_to_earnings  # unknown earnings dates pass
+    if dte is not None and 0 <= dte <= ctx.rules.entry.earnings.blackout_sessions:
+        return "earnings_soon"
+    return None
+
+
+# Each filter returns why it skips the pick, None when the pick passes.
+_FILTER_FNS: dict[str, Callable[[_Context, Signal, int], str | None]] = {
+    "top_rank": _top_rank,
+    "market": _market,
+    "weekly": _weekly,
+    "earnings": _earnings,
+}
+
+
+def _plan_entry(ctx: _Context, gate: str, sig: Signal, i: int) -> tuple[int, bool] | str:
     """(decision index, deferred) or the reason the pick is not entered."""
+    symbol = sig.symbol
     f = ctx.features[symbol]
+    for name in FILTERS.get(gate, ()):
+        reason = _FILTER_FNS[name](ctx, sig, i)
+        if reason is not None:
+            return reason
     if gate in {"E1", "E12"} and not _fresh_flip(f, i, ctx.rules):
         return "not_fresh_flip"
     if gate in {"E2", "E12"} and chase_reasons(ctx, symbol, i):
@@ -429,7 +536,7 @@ def _simulate(  # noqa: PLR0912, PLR0913, PLR0915, PLR0917 - one loop over a tra
     price = float(o[e])
     st_atr = float(f.st_atr[decision]) if _finite(f.st_atr[decision]) else 0.0
     risk = max(price - float(f.line[decision]), ex.min_risk_atr * st_atr, price * 1e-4)
-    target = price + ex.take_profit_r * risk
+    target = price + (ex.x4_take_profit_r if rule == "X4" else ex.take_profit_r) * risk
     if rule != "X0":
         resistance = ctx.nearest(symbol, decision, price)
         if resistance is not None:
@@ -448,7 +555,7 @@ def _simulate(  # noqa: PLR0912, PLR0913, PLR0915, PLR0917 - one loop over a tra
             if close < line or f.direction[k] < 0:
                 exit_reason = "supertrend"
         else:
-            if partial and rule == "X2":
+            if partial and rule in {"X2", "X4"}:
                 ch = float(f.chandelier_atr[k])
                 if _finite(ch):
                     stop = max(stop, high - ex.chandelier_mult * ch)
@@ -601,10 +708,19 @@ def equity_curve(trades: Iterable[Trade], position_fraction: float) -> list[tupl
     return out
 
 
-def signals_from_days(days: Iterable[Any]) -> list[Signal]:
-    """The buy picks of `backtest.replay` results, oldest first."""
+def signals_from_days(
+    days: Iterable[Any], earnings: Mapping[tuple[date, str], int | None] | None = None
+) -> list[Signal]:
+    """The buy picks of `backtest.replay` results, oldest first. `earnings` maps (session,
+    symbol) to the trading days to the next earnings as the replay knew them."""
+    known = earnings or {}
     return [
-        Signal(day.trade_date, pick.symbol)
+        Signal(
+            day.trade_date,
+            pick.symbol,
+            rank=pick.rank,
+            days_to_earnings=known.get((day.trade_date, pick.symbol)),
+        )
         for day in days
         for pick in day.picks
         if pick.side == "buy"
@@ -633,7 +749,7 @@ def _run_one(ctx: _Context, variant: str, signals: Sequence[Signal]) -> VariantR
         if busy.get(sig.symbol, -1) >= i:
             skip("already_in_position")
             continue
-        plan = _plan_entry(ctx, gate, sig.symbol, i)
+        plan = _plan_entry(ctx, gate, sig, i)
         if isinstance(plan, str):
             skip(plan)
             if plan == "expired":
@@ -695,7 +811,15 @@ def run_variants(  # noqa: PLR0913 - keyword-only engine inputs
                     rules,
                     features_fn,
                 )
-    ctx = _Context(bars=bars, features=features, scoring=scoring, rules=rules, last=last)
+    market_symbol = rules.entry.market.symbol
+    market = (
+        features.get(market_symbol) or features_fn(bars[market_symbol].bundle, scoring, rules)
+        if market_symbol in bars
+        else None
+    )
+    ctx = _Context(
+        bars=bars, features=features, scoring=scoring, rules=rules, last=last, market=market
+    )
     return [_run_one(ctx, v, signals) for v in names]
 
 

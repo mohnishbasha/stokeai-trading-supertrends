@@ -271,6 +271,11 @@ uv run supertrends backtest-rules --from 2025-06-02 --to 2026-10-30 --fixture --
 uv run supertrends backtest-rules --from 2025-06-02 --to 2026-10-30 --variants E0X0,E1X1,E2X2
 ```
 
+Version 2 of the rules config (S10-T19) adds filters that skip picks: ET keeps only the day's
+top-ranked buy, EM needs SPY's daily Supertrend up, EW needs the pick's weekly Supertrend up, EE
+skips picks with earnings within 5 trading days, and EA applies all four. X4 is X2 with the partial
+taken at 1.5R instead of 2R. For example `--variants E0X2,EMX2,EAX2,E0X4`.
+
 Tuning to past results is a good way to fool yourself. A backtest is hypothetical, entries are the
 next session's open, and a setting that wins on one period often fails on the next.
 
