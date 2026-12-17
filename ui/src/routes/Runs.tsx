@@ -43,8 +43,21 @@ function triggerMessage(error: unknown): string | null {
   if (!(error instanceof ApiError)) return "Could not start the run.";
   if (error.status === 401 || error.status === 403) return "The token was not accepted. Open Settings to enter a valid token.";
   if (error.status === 429) return "Too many run requests. Wait a moment and try again.";
-  if (error.status === 409) return null;
+  if (isRunConflict(error)) return null;
+  if (isProblem(error, "session-not-complete")) return SESSION_NOT_COMPLETE;
   return error.detail ?? "Could not start the run.";
+}
+
+export const SESSION_NOT_COMPLETE =
+  "Today's session has not closed yet. A run can start after the 4:00 pm New York close and a short grace period.";
+
+function isProblem(error: ApiError, slug: string): boolean {
+  return error.type === `urn:supertrends:problem:${slug}`;
+}
+
+/** A 409 that means another run holds the lock; a session that has not closed is explained instead. */
+function isRunConflict(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 409 && !isProblem(error, "session-not-complete");
 }
 
 /** Shown when Run now is pressed without a token. The token goes to the store and is never rendered. */
@@ -103,6 +116,7 @@ export function Runs() {
   const setToken = useUiStore((s) => s.setToken);
   const [tracked, setTracked] = useState<Tracked | null>(null);
   const [conflict, setConflict] = useState(false);
+  const [conflictDetail, setConflictDetail] = useState<string | null>(null);
   const [promptOpen, setPromptOpen] = useState(false);
   const [marketClosed, setMarketClosed] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -144,8 +158,9 @@ export function Runs() {
           } else setMarketClosed(true);
         },
         onError: (error) => {
-          if (error instanceof ApiError && error.status === 409) {
+          if (isRunConflict(error)) {
             setConflict(true);
+            setConflictDetail(error instanceof ApiError ? error.detail : null);
             void query.refetch();
           }
         },
@@ -263,6 +278,7 @@ export function Runs() {
       ) : null}
       {errorText !== null ? <p className="runs__notice runs__notice--warn">{errorText}</p> : null}
       {marketClosed ? <p className="runs__notice">The market is closed, so there is no session to run.</p> : null}
+      {conflict && !stillActive && conflictDetail !== null ? <p className="runs__notice">{conflictDetail}</p> : null}
       {stillActive && activeId !== null ? (
         <RunStepper
           runId={activeId}
