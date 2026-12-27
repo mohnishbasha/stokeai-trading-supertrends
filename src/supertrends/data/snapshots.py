@@ -83,11 +83,12 @@ def write_snapshot(session: Session, run_id: str, symbol: str, doc: dict[str, An
 
 def read_snapshot(session: Session, run_id: str, symbol: str) -> dict[str, Any] | None:
     """The stored document, or None."""
-    return session.scalar(
+    doc: dict[str, Any] | None = session.scalar(
         sa.select(IndicatorSnapshot.values).where(
             IndicatorSnapshot.run_id == run_id, IndicatorSnapshot.symbol == symbol
         )
     )
+    return doc
 
 
 def load_bundle(session: Session, symbol: str, as_of: dt.date) -> Bundle | None:
