@@ -49,7 +49,8 @@ for (const [name, size] of [
     await expect(nav.getByRole("link", { name: "Trades", exact: true })).toBeVisible();
     const names = await nav.getByRole("link").allTextContents();
     expect(names.indexOf("Guide")).toBe(names.indexOf("Runs") + 1);
-    expect(names.indexOf("Settings")).toBe(names.indexOf("Guide") + 1);
+    expect(names.indexOf("Signals guide")).toBe(names.indexOf("Guide") + 1);
+    expect(names.indexOf("Settings")).toBe(names.indexOf("Signals guide") + 1);
   });
 }
 
