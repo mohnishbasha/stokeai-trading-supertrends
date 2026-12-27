@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- CI on develop is green again: `read_snapshot` returns a typed value, so `mypy --strict` passes on mypy 2.5.0 (`no-any-return`), and TS-UI-935 expects the Signals guide link that S10-T16 put between Guide and Settings in the header nav.
 - Runs page (S10-T18, TS-UI-971, TS-UI-972): Run now before the day's close no longer says "A run is already in progress" with no run shown; it explains that the session has not closed. A real conflict names the run in progress.
 - `supertrend.distance_atr` on picks from `GET /api/v1/recommendations` was always null: the stored evidence value is now returned (S10-T17, TS-BKT-999).
 - Mixed price history (S10-T13, ADR-140, TS-ING-909 to TS-ING-913): staging scored FXI, SPY and QQQ on synthetic fixture bars with three real Alpaca bars on top, so FXI showed a false Supertrend flip and a Buy. Ingest now deletes and refetches a ticker's whole history when the data provider changes, and a new data quality status, `inconsistent` (more than one provider in the last 60 bars, or an overnight jump of more than 50 percent in the last 20 sessions with no split), excludes the ticker with that reason. A benchmark in that state fails the run with `benchmark_unavailable`. The UI shows "Data: inconsistent". No migration and no `scoring.version` change.
