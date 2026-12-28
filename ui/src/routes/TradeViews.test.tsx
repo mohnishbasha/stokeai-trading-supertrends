@@ -37,6 +37,25 @@ describe("Active trades screen (TS-UI-940, FR-1523, FR-1524)", () => {
     expect(screen.getByText(FIXTURE_DISCLAIMER)).toBeInTheDocument();
   });
 
+  it("shows an unfilled entry as its limit ceiling and a filled one as the fill (TS-UI-973)", async () => {
+    mockApi({
+      "GET /api/v1/trades/active": buildActiveTrades([
+        buildActiveTrade(),
+        buildActiveTrade({
+          trade: buildPaperTrade({ id: 4, symbol: "IVV", status: "submitted", filled_at: null, filled_avg_price: null, filled_shares: null, limit_price: 758.09 }),
+          sessions_held: null,
+        }),
+      ]),
+    });
+    renderApp("/trades/active");
+    const table = await screen.findByRole("table", { name: "Active paper trades" });
+    expect(within(table).getByRole("columnheader", { name: "Entry (fill or limit)" })).toBeInTheDocument();
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("100.50");
+    expect(rows[0]).not.toHaveTextContent("limit, not filled");
+    expect(rows[1]).toHaveTextContent("≤ 758.09 (limit, not filled)");
+  });
+
   it("has no second trades nav; the header links the three views (S10-T12)", async () => {
     open("/trades/active");
     await screen.findByRole("heading", { level: 1, name: "Active paper trades" });

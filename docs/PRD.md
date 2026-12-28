@@ -1591,7 +1591,8 @@ Every paper trade that fills gets a journal entry, kept automatically from the p
 - **Given** a trade whose entry never filled, **Then** it has no journal entry.
 
 #### FR-1523: Active trades
-`GET /api/v1/trades/active` and `/trades/active` list every open paper trade (entry sent, filled, or exit sent) with the last close, the Supertrend line, distance to the stop and to the line, sessions held, and the exit the next daily run will send, if any: time, invalidated, sell signal, or the exit already sent. A trade waiting for its entry fill shows no exit. Read only.
+`GET /api/v1/trades/active` and `/trades/active` list every open paper trade (entry sent, filled, or exit sent) with the last close, the Supertrend line, distance to the stop and to the line, sessions held, and the exit the next daily run will send, if any: time, invalidated, sell signal, or the exit already sent. A trade waiting for its entry fill shows no exit. Read only. The Entry column of this page and of `/trades` ("Entry (fill or limit)") shows the average fill once filled; before that it shows the gap-guard limit as a ceiling, "≤ 758.09 (limit, not filled)" for a buy ("≥" for a sell), because a marketable limit fills at the market price and the limit is not the price paid.
+- **Given** a buy entry sent with limit 758.09 and no fill, **Then** the Entry cell reads "≤ 758.09 (limit, not filled)"; **When** it fills at 741.50, **Then** it reads "741.50".
 - **Given** a held long whose ticker is a Sell pick of the latest published run, **Then** the page shows "Sell signal" as the next run's exit.
 
 #### FR-1524: Exits are part of every run's executions
