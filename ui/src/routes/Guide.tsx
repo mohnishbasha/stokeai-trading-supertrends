@@ -145,7 +145,10 @@ export function Guide() {
           </li>
           <li>
             <strong>Gap guard:</strong> the limit price is the signal close plus
-            1.5 x ATR14, so a large gap up does not fill.
+            1.5 x ATR14, so a large gap up does not fill. It is a ceiling, not the
+            price paid: when the market opens below it, the order fills at the
+            market price. The trade tables show it as "≤ limit (limit, not
+            filled)" until the fill comes in.
           </li>
           <li>
             <strong>Catastrophic stop:</strong> the invalidation level minus 1.0

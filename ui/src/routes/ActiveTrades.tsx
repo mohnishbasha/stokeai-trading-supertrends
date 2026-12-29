@@ -2,6 +2,7 @@
 // Copyright 2026 Serverless Ventures LLC
 import { Link } from "react-router";
 import { Badge } from "../components/Badge";
+import { EntryPrice } from "../components/EntryPrice";
 import { Disclaimer } from "../components/Disclaimer";
 import { EmptyState } from "../components/EmptyState";
 import { ErrorState } from "../components/ErrorState";
@@ -48,7 +49,7 @@ export function ActiveTrades() {
                   <th scope="col">Side</th>
                   <th scope="col">Status</th>
                   <th scope="col">Shares</th>
-                  <th scope="col">Entry</th>
+                  <th scope="col">Entry (fill or limit)</th>
                   <th scope="col">Last close</th>
                   <th scope="col">Supertrend line</th>
                   <th scope="col">Stop</th>
@@ -86,7 +87,9 @@ function Row({ a }: { a: ActiveTrade }) {
         <Badge kind="neutral" label={t.status === "submitted" ? "entry sent" : t.status === "closing" ? "exit sent" : "held"} />
       </td>
       <td className="mono">{formatInteger(t.filled_shares ?? t.shares)}</td>
-      <td className="mono">{formatPrice(t.filled_avg_price ?? t.limit_price)}</td>
+      <td className="mono">
+        <EntryPrice side={t.side} fill={t.filled_avg_price} limit={t.limit_price} />
+      </td>
       <td className="mono">{formatPrice(a.last_close)}</td>
       <td className="mono">
         {formatPrice(a.supertrend_line)}
