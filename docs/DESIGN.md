@@ -678,7 +678,7 @@ Total components in this inventory: 48 (12 base, 36 additional).
 
 **C-63 ActiveTradesView (ADR-136, FR-1523, FR-1524)**
 - Purpose: every open paper trade and the exit the next daily run will send. `ui/src/routes/ActiveTrades.tsx`, route `/trades/active`.
-- Layout: page title "Active paper trades", the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry, the resting stop and its distance (with "raised from" the planned stop when FR-1526 moved it), last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
+- Layout: page title "Active paper trades", the paper notice, a note that orders go out only in regular market hours, then a table "Active paper trades" (ticker with BuySellMark, status, shares, entry (header "Entry (fill or limit)": the average fill, or "≤ limit (limit, not filled)" before the fill, ≥ for a sell; same cell on `/trades`), the resting stop and its distance (with "raised from" the planned stop when FR-1526 moved it), last close, Supertrend line and its distance, sessions held, "Next run"), then the full disclaimer. "Next run" reads "Hold", "Waiting for the entry fill", or a warn Badge with the exit reason in words.
 - Behavior: read only, no order control. States: L Skeleton rows; E "No open paper trades"; R ErrorState with Retry.
 
 **C-64 TradeJournal (ADR-136, FR-1522, FR-1525)**

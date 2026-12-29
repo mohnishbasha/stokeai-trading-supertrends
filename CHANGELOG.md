@@ -45,6 +45,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- Trade tables no longer show an unfilled order's limit as if it were the entry (FR-1523, TS-UI-973): the Entry column on `/trades` and `/trades/active` is now "Entry (fill or limit)" and reads "≤ 758.09 (limit, not filled)" until the fill comes in. The limit is the gap guard (signal close plus 1.5 x ATR14), a ceiling rather than the price paid; the risk and trades guide says so.
 - CI on develop is green again: `read_snapshot` returns a typed value, so `mypy --strict` passes on mypy 2.5.0 (`no-any-return`), and TS-UI-935 expects the Signals guide link that S10-T16 put between Guide and Settings in the header nav.
 - Runs page (S10-T18, TS-UI-971, TS-UI-972): Run now before the day's close no longer says "A run is already in progress" with no run shown; it explains that the session has not closed. A real conflict names the run in progress.
 - `supertrend.distance_atr` on picks from `GET /api/v1/recommendations` was always null: the stored evidence value is now returned (S10-T17, TS-BKT-999).

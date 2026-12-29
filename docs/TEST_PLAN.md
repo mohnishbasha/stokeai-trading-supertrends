@@ -1470,6 +1470,7 @@ Each rule line in the Signal Engine Specification has one table-driven row. Boun
 | TS-UI-969 | `is linked from the header as Signals guide` | Nav link to `/guide/signals` | FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
 | TS-UI-970 | `renders one h2 per widget ... matches docs/SIGNALS.md heading for heading and item for item` | Anchors and doc parity, disclaimer, axe | FR-1567, FR-1568, S10-T16 | Automated: ui/src/routes/SignalsGuide.test.tsx |
 | TS-UI-971 | `names the run the server says is in progress` | Run now answered 409 `run-in-progress` shows the server's detail naming the active run | S10-T18 | Automated: ui/src/routes/Runs.test.tsx |
+| TS-UI-973 | `shows an unfilled entry as its limit ceiling and a filled one as the fill`; `Entry column: an unfilled order shows its limit as a ceiling, a filled one its fill` | Header "Entry (fill or limit)"; a filled trade shows its fill; an unfilled buy shows "≤ 758.09 (limit, not filled)", an unfilled sell "≥" | FR-1523 | Automated: ui/src/routes/TradeViews.test.tsx, ui/src/routes/Trades.test.tsx |
 | TS-UI-972 | `explains a session that has not closed instead of claiming a run is in progress` | Run now answered 409 `session-not-complete` explains the close, keeps the button enabled and never says a run is in progress | S10-T18 | Automated: ui/src/routes/Runs.test.tsx |
 | TS-API-004 | `contract_api_metrics_returns_prometheus_text` | `/metrics` | FR-8xx, A§11 | Automated |
 | TS-API-005 | `contract_api_recommendations_latest_shape_matches_openapi` | Schema | FR-8xx | Automated |

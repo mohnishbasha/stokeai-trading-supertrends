@@ -40,6 +40,20 @@ describe("Trades screen (TS-UI-930, ADR-136)", () => {
     expect(screen.getByText(FIXTURE_DISCLAIMER)).toBeInTheDocument();
   });
 
+  it("Entry column: an unfilled order shows its limit as a ceiling, a filled one its fill (TS-UI-973)", async () => {
+    open({
+      "GET /api/v1/trades": buildTradeList([
+        buildPaperTrade({ id: 5, symbol: "MA", status: "submitted", filled_at: null, filled_avg_price: null, filled_shares: null, limit_price: 698.57, exit_reason: null, exit_price: null, realized_pl: null }),
+        buildPaperTrade({ id: 6, symbol: "SPY", side: "sell", status: "submitted", filled_at: null, filled_avg_price: null, filled_shares: null, limit_price: 500, exit_reason: null, exit_price: null, realized_pl: null }),
+      ]),
+    });
+    const t = await table();
+    expect(within(t).getByRole("columnheader", { name: "Entry (fill or limit)" })).toBeInTheDocument();
+    const rows = within(t).getAllByRole("row").slice(1);
+    expect(rows[0]).toHaveTextContent("≤ 698.57 (limit, not filled)");
+    expect(rows[1]).toHaveTextContent("≥ 500.00 (limit, not filled)");
+  });
+
   it("banner: on, key missing, and off each say whether orders are placed", async () => {
     open();
     expect(await screen.findByText("Paper trading is on.")).toBeInTheDocument();
